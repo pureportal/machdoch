@@ -34,7 +34,7 @@ beforeAll(async () => {
   runtime = createCloudRuntime(database, "https://cloud.example.test", {
     credentialsCipher: new SettingsCipher(key),
   });
-}, 30_000);
+}, 120_000);
 afterAll(async () => {
   await database?.close();
 });

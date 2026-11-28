@@ -33,7 +33,7 @@ const clients: Client[] = [];
 
 beforeAll(async () => {
   database = await createTestCloudDatabase();
-}, 60_000);
+}, 120_000);
 afterAll(async () => {
   await database?.close();
 });

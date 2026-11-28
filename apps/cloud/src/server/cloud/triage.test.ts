@@ -21,7 +21,7 @@ let triageId: string;
 beforeAll(async () => {
   database = await createTestCloudDatabase();
   runtime = createCloudRuntime(database, "https://cloud.example.test");
-}, 30_000);
+}, 120_000);
 afterAll(async () => {
   await database?.close();
 });

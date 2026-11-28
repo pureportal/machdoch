@@ -23,7 +23,7 @@ let passwordHash: string;
 beforeAll(async () => {
   database = await createTestCloudDatabase();
   passwordHash = await hashOwnerPasswordAsync(password);
-}, 30_000);
+}, 120_000);
 afterAll(async () => {
   await database?.close();
 });

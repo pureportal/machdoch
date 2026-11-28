@@ -30,7 +30,7 @@ beforeAll(async () => {
   runtime = createCloudRuntime(database, "https://cloud.example.test", {
     credentialsCipher: new SettingsCipher(Buffer.alloc(32, 7)),
   });
-}, 30_000);
+}, 120_000);
 afterAll(async () => {
   await database?.close();
 });

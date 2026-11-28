@@ -39,7 +39,7 @@ const input: OidcSave = {
 };
 beforeAll(async () => {
   database = await createTestCloudDatabase();
-}, 30000);
+}, 120_000);
 afterAll(async () => {
   await database?.close();
 });

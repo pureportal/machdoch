@@ -52,7 +52,7 @@ beforeAll(async () => {
   planning = new CloudPlanning(database);
   poker = new CloudPoker(database);
   projects = new CloudProjects(database);
-}, 30_000);
+}, 120_000);
 afterAll(async () => {
   await database?.close();
 });

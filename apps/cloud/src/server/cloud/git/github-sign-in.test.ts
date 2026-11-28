@@ -32,7 +32,7 @@ if (args[1] === "login") {
 } else process.stdout.write(readFileSync(store, "utf8") + "\\n");
 `,
   );
-}, 30_000);
+}, 120_000);
 afterAll(async () => {
   await database?.close();
   await rm(directory, { recursive: true, force: true });

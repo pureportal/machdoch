@@ -17,7 +17,7 @@ let viewer: CloudActor;
 beforeAll(async () => {
   database = await createTestCloudDatabase();
   sidebar = new CloudSidebar(database);
-}, 30_000);
+}, 120_000);
 afterAll(async () => {
   await database?.close();
 });

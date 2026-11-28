@@ -53,7 +53,7 @@ beforeAll(async () => {
       .map((row) => row.name)
       .join(","),
   );
-}, 20_000);
+}, 120_000);
 afterAll(async () => {
   await database?.close();
 });

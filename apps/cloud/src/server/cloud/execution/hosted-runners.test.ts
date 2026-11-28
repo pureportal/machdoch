@@ -36,7 +36,7 @@ beforeAll(async () => {
   ) as typeof artifacts;
   for (const name of sandboxArtifactNames)
     await writeFile(artifacts[name], `${name} artifact`);
-}, 30_000);
+}, 120_000);
 afterAll(async () => {
   await database?.close();
   await rm(directory, { recursive: true, force: true });

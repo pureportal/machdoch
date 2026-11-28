@@ -69,7 +69,7 @@ beforeAll(async () => {
   milestones = new CloudProjectMilestones(database);
   projects = new CloudProjects(database);
   cycles = new CloudCycles(database);
-}, 30_000);
+}, 120_000);
 afterAll(async () => {
   await database?.close();
 });

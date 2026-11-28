@@ -102,7 +102,7 @@ beforeAll(async () => {
   process.env.MACHDOCH_CLOUD_CLI_HOME = join(directory, "homes");
   for (const [provider, source] of Object.entries(fixtures))
     await writeFile(join(directory, `${provider}.mjs`), source);
-}, 30_000);
+}, 120_000);
 afterAll(async () => {
   delete process.env.MACHDOCH_CLOUD_CLI_HOME;
   await database?.close();

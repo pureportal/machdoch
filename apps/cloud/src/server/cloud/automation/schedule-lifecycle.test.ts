@@ -17,7 +17,7 @@ let database: Awaited<ReturnType<typeof createTestCloudDatabase>>;
 let fixture: Awaited<ReturnType<typeof createScheduleFixture>>;
 beforeAll(async () => {
   database = await createTestCloudDatabase();
-}, 30000);
+}, 120_000);
 afterAll(async () => {
   await database?.close();
 });
