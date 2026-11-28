@@ -16,6 +16,7 @@ import { issueInputSchema, type CloudActor } from "../../../lib/cloud-contract";
 import { SettingsCipher } from "../../settings-crypto";
 import { createCloudRuntime, type CloudRuntime } from "../runtime";
 import { createTestCloudDatabase } from "../test-database";
+import { FleetDatabase } from "../../database";
 
 let database: Awaited<ReturnType<typeof createTestCloudDatabase>>;
 let runtime: CloudRuntime;
@@ -336,16 +337,18 @@ it("accepts files from a client upload link for the issue", async () => {
   ).rejects.toMatchObject({ status: 404 });
 });
 
-it("keeps client sessions to owners and administrators", async () => {
+it("lets members start client sessions only on clients shared with them", async () => {
   const issue = await privateIssue();
-  const turn = await ask(
-    member,
-    "Implement this on my laptop.",
-    [],
-    call("list_clients", {}),
-  );
-  expect(turn.steps[0]).toMatchObject({ tool: "list_clients", failed: true });
-  await expect(
+  await new FleetDatabase(database).initialize();
+  for (const [instanceId, access] of [
+    ["admins-client", "admins"],
+    ["shared-client", "everyone"],
+  ])
+    await database.engine.query(
+      "INSERT INTO remote.instances (instance_id,display_name,secret_hash,product_version,protocol_version,enrolled_at,agent_access) VALUES ($1,$1,'hash','49.2.0',1,1,$2)",
+      [instanceId, access],
+    );
+  const create = (instanceId: string) =>
     runtime.automations.service.create(member, randomUUID(), {
       name: "Implement on a client",
       teamId: issue.teamId,
@@ -354,7 +357,7 @@ it("keeps client sessions to owners and administrators", async () => {
       actions: [
         {
           kind: "start_client_session",
-          instanceId: "instance-1",
+          instanceId,
           workspace: "/projects/example",
           title: "{{issue.identifier}}",
           prompt: "Implement {{issue.url}}",
@@ -362,6 +365,10 @@ it("keeps client sessions to owners and administrators", async () => {
         },
       ],
       dailyLimit: 10,
-    }),
-  ).rejects.toMatchObject({ status: 403 });
+    });
+  await expect(create("admins-client")).rejects.toMatchObject({ status: 403 });
+  await expect(create("missing-client")).rejects.toMatchObject({ status: 403 });
+  await expect(create("shared-client")).resolves.toMatchObject({
+    id: expect.any(String),
+  });
 });

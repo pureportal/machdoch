@@ -12,6 +12,7 @@ import {
 import { handleCloudApi } from "./api";
 import {
   authenticateRequest,
+  requireManager,
   requireMutation,
   isRemoteSessionActive,
 } from "../request-auth";
@@ -241,16 +242,17 @@ describe("Cloud installation and remote authentication", () => {
       actor.organizationId,
     );
     await verifyTestSession(runtime.database, member.sessionToken);
+    const memberRequest = new Request(`${origin}/api/instances`, {
+      headers: {
+        Cookie: `__Host-machdoch_cloud_session=${member.sessionToken}`,
+      },
+    });
     await expect(
-      authenticateRequest(
-        remote,
-        new Request(`${origin}/api/instances`, {
-          headers: {
-            Cookie: `__Host-machdoch_cloud_session=${member.sessionToken}`,
-          },
-        }),
-      ),
-    ).rejects.toMatchObject({ status: 403 });
+      authenticateRequest(remote, memberRequest),
+    ).resolves.toMatchObject({ userId: actor.userId, manager: false });
+    await expect(requireManager(remote, memberRequest)).rejects.toMatchObject({
+      status: 403,
+    });
     expect(
       await isRemoteSessionActive(hashSecret(credentials.sessionToken)),
     ).toBe(false);
