@@ -621,12 +621,15 @@ export const prepareConversationPromptContext = async (
             console.error("ReasoningBank could not be loaded", error);
             return [];
           }),
-        adaptivePlan
-          ? {
-              maxLessons: adaptivePlan.experienceLessons,
-              maxCharacters: adaptivePlan.experienceCharacters,
-            }
-          : {},
+        {
+          provider: config.provider,
+          ...(adaptivePlan
+            ? {
+                maxLessons: adaptivePlan.experienceLessons,
+                maxCharacters: adaptivePlan.experienceCharacters,
+              }
+            : {}),
+        },
       )
     : [];
   if (reasoningLessons.length > 0) {

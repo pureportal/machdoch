@@ -23,6 +23,10 @@ pub struct ReasoningBankLesson {
     retrieval_count: Option<u64>,
     #[serde(skip_serializing_if = "Option::is_none")]
     last_retrieved_at: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    attempts: Option<serde_json::Value>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    revisions: Option<serde_json::Value>,
     created_at: f64,
     updated_at: f64,
 }
@@ -88,6 +92,8 @@ mod tests {
                     "evidenceCount": 2, "helpfulCount": 1, "harmfulCount": 0,
                     "retrievalCount": 3, "lastRetrievedAt": 1000,
                     "applicability": {"taskTerms": ["first"], "maxAgeDays": 30, "verifiedAt": 20},
+                    "attempts": [{"outcome": "success", "content": "First lesson", "provider": "codex-cli", "model": "gpt", "recordedAt": 10}],
+                    "revisions": [{"content": "Older lesson", "helpfulCount": 2, "harmfulCount": 3, "replacedAt": 15}],
                     "createdAt": 10, "updatedAt": 20
                 },
                 {
@@ -108,10 +114,14 @@ mod tests {
         assert_eq!(lessons[0].retrieval_count, Some(3));
         assert_eq!(lessons[0].last_retrieved_at, Some(1000.0));
         assert_eq!(lessons[0].applicability.as_ref().unwrap()["maxAgeDays"], 30);
+        assert_eq!(lessons[0].attempts.as_ref().unwrap()[0]["provider"], "codex-cli");
+        assert_eq!(lessons[0].revisions.as_ref().unwrap()[0]["harmfulCount"], 3);
         assert_eq!(lessons[1].retrieval_count, None);
         assert_eq!(lessons[1].last_retrieved_at, None);
         let older_lesson = serde_json::to_value(&lessons[1]).expect("lesson should serialize");
         assert!(older_lesson.get("lastRetrievedAt").is_none());
+        assert!(older_lesson.get("attempts").is_none());
+        assert!(older_lesson.get("revisions").is_none());
 
         fs::remove_dir_all(&root).expect("workspace should be removed");
     }

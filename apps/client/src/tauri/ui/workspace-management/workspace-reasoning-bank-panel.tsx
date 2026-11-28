@@ -143,6 +143,48 @@ export const WorkspaceReasoningBankPanel = ({
                   </dd>
                 </div>
               </dl>
+              {lesson.attempts?.length ? (
+                <details className="text-xs text-slate-400">
+                  <summary className="cursor-pointer">
+                    History ({lesson.attempts.length})
+                  </summary>
+                  <ol className="mt-2 space-y-2">
+                    {lesson.attempts.map((attempt) => (
+                      <li key={`${attempt.recordedAt}-${attempt.provider}`}>
+                        <p>
+                          {attempt.outcome} · {attempt.provider}
+                          {attempt.model ? `/${attempt.model}` : ""} ·{" "}
+                          <Timestamp value={attempt.recordedAt} />
+                        </p>
+                        <p className="whitespace-pre-wrap text-slate-300">
+                          {attempt.content}
+                        </p>
+                      </li>
+                    ))}
+                  </ol>
+                </details>
+              ) : null}
+              {lesson.revisions?.length ? (
+                <details className="text-xs text-slate-400">
+                  <summary className="cursor-pointer">
+                    Earlier versions ({lesson.revisions.length})
+                  </summary>
+                  <ol className="mt-2 space-y-2">
+                    {lesson.revisions.map((revision) => (
+                      <li key={revision.replacedAt}>
+                        <p>
+                          {revision.helpfulCount} helpful ·{" "}
+                          {revision.harmfulCount} harmful · replaced{" "}
+                          <Timestamp value={revision.replacedAt} />
+                        </p>
+                        <p className="whitespace-pre-wrap text-slate-300">
+                          {revision.content}
+                        </p>
+                      </li>
+                    ))}
+                  </ol>
+                </details>
+              ) : null}
             </li>
           ))}
         </ul>

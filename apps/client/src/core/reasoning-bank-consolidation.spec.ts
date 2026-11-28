@@ -12,6 +12,7 @@ import type { AgentModelAdapter } from "@machdoch/model-runtime/types";
 import type { TaskExecutionResult } from "./types.js";
 
 const roots: string[] = [];
+const testSource = { provider: "openai", model: "fixture" };
 
 const setup = async () => {
   const workspaceRoot = await mkdtemp(
@@ -70,6 +71,79 @@ afterEach(async () => {
 });
 
 describe("ReasoningBank post-task review", () => {
+  it("credits the guidance a task used when the same review revises that lesson", async () => {
+    const { workspaceRoot, config, result } = await setup();
+    const bank = createLocalReasoningBank(workspaceRoot);
+    const [retrieved] = await bank.consolidate([
+      {
+        title: "Check generated bindings",
+        description: "Check bindings when runtime schemas change.",
+        content:
+          "Regenerate contracts after schema edits to avoid stale types.",
+        triggerTerms: ["schema"],
+        outcome: "success",
+        confidence: 0.8,
+      },
+    ], testSource);
+    const revisedContent =
+      "Regenerate contracts after schema edits, then confirm the generated diff is empty before type checking.";
+
+    await consolidateTaskReasoning(
+      result.task,
+      config,
+      {
+        ...result,
+        status: "executed",
+        metadata: { reasoningBankRetrievedIds: [retrieved!.id] },
+      },
+      undefined,
+      {
+        modelAdapter: adapter({
+          outcome: "success",
+          helpfulLessonIds: [retrieved!.id],
+          harmfulLessonIds: [],
+          lessons: [
+            {
+              title: "Check generated bindings",
+              description: "Check bindings when runtime schemas change.",
+              content: revisedContent,
+              triggerTerms: ["schema", "generated diff"],
+              applicability: {
+                taskTerms: [],
+                excludedTaskTerms: [],
+                maxAgeDays: null,
+              },
+              confidence: 0.85,
+            },
+          ],
+        }),
+      },
+    );
+
+    const [lesson, ...others] = await bank.load();
+    expect(others).toEqual([]);
+    expect(lesson).toMatchObject({
+      id: retrieved!.id,
+      content: revisedContent,
+      outcome: "success",
+      helpfulCount: 0,
+      harmfulCount: 0,
+      revisions: [
+        {
+          content: retrieved!.content,
+          helpfulCount: 1,
+          harmfulCount: 0,
+        },
+      ],
+    });
+    expect(
+      lesson?.attempts?.map(({ outcome, content }) => [outcome, content]),
+    ).toEqual([
+      ["success", retrieved!.content],
+      ["success", revisedContent],
+    ]);
+  });
+
   it("learns a preventive strategy from failure and credits retrieved lessons", async () => {
     const { workspaceRoot, config, result } = await setup();
     const bank = createLocalReasoningBank(workspaceRoot);
@@ -83,7 +157,7 @@ describe("ReasoningBank post-task review", () => {
         outcome: "success",
         confidence: 0.8,
       },
-    ]);
+    ], testSource);
 
     const reviewed = await consolidateTaskReasoning(
       result.task,
@@ -124,9 +198,19 @@ describe("ReasoningBank post-task review", () => {
     });
     const lessons = await bank.load();
     expect(lessons).toHaveLength(2);
+    const credited = lessons.find((entry) => entry.id === retrieved!.id);
+    expect(credited?.harmfulCount).toBe(1);
     expect(
-      lessons.find((entry) => entry.id === retrieved!.id)?.harmfulCount,
-    ).toBe(1);
+      credited?.attempts?.map(({ outcome, provider, model, content }) => [
+        outcome,
+        provider,
+        model,
+        content,
+      ]),
+    ).toEqual([
+      ["success", "openai", "fixture", retrieved!.content],
+      ["failure", "unconfigured", "test", retrieved!.content],
+    ]);
     expect(lessons.find((entry) => entry.id !== retrieved!.id)).toMatchObject({
       outcome: "failure",
       applicability: {
@@ -161,7 +245,7 @@ describe("ReasoningBank post-task review", () => {
           expiresAt: now + 86_400_000,
         },
       },
-    ]);
+    ], testSource);
     const reviewed = await consolidateTaskReasoning(
       result.task,
       config,
@@ -192,6 +276,10 @@ describe("ReasoningBank post-task review", () => {
     });
     const reloaded = await bank.load();
     expect(reloaded).toHaveLength(1);
+    expect(reloaded[0]?.attempts?.map(({ provider }) => provider)).toEqual([
+      "openai",
+      "unconfigured",
+    ]);
     expect(reloaded[0]).toMatchObject({
       id: stored!.id,
       helpfulCount: 1,
@@ -318,6 +406,84 @@ describe("ReasoningBank post-task review", () => {
     expect(modelAdapter.startTurn).not.toHaveBeenCalled();
   });
 
+  it("keeps a contradicting failure beside the retrieved strategy and rates the strategy with the task provider", async () => {
+    const { workspaceRoot, config, result } = await setup();
+    const bank = createLocalReasoningBank(workspaceRoot);
+    const [retrieved] = await bank.consolidate(
+      [
+        {
+          title: "Check generated bindings",
+          description: "Check bindings when runtime schemas change.",
+          content:
+            "Regenerate contracts after schema edits to avoid stale types.",
+          triggerTerms: ["schema"],
+          outcome: "success",
+          confidence: 0.8,
+        },
+      ],
+      testSource,
+    );
+    const modelAdapter = adapter({
+      outcome: "failure",
+      helpfulLessonIds: [],
+      harmfulLessonIds: [retrieved!.id],
+      lessons: [
+        {
+          title: "Check generated bindings",
+          description: "Check bindings when runtime schemas change.",
+          content:
+            "Regenerating contracts is not enough; diff the generated bindings against the schema before trusting a passing type check.",
+          triggerTerms: ["schema", "bindings"],
+          applicability: {
+            taskTerms: [],
+            excludedTaskTerms: [],
+            maxAgeDays: null,
+          },
+          confidence: 0.85,
+        },
+      ],
+    });
+
+    await consolidateTaskReasoning(
+      result.task,
+      { ...config, provider: "codex-cli", model: "gpt-fixture" },
+      { ...result, metadata: { reasoningBankRetrievedIds: [retrieved!.id] } },
+      undefined,
+      { modelAdapter },
+    );
+
+    expect(JSON.stringify(vi.mocked(modelAdapter.startTurn).mock.calls)).toMatch(
+      /Earlier attempts: success with openai\/fixture on \d{4}-\d{2}-\d{2}/,
+    );
+    const lessons = await bank.load();
+    expect(lessons).toHaveLength(2);
+    const strategy = lessons.find((entry) => entry.id === retrieved!.id);
+    expect(strategy).toMatchObject({
+      outcome: "success",
+      content: retrieved!.content,
+      harmfulCount: 1,
+    });
+    expect(
+      strategy?.attempts?.map(({ outcome, provider, model }) => [
+        outcome,
+        provider,
+        model,
+      ]),
+    ).toEqual([
+      ["success", "openai", "fixture"],
+      ["failure", "codex-cli", "gpt-fixture"],
+    ]);
+    const pitfall = lessons.find((entry) => entry.id !== retrieved!.id);
+    expect(pitfall).toMatchObject({
+      title: retrieved!.title,
+      outcome: "failure",
+      evidenceCount: 1,
+    });
+    expect(
+      pitfall?.attempts?.map(({ outcome, provider }) => [outcome, provider]),
+    ).toEqual([["failure", "codex-cli"]]);
+  });
+
   it("ignores contradictory feedback for the same retrieved lesson", async () => {
     const { workspaceRoot, config, result } = await setup();
     const bank = createLocalReasoningBank(workspaceRoot);
@@ -331,7 +497,7 @@ describe("ReasoningBank post-task review", () => {
         outcome: "success",
         confidence: 0.8,
       },
-    ]);
+    ], testSource);
 
     await consolidateTaskReasoning(
       result.task,

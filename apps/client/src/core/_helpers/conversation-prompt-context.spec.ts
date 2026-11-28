@@ -697,7 +697,7 @@ describe("conversation memory prompt context", () => {
         outcome: "failure",
         confidence: 0.85,
       },
-    ]);
+    ], { provider: "openai", model: "fixture" });
     const context = {
       history: [],
       workspace: { selection: "selected" as const, root: workspaceRoot },

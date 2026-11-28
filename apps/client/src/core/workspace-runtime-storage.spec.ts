@@ -48,7 +48,7 @@ it("keeps private runtime state outside the repository without changing versione
           outcome: "success",
           confidence: 0.9,
         },
-      ]);
+      ], { provider: "openai", model: "fixture" });
       expect(await bank.load()).toHaveLength(1);
       expect(getReasoningBankPath(workspace)).toBe(
         join(state, "state", "reasoning-bank.json"),

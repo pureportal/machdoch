@@ -37,6 +37,30 @@ describe("WorkspaceReasoningBankPanel", () => {
         harmfulCount: 0,
         retrievalCount: 3,
         lastRetrievedAt: Date.UTC(2026, 8, 25, 12),
+        attempts: [
+          {
+            outcome: "failure",
+            content: "Retry the type check.",
+            provider: "codex-cli",
+            model: "gpt-fixture",
+            recordedAt: Date.UTC(2026, 8, 20),
+          },
+          {
+            outcome: "success",
+            content: "Regenerate both bindings.",
+            provider: "claude-cli",
+            model: "",
+            recordedAt: Date.UTC(2026, 8, 21),
+          },
+        ],
+        revisions: [
+          {
+            content: "Retry the type check.",
+            helpfulCount: 0,
+            harmfulCount: 2,
+            replacedAt: Date.UTC(2026, 8, 21),
+          },
+        ],
         createdAt: Date.UTC(2026, 8, 20),
         updatedAt: Date.UTC(2026, 8, 21),
       },
@@ -64,6 +88,13 @@ describe("WorkspaceReasoningBankPanel", () => {
     expect(
       screen.getByText("Regenerate bindings after schema changes."),
     ).toBeTruthy();
+    expect(screen.getByText("History (2)")).toBeTruthy();
+    expect(screen.getByText(/failure · codex-cli\/gpt-fixture/)).toBeTruthy();
+    expect(screen.getByText(/success · claude-cli ·/)).toBeTruthy();
+    expect(screen.getAllByText("Retry the type check.")).toHaveLength(2);
+    expect(screen.getByText("Earlier versions (1)")).toBeTruthy();
+    expect(screen.getByText(/^0 helpful · 2 harmful · replaced/)).toBeTruthy();
+    expect(screen.getAllByText("History", { exact: false })).toHaveLength(1);
     expect(screen.getByText("Never")).toBeTruthy();
     expect(screen.getByText("Paused")).toBeTruthy();
     expect(screen.getByText("3")).toBeTruthy();

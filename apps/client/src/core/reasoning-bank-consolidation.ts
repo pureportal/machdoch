@@ -19,6 +19,7 @@ import type { TaskConversationContext, TaskExecutionResult } from "./types.js";
 const MAX_REVIEW_CHARACTERS = 8_000;
 const MAX_LESSONS_PER_TASK = 3;
 const REVIEW_TIMEOUT_MS = 35_000;
+const MAX_HISTORY_ATTEMPTS = 3;
 
 const output = {
   name: "reasoning_bank_lessons",
@@ -131,6 +132,18 @@ const reviewSectionLines = (result: TaskExecutionResult): string[] =>
       ];
     });
 
+const attemptHistory = (lesson: ReasoningLesson): string => {
+  const attempts = (lesson.attempts ?? []).slice(-MAX_HISTORY_ATTEMPTS);
+  return attempts.length === 0
+    ? ""
+    : `\nEarlier attempts: ${attempts
+        .map(
+          (attempt) =>
+            `${attempt.outcome} with ${attempt.provider}/${attempt.model || "default"} on ${new Date(attempt.recordedAt).toISOString().slice(0, 10)}`,
+        )
+        .join("; ")}`;
+};
+
 const reviewPrompt = (
   task: string,
   result: TaskExecutionResult,
@@ -145,7 +158,7 @@ const reviewPrompt = (
           "<retrieved_lessons>",
           ...retrieved.map(
             (lesson) =>
-              `${lesson.id}: ${lesson.title}: ${lesson.content}\nApplicability: ${JSON.stringify(lesson.applicability ?? {})}\nEvidence timestamp: ${lesson.applicability?.verifiedAt ?? lesson.updatedAt}`,
+              `${lesson.id}: ${lesson.title}: ${lesson.content}\nApplicability: ${JSON.stringify(lesson.applicability ?? {})}\nEvidence timestamp: ${lesson.applicability?.verifiedAt ?? lesson.updatedAt}${attemptHistory(lesson)}`,
           ),
           "</retrieved_lessons>",
         ]
@@ -242,7 +255,8 @@ export const consolidateTaskReasoning = async (
     "Judge whether the task was actually completed, using the result and verification as evidence. Return uncertain if evidence is insufficient.",
     "Extract at most three reusable reasoning strategies from the experience. Learn from both successes and failures.",
     "Each lesson must tell a future agent when to apply it, what to do or avoid, and why. Abstract away task-specific paths, names, and incidental steps.",
-    "Do not duplicate a retrieved lesson. Reuse its exact title only when new evidence materially improves it.",
+    "Do not duplicate a retrieved lesson. When this result confirms, contradicts, or refines a retrieved lesson, including when it shows a check or precondition missing from that lesson's strategy, reuse its exact title and write the complete revised guidance so the evidence joins that problem's history instead of starting a new problem. A failure lesson is kept beside the successful strategy with the same title; it never replaces it.",
+    "Earlier attempts show which outcomes, providers, and models a lesson came from. Weigh them less when the current provider or model differs, and do not repeat a direction its history shows failed without new justification.",
     "Assess applicability for every lesson. Use taskTerms only for conditions that must all be present and excludedTaskTerms for contexts where the strategy fails. Trigger terms are search aliases, not mandatory conditions.",
     "Set maxAgeDays only when the evidence requires an explicit age limit; use null for durable strategies. Use empty term arrays when no task conditions or exclusions are needed. Repeating, retrieving, or crediting a lesson does not renew its evidence.",
     "For failure, write preventive or recovery guidance, never a recommendation to repeat the failed action.",
@@ -333,20 +347,30 @@ export const consolidateTaskReasoning = async (
           ),
       );
 
-    const stored = await bank.consolidate(candidates);
+    const source = { provider: config.provider, model: config.model };
+    const stored = await bank.consolidate(candidates, source);
+    const recordedIds = new Set(stored.map((lesson) => lesson.id));
     const conflictingIds = new Set(
       review.helpfulLessonIds.filter((id) =>
         review.harmfulLessonIds.includes(id),
       ),
     );
-    const helpfulIds = review.helpfulLessonIds.filter(
-      (id) => selectedIds.has(id) && !conflictingIds.has(id),
+    const assessed = (ids: string[]) =>
+      retrieved.filter(
+        (lesson) => ids.includes(lesson.id) && !conflictingIds.has(lesson.id),
+      );
+    await bank.recordOutcome(
+      assessed(review.helpfulLessonIds),
+      "success",
+      source,
+      recordedIds,
     );
-    const harmfulIds = review.harmfulLessonIds.filter(
-      (id) => selectedIds.has(id) && !conflictingIds.has(id),
+    await bank.recordOutcome(
+      assessed(review.harmfulLessonIds),
+      "failure",
+      source,
+      recordedIds,
     );
-    await bank.recordOutcome(helpfulIds, "success");
-    await bank.recordOutcome(harmfulIds, "failure");
     return {
       ...result,
       metadata: {

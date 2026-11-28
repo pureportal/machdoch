@@ -15,6 +15,24 @@ import { getWorkspaceLocalDirectory } from "./workspace-storage-paths.js";
 
 export type ReasoningOutcome = "success" | "failure";
 
+export interface ReasoningSource {
+  provider: string;
+  model: string;
+}
+
+export interface ReasoningAttempt extends ReasoningSource {
+  outcome: ReasoningOutcome;
+  content: string;
+  recordedAt: number;
+}
+
+export interface ReasoningRevision {
+  content: string;
+  helpfulCount: number;
+  harmfulCount: number;
+  replacedAt: number;
+}
+
 export interface ReasoningLesson {
   id: string;
   title: string;
@@ -29,6 +47,8 @@ export interface ReasoningLesson {
   harmfulCount: number;
   retrievalCount?: number;
   lastRetrievedAt?: number | undefined;
+  attempts?: ReasoningAttempt[] | undefined;
+  revisions?: ReasoningRevision[] | undefined;
   createdAt: number;
   updatedAt: number;
 }
@@ -48,8 +68,14 @@ export interface ReasoningBankStore {
   load(): Promise<ReasoningLesson[]>;
   consolidate(
     candidates: ReasoningLessonCandidate[],
+    source: ReasoningSource,
   ): Promise<ReasoningLesson[]>;
-  recordOutcome(ids: string[], outcome: ReasoningOutcome): Promise<void>;
+  recordOutcome(
+    used: ReadonlyArray<Pick<ReasoningLesson, "id" | "content">>,
+    outcome: ReasoningOutcome,
+    source: ReasoningSource,
+    recordedIds: ReadonlySet<string>,
+  ): Promise<void>;
   recordRetrieval(ids: string[]): Promise<void>;
   forget(id: string): Promise<boolean>;
 }
@@ -58,6 +84,9 @@ const BANK_VERSION = 1;
 const MAX_LESSONS = 240;
 const MAX_RETRIEVED = 4;
 const MAX_CONTEXT_CHARACTERS = 1_600;
+const MAX_LESSON_REVISIONS = 4;
+export const MAX_LESSON_ATTEMPTS = 8;
+const OTHER_PROVIDER_WEIGHT = 0.75;
 
 interface ReasoningBankDocument {
   version: typeof BANK_VERSION;
@@ -95,6 +124,34 @@ const isReasoningLessonCandidate = (
   );
 };
 
+const isCount = (value: unknown): boolean =>
+  typeof value === "number" && Number.isSafeInteger(value) && value >= 0;
+
+const isReasoningRevision = (value: unknown): value is ReasoningRevision => {
+  if (!value || typeof value !== "object") return false;
+  const revision = value as Partial<ReasoningRevision>;
+  return (
+    typeof revision.content === "string" &&
+    isCount(revision.helpfulCount) &&
+    isCount(revision.harmfulCount) &&
+    typeof revision.replacedAt === "number" &&
+    Number.isFinite(revision.replacedAt)
+  );
+};
+
+const isReasoningAttempt = (value: unknown): value is ReasoningAttempt => {
+  if (!value || typeof value !== "object") return false;
+  const attempt = value as Partial<ReasoningAttempt>;
+  return (
+    (attempt.outcome === "success" || attempt.outcome === "failure") &&
+    typeof attempt.content === "string" &&
+    typeof attempt.provider === "string" &&
+    typeof attempt.model === "string" &&
+    typeof attempt.recordedAt === "number" &&
+    Number.isFinite(attempt.recordedAt)
+  );
+};
+
 const isReasoningLesson = (value: unknown): value is ReasoningLesson => {
   if (!value || typeof value !== "object") return false;
   const lesson = value as Partial<ReasoningLesson>;
@@ -113,18 +170,20 @@ const isReasoningLesson = (value: unknown): value is ReasoningLesson => {
     typeof lesson.evidenceCount === "number" &&
     Number.isSafeInteger(lesson.evidenceCount) &&
     lesson.evidenceCount > 0 &&
-    typeof lesson.helpfulCount === "number" &&
-    Number.isSafeInteger(lesson.helpfulCount) &&
-    lesson.helpfulCount >= 0 &&
-    typeof lesson.harmfulCount === "number" &&
-    Number.isSafeInteger(lesson.harmfulCount) &&
-    lesson.harmfulCount >= 0 &&
+    isCount(lesson.helpfulCount) &&
+    isCount(lesson.harmfulCount) &&
     (lesson.retrievalCount === undefined ||
       (Number.isSafeInteger(lesson.retrievalCount) &&
         lesson.retrievalCount >= 0)) &&
     (lesson.lastRetrievedAt === undefined ||
       (typeof lesson.lastRetrievedAt === "number" &&
         Number.isFinite(lesson.lastRetrievedAt))) &&
+    (lesson.attempts === undefined ||
+      (Array.isArray(lesson.attempts) &&
+        lesson.attempts.every(isReasoningAttempt))) &&
+    (lesson.revisions === undefined ||
+      (Array.isArray(lesson.revisions) &&
+        lesson.revisions.every(isReasoningRevision))) &&
     typeof lesson.createdAt === "number" &&
     Number.isFinite(lesson.createdAt) &&
     typeof lesson.updatedAt === "number" &&
@@ -196,7 +255,8 @@ const lessonKey = (
   `${lesson.outcome}:${lesson.title
     .normalize("NFKC")
     .toLowerCase()
-    .replace(/[^\p{L}\p{N}]+/gu, "-")}`;
+    .replace(/[^\p{L}\p{N}]+/gu, "-")
+    .replace(/^-|-$/gu, "")}`;
 
 const trimBank = (lessons: ReasoningLesson[]): ReasoningLesson[] =>
   lessons
@@ -221,7 +281,7 @@ export const createLocalReasoningBank = (
       await ensureWorkspaceStorage(workspaceRoot);
       return (await loadDocument(path)).lessons;
     },
-    consolidate: async (candidates) => {
+    consolidate: async (candidates, source) => {
       if (candidates.length === 0) return [];
       if (!candidates.every(isReasoningLessonCandidate)) {
         throw new Error("Invalid ReasoningBank lesson candidate.");
@@ -251,6 +311,13 @@ export const createLocalReasoningBank = (
         const lessons = [...document.lessons];
         const now = Date.now();
         for (const candidate of uniqueCandidates.values()) {
+          const attempt: ReasoningAttempt = {
+            outcome: candidate.outcome,
+            content: candidate.content,
+            provider: source.provider,
+            model: source.model,
+            recordedAt: now,
+          };
           const key = lessonKey(candidate);
           const index = lessons.findIndex((entry) => lessonKey(entry) === key);
           if (index >= 0) {
@@ -262,7 +329,6 @@ export const createLocalReasoningBank = (
               useNewContent && candidate.content !== previous.content;
             const updated: ReasoningLesson = {
               ...previous,
-              id: contentChanged ? randomUUID() : previous.id,
               description: useNewContent
                 ? candidate.description
                 : previous.description,
@@ -294,7 +360,7 @@ export const createLocalReasoningBank = (
                     0.98,
                     Math.max(previous.confidence, candidate.confidence) + 0.04,
                   ),
-              evidenceCount: contentChanged ? 1 : previous.evidenceCount + 1,
+              evidenceCount: previous.evidenceCount + 1,
               helpfulCount: contentChanged ? 0 : previous.helpfulCount,
               harmfulCount: contentChanged ? 0 : previous.harmfulCount,
               retrievalCount: contentChanged
@@ -303,7 +369,21 @@ export const createLocalReasoningBank = (
               lastRetrievedAt: contentChanged
                 ? undefined
                 : previous.lastRetrievedAt,
-              createdAt: contentChanged ? now : previous.createdAt,
+              attempts: [...(previous.attempts ?? []), attempt].slice(
+                -MAX_LESSON_ATTEMPTS,
+              ),
+              revisions: contentChanged
+                ? [
+                    ...(previous.revisions ?? []),
+                    {
+                      content: previous.content,
+                      helpfulCount: previous.helpfulCount,
+                      harmfulCount: previous.harmfulCount,
+                      replacedAt: now,
+                    },
+                  ].slice(-MAX_LESSON_REVISIONS)
+                : previous.revisions,
+              createdAt: previous.createdAt,
               updatedAt: now,
             };
             lessons[index] = updated;
@@ -320,6 +400,7 @@ export const createLocalReasoningBank = (
               helpfulCount: 0,
               harmfulCount: 0,
               retrievalCount: 0,
+              attempts: [attempt],
               createdAt: now,
               updatedAt: now,
             };
@@ -336,20 +417,61 @@ export const createLocalReasoningBank = (
       });
       return stored.filter((lesson) => retainedIds.has(lesson.id));
     },
-    recordOutcome: async (ids, outcome) => {
-      if (ids.length === 0) return;
-      const selected = new Set(ids);
+    recordOutcome: async (used, outcome, source, recordedIds) => {
+      if (used.length === 0) return;
+      const usedContent = new Map(
+        used.map((lesson) => [lesson.id, lesson.content]),
+      );
+      const helpful = outcome === "success" ? 1 : 0;
+      const harmful = outcome === "failure" ? 1 : 0;
       await ensureWorkspaceStorage(workspaceRoot);
       await withCooperativeFileLock(path, async () => {
         const document = await loadDocument(path);
+        const now = Date.now();
         let changed = false;
-        const lessons = document.lessons.map((lesson) => {
-          if (!selected.has(lesson.id)) return lesson;
+        const lessons = document.lessons.map((lesson): ReasoningLesson => {
+          const content = usedContent.get(lesson.id);
+          if (content === undefined) return lesson;
+          const current = content === lesson.content;
+          const revisionIndex = current
+            ? -1
+            : (lesson.revisions ?? [])
+                .map((revision) => revision.content)
+                .lastIndexOf(content);
+          if (!current && revisionIndex < 0) return lesson;
           changed = true;
           return {
             ...lesson,
-            helpfulCount: lesson.helpfulCount + (outcome === "success" ? 1 : 0),
-            harmfulCount: lesson.harmfulCount + (outcome === "failure" ? 1 : 0),
+            ...(current
+              ? {
+                  helpfulCount: lesson.helpfulCount + helpful,
+                  harmfulCount: lesson.harmfulCount + harmful,
+                }
+              : {
+                  revisions: lesson.revisions!.map((revision, index) =>
+                    index === revisionIndex
+                      ? {
+                          ...revision,
+                          helpfulCount: revision.helpfulCount + helpful,
+                          harmfulCount: revision.harmfulCount + harmful,
+                        }
+                      : revision,
+                  ),
+                }),
+            ...(recordedIds.has(lesson.id)
+              ? {}
+              : {
+                  attempts: [
+                    ...(lesson.attempts ?? []),
+                    {
+                      outcome,
+                      content,
+                      provider: source.provider,
+                      model: source.model,
+                      recordedAt: now,
+                    },
+                  ].slice(-MAX_LESSON_ATTEMPTS),
+                }),
           };
         });
         if (changed) {
@@ -407,7 +529,11 @@ export const createLocalReasoningBank = (
 export const retrieveReasoningLessons = (
   query: string,
   lessons: ReasoningLesson[],
-  options: { maxLessons?: number; maxCharacters?: number } = {},
+  options: {
+    maxLessons?: number;
+    maxCharacters?: number;
+    provider?: string;
+  } = {},
 ): ReasoningLesson[] => {
   const queryTokens = new Set(tokenizeMemoryText(query));
   if (queryTokens.size === 0) return [];
@@ -472,11 +598,19 @@ export const retrieveReasoningLessons = (
         );
         relevance += rarity * fieldWeight;
       }
+      const provenOnOtherProviders =
+        options.provider !== undefined &&
+        lesson.attempts !== undefined &&
+        lesson.attempts.length > 0 &&
+        lesson.attempts.every(
+          (attempt) => attempt.provider !== options.provider,
+        );
       const quality =
-        lesson.confidence +
-        Math.log1p(lesson.evidenceCount) * 0.1 +
-        lesson.helpfulCount * 0.06 -
-        lesson.harmfulCount * 0.12;
+        (lesson.confidence +
+          Math.log1p(lesson.evidenceCount) * 0.1 +
+          lesson.helpfulCount * 0.06 -
+          lesson.harmfulCount * 0.12) *
+        (provenOnOtherProviders ? OTHER_PROVIDER_WEIGHT : 1);
       const recency = Math.exp(
         (-Math.LN2 * Math.max(0, now - lesson.updatedAt)) / (180 * 86_400_000),
       );
