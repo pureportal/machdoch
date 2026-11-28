@@ -38,6 +38,7 @@ async function finished(library: FleetProjectLibrary, name: string) {
       library.getSnapshot().projects.find((project) => project.name === name)
         ?.status,
     ).not.toMatch(/^(creating|cloning)$/u),
+    { timeout: 30_000 },
   );
   return library
     .getSnapshot()

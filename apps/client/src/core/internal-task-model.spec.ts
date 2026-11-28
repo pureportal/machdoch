@@ -56,7 +56,7 @@ describe("internal task runtime model", () => {
       internalTaskModel: {
         provider: "codex-cli",
         model: "gpt-5.6-terra",
-        reasoning: "ultra",
+        reasoning: "aeon",
       },
     });
 

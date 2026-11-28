@@ -46,20 +46,11 @@ const launch = async (runner: string) => {
   await writeFile(fixture, runner);
   await writeFile(
     fixtureEntry,
-    source
-      .replace('"./app.js"', '"./completion-runner.mjs"')
-      .replace(
-        '"./_helpers/cli-error.js"',
-        JSON.stringify(
-          new URL("./_helpers/cli-error.ts", import.meta.url).href,
-        ),
-      )
-      .replace(
-        '"./_helpers/cli-terminal.js"',
-        JSON.stringify(
-          new URL("./_helpers/cli-terminal.ts", import.meta.url).href,
-        ),
-      ),
+    source.replace(/"(\.{1,2}\/[^"]+)\.js"/gu, (_, path: string) =>
+      path === "./app"
+        ? '"./completion-runner.mjs"'
+        : JSON.stringify(new URL(`${path}.ts`, import.meta.url).href),
+    ),
   );
   const child = spawn(
     descriptor.command,

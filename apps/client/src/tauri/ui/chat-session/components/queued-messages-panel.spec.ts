@@ -76,6 +76,13 @@ describe("QueuedMessagesPanel", () => {
                 name: "notes.md",
                 path: "C:\\workspace\\notes.md",
               },
+              {
+                id: "attachment-2",
+                source: "path",
+                kind: "file",
+                name: "plan.md",
+                path: "C:\\workspace\\plan.md",
+              },
             ],
             status: "dispatching",
             createdAt: 1,
@@ -250,16 +257,14 @@ describe("QueuedMessagesPanel", () => {
 
     expect(moveButton("Move queued message 2 down").disabled).toBe(true);
     expect(moveButton("Move queued message 3 down").disabled).toBe(true);
-    expect(
-      moveButton("Drag queued message 3 to reorder").getAttribute("draggable"),
-    ).toBe("true");
+    expect(moveButton("Drag queued message 3 to reorder").disabled).toBe(false);
 
     fireEvent.click(moveButton("Move queued message 3 up"));
 
     expect(onMessageMove).toHaveBeenCalledWith("second", -1);
   });
 
-  it("drags an iteration group and highlights every row in the drop target", () => {
+  it("drags a message above an iteration group as one drop target", () => {
     const onMessageReorder = vi.fn();
     const message = {
       content: "Improve the UI",
@@ -294,25 +299,29 @@ describe("QueuedMessagesPanel", () => {
       screen.getByRole("listitem", {
         name: `Queued message ${position} of 3`,
       });
-    const dataTransfer = {
-      effectAllowed: "",
-      dropEffect: "",
-      setData: vi.fn(),
-      getData: vi.fn(() => ""),
-    };
+    for (const position of [1, 2, 3])
+      vi.spyOn(row(position), "getBoundingClientRect").mockReturnValue({
+        top: (position - 1) * 40,
+        bottom: position * 40,
+      } as DOMRect);
+    const handle = screen.getByRole("button", {
+      name: "Drag queued message 3 to reorder",
+    });
+    handle.setPointerCapture = vi.fn();
+    const dropLine = (position: number) =>
+      row(position).querySelector(":scope > span.bg-sky-400");
 
-    fireEvent.dragStart(
-      screen.getByRole("button", { name: "Drag queued message 3 to reorder" }),
-      { dataTransfer },
-    );
-    fireEvent.dragEnter(row(2), { dataTransfer });
+    fireEvent.pointerDown(handle, { button: 0, pointerId: 1 });
+    fireEvent.pointerMove(handle, { pointerId: 1, clientY: 30 });
 
-    expect(row(1).className).toContain("border-sky-300/60");
-    expect(row(2).className).toContain("border-sky-300/60");
     expect(row(3).className).toContain("opacity-70");
+    expect(row(1).className).not.toContain("opacity-70");
+    expect(dropLine(1)).not.toBeNull();
+    expect(dropLine(2)).toBeNull();
 
-    fireEvent.drop(row(1), { dataTransfer });
+    fireEvent.pointerUp(handle, { pointerId: 1 });
 
+    expect(row(3).className).not.toContain("opacity-70");
     expect(onMessageReorder).toHaveBeenCalledWith("single", 0);
   });
 

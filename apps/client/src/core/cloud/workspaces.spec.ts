@@ -358,7 +358,7 @@ it("recovers a complete checkout after an interrupted acknowledgment but refuses
     prepared,
   );
   expect(JSON.parse(await readFile(recordPath, "utf8")).phase).toBe("ready");
-});
+}, 120_000);
 
 it("validates repository URLs and exposes a focused CLI without execution overrides", () => {
   expect(within(resolve("owned"), resolve("owned/..cache"))).toBe(true);

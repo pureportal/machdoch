@@ -6,6 +6,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from "@testing-library/react";
 import { createElement } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -90,7 +91,12 @@ describe("shutdown and retry controls", () => {
         ),
       { timeout: 3000 },
     );
-    fireEvent.click(screen.getByRole("button", { name: "Off" }));
+    fireEvent.click(
+      within(screen.getByRole("group", { name: "Automatic retries" })).getByRole(
+        "button",
+        { name: "Off" },
+      ),
+    );
     expect(screen.queryByLabelText("Retry attempts")).toBeNull();
     await waitFor(
       () =>

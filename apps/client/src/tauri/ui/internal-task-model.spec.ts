@@ -232,7 +232,7 @@ describe("internal task model selection", () => {
     runtime.loadUserInternalTaskModelSettings.mockResolvedValue({
       provider: "codex-cli",
       model: "gpt-5.6-terra",
-      reasoning: "ultra",
+      reasoning: "aeon",
     });
     runtime.loadGlobalProviderAvailability.mockResolvedValue([
       ...availability,

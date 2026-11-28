@@ -334,7 +334,7 @@ describe("machdoch.cloud dialog", () => {
       screen.getByRole("button", { name: "Choose a setting to propose" }),
     );
     const type = await screen.findByRole("combobox", { name: "Setting type" });
-    expect(document.activeElement).toBe(type);
+    await waitFor(() => expect(document.activeElement).toBe(type));
     expect(
       [...(type as HTMLSelectElement).options].map((option) => option.text),
     ).toEqual(["Instruction", "Prompt"]);
@@ -431,8 +431,10 @@ describe("machdoch.cloud dialog", () => {
         "This device has no settings of its own to propose yet.",
       ),
     ).toBeTruthy();
-    expect(document.activeElement).toBe(
-      screen.getByRole("button", { name: "Done" }),
+    await waitFor(() =>
+      expect(document.activeElement).toBe(
+        screen.getByRole("button", { name: "Done" }),
+      ),
     );
   });
 

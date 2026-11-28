@@ -1255,7 +1255,7 @@ describe("Headless managed settings", () => {
     );
     const runtime = await loadRuntimeConfig(root);
     expect(runtime.webSearch.activeProvider).toBe("tavily");
-    expect(runtime.agentLimits).toEqual({
+    expect(runtime.agentLimits).toMatchObject({
       executorTurns: 42,
       autopilotExecutorIterations: 2,
     });

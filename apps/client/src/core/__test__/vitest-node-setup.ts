@@ -22,3 +22,21 @@ process.once("exit", () => {
     rmSync(absoluteRoot, { recursive: true, force: true });
   }
 });
+
+const browserWindow = (globalThis as { window?: { matchMedia?: unknown } })
+  .window;
+
+if (browserWindow && typeof browserWindow.matchMedia !== "function") {
+  Object.defineProperty(browserWindow, "matchMedia", {
+    configurable: true,
+    writable: true,
+    value: (media: string) =>
+      Object.assign(new EventTarget(), {
+        media,
+        matches: false,
+        onchange: null,
+        addListener: () => undefined,
+        removeListener: () => undefined,
+      }),
+  });
+}
