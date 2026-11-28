@@ -68,6 +68,7 @@ async function main(): Promise<void> {
                 signal: channel.signal,
                 maxDurationMs: input.durationMs,
                 idleTimeoutMs: null,
+                captureLearnings: false,
                 onStateChange: (progress) =>
                   channel.send({ kind: "progress", state: progress.state }),
               }),

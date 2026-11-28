@@ -248,6 +248,41 @@ describe("executeTask", () => {
     expect(captureMemory).not.toHaveBeenCalled();
     expect(captureReasoning).not.toHaveBeenCalled();
   });
+  it("skips post-task learning only when the caller disables it", async () => {
+    const workspaceRoot = await createWorkspace();
+    process.env.MACHDOCH_USER_CONFIG_DIR = join(workspaceRoot, ".user-config");
+    const captureMemory = vi
+      .spyOn(memoryConsolidation, "consolidateTaskExecutionMemory")
+      .mockImplementation(async (_task, _config, result) => result);
+    const captureReasoning = vi
+      .spyOn(reasoningConsolidation, "consolidateTaskReasoning")
+      .mockImplementation(async (_task, _config, result) => result);
+    const modelAdapter: AgentModelAdapter = {
+      startTurn: async () => ({
+        text: "",
+        toolCalls: [createFinalResponseToolCall({})],
+      }),
+      continueTurn: async () => {
+        throw new Error("No tool continuation expected.");
+      },
+    };
+    const config = createConfig(workspaceRoot, "machdoch");
+    const run = (captureLearnings?: boolean) =>
+      executeTask("Plan a safe implementation.", config, emptyCustomizations(workspaceRoot), {
+        modelAdapter,
+        monitorModelAdapter: createAcceptingMonitorAdapter(),
+        conversationContext: { sessionId: randomUUID(), history: [] },
+        ...(captureLearnings === undefined ? {} : { captureLearnings }),
+      });
+
+    expect((await run(false)).status).toBe("executed");
+    expect(captureMemory).not.toHaveBeenCalled();
+    expect(captureReasoning).not.toHaveBeenCalled();
+
+    expect((await run()).status).toBe("executed");
+    expect(captureMemory).toHaveBeenCalledTimes(1);
+    expect(captureReasoning).toHaveBeenCalledTimes(1);
+  });
   it("executes goal work and evaluates it with inspection tools only", async () => {
     const workspaceRoot = await createWorkspace();
     const config = createConfig(workspaceRoot, "machdoch", {

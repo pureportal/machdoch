@@ -717,10 +717,17 @@ const consolidateTaskLearnings = async (
   task: string,
   config: RuntimeConfig,
   result: TaskExecutionResult,
-  conversationContext: TaskExecutionOptions["conversationContext"],
+  {
+    conversationContext,
+    captureLearnings,
+  }: Pick<TaskExecutionOptions, "conversationContext" | "captureLearnings">,
   signal: AbortSignal,
 ): Promise<TaskExecutionResult> => {
-  if (result.metadata?.goalControlCommand === true) return result;
+  if (
+    captureLearnings === false ||
+    result.metadata?.goalControlCommand === true
+  )
+    return result;
   const [memoryResult, reasoningResult] = await Promise.all([
     consolidateTaskExecutionMemory(task, config, result, conversationContext, {
       signal,
@@ -786,7 +793,7 @@ export const createTaskExecutionController = (
             task,
             config,
             fileChanges ? { ...result, fileChanges } : result,
-            options.conversationContext,
+            options,
             managedTimeout.signal,
           );
 
@@ -842,7 +849,7 @@ const executeTaskWithoutWorkspacePresence = async (
         task,
         config,
         result,
-        options.conversationContext,
+        options,
         managedTimeout.signal,
       );
     });

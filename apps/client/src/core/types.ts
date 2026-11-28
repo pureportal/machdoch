@@ -544,6 +544,7 @@ export interface TaskExecutionOptions {
   /** Explicit local action selected by trusted application state. */
   deterministicAction?: TaskDeterministicAction;
   captureFileChanges?: boolean;
+  captureLearnings?: boolean;
   /** Structured completion state required by an orchestrating protocol. */
   resultProtocol?: TaskResultProtocol;
 }

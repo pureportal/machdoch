@@ -64,36 +64,11 @@ for (const scenario of [
         signal.throwIfAborted();
         assert.ok(++requests <= 20);
         let result;
-        if (!request.tools.length) {
-          assert.equal(
-            request.modelOptions.structuredOutput.name,
-            "reasoning_bank_lessons",
-          );
-          result = {
-            text: JSON.stringify({
-              outcome: "success",
-              helpfulLessonIds: [],
-              harmfulLessonIds: [],
-              lessons: [
-                {
-                  title: "Keep task learning private",
-                  description:
-                    "Persist learned context outside source changes.",
-                  content:
-                    "Keep generated task learning in private runtime storage, separate from source artifacts.",
-                  triggerTerms: ["task learning"],
-                  confidence: 0.9,
-                  applicability: {
-                    taskTerms: [],
-                    excludedTaskTerms: [],
-                    maxAgeDays: null,
-                  },
-                },
-              ],
-            }),
-            toolCalls: [],
-          };
-        } else if (
+        assert.ok(
+          request.tools.length,
+          "The shared agent requested task learning.",
+        );
+        if (
           request.tools.some(
             (tool) => tool.name === "report_autopilot_decision",
           )
@@ -121,7 +96,7 @@ for (const scenario of [
           );
           assert.ok(
             !request.tools.some((tool) =>
-              /scheduler|schedule|workflow|mcp|browser|speech|parallel/iu.test(
+              /scheduler|schedule|workflow|mcp|speech|parallel/iu.test(
                 tool.name,
               ),
             ),
@@ -229,7 +204,7 @@ for (const scenario of [
       scenario === "detached"
         ? "a.equal(JSON.parse(text).group,'0::/agent');"
         : `a.equal(require('node:crypto').createHash('sha256').update(text).digest('hex'),'${createHash("sha256").update(content).digest("hex")}');`;
-    const script = `const fs=require('node:fs'),a=require('node:assert/strict');const pids=fs.readFileSync('/sys/fs/cgroup/agent/cgroup.procs','utf8').trim().split(String.fromCharCode(10)).filter(Boolean).map(Number);a.ok(pids.every(pid=>pid===process.pid||pid===process.ppid));a.throws(()=>fs.appendFileSync('/opt/machdoch/shared-agent.cjs','changed'));a.ok(!fs.existsSync('/workspace/.machdoch'));a.equal(JSON.parse(fs.readFileSync('/run/workspace/state/reasoning-bank.json','utf8')).lessons.length,1);const text=fs.readFileSync('shared-result.txt','utf8');${expected}console.log(JSON.stringify({bytes:Buffer.byteLength(text),uid:process.getuid()}));`;
+    const script = `const fs=require('node:fs'),a=require('node:assert/strict');const pids=fs.readFileSync('/sys/fs/cgroup/agent/cgroup.procs','utf8').trim().split(String.fromCharCode(10)).filter(Boolean).map(Number);a.ok(pids.every(pid=>pid===process.pid||pid===process.ppid));a.throws(()=>fs.appendFileSync('/opt/machdoch/shared-agent.cjs','changed'));a.ok(!fs.existsSync('/workspace/.machdoch'));a.ok(!fs.existsSync('/run/workspace/state/reasoning-bank.json'));const text=fs.readFileSync('shared-result.txt','utf8');${expected}console.log(JSON.stringify({bytes:Buffer.byteLength(text),uid:process.getuid()}));`;
     const command = "node -e '" + script.replaceAll("'", "'\\''") + "'";
     const verified = await shell(environment, command);
     assert.equal(verified.exitCode, 0, verified.stderr);

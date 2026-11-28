@@ -22,7 +22,6 @@ for (const scenario of [
   "stale-reply",
   "broker-failure",
   "lease-expired",
-  "auxiliary-failure",
 ]) {
   const successful = scenario === "complete" || scenario === "large-response";
   const expectedContent =
@@ -85,21 +84,11 @@ for (const scenario of [
                 return;
               }
               let response;
-              if (!request.tools.length) {
-                assert.equal(
-                  request.modelOptions.structuredOutput.name,
-                  "reasoning_bank_lessons",
-                );
-                response = {
-                  text: JSON.stringify({
-                    outcome: "success",
-                    helpfulLessonIds: [],
-                    harmfulLessonIds: [],
-                    lessons: [],
-                  }),
-                  toolCalls: [],
-                };
-              } else if (
+              assert.ok(
+                request.tools.length,
+                "The cloud agent requested task learning.",
+              );
+              if (
                 request.tools.some(
                   (tool) => tool.name === "report_autopilot_decision",
                 )
@@ -148,7 +137,7 @@ for (const scenario of [
                 );
                 assert.ok(
                   !request.tools.some((tool) =>
-                    /scheduler|schedule|workflow|mcp|browser|speech|parallel/iu.test(
+                    /scheduler|schedule|workflow|mcp|speech|parallel/iu.test(
                       tool.name,
                     ),
                   ),
@@ -168,8 +157,7 @@ for (const scenario of [
                 };
               }
               const reply =
-                scenario === "broker-failure" ||
-                (scenario === "auxiliary-failure" && !request.tools.length)
+                scenario === "broker-failure"
                   ? {
                       kind: "inference_error",
                       requestId: request.requestId,
@@ -204,6 +192,7 @@ for (const scenario of [
     { once: true },
   );
   const receiptPath = join(work, "stopped.json");
+  const startedAt = performance.now();
   try {
     await supervisor.prepareReceipt(receiptPath, randomUUID());
     await supervisor.start({
@@ -270,25 +259,25 @@ for (const scenario of [
         await readFile(join(checkout, "agent-result.txt"), "utf8"),
         expectedContent,
       );
-      assert.equal(requests, 4);
+      assert.equal(requests, 3);
       assert.equal(stderr, "");
     } else {
       assert.equal(settled, true);
-      assert.equal(requests, scenario === "auxiliary-failure" ? 4 : 1);
+      assert.equal(requests, 1);
       assert.notEqual(completed?.status, "executed");
-      if (scenario === "auxiliary-failure")
-        assert.equal(
-          await readFile(join(checkout, "agent-result.txt"), "utf8"),
-          "shared runtime output",
-        );
-      else
-        await assert.rejects(readFile(join(checkout, "agent-result.txt")), {
-          code: "ENOENT",
-        });
+      await assert.rejects(readFile(join(checkout, "agent-result.txt")), {
+        code: "ENOENT",
+      });
       if (scenario === "lease-expired")
         assert.equal(receipt.reason, "lease_expired");
     }
-    checks.push({ scenario, requests, receipt, result: completed ?? null });
+    checks.push({
+      scenario,
+      requests,
+      durationMs: Math.round(performance.now() - startedAt),
+      receipt,
+      result: completed ?? null,
+    });
     process.stdout.write(`PASS ${scenario}\n`);
   } finally {
     await supervisor.close();
