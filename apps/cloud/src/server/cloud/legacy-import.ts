@@ -131,9 +131,15 @@ export async function importLegacySource(
           );
         }
         const stored = (await sql.query(`SELECT * FROM remote.${table}`)).rows;
+        const importedColumns = Object.keys(rows[0] ?? {});
+        const imported = stored.map((row) =>
+          Object.fromEntries(
+            importedColumns.map((column) => [column, row[column]]),
+          ),
+        );
         if (
           rows.map(canonicalRow).sort().join("\n") !==
-          stored.map(canonicalRow).sort().join("\n")
+          imported.map(canonicalRow).sort().join("\n")
         )
           throw new Error(
             `Imported ${table} data failed verification. The source has been retained.`,
