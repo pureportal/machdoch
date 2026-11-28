@@ -31,6 +31,7 @@ import {
 export * from "@machdoch/fleet-protocol/device-settings";
 export { createFleetSessionId } from "@machdoch/fleet-protocol/session-routing";
 import { z } from "zod";
+import { utf16String } from "@machdoch/fleet-protocol/unicode";
 import { contextWindowSchema } from "@machdoch/fleet-protocol/context-window";
 import { memoryApplicabilitySchema } from "@machdoch/fleet-protocol/memory-applicability";
 import { speechRequestSchema, speechResponseSchema } from "@machdoch/fleet-protocol/speech";
@@ -305,7 +306,7 @@ export const runSnapshotSchema = z.strictObject({
         startedAt: z.number().nullable(),
         exitCode: z.number().nullable(),
         restartCount: z.number().int().nonnegative(),
-        health: z.string().max(240).nullable(),
+        health: utf16String(240).nullable(),
         logs: z
           .array(
             z.strictObject({
@@ -534,17 +535,17 @@ export const createFleetManagedSettingsEtag = (delivery: {
     : `"managed-settings.${delivery.managerId}.unassigned"`;
 };
 
-const identifier = z.string().trim().min(1).max(240);
+const identifier = z.string().trim().min(1).pipe(utf16String(240));
 const commandId = z.string().trim().min(1).max(128).optional();
-const shortText = z.string().trim().min(1).max(240);
-const text = z.string().max(12_000);
-const commandText = z.string().trim().min(1).max(8_000);
+const shortText = z.string().trim().min(1).pipe(utf16String(240));
+const text = utf16String(12_000);
+const commandText = z.string().trim().min(1).pipe(utf16String(8_000));
 const composerCommandText = z
   .string()
   .trim()
   .min(1)
-  .max(maximumComposerTextCharacters);
-const workspace = z.string().trim().min(1).max(12_000);
+  .pipe(utf16String(maximumComposerTextCharacters));
+const workspace = z.string().trim().min(1).pipe(utf16String(12_000));
 const baseCommandShape = { commandId };
 const sessionCommandShape = { ...baseCommandShape, sessionId: identifier };
 const taskCommandShape = { ...baseCommandShape, taskId: identifier };
@@ -997,9 +998,9 @@ export const ralphScopeSchema = z.enum(["workspace", "user"]);
 
 export const composerHistorySelectionSchema = z.strictObject({
   index: z.number().int().min(0).max(10_000),
-  prompt: z.string().max(maximumComposerTextCharacters),
+  prompt: utf16String(maximumComposerTextCharacters),
   attachmentIds: z.array(identifier).max(64),
-  previousDraft: z.string().max(maximumComposerTextCharacters),
+  previousDraft: utf16String(maximumComposerTextCharacters),
   previousAttachmentIds: z.array(identifier).max(64),
 });
 
@@ -1181,12 +1182,12 @@ export const productCommandSchema = z
     z.strictObject({
       ...sessionCommandShape,
       kind: z.literal("update-draft"),
-      prompt: z.string().max(maximumComposerTextCharacters),
+      prompt: utf16String(maximumComposerTextCharacters),
     }),
     z.strictObject({
       ...sessionCommandShape,
       kind: z.literal("restore-prompt-history"),
-      prompt: z.string().max(maximumComposerTextCharacters),
+      prompt: utf16String(maximumComposerTextCharacters),
       history: composerHistorySelectionSchema,
     }),
     z.strictObject({
@@ -1432,17 +1433,17 @@ export const productSessionSchema = z.strictObject({
   title: text,
   status: shortText,
   workspace: workspace.optional(),
-  gitBranch: z.string().max(240).optional(),
-  provider: z.string().max(240),
-  model: z.string().max(240),
-  mode: z.string().max(240).optional(),
-  effectiveMode: z.string().max(240),
+  gitBranch: utf16String(240).optional(),
+  provider: utf16String(240),
+  model: utf16String(240),
+  mode: utf16String(240).optional(),
+  effectiveMode: utf16String(240),
   parallelAgentMode: z
     .enum(["disabled", "read-only", "machdoch", "native"])
     .optional(),
   goalMode: z.enum(["machdoch", "native"]).optional(),
-  reasoning: z.string().max(240).optional(),
-  effectiveReasoning: z.string().max(240).optional(),
+  reasoning: utf16String(240).optional(),
+  effectiveReasoning: utf16String(240).optional(),
   createdAt: timestamp,
   updatedAt: timestamp,
   archivedAt: optionalTimestamp,
@@ -1461,7 +1462,7 @@ export const productSessionSchema = z.strictObject({
   canPin: z.boolean(),
   canDuplicate: z.boolean(),
   canBranch: z.boolean(),
-  specialKind: z.string().max(240).optional(),
+  specialKind: utf16String(240).optional(),
 });
 
 export type ProductSession = z.infer<typeof productSessionSchema>;
@@ -1469,7 +1470,7 @@ export type ProductSession = z.infer<typeof productSessionSchema>;
 const traceEntrySchema = z.strictObject({
   label: text,
   detail: text,
-  tone: z.string().max(240).optional(),
+  tone: utf16String(240).optional(),
   timestamp: optionalTimestamp,
 });
 
@@ -1549,7 +1550,7 @@ const schedulerRunSchema = z.strictObject({
 });
 
 const productModelProviderSchema = z.strictObject({
-  provider: z.string().max(240),
+  provider: utf16String(240),
   label: text,
   available: z.boolean(),
   loading: z.boolean().optional(),
@@ -1557,7 +1558,7 @@ const productModelProviderSchema = z.strictObject({
   models: z
     .array(
       z.strictObject({
-        id: z.string().max(240),
+        id: utf16String(240),
         label: text,
         reasoningOptions: z.array(reasoningModeSchema).min(1).max(10),
       }),
@@ -1721,7 +1722,7 @@ export const projectSchema = z.strictObject({
   kind: z.enum(["empty", "git", "imported"]),
   status: z.enum(["creating", "cloning", "ready", "failed", "cancelled"]),
   repository: z.string().max(2048).optional(),
-  branch: z.string().max(240).optional(),
+  branch: utf16String(240).optional(),
   shallow: z.boolean().optional(),
   initializeGit: z.boolean().optional(),
   error: z.string().max(1000).optional(),
@@ -1778,9 +1779,9 @@ export const productShellSchema = z.strictObject({
         )
         .max(30)
         .optional(),
-      provider: z.string().max(240),
+      provider: utf16String(240),
       providerLabel: text,
-      model: z.string().max(240),
+      model: utf16String(240),
       modelLabel: text,
       modelCatalogLoading: z.boolean(),
       modelCatalog: z.array(productModelProviderSchema).max(32),
@@ -1826,7 +1827,7 @@ export const productShellSchema = z.strictObject({
       uiControlEnabled: z.boolean(),
       uiControlDescription: text,
       attachments: z.array(productAttachmentSchema).max(64),
-      chooserProviders: z.array(z.string().max(240)).max(32),
+      chooserProviders: z.array(utf16String(240)).max(32),
       matchedContextPackIds: z
         .array(identifier)
         .max(maximumManagedSettingsCollectionEntries),
@@ -1840,14 +1841,14 @@ export const productShellSchema = z.strictObject({
       providerStatuses: z
         .array(
           z.strictObject({
-            provider: z.string().max(240),
+            provider: utf16String(240),
             available: z.boolean(),
             reason: text.optional(),
           }),
         )
         .max(32),
-      mode: z.string().max(240).optional(),
-      reasoning: z.string().max(240).optional(),
+      mode: utf16String(240).optional(),
+      reasoning: utf16String(240).optional(),
       uiControl: runtimeCapabilitySchema.optional(),
       webSearch: runtimeCapabilitySchema.optional(),
     })
@@ -1874,13 +1875,13 @@ export const productShellSchema = z.strictObject({
         instructionsPreview: text,
         promptPreview: text,
         attachmentCount: z.number().int().nonnegative(),
-        variables: z.array(z.string().max(240)).max(64),
+        variables: z.array(utf16String(240)).max(64),
         matched: z.boolean(),
-        provider: z.string().max(240).optional(),
-        model: z.string().max(240).optional(),
-        mode: z.string().max(240).optional(),
-        reasoning: z.string().max(240).optional(),
-        promptEnhancementMode: z.string().max(240).optional(),
+        provider: utf16String(240).optional(),
+        model: utf16String(240).optional(),
+        mode: utf16String(240).optional(),
+        reasoning: utf16String(240).optional(),
+        promptEnhancementMode: utf16String(240).optional(),
         interviewEnabled: z.boolean().optional(),
         sessionMemoryEnabled: z.boolean().optional(),
         useGlobalMemory: z.boolean().optional(),
@@ -1926,8 +1927,8 @@ export const productShellSchema = z.strictObject({
       status: z.string().max(64),
       draft: z.string().max(8_000),
       isExecuting: z.boolean(),
-      provider: z.string().max(240),
-      model: z.string().max(240),
+      provider: utf16String(240),
+      model: utf16String(240),
       autopilotEnabled: z.boolean(),
       globalMemoryEnabled: z.boolean(),
       uiControlEnabled: z.boolean(),
@@ -1953,7 +1954,7 @@ const taskSessionSchema = z.strictObject({
     z.strictObject({
       createdAt: timestamp,
       stream: z.string().max(64),
-      toolName: z.string().max(240).optional(),
+      toolName: utf16String(240).optional(),
       chunk: text,
     }),
   ),
@@ -1965,7 +1966,7 @@ const taskSessionSchema = z.strictObject({
       label: text,
       detail: text.optional(),
       tone: z.string().max(64).optional(),
-      toolName: z.string().max(240).optional(),
+      toolName: utf16String(240).optional(),
     }),
   ),
 });

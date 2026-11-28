@@ -1,8 +1,9 @@
 import { z } from "zod";
+import { utf16String } from "@machdoch/fleet-protocol/unicode";
 
 const identifier = z.string().trim().min(1).max(240);
 export const maximumComposerTextCharacters = 1_000_000;
-const text = z.string().max(12_000);
+const text = utf16String(12_000);
 const sessionCommandShape = {
   commandId: z.string().trim().min(1).max(128).optional(),
   sessionId: identifier,
@@ -36,7 +37,7 @@ export const composerSubmitOptionsShape = {
 };
 
 export const contextPackVariableValuesSchema = z
-  .record(z.string().max(240), text)
+  .record(utf16String(240), text)
   .refine((values) => Object.keys(values).length <= 64);
 
 export const composerCommandSchema = z.discriminatedUnion("kind", [
@@ -58,7 +59,7 @@ export const composerCommandSchema = z.discriminatedUnion("kind", [
   z.strictObject({
     ...queuedMessageCommandShape,
     kind: z.literal("update-queued-message"),
-    prompt: z.string().max(maximumComposerTextCharacters),
+    prompt: utf16String(maximumComposerTextCharacters),
   }),
   z.strictObject({
     ...queuedMessageCommandShape,
@@ -138,8 +139,8 @@ export type ProductQueuedMessageIteration = z.infer<
 >;
 
 export const productQueuedMessageSchema = z.strictObject({
-  id: z.string().max(8_000),
-  content: z.string().max(8_000),
+  id: utf16String(8_000),
+  content: utf16String(8_000),
   attachments: z.array(productAttachmentSchema).max(64),
   status: z.enum(["queued", "enhancing", "dispatching", "failed"]),
   createdAt: z.number().int().nonnegative(),

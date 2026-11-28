@@ -1,3 +1,5 @@
+import { z } from "zod";
+
 export const hasUnpairedUtf16Surrogate = (value: string): boolean => {
   for (let index = 0; index < value.length; index += 1) {
     const codeUnit = value.charCodeAt(index);
@@ -53,3 +55,8 @@ export const sliceUtf16SuffixAtCodePointBoundary = (
       : start;
   return value.slice(safeStart);
 };
+
+export const utf16String = (maxCodeUnits: number) =>
+  z.string().refine((value) => value.length <= maxCodeUnits, {
+    message: `Must be at most ${maxCodeUnits} UTF-16 code units.`,
+  });

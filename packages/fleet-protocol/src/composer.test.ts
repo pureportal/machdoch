@@ -224,3 +224,17 @@ await test("context variable bounds preserve keys and count UTF-16 units", () =>
     );
   }
 });
+
+await test("host-mirrored identifiers count UTF-16 units and still trim", () => {
+  const command = { kind: "apply-context-pack", contextPackId: "pack-1" };
+  const accepts = (sessionId: string) =>
+    productCommandSchema.safeParse({ ...command, sessionId }).success;
+  assert.equal(accepts("😀".repeat(120)), true);
+  assert.equal(accepts("😀".repeat(120) + "x"), false);
+  assert.equal(accepts(`  ${"x".repeat(240)}  `), true);
+  assert.equal(accepts("   "), false);
+  assert.deepEqual(
+    productCommandSchema.parse({ ...command, sessionId: " session-1 " }),
+    { ...command, sessionId: "session-1" },
+  );
+});
