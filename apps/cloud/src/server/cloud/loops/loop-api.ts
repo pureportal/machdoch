@@ -8,11 +8,15 @@ import {
   loopDryRunSchema,
   loopInputAnswerSchema,
   loopKillSchema,
+  loopLessonRetireSchema,
+  loopLessonSaveSchema,
   loopMemoryEntrySchema,
   loopSettingsUpdateSchema,
   loopSources,
   loopSourceUpdateSchema,
   loopTemplateInstallSchema,
+  loopTrialDecisionSchema,
+  loopTrialStartSchema,
 } from "../../../lib/cloud-loop-contract";
 import { CloudError } from "../access";
 import { readBody, readRawBody } from "../request-body";
@@ -182,6 +186,54 @@ export async function handleLoopApi(
   if (method === "DELETE" && parts[1] === "memory" && parts.length === 3)
     return Response.json(
       await loops.deleteMemory(actor, key, id, parts[2] ?? ""),
+    );
+  if (method === "POST" && parts[1] === "lessons" && parts.length === 2)
+    return Response.json(
+      await loops.saveLesson(
+        actor,
+        key,
+        id,
+        await readBody(request, loopLessonSaveSchema),
+      ),
+    );
+  if (
+    method === "POST" &&
+    parts[1] === "lessons" &&
+    parts[3] === "retire" &&
+    parts.length === 4
+  )
+    return Response.json(
+      await loops.retireLesson(
+        actor,
+        key,
+        id,
+        cloudId.parse(parts[2]),
+        await readBody(request, loopLessonRetireSchema),
+      ),
+    );
+  if (method === "POST" && parts[1] === "trials" && parts.length === 2)
+    return Response.json(
+      await loops.startTrial(
+        actor,
+        key,
+        id,
+        await readBody(request, loopTrialStartSchema),
+      ),
+    );
+  if (
+    method === "POST" &&
+    parts[1] === "trials" &&
+    parts[3] === "decision" &&
+    parts.length === 4
+  )
+    return Response.json(
+      await loops.decideTrial(
+        actor,
+        key,
+        id,
+        cloudId.parse(parts[2]),
+        (await readBody(request, loopTrialDecisionSchema)).publish,
+      ),
     );
   if (method === "POST" && parts[1] === "kill" && parts.length === 2)
     return Response.json(

@@ -1,3 +1,4 @@
+import type { RevisionChange } from "@machdoch/fleet-protocol/cloud-execution";
 import type { CloudActor } from "../../../lib/cloud-contract";
 import type {
   CloudDocument,
@@ -6,12 +7,14 @@ import type {
   CloudLoopRunDetail,
   CloudLoopSummary,
   LoopConfig,
+  LoopLessonRetire,
+  LoopLessonSave,
   LoopMemoryEntry,
-  LoopRevision,
   LoopSettings,
   LoopSettingsInput,
   LoopTemplateInstall,
   LoopTranscriptTurn,
+  LoopTrialStart,
 } from "../../../lib/cloud-loop-contract";
 import {
   loopTemplateProblem,
@@ -41,6 +44,17 @@ import {
   writeLoopConfig,
   type LoopIdentity,
 } from "./loop-records";
+import {
+  readLoopLessons,
+  retireLoopLesson,
+  saveLoopLesson,
+} from "./loop-lessons";
+import { readLoopRevisions, recordLoopChange } from "./loop-revisions";
+import {
+  decideLoopTrial,
+  readLoopTrials,
+  startLoopTrial,
+} from "./loop-trials";
 import { readLoopSettings, writeLoopSettings } from "./loop-settings";
 
 interface StoredRun extends Record<string, unknown> {
@@ -149,20 +163,15 @@ export class CloudLoops {
         parameters,
       )
     ).rows;
-    const revisions = (
-      await sql.query<LoopRevision & Record<string, unknown>>(
-        `SELECT revision,to_char(created_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS "createdAt"
-        FROM cloud_loop_revisions WHERE organization_id=$1 AND loop_id=$2 ORDER BY revision DESC LIMIT 50`,
-        parameters,
-      )
-    ).rows;
     return {
       ...summary,
       revision: identity.revision,
       consecutiveFailures: identity.consecutiveFailures,
       config: await readLoopConfig(sql, actor.organizationId, id),
       memory,
-      revisions,
+      lessons: await readLoopLessons(sql, actor.organizationId, id),
+      trials: await readLoopTrials(sql, actor.organizationId, id),
+      revisions: await readLoopRevisions(sql, actor.organizationId, id),
     };
   }
 
@@ -170,7 +179,7 @@ export class CloudLoops {
     actor: CloudActor,
     key: string,
     id: string,
-    input: { revision: number; config: LoopConfig },
+    input: { revision: number; config: LoopConfig; change: RevisionChange },
   ): Promise<CloudLoop> {
     return this.database.transaction(async (sql) => {
       const loop = await readLoopIdentity(sql, actor, id, true);
@@ -185,6 +194,101 @@ export class CloudLoops {
           checkRevision(loop.revision, input.revision);
           await requireCodeAccess(sql, actor.organizationId, input.config);
           await writeLoopConfig(sql, actor, loop, input.config);
+          await recordLoopChange(sql, actor.organizationId, id, input.change);
+          return {};
+        },
+      );
+      return this.read(sql, actor, id);
+    });
+  }
+
+  saveLesson(
+    actor: CloudActor,
+    key: string,
+    id: string,
+    input: LoopLessonSave,
+  ): Promise<CloudLoop> {
+    return this.database.transaction(async (sql) => {
+      const loop = await readLoopIdentity(sql, actor, id, true);
+      requireLoopOwner(loop, actor);
+      if (loop.kind !== "automation")
+        throw new CloudError(
+          422,
+          "loop_schedule",
+          "Only automations use lessons.",
+        );
+      await requireTeam(sql, actor, loop.teamId, "automations.edit");
+      await command(
+        sql,
+        actor,
+        key,
+        { kind: "loop.lesson.save", id, input },
+        async () => ({ ...(await saveLoopLesson(sql, actor, id, input)) }),
+      );
+      return this.read(sql, actor, id);
+    });
+  }
+
+  retireLesson(
+    actor: CloudActor,
+    key: string,
+    id: string,
+    lessonId: string,
+    input: LoopLessonRetire,
+  ): Promise<CloudLoop> {
+    return this.database.transaction(async (sql) => {
+      const loop = await readLoopIdentity(sql, actor, id, true);
+      requireLoopOwner(loop, actor);
+      await requireTeam(sql, actor, loop.teamId, "automations.edit");
+      await command(
+        sql,
+        actor,
+        key,
+        { kind: "loop.lesson.retire", id, lessonId, input },
+        async () => {
+          await retireLoopLesson(sql, actor.organizationId, id, lessonId, input);
+          return {};
+        },
+      );
+      return this.read(sql, actor, id);
+    });
+  }
+
+  async startTrial(
+    actor: CloudActor,
+    key: string,
+    id: string,
+    input: LoopTrialStart,
+  ): Promise<{ trialId: string }> {
+    const result = await this.database.transaction(async (sql) => {
+      const loop = await readLoopIdentity(sql, actor, id, true);
+      requireLoopOwner(loop, actor);
+      requireAutomationLoop(loop);
+      return command(sql, actor, key, { kind: "loop.trial.start", id, input }, () =>
+        startLoopTrial(sql, actor, id, input),
+      );
+    });
+    this.wake();
+    return result;
+  }
+
+  decideTrial(
+    actor: CloudActor,
+    key: string,
+    id: string,
+    trialId: string,
+    publish: boolean,
+  ): Promise<CloudLoop> {
+    return this.database.transaction(async (sql) => {
+      const loop = await readLoopIdentity(sql, actor, id, true);
+      requireLoopOwner(loop, actor);
+      await command(
+        sql,
+        actor,
+        key,
+        { kind: "loop.trial.decide", id, trialId, publish },
+        async () => {
+          await decideLoopTrial(sql, actor, id, trialId, publish);
           return {};
         },
       );

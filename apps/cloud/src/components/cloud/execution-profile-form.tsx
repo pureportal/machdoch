@@ -6,11 +6,14 @@ import { LoadingState } from "@machdoch/product-ui";
 import type { CloudAiProvider } from "@machdoch/fleet-protocol/cloud-providers";
 import {
   clientAgents,
+  noRevisionChange,
   type ExecutionCheck,
   type ExecutionProfile,
   type ExecutionRepository,
+  type RevisionChange,
 } from "@machdoch/fleet-protocol/cloud-execution";
 import type { CloudWorkspace } from "@/lib/cloud-contract";
+import type { RevisionRecord } from "@/lib/cloud-revision-contract";
 import { Field } from "@/components/field";
 import { FormDialog } from "@/components/form-dialog";
 import { Input } from "@/components/ui/input";
@@ -18,6 +21,8 @@ import { Select } from "@/components/ui/select";
 import { ExecutionChecks, type CheckDraft } from "./execution-checks";
 import { cloudRequest, createCommandSender, formText } from "./api-client";
 import { clientAgentLabels, executionTargetLabels } from "./execution-labels";
+import { RevisionChangeFields } from "./revision-change-fields";
+import { RevisionHistory } from "./revision-history";
 
 const minutePresets = [15, 30, 60, 120, 240, 480];
 const tokenPresets = [100_000, 300_000, 1_000_000, 3_000_000, 10_000_000];
@@ -59,6 +64,8 @@ export function ExecutionProfileForm({
   const [checks, setChecks] = useState<CheckDraft[]>([]);
   const [detecting, setDetecting] = useState(false);
   const [autopilot, setAutopilot] = useState(false);
+  const [change, setChange] = useState<RevisionChange>(noRevisionChange);
+  const [revisions, setRevisions] = useState<RevisionRecord[]>([]);
   const [error, setError] = useState("");
   const detection = useRef(0);
   const models = providers
@@ -87,7 +94,18 @@ export function ExecutionProfileForm({
     );
     setChecks(drafts(profile?.requiredChecks ?? []));
     setAutopilot(profile?.autopilot ?? false);
+    setChange(noRevisionChange);
+    setRevisions([]);
     const controller = new AbortController();
+    if (profile)
+      void cloudRequest<{ revisions: RevisionRecord[] }>(
+        `execution-profiles/${profile.id}/revisions`,
+        { signal: controller.signal },
+      )
+        .then((result) => setRevisions(result.revisions))
+        .catch((reason: unknown) => {
+          if (!controller.signal.aborted) setError((reason as Error).message);
+        });
     void cloudRequest<{ repositories: ExecutionRepository[] }>(
       "execution-repositories",
       { signal: controller.signal },
@@ -166,6 +184,7 @@ export function ExecutionProfileForm({
                 ...definition,
                 revision: profile.revision,
                 enabled: formText(form, "enabled") !== "false",
+                change,
               }
             : {
                 ...definition,
@@ -390,6 +409,15 @@ export function ExecutionProfileForm({
           )}
         </div>
       </details>
+      {profile && <RevisionChangeFields change={change} onChange={setChange} />}
+      {revisions.length > 0 && (
+        <details className="cloud-setup-more">
+          <summary>Revisions</summary>
+          <div className="pt-4">
+            <RevisionHistory revisions={revisions} />
+          </div>
+        </details>
+      )}
       {profile && (
         <p className="text-sm text-muted-foreground">
           Saving stops tasks that are still running with the old setup.

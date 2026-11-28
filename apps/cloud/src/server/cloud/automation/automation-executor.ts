@@ -43,7 +43,7 @@ import {
   exceedsRunBudget,
   loopCostCents,
 } from "../../../lib/loop-guardrails";
-import { dryRunDetail } from "../../../lib/loop-outputs";
+import { dryRunDetail, heldStepPrefix } from "../../../lib/loop-outputs";
 import { notifyLoop } from "../notifications";
 import { recordTurnTokens, settleLoopRun } from "../loops/loop-runs";
 import type { LoopContextEntry } from "../../../lib/cloud-loop-contract";
@@ -91,11 +91,12 @@ export interface ActiveRun {
   turnId: string | null;
   agentActorId: string | null;
   dryRun: boolean;
+  trialId: string | null;
   approvedBy: string | null;
 }
 
 export const activeRunColumns = `organization_id AS "organizationId",id,automation_id AS "automationId",trigger,issue_id AS "issueId",actor_id AS "actorId",depth,variables,step,steps,
-  chat_id AS "chatId",turn_id AS "turnId",agent_actor_id AS "agentActorId",dry_run AS "dryRun",approved_by AS "approvedBy"`;
+  chat_id AS "chatId",turn_id AS "turnId",agent_actor_id AS "agentActorId",dry_run AS "dryRun",trial_id AS "trialId",approved_by AS "approvedBy"`;
 
 interface LoopGuard extends Record<string, unknown> {
   killed: boolean;
@@ -169,7 +170,7 @@ export class CloudAutomationExecutor {
   }
 
   async advance(run: ActiveRun): Promise<void> {
-    const automation = (
+    const stored = (
       await this.services.database.transaction((sql) =>
         sql.query<StoredAutomation & Record<string, unknown>>(
           `SELECT ${storedAutomationColumns} FROM cloud_automations WHERE organization_id=$1 AND id=$2`,
@@ -177,6 +178,21 @@ export class CloudAutomationExecutor {
         ),
       )
     ).rows[0];
+    const trial = run.trialId
+      ? (
+          await this.services.database.transaction((sql) =>
+            sql.query<{ state: string; actions: AutomationAction[] }>(
+              `SELECT state,candidate->'actions' AS actions FROM cloud_loop_trials WHERE organization_id=$1 AND id=$2`,
+              [run.organizationId, run.trialId],
+            ),
+          )
+        ).rows[0]
+      : null;
+    if (trial && trial.state !== "running") {
+      await this.finish(run, "skipped", "The trial ended.");
+      return;
+    }
+    const automation = stored && trial ? { ...stored, actions: trial.actions } : stored;
     if (!automation?.enabled && !run.dryRun) {
       await this.finish(run, "skipped", "The automation was paused.");
       return;
@@ -401,6 +417,8 @@ export class CloudAutomationExecutor {
       derivedCommandId(`${run.id}:${index}`, purpose);
     const { planning, issueChanges, labels, comments } = this.services;
     const variables = await this.variables(run, automation, owner);
+    if (run.trialId)
+      return this.rehearse(run, automation, owner, action, variables, key);
     if (run.dryRun) return succeeded(dryRunDetail(action, variables));
     if (
       approvalRequired &&
@@ -517,7 +535,7 @@ export class CloudAutomationExecutor {
             return skipped(
               `${maximumAutomatedPullRequestTasks} ${action.task} tasks already ran on #${current.number}.`,
             );
-          const created = await this.services.runs.createForPullRequest(
+          const created = await this.services.runs.create(
             owner,
             key("task"),
             {
@@ -734,6 +752,45 @@ export class CloudAutomationExecutor {
     }
     const identifier = (await planning.getIssue(owner, created.id)).identifier;
     return succeeded(`Created ${identifier}`, `/cloud/issues/${identifier}`);
+  }
+
+  private async rehearse(
+    run: ActiveRun,
+    automation: StoredAutomation,
+    owner: CloudActor,
+    action: AutomationAction,
+    variables: AutomationVariables,
+    key: (purpose: string) => string,
+  ): Promise<StepOutcome> {
+    if (action.kind === "ask_agent")
+      return this.askAgent(
+        run,
+        automation,
+        owner,
+        { ...action, applyProposals: false, postAnswer: false },
+        variables,
+        key,
+      );
+    const pullRequest = variables.pullRequest as { id?: unknown } | null | undefined;
+    const pullRequestTask =
+      typeof pullRequest?.id === "string" &&
+      (pullRequestTriggers.has(run.trigger) || !run.issueId);
+    if (action.kind === "delegate" && run.issueId && !pullRequestTask) {
+      const issue = await this.services.planning.getIssue(owner, run.issueId);
+      const created = await this.services.runs.create(
+        owner,
+        key("task"),
+        {
+          profileId: action.profileId,
+          subject: { kind: "issue", id: issue.id, revision: issue.revision },
+        },
+        run.id,
+      );
+      return succeeded("AI task started", `/cloud/tasks/${created.id}`);
+    }
+    return succeeded(
+      `${heldStepPrefix}${dryRunDetail(action, variables)}`.slice(0, 500),
+    );
   }
 
   private async askAgent(

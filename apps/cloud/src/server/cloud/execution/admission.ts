@@ -77,6 +77,7 @@ export async function admitRun(
     tokenLimit: number;
   },
   executor?: RunExecutor,
+  trialRunId?: string,
 ): Promise<{ id: string }> {
   await lockExecution(sql, actor.organizationId);
   await expireRuns(sql, actor.organizationId);
@@ -186,6 +187,7 @@ export async function admitRun(
       input,
       ...(automated ? { automated } : {}),
       ...(executor ? { executor } : {}),
+      ...(trialRunId ? { trialRunId } : {}),
     },
     async () => {
       let planningDigest: string | null = null;
@@ -195,7 +197,10 @@ export async function admitRun(
           "profile_disabled",
           "Choose an enabled execution profile.",
         );
-      if (input.subject.kind === "issue") {
+      if (input.subject.kind === "issue" && trialRunId) {
+        const issue = await readIssue(sql, actor, input.subject.id);
+        checkRevision(issue.revision, input.subject.revision);
+      } else if (input.subject.kind === "issue") {
         const issue = await readIssue(sql, actor, input.subject.id);
         checkRevision(issue.revision, input.subject.revision);
         const planning = await issuePlanningState(
@@ -307,15 +312,17 @@ export async function admitRun(
       const serialized = JSON.stringify(manifest);
       const id = randomUUID();
       await sql.query(
-        `INSERT INTO cloud_runs (organization_id,id,team_id,project_id,profile_id,issue_id,actor_id,title,manifest,input_digest,deadline_at,planning_digest,pinned_worker_id)
-      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,clock_timestamp()+$11*interval '1 second',$12,$13)`,
+        `INSERT INTO cloud_runs (organization_id,id,team_id,project_id,profile_id,issue_id,actor_id,title,manifest,input_digest,deadline_at,planning_digest,pinned_worker_id,trial_run_id)
+      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,clock_timestamp()+$11*interval '1 second',$12,$13,$14)`,
         [
           actor.organizationId,
           id,
           profile.teamId,
           profile.projectId,
           profile.id,
-          input.subject.kind === "issue" ? input.subject.id : null,
+          input.subject.kind === "issue" && !trialRunId
+            ? input.subject.id
+            : null,
           actor.userId,
           title,
           serialized,
@@ -323,6 +330,7 @@ export async function admitRun(
           profile.maxDurationSeconds,
           planningDigest,
           executor?.workerId ?? null,
+          trialRunId ?? null,
         ],
       );
       if (automation)

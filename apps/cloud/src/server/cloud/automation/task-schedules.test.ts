@@ -10,7 +10,7 @@ import { createTestCloudDatabase } from "../test-database";
 import { createCloudRuntime, type CloudRuntime } from "../runtime";
 import { createScheduleFixture, scheduledTaskInput } from "./test-fixture";
 let fixture: Awaited<ReturnType<typeof createScheduleFixture>>;
-import { workerClaimResponseSchema } from "@machdoch/fleet-protocol/cloud-execution";
+import { noRevisionChange, workerClaimResponseSchema } from "@machdoch/fleet-protocol/cloud-execution";
 import { hasRunAuthority, readRun } from "../execution/records";
 
 let database: Awaited<ReturnType<typeof createTestCloudDatabase>>;
@@ -22,7 +22,7 @@ let runtime: CloudRuntime,
   providerId: string;
 beforeAll(async () => {
   database = await createTestCloudDatabase();
-}, 30000);
+}, 120_000);
 afterAll(async () => {
   await database?.close();
 });
@@ -187,6 +187,7 @@ it.each(["profile", "project", "provider"])(
       await runtime.execution.profiles.update(actor, randomUUID(), profile.id, {
         ...profile,
         name: "Changed",
+        change: noRevisionChange,
       });
     } else if (kind === "project")
       await runtime.projects.update(actor, randomUUID(), projectId, {

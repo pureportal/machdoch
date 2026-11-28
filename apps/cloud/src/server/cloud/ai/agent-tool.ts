@@ -20,6 +20,7 @@ import type { CloudReleases } from "../releases/releases";
 import type { CloudProducts } from "../releases/products";
 import type { CloudReleaseMedia } from "../releases/release-media";
 import type { CloudAutomations } from "../automation/automations";
+import type { CloudLoops } from "../loops/loops";
 import type { CloudExecutionProfiles } from "../execution/profiles";
 import type { CloudAiProviders } from "./providers";
 import type { CloudAgentSession } from "./agent-tools";
@@ -43,6 +44,7 @@ export interface AgentServices {
   products: CloudProducts;
   releaseMedia: CloudReleaseMedia;
   automations: CloudAutomations;
+  loops: CloudLoops;
   providers: CloudAiProviders;
   profiles: CloudExecutionProfiles;
   attachments: CloudAttachments;

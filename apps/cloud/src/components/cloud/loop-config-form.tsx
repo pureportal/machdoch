@@ -1,5 +1,6 @@
 "use client";
 
+import { noRevisionChange, type RevisionChange } from "@machdoch/fleet-protocol/cloud-execution";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import { Field } from "@/components/field";
@@ -25,6 +26,7 @@ import {
   overlapLabels,
 } from "@/lib/loop-labels";
 import { createCommandSender } from "./api-client";
+import { RevisionChangeFields } from "./revision-change-fields";
 import { LoopExecutorFields } from "./loop-executor-fields";
 import { useToast } from "./toast";
 import type { AutomationOptions } from "./use-automation-options";
@@ -48,9 +50,14 @@ export function LoopConfigForm({
   const [monthBudget, setMonthBudget] = useState(
     centsToDollars(loop.config.guardrails.monthBudgetCents),
   );
+  const [change, setChange] = useState<RevisionChange>(noRevisionChange);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
   const guardrails = config.guardrails;
+  const edited =
+    JSON.stringify(config) !== JSON.stringify(loop.config) ||
+    runBudget !== centsToDollars(loop.config.guardrails.runBudgetCents) ||
+    monthBudget !== centsToDollars(loop.config.guardrails.monthBudgetCents);
   const setGuardrails = (next: Partial<LoopConfig["guardrails"]>) =>
     setConfig({ ...config, guardrails: { ...guardrails, ...next } });
 
@@ -70,6 +77,7 @@ export function LoopConfigForm({
               monthBudgetCents: dollarsToCents(monthBudget),
             },
           },
+          change,
         },
         "PUT",
       );
@@ -255,6 +263,9 @@ export function LoopConfigForm({
             </Label>
           ))}
         </fieldset>
+        {editable && edited && (
+          <RevisionChangeFields change={change} onChange={setChange} />
+        )}
         {error && <p role="alert">{error}</p>}
         {editable && (
           <div className="cloud-release-actions">

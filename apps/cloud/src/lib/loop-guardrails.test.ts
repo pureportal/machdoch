@@ -12,6 +12,7 @@ import {
 const base: LoopAdmissionInput = {
   automationId: "a",
   dryRun: false,
+  trial: false,
   loopsEnabled: true,
   killed: false,
   chainAutomationIds: [],
@@ -63,6 +64,22 @@ describe("loop guardrails", () => {
     expect(
       admitLoopRun({ ...base, overlap: "allow", activeRuns: 3 }),
     ).toMatchObject({ admitted: true, cancelActive: false });
+  });
+
+  it("lets trials skip the daily limit and overlap but keeps every budget", () => {
+    const trial = { ...base, dryRun: true, trial: true };
+    expect(
+      admitLoopRun({ ...trial, dailyUsed: 5, dailyLimit: 5, overlap: "skip", activeRuns: 2 }),
+    ).toEqual({ admitted: true, reservedCents: 0, cancelActive: false });
+    expect(
+      admitLoopRun({ ...trial, overlap: "cancel_previous", activeRuns: 1, runBudgetCents: 40 }),
+    ).toEqual({ admitted: true, reservedCents: 40, cancelActive: false });
+    expect(
+      admitLoopRun({ ...trial, runBudgetCents: 40, monthBudgetCents: 100, loopMonthCents: 70 }),
+    ).toMatchObject({ admitted: false, code: "month_budget" });
+    expect(
+      admitLoopRun({ ...trial, killed: true }),
+    ).toMatchObject({ admitted: false, code: "killed" });
   });
 
   it("starts at most one missed run and drops late runs when missed runs are skipped", () => {

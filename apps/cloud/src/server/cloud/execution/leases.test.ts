@@ -7,6 +7,7 @@ import {
   issueUpdateSchema,
   type CloudActor,
 } from "../../../lib/cloud-contract";
+import { noRevisionChange } from "@machdoch/fleet-protocol/cloud-execution";
 import type {
   RunInput,
   WorkerClaim,
@@ -35,7 +36,7 @@ beforeAll(async () => {
   runtime = createCloudRuntime(database, "https://cloud.example.test", {
     credentialsCipher: new SettingsCipher(Buffer.alloc(32, 7)),
   });
-}, 30_000);
+}, 120_000);
 afterAll(async () => {
   await database?.close();
 });
@@ -160,8 +161,14 @@ async function clientWorker(target: "client" | "client-linux" = "client") {
     randomUUID(),
     profileId,
     target === "client"
-      ? { ...definition, target, agent: "codex-cli" }
-      : { ...definition, target, providerId, model: "test-model" },
+      ? { ...definition, target, agent: "codex-cli", change: noRevisionChange }
+      : {
+          ...definition,
+          target,
+          providerId,
+          model: "test-model",
+          change: noRevisionChange,
+        },
   );
   worker = await runtime.execution.workers.register(owner, profileId, "Client");
   return {
@@ -790,6 +797,7 @@ it("revalidates the initiator, profile and runner instead of trusting a previous
   await runtime.execution.profiles.update(owner, randomUUID(), profileId, {
     ...profiles[0]!,
     enabled: false,
+    change: noRevisionChange,
   });
   await expect(
     runtime.execution.runs.create(owner, randomUUID(), input),
@@ -972,6 +980,7 @@ it("fences both queued and executing tasks when the execution profile changes", 
   await runtime.execution.profiles.update(owner, randomUUID(), profileId, {
     ...profile,
     model: "new-model",
+    change: noRevisionChange,
   });
   expect((await runtime.execution.runs.get(owner, queued.id)).state).toBe(
     "failed",

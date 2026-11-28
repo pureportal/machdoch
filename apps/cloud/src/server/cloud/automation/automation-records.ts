@@ -19,7 +19,7 @@ const timestamp = (column: string) =>
 export const automationColumns = `a.id,a.name,a.team_id AS "teamId",a.owner_id AS "ownerId",u.name AS "ownerName",a.trigger,a.conditions,a.actions,
   a.daily_limit AS "dailyLimit",a.enabled,a.revision,a.error,${timestamp("a.next_run_at")} AS "nextRunAt",
   (SELECT ${timestamp("max(r.created_at)")} FROM cloud_automation_runs r WHERE r.organization_id=a.organization_id AND r.automation_id=a.id) AS "lastRunAt",
-  (SELECT count(*)::integer FROM cloud_automation_runs r WHERE r.organization_id=a.organization_id AND r.automation_id=a.id AND r.state<>'skipped' AND r.created_at>clock_timestamp()-interval '1 day') AS "runsToday",
+  (SELECT count(*)::integer FROM cloud_automation_runs r WHERE r.organization_id=a.organization_id AND r.automation_id=a.id AND r.state<>'skipped' AND NOT r.dry_run AND r.created_at>clock_timestamp()-interval '1 day') AS "runsToday",
   a.webhook_hash IS NOT NULL AS "webhookConfigured",${timestamp("a.created_at")} AS "createdAt"`;
 
 export const automationFrom = `cloud_automations a JOIN cloud_users u ON u.id=a.owner_id
@@ -28,7 +28,7 @@ export const automationFrom = `cloud_automations a JOIN cloud_users u ON u.id=a.
 
 export const runColumns = `r.id,r.automation_id AS "automationId",a.name AS "automationName",r.trigger,r.state,r.issue_id AS "issueId",i.identifier AS "issueIdentifier",
   p.name AS "actorName",r.steps,r.chat_id AS "chatId",r.error,r.loop_revision AS "loopRevision",r.tokens::integer AS tokens,r.cost_cents AS "costCents",
-  r.dry_run AS "dryRun",r.replay_of AS "replayOf",r.parent_run_id AS "parentRunId",${timestamp("r.created_at")} AS "createdAt",${timestamp("r.finished_at")} AS "finishedAt"`;
+  r.dry_run AS "dryRun",r.trial_id IS NOT NULL AS trial,r.replay_of AS "replayOf",r.parent_run_id AS "parentRunId",${timestamp("r.created_at")} AS "createdAt",${timestamp("r.finished_at")} AS "finishedAt"`;
 
 export const runFrom = `cloud_automation_runs r JOIN cloud_automations a ON a.organization_id=r.organization_id AND a.id=r.automation_id
   JOIN cloud_teams t ON t.organization_id=a.organization_id AND t.id=a.team_id
@@ -117,6 +117,7 @@ export interface AutomationRunInsert {
   originRunId?: string | null;
   replayOf?: string | null;
   dryRun?: boolean;
+  trialId?: string | null;
 }
 
 export type AutomationRunStart =
@@ -140,9 +141,9 @@ export async function insertAutomationRun(
   const id = randomUUID();
   const inserted = await sql.query<{ id: string }>(
     `INSERT INTO cloud_automation_runs (organization_id,id,automation_id,dedupe_key,trigger,state,issue_id,actor_id,depth,variables,error,finished_at,
-      payload,parent_run_id,origin_run_id,replay_of,dry_run,reserved_cents,deadline_at,trigger_variables)
+      payload,parent_run_id,origin_run_id,replay_of,dry_run,reserved_cents,deadline_at,trigger_variables,trial_id)
     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,CASE WHEN $6='skipped' THEN clock_timestamp() END,
-      $12,$13,$14,$15,$16,$17,clock_timestamp()+make_interval(mins=>$18::integer),$10)
+      $12,$13,$14,$15,$16,$17,clock_timestamp()+make_interval(mins=>$18::integer),$10,$19)
     ON CONFLICT (organization_id,automation_id,dedupe_key) DO NOTHING RETURNING id`,
     [
       organizationId,
@@ -163,6 +164,7 @@ export async function insertAutomationRun(
       run.dryRun ?? false,
       admission.admitted ? admission.reservedCents : 0,
       admission.maxDurationMinutes,
+      run.trialId ?? null,
     ],
   );
   if (!admission.admitted)

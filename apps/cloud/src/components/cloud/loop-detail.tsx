@@ -15,10 +15,12 @@ import { useAgentPageEntity } from "./agent/agent-shell";
 import { createCommandSender } from "./api-client";
 import { LoopAutomationControls } from "./loop-automation-controls";
 import { LoopConfigForm } from "./loop-config-form";
+import { LoopLessons } from "./loop-lessons";
 import { LoopMemory } from "./loop-memory";
 import { LoopRuns } from "./loop-runs";
 import { LoopScheduleControls } from "./loop-schedule-controls";
-import { Timestamp } from "./timestamp";
+import { LoopTrials } from "./loop-trials";
+import { RevisionHistory } from "./revision-history";
 import { useToast } from "./toast";
 import { useAutomationOptions } from "./use-automation-options";
 
@@ -140,20 +142,27 @@ export function LoopDetail({
       </section>
       <LoopMemory loopId={loop.id} memory={loop.memory} editable={owned} />
       {loop.kind === "automation" && (
+        <LoopLessons
+          loopId={loop.id}
+          lessons={loop.lessons}
+          editable={owned && canEdit}
+        />
+      )}
+      {loop.kind === "automation" && (
+        <LoopTrials
+          loopId={loop.id}
+          trials={loop.trials}
+          editable={owned && canEdit}
+        />
+      )}
+      {loop.kind === "automation" && (
         <LoopRuns loopId={loop.id} owned={owned} canAct={canEdit} />
       )}
       <section className="cloud-loop-section" aria-labelledby="loop-revisions">
         <header>
           <h2 id="loop-revisions">Revisions</h2>
         </header>
-        <ol className="cloud-loop-revisions">
-          {loop.revisions.map((revision) => (
-            <li key={revision.revision}>
-              <span>#{revision.revision}</span>
-              <Timestamp value={revision.createdAt} />
-            </li>
-          ))}
-        </ol>
+        <RevisionHistory revisions={loop.revisions} />
       </section>
     </div>
   );

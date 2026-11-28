@@ -16,6 +16,7 @@ import type { CloudTriage } from "../triage";
 import type { CloudReleases } from "../releases/releases";
 import type { CloudReleaseStudio } from "../releases/release-studio";
 import type { CloudAutomations } from "../automation/automations";
+import type { CloudLoops } from "../loops/loops";
 import type { CloudRuns } from "../execution/runs";
 import type { CloudAttachments } from "../attachments/attachments";
 import { uploadInstructions } from "../attachments/upload-instructions";
@@ -30,6 +31,7 @@ interface AgentActionServices {
   attachments: CloudAttachments;
   clients: CloudClients;
   automations: CloudAutomations;
+  loops: CloudLoops;
   chat: CloudChatStore;
   planning: CloudPlanning;
   relations: CloudIssueRelations;
@@ -182,7 +184,11 @@ export class CloudAgentActions {
           actor,
           derivedCommandId(action.id, "automation"),
           action.automationId,
-          { revision: action.revision!, automation: action.automation },
+          {
+            revision: action.revision!,
+            automation: action.automation,
+            change: action.change,
+          },
         )
       : await automations.create(
           actor,
@@ -198,6 +204,61 @@ export class CloudAgentActions {
         { revision: saved.revision, enabled: action.enabled },
       );
     return { kind: "automation", id, label: action.automation.name };
+  }
+
+  private async startTrial(
+    actor: CloudActor,
+    action: Extract<AgentAction, { kind: "automation_trial" }>,
+  ): Promise<AgentAction["result"]> {
+    await this.services.loops.startTrial(
+      actor,
+      derivedCommandId(action.id, "trial"),
+      action.automationId,
+      {
+        revision: action.revision,
+        automation: action.automation,
+        reason: action.change.reason,
+        expectedEffect: action.change.expectedEffect,
+        evidenceRunIds: action.evidenceRunIds,
+      },
+    );
+    return {
+      kind: "automation",
+      id: action.automationId,
+      label: action.automation.name,
+    };
+  }
+
+  private async saveLesson(
+    actor: CloudActor,
+    action: Extract<AgentAction, { kind: "lesson" }>,
+  ): Promise<AgentAction["result"]> {
+    const commandId = derivedCommandId(action.id, "lesson");
+    if (action.retire)
+      await this.services.loops.retireLesson(
+        actor,
+        commandId,
+        action.automationId,
+        action.lessonId!,
+        { version: action.version!, retired: true, reason: action.reason },
+      );
+    else
+      await this.services.loops.saveLesson(
+        actor,
+        commandId,
+        action.automationId,
+        {
+          version: action.version,
+          title: action.lessonTitle,
+          content: action.content,
+          reason: action.reason,
+        },
+      );
+    return {
+      kind: "automation",
+      id: action.automationId,
+      label: action.automationName,
+    };
   }
 
   private async perform(
@@ -431,6 +492,9 @@ export class CloudAgentActions {
     }
     if (action.kind === "automation")
       return this.configureAutomation(actor, action);
+    if (action.kind === "automation_trial")
+      return this.startTrial(actor, action);
+    if (action.kind === "lesson") return this.saveLesson(actor, action);
     if (action.kind === "client_session")
       return this.startClientSession(actor, action);
     if (action.kind === "issue_task") {

@@ -241,7 +241,7 @@ export class CloudDeliveries {
           candidate: string | null;
         }>(
           `SELECT r.organization_id,r.id,r.issue_id,r.manifest,r.base_commit,r.result->>'candidateCommit' AS candidate FROM cloud_runs r
-          WHERE r.created_at>clock_timestamp()-interval '7 days'
+          WHERE r.created_at>clock_timestamp()-interval '7 days' AND r.trial_run_id IS NULL
           AND ((r.state='succeeded' AND (r.manifest->'subject'->>'kind' IN ('issue','project') OR r.manifest->'subject'->>'purpose' IN ('fix','resolve')))
             OR (r.state IN ('succeeded','failed','timed_out','canceled') AND r.manifest->'subject'->>'purpose'='check'))
           AND NOT EXISTS (SELECT 1 FROM cloud_run_deliveries d WHERE d.organization_id=r.organization_id AND d.run_id=r.id)

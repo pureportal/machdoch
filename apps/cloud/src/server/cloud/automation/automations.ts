@@ -1,3 +1,4 @@
+import type { RevisionChange } from "@machdoch/fleet-protocol/cloud-execution";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import type { CloudActor, CloudTeam } from "../../../lib/cloud-contract";
 import {
@@ -31,6 +32,7 @@ import {
 } from "./automation-records";
 import { validateAutomation } from "./automation-validation";
 import { createScheduledRuns } from "./automation-schedules";
+import { recordLoopChange } from "../loops/loop-revisions";
 
 const maximumAutomationsPerTeam = 100;
 
@@ -57,6 +59,44 @@ function requireOwner(automation: CloudAutomation, actor: CloudActor): void {
       "automation_owner_required",
       "Only the automation owner can change it in the browser.",
     );
+}
+
+export async function writeAutomationDefinition(
+  sql: CloudSql,
+  actor: CloudActor,
+  current: Pick<CloudAutomation, "id" | "teamId" | "enabled">,
+  automation: AutomationInput,
+  change: RevisionChange,
+): Promise<void> {
+  if (automation.teamId !== current.teamId)
+    throw new CloudError(
+      422,
+      "automation_team",
+      "An automation stays in its original team.",
+    );
+  const team = await requireTeam(
+    sql,
+    actor,
+    current.teamId,
+    "automations.edit",
+  );
+  await validateAutomation(sql, actor, team, automation);
+  await sql.query(
+    `UPDATE cloud_automations SET name=$3,trigger_kind=$4,trigger=$5,conditions=$6,actions=$7,daily_limit=$8,next_run_at=$9,
+    webhook_hash=CASE WHEN $4='webhook' THEN webhook_hash END,error=NULL,revision=revision+1 WHERE organization_id=$1 AND id=$2`,
+    [
+      actor.organizationId,
+      current.id,
+      automation.name,
+      automation.trigger.kind,
+      JSON.stringify(automation.trigger),
+      JSON.stringify(automation.conditions),
+      JSON.stringify(automation.actions),
+      automation.dailyLimit,
+      nextRunAt(automation, current.enabled),
+    ],
+  );
+  await recordLoopChange(sql, actor.organizationId, current.id, change);
 }
 
 export async function insertAutomation(
@@ -248,7 +288,7 @@ export class CloudAutomations {
     actor: CloudActor,
     key: string,
     id: string,
-    input: { revision: number; automation: AutomationInput },
+    input: { revision: number; automation: AutomationInput; change: RevisionChange },
   ): Promise<AutomationSecret> {
     return this.database.transaction(async (sql) => {
       const current = await readAutomation(sql, actor, id, true);
@@ -261,33 +301,12 @@ export class CloudAutomations {
         async () => {
           checkRevision(current.revision, input.revision);
           const automation = input.automation;
-          if (automation.teamId !== current.teamId)
-            throw new CloudError(
-              422,
-              "automation_team",
-              "An automation stays in its original team.",
-            );
-          const team = await requireTeam(
+          await writeAutomationDefinition(
             sql,
             actor,
-            current.teamId,
-            "automations.edit",
-          );
-          await validateAutomation(sql, actor, team, automation);
-          await sql.query(
-            `UPDATE cloud_automations SET name=$3,trigger_kind=$4,trigger=$5,conditions=$6,actions=$7,daily_limit=$8,next_run_at=$9,
-            webhook_hash=CASE WHEN $4='webhook' THEN webhook_hash END,error=NULL,revision=revision+1 WHERE organization_id=$1 AND id=$2`,
-            [
-              actor.organizationId,
-              id,
-              automation.name,
-              automation.trigger.kind,
-              JSON.stringify(automation.trigger),
-              JSON.stringify(automation.conditions),
-              JSON.stringify(automation.actions),
-              automation.dailyLimit,
-              nextRunAt(automation, current.enabled),
-            ],
+            current,
+            automation,
+            input.change,
           );
           return {
             id,

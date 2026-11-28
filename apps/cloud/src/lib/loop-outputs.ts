@@ -19,6 +19,8 @@ function count(value: number, noun: string): string {
   return `${value} ${noun}${value === 1 ? "" : "s"}`;
 }
 
+export const heldStepPrefix = "Held · ";
+
 export function dryRunDetail(
   action: AutomationAction,
   variables: AutomationVariables,

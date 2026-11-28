@@ -1,3 +1,4 @@
+import { noRevisionChange } from "@machdoch/fleet-protocol/cloud-execution";
 import { z } from "zod";
 import {
   automationActionSchema,
@@ -12,6 +13,8 @@ import { automationVariableNames } from "../../../lib/automation-text";
 import { holderCan } from "../../../lib/cloud-permissions";
 import { channelKindLabels } from "../../../lib/cloud-release-contract";
 import { issueFilterConditionSchema } from "../../../lib/issue-filter-model";
+import { lessonTitleKey } from "../loops/loop-lessons";
+import { sameDefinition } from "../loops/loop-trials";
 import { AgentLookupError } from "./agent-workspace";
 import { agentTool, type AgentTool } from "./agent-tool";
 import { field, pendingOutput, reference } from "./agent-proposal-helpers";
@@ -232,6 +235,55 @@ async function resolveAutomation(
   return match;
 }
 
+async function proposeTrial(
+  session: CloudAgentSession,
+  current: CloudAutomation | null,
+  automation: AutomationInput,
+  lookup: AutomationNames,
+  input: { reason?: string; expectedEffect?: string; evidenceRuns?: string[] },
+) {
+  if (!current)
+    throw new AgentLookupError("Create the automation before trying a change.");
+  if (current.ownerId !== session.actor.userId)
+    throw new AgentLookupError(
+      `Only ${current.ownerName} can try changes to ${current.name}.`,
+    );
+  if (!sameDefinition(current.trigger, automation.trigger))
+    throw new AgentLookupError(
+      "A trial replays earlier runs, so keep the trigger unchanged.",
+    );
+  const runs = await session.services.automations.runs(session.actor, {
+    automationId: current.id,
+  });
+  const known = new Set(runs.map((run) => run.id));
+  const unknown = (input.evidenceRuns ?? []).filter((id) => !known.has(id));
+  if (unknown.length)
+    throw new AgentLookupError(
+      `${current.name} has no runs with the IDs ${unknown.join(", ")}.`,
+    );
+  return {
+    output: pendingOutput,
+    label: `Proposed a trial of changes to ${current.name}`,
+    proposal: {
+      kind: "automation_trial" as const,
+      title: `Try changes · ${automation.name}`,
+      fields: [
+        ...field("Then", automation.actions
+          .map((action, index) => `${index + 1}. ${describeAction(action, lookup)}`)
+          .join("\n")),
+        ...field("Runs per day", String(automation.dailyLimit)),
+        ...field("Why", input.reason),
+        ...field("Expected", input.expectedEffect),
+      ],
+      automationId: current.id,
+      revision: current.revision,
+      automation,
+      change: { reason: input.reason!, expectedEffect: input.expectedEffect! },
+      evidenceRunIds: [...new Set(input.evidenceRuns ?? [])],
+    },
+  };
+}
+
 export const automationTools: AgentTool[] = [
   agentTool({
     name: "list_automations",
@@ -282,15 +334,16 @@ export const automationTools: AgentTool[] = [
   agentTool({
     name: "get_automation",
     description:
-      "Read an automation's full definition with IDs, its revision and its 10 latest runs. Read it before proposing a change.",
+      "Read an automation's full definition with IDs, its revision, its 10 latest runs, its 10 latest changes with their reasons, expected effects and run outcomes, and its lessons with every version's run outcomes per harness and model, including retired lessons. Read it before proposing a change or a lesson.",
     schema: z.strictObject({ automation: automationReference }),
     async run(session, input) {
       const automation = await resolveAutomation(session, input.automation);
-      const [lookup, runs] = await Promise.all([
+      const [lookup, runs, loop] = await Promise.all([
         automationNames(session, automation.teamId),
         session.services.automations.runs(session.actor, {
           automationId: automation.id,
         }),
+        session.services.loops.get(session.actor, automation.id),
       ]);
       return {
         output: {
@@ -310,12 +363,40 @@ export const automationTools: AgentTool[] = [
             dailyLimit: automation.dailyLimit,
           },
           runs: runs.slice(0, 10).map((run) => ({
+            id: run.id,
             state: run.state,
             trigger: run.trigger,
             issue: run.issueIdentifier,
             createdAt: run.createdAt.slice(0, 16),
             steps: run.steps.map((step) => `${step.state}: ${step.detail}`),
             error: run.error,
+          })),
+          changes: loop.revisions.slice(0, 10).map((revision) => ({
+            revision: revision.revision,
+            createdAt: revision.createdAt.slice(0, 16),
+            reason: revision.reason,
+            expectedEffect: revision.expectedEffect,
+            modelChanged: revision.executorChanged,
+            successDropped: revision.successDropped,
+            runs: revision.runs,
+            succeededRuns: revision.succeededRuns,
+            finishedRuns: revision.finishedRuns,
+            runsNeedingInput: revision.attentionRuns,
+          })),
+          lessons: loop.lessons.map((lesson) => ({
+            title: lesson.title,
+            version: lesson.version,
+            retired: lesson.retired,
+            retiredReason: lesson.retiredReason || undefined,
+            versions: lesson.versions.map((entry) => ({
+              version: entry.version,
+              content: entry.content,
+              reason: entry.reason,
+              outcomes: entry.attempts.map(
+                (attempt) =>
+                  `${attempt.harness}${attempt.model ? `/${attempt.model}` : ""}: ${attempt.succeededRuns} of ${attempt.finishedRuns} finished runs succeeded`,
+              ),
+            })),
           })),
         },
         label: `Read automation ${automation.name}`,
@@ -403,7 +484,7 @@ export const automationTools: AgentTool[] = [
   agentTool({
     name: "propose_automation",
     description:
-      "Propose a new automation, or a change to one you own (pass automation). Send the complete definition; read the current one with get_automation and the IDs with get_automation_options first. Nothing changes until the user confirms.",
+      "Propose a new automation, or a change to one you own (pass automation). Send the complete definition; read the current one with get_automation and the IDs with get_automation_options first. Nothing changes until the user confirms. Set trial to replay a change on up to 5 recent finished runs without posting, notifying or delivering anything; the user publishes it after comparing the results.",
     schema: z.strictObject({
       automation: automationReference
         .optional()
@@ -421,6 +502,35 @@ export const automationTools: AgentTool[] = [
       actions: z.array(automationActionSchema).min(1).max(10),
       dailyLimit: z.number().int().min(1).max(1000).optional(),
       enabled: z.boolean().optional(),
+      reason: z
+        .string()
+        .trim()
+        .max(1_000)
+        .optional()
+        .describe(
+          "Why the automation should change, citing the runs or earlier changes this addresses. Required when changing an automation.",
+        ),
+      expectedEffect: z
+        .string()
+        .trim()
+        .max(1_000)
+        .optional()
+        .describe(
+          "What later runs should show if the change works. Required when changing an automation.",
+        ),
+      trial: z
+        .boolean()
+        .optional()
+        .describe(
+          "Try the change on earlier runs before publishing it. Keeps the trigger.",
+        ),
+      evidenceRuns: z
+        .array(z.string().trim().min(1))
+        .max(50)
+        .optional()
+        .describe(
+          "IDs from get_automation of the runs your reason cites. A trial replays other runs, so the result is not judged on the runs that motivated it.",
+        ),
     }),
     async run(session, input) {
       const { workspace } = session;
@@ -429,6 +539,10 @@ export const automationTools: AgentTool[] = [
         : null;
       if (!current && !input.team)
         throw new AgentLookupError("Choose the team for the new automation.");
+      if (current && (!input.reason || !input.expectedEffect))
+        throw new AgentLookupError(
+          "Explain why the automation should change and what later runs should show.",
+        );
       const teamId = current?.teamId ?? workspace.team(input.team!).id;
       const parsed = automationInputSchema.safeParse({
         name: input.name,
@@ -453,6 +567,10 @@ export const automationTools: AgentTool[] = [
         current?.id ?? null,
       );
       const lookup = await automationNames(session, teamId);
+      if (input.trial)
+        return proposeTrial(session, current, automation, lookup, input);
+      if (input.evidenceRuns?.length)
+        throw new AgentLookupError("Cite evidence runs only for a trial.");
       const enabled = input.enabled ?? current?.enabled ?? true;
       return {
         output: pendingOutput,
@@ -484,11 +602,96 @@ export const automationTools: AgentTool[] = [
             ),
             ...field("Runs per day", String(automation.dailyLimit)),
             ...field("State", enabled ? null : "Paused"),
+            ...field("Why", current ? input.reason : null),
+            ...field("Expected", current ? input.expectedEffect : null),
           ],
           automationId: current?.id ?? null,
           revision: current?.revision ?? null,
           automation,
           enabled,
+          change: current
+            ? { reason: input.reason!, expectedEffect: input.expectedEffect! }
+            : noRevisionChange,
+        },
+      };
+    },
+  }),
+  agentTool({
+    name: "propose_lesson",
+    description:
+      "Propose a lesson for an automation you own: guidance its runs read before acting. Reuse an existing lesson's exact title to revise it; set retire to stop runs from reading it. Cite the runs whose outcomes support it in reason. Read the automation with get_automation first. Nothing changes until the user confirms.",
+    schema: z.strictObject({
+      automation: automationReference,
+      title: z.string().trim().min(1).max(200),
+      content: z
+        .string()
+        .trim()
+        .max(2_000)
+        .optional()
+        .describe("The guidance itself. Required unless retire is set."),
+      reason: z
+        .string()
+        .trim()
+        .min(1)
+        .max(1_000)
+        .describe("Which run outcomes support this lesson or its retirement."),
+      retire: z.boolean().optional(),
+    }),
+    async run(session, input) {
+      const automation = await resolveAutomation(session, input.automation);
+      if (automation.ownerId !== session.actor.userId)
+        throw new AgentLookupError(
+          `Only ${automation.ownerName} can change the lessons of ${automation.name}.`,
+        );
+      const loop = await session.services.loops.get(
+        session.actor,
+        automation.id,
+      );
+      const key = lessonTitleKey(input.title);
+      if (!key)
+        throw new AgentLookupError("Name the lesson with letters or numbers.");
+      const existing = loop.lessons.find(
+        (lesson) => lessonTitleKey(lesson.title) === key,
+      );
+      const retire = input.retire ?? false;
+      if (retire && !existing)
+        throw new AgentLookupError(
+          `${automation.name} has no lesson titled ${input.title}. Lessons: ${loop.lessons.map((lesson) => lesson.title).join(", ") || "none"}.`,
+        );
+      if (retire && existing!.retired)
+        throw new AgentLookupError(`${existing!.title} is already retired.`);
+      const current = existing?.versions.find(
+        (entry) => entry.version === existing.version,
+      );
+      if (!retire && !input.content)
+        throw new AgentLookupError("Write the lesson content.");
+      if (!retire && !existing?.retired && current?.content === input.content)
+        throw new AgentLookupError(
+          `${existing!.title} already says this. Change the content or retire it.`,
+        );
+      const title = existing && retire ? existing.title : input.title;
+      return {
+        output: pendingOutput,
+        label: retire
+          ? `Proposed retiring ${title}`
+          : `Proposed lesson ${title}`,
+        proposal: {
+          kind: "lesson",
+          title: `${retire ? "Retire lesson" : !existing ? "New lesson" : existing.retired ? "Restore lesson" : "Revise lesson"} · ${automation.name}`,
+          fields: [
+            ...field("Lesson", title),
+            ...field("Now", retire || !current ? null : current.content),
+            ...field(retire ? "Content" : "Guidance", retire ? current?.content : input.content),
+            ...field("Why", input.reason),
+          ],
+          automationId: automation.id,
+          automationName: automation.name,
+          lessonId: existing?.id ?? null,
+          version: existing?.version ?? null,
+          lessonTitle: title,
+          content: retire ? (current?.content ?? "") : input.content!,
+          reason: input.reason,
+          retire,
         },
       };
     },

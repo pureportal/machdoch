@@ -1,3 +1,4 @@
+import { noRevisionChange } from "@machdoch/fleet-protocol/cloud-execution";
 import { randomBytes, randomUUID } from "node:crypto";
 import {
   afterAll,
@@ -427,6 +428,7 @@ it("enforces ownership, roles and daily limits", async () => {
     runtime.automations.service.update(owner, randomUUID(), id, {
       revision: current.revision,
       automation: automation({ name: "Taken over" }),
+      change: noRevisionChange,
     }),
   ).rejects.toMatchObject({ code: "automation_owner_required" });
   const issue = await createIssue("Manual");

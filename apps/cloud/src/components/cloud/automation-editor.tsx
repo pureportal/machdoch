@@ -1,5 +1,6 @@
 "use client";
 
+import { noRevisionChange, type RevisionChange } from "@machdoch/fleet-protocol/cloud-execution";
 import { holderCan } from "@/lib/cloud-permissions";
 import { Plus } from "lucide-react";
 import { useRef, useState } from "react";
@@ -7,6 +8,7 @@ import { Field } from "@/components/field";
 import { FormDialog } from "@/components/form-dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import type {
   AutomationAction,
@@ -33,6 +35,7 @@ import {
   defaultAction,
 } from "./automation-action-fields";
 import { actionKinds } from "./automation-display";
+import { RevisionChangeFields } from "./revision-change-fields";
 import { TriggerFields } from "./automation-trigger-fields";
 import {
   IssueFilterButton,
@@ -115,6 +118,8 @@ export function AutomationEditor({
   onSaved: (secret: AutomationSecret) => Promise<void>;
 }) {
   const [input, setInput] = useState(initial);
+  const [change, setChange] = useState<RevisionChange>(noRevisionChange);
+  const [trial, setTrial] = useState(false);
   const sender = useRef(createCommandSender());
   const update = (patch: Partial<AutomationInput>) =>
     setInput((current) => ({ ...current, ...patch }));
@@ -173,6 +178,13 @@ export function AutomationEditor({
     (!hasPullRequest && input.actions.some(actionNeedsPullRequest)) ||
     (!delegateHasTarget(input.trigger) &&
       input.actions.some((action) => action.kind === "delegate"));
+  const changed =
+    Boolean(automation) && JSON.stringify(input) !== JSON.stringify(initial);
+  const canTry =
+    changed &&
+    automation?.ownerId === workspace.actor.id &&
+    JSON.stringify(input.trigger) === JSON.stringify(initial.trigger);
+  const trying = trial && canTry;
   const setAction = (index: number, action: AutomationAction) =>
     update({
       actions: input.actions.map((entry, position) =>
@@ -186,13 +198,25 @@ export function AutomationEditor({
         if (!open) onClose();
       }}
       title={automation ? "Edit automation" : "New automation"}
-      submitLabel={automation ? "Save" : "Create automation"}
-      submitDisabled={invalid}
+      submitLabel={
+        trying ? "Start trial" : automation ? "Save" : "Create automation"
+      }
+      submitDisabled={invalid || (trying && !change.reason.trim())}
       onSubmit={async () => {
+        if (trying) {
+          await sender.current(`loops/${automation!.id}/trials`, {
+            revision: automation!.revision,
+            automation: input,
+            reason: change.reason,
+            expectedEffect: change.expectedEffect,
+          });
+          await onSaved({ id: automation!.id, webhookUrl: null });
+          return;
+        }
         const secret = await sender.current<AutomationSecret>(
           automation ? `automations/${automation.id}` : "automations",
           automation
-            ? { revision: automation.revision, automation: input }
+            ? { revision: automation.revision, automation: input, change }
             : input,
           automation ? "PATCH" : "POST",
         );
@@ -365,6 +389,19 @@ export function AutomationEditor({
             }
           />
         </Field>
+        {changed && (
+          <RevisionChangeFields change={change} onChange={setChange} />
+        )}
+        {canTry && (
+          <Label className="cloud-automation-check">
+            <input
+              type="checkbox"
+              checked={trial}
+              onChange={(event) => setTrial(event.target.checked)}
+            />
+            Try on earlier runs first
+          </Label>
+        )}
       </div>
     </FormDialog>
   );

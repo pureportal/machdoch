@@ -1,3 +1,4 @@
+import { noRevisionChange } from "@machdoch/fleet-protocol/cloud-execution";
 import { randomUUID } from "node:crypto";
 import { expect, it } from "vitest";
 import {
@@ -277,6 +278,7 @@ it("enforces workspace loop settings, code access and usage", async () => {
           ...loop.config,
           contextSources: [{ kind: "repository", repositoryId: randomUUID() }],
         },
+        change: noRevisionChange,
       }),
     ),
   ).toMatchObject({ status: 422, code: "loop_code_access" });
@@ -285,6 +287,7 @@ it("enforces workspace loop settings, code access and usage", async () => {
       loops().updateConfig(owner, randomUUID(), id, {
         revision: loop.revision - 1,
         config: loop.config,
+        change: noRevisionChange,
       }),
     ),
   ).toMatchObject({ status: 409 });

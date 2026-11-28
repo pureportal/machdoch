@@ -6,6 +6,7 @@ import type {
 export interface LoopAdmissionInput {
   automationId: string;
   dryRun: boolean;
+  trial: boolean;
   loopsEnabled: boolean;
   killed: boolean;
   chainAutomationIds: readonly string[];
@@ -82,15 +83,15 @@ export function admitLoopRun(input: LoopAdmissionInput): LoopAdmission {
       code: "chain_loop",
       reason: "This automation already ran earlier in the same chain.",
     };
-  if (input.dryRun)
+  if (input.dryRun && !input.trial)
     return { admitted: true, reservedCents: 0, cancelActive: false };
-  if (input.dailyUsed >= input.dailyLimit)
+  if (!input.trial && input.dailyUsed >= input.dailyLimit)
     return {
       admitted: false,
       code: "daily_limit",
       reason: "The daily run limit was reached.",
     };
-  if (input.overlap === "skip" && input.activeRuns > 0)
+  if (!input.trial && input.overlap === "skip" && input.activeRuns > 0)
     return {
       admitted: false,
       code: "overlap",
@@ -117,7 +118,10 @@ export function admitLoopRun(input: LoopAdmissionInput): LoopAdmission {
   return {
     admitted: true,
     reservedCents,
-    cancelActive: input.overlap === "cancel_previous" && input.activeRuns > 0,
+    cancelActive:
+      !input.trial &&
+      input.overlap === "cancel_previous" &&
+      input.activeRuns > 0,
   };
 }
 

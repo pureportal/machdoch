@@ -442,6 +442,7 @@ export function createCloudRuntime(
   const automations = new CloudAutomations(database, origin, () =>
     wakeAutomations(),
   );
+  const loops = new CloudLoops(database, () => wakeAutomations());
   const executionProfiles = new CloudExecutionProfiles(
     database,
     options.credentialsCipher ?? null,
@@ -452,6 +453,7 @@ export function createCloudRuntime(
     attachments,
     clients,
     automations,
+    loops,
     chat: chatStore,
     planning,
     relations,
@@ -591,6 +593,7 @@ export function createCloudRuntime(
       products,
       releaseMedia,
       automations,
+      loops,
       providers: aiProviders,
       profiles: executionProfiles,
       attachments,
@@ -627,7 +630,7 @@ export function createCloudRuntime(
       service: automations,
       dispatcher: automationDispatcher,
       loop: automationLoop,
-      loops: new CloudLoops(database, () => wakeAutomations()),
+      loops,
       sources: new CloudLoopSources(database, origin, () => wakeAutomations()),
     },
     pulse: { writer: pulse, loop: pulseLoop },

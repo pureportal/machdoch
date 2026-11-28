@@ -229,10 +229,17 @@ function actionVerb(action: AgentAction): string {
   if (action.kind === "release_visual") return "Create visual";
   if (action.kind === "automation")
     return action.automationId ? "Save automation" : "Create automation";
+  if (action.kind === "automation_trial") return "Start trial";
   if (action.kind === "client_session") return "Start session";
   if (action.kind === "issue_task") return "Start task";
   if (action.kind === "pull_request_comment") return "Post comment";
   if (action.kind === "issue_filter") return "Open filter";
+  if (action.kind === "lesson")
+    return action.retire
+      ? "Retire lesson"
+      : action.lessonId
+        ? "Save lesson"
+        : "Add lesson";
   if (action.kind === "pull_request_review")
     return action.decision === "approve"
       ? "Approve"
@@ -256,6 +263,7 @@ function appliedLabel(action: AgentAction): string {
   if (action.kind === "release_visual") return "Added a visual to";
   if (action.kind === "automation")
     return action.automationId ? "Saved" : "Created";
+  if (action.kind === "automation_trial") return "Started a trial of";
   if (action.kind === "client_session") return "Started on";
   if (action.kind === "issue_task") return "Started";
   if (action.kind === "pull_request_comment") return "Commented on";

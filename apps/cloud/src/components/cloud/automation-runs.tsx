@@ -48,7 +48,11 @@ export function AutomationRuns({
               </Link>
             )}
             {run.actorName && <span>{run.actorName}</span>}
-            {run.dryRun && <span>Dry run</span>}
+            {run.trial ? (
+              <span>Trial</span>
+            ) : (
+              run.dryRun && <span>Dry run</span>
+            )}
             <span className="cloud-automation-spacer" />
             <RelativeTime value={run.createdAt} />
             {onOpen && (

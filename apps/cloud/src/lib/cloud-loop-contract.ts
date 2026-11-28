@@ -1,11 +1,17 @@
+import {
+  noRevisionChange,
+  revisionChangeSchema,
+} from "@machdoch/fleet-protocol/cloud-execution";
 import { z } from "zod";
 import { cloudId, revision } from "./cloud-contract";
 import { issueFilterConditionSchema } from "./issue-filter-model";
 import {
+  automationInputSchema,
   memoryKeySchema,
   type CloudAutomationRun,
 } from "./cloud-automation-contract";
 import type { AgentStep } from "./cloud-chat-contract";
+import type { RevisionRecord } from "./cloud-revision-contract";
 
 export const loopPlacements = [
   "automatic",
@@ -111,7 +117,7 @@ export type LoopContextSource = z.output<typeof loopContextSourceSchema>;
 export type LoopContextKind = LoopContextSource["kind"];
 
 export interface LoopContextEntry {
-  kind: LoopContextKind;
+  kind: LoopContextKind | "lessons";
   title: string;
   items: string[];
 }
@@ -130,6 +136,7 @@ export type LoopConfig = z.output<typeof loopConfigSchema>;
 export const loopConfigUpdateSchema = z.strictObject({
   revision,
   config: loopConfigSchema,
+  change: revisionChangeSchema.default(noRevisionChange),
 });
 
 export const loopMemoryEntrySchema = z.strictObject({
@@ -229,15 +236,97 @@ export interface CloudLoopSummary {
   nextRunAt: string | null;
 }
 
-export interface LoopRevision {
-  revision: number;
+export interface LoopRevision extends RevisionRecord {
+  costCents: number;
+  attentionRuns: number;
+}
+
+export const loopLessonSaveSchema = z.strictObject({
+  version: z.number().int().positive().nullable(),
+  title: z.string().trim().min(1).max(200),
+  content: z.string().trim().min(1).max(2_000),
+  reason: z.string().trim().max(1_000).default(""),
+});
+export type LoopLessonSave = z.output<typeof loopLessonSaveSchema>;
+
+export const loopLessonRetireSchema = z.strictObject({
+  version: z.number().int().positive(),
+  retired: z.boolean(),
+  reason: z.string().trim().max(1_000).default(""),
+});
+export type LoopLessonRetire = z.output<typeof loopLessonRetireSchema>;
+
+export interface LoopLessonAttempt {
+  harness: LoopHarness;
+  model: string;
+  runs: number;
+  succeededRuns: number;
+  finishedRuns: number;
+}
+
+export interface LoopLessonVersion {
+  version: number;
+  content: string;
+  reason: string;
   createdAt: string;
+  attempts: LoopLessonAttempt[];
+}
+
+export interface LoopLesson {
+  id: string;
+  title: string;
+  version: number;
+  retired: boolean;
+  retiredReason: string;
+  versions: LoopLessonVersion[];
+}
+
+export const maximumTrialRuns = 5;
+
+export const loopTrialStartSchema = z.strictObject({
+  revision,
+  automation: automationInputSchema,
+  reason: z.string().trim().min(1).max(1_000),
+  expectedEffect: z.string().trim().max(1_000).default(""),
+  evidenceRunIds: z.array(cloudId).max(50).default([]),
+});
+export type LoopTrialStart = z.output<typeof loopTrialStartSchema>;
+
+export const loopTrialDecisionSchema = z.strictObject({
+  publish: z.boolean(),
+});
+export type LoopTrialDecision = z.output<typeof loopTrialDecisionSchema>;
+
+export type LoopTrialOutcome = "pending" | "succeeded" | "failed" | "skipped";
+
+export interface LoopTrialRun {
+  runId: string;
+  heldOutRunId: string | null;
+  issueIdentifier: string | null;
+  before: LoopTrialOutcome;
+  after: LoopTrialOutcome;
+  heldSteps: number;
+}
+
+export interface LoopTrial {
+  id: string;
+  state: "running" | "published" | "discarded";
+  publishedRevision: number | null;
+  reason: string;
+  expectedEffect: string;
+  changes: string[];
+  createdAt: string;
+  createdByName: string;
+  decidedByName: string | null;
+  runs: LoopTrialRun[];
 }
 
 export interface CloudLoop extends CloudLoopSummary {
   revision: number;
   config: LoopConfig;
   memory: LoopMemoryEntry[];
+  lessons: LoopLesson[];
+  trials: LoopTrial[];
   revisions: LoopRevision[];
   consecutiveFailures: number;
 }

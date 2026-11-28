@@ -1,3 +1,4 @@
+import type { RevisionChange } from "@machdoch/fleet-protocol/cloud-execution";
 import type { ReleaseHighlight } from "./cloud-release-contract";
 import type { AgentHandoff } from "./agent-handoff";
 import type { AgentRelay } from "./agent-relay";
@@ -8,7 +9,9 @@ import type { IssueChangeSet } from "./cloud-issue-changes-contract";
 import type { ProjectHealth } from "./cloud-project-update-contract";
 import type { TriageDecision } from "./cloud-triage-contract";
 import type { RelationKind } from "./cloud-relation-contract";
-import type { AutomationInput } from "./cloud-automation-contract";
+import type {
+  AutomationInput,
+} from "./cloud-automation-contract";
 import type { GitReviewInput } from "./cloud-git-contract";
 import {
   maximumChatAttachments,
@@ -302,10 +305,30 @@ export type AgentAction = AgentActionBase &
         revision: number | null;
         automation: AutomationInput;
         enabled: boolean;
+        change: RevisionChange;
+      }
+    | {
+        kind: "automation_trial";
+        automationId: string;
+        revision: number;
+        automation: AutomationInput;
+        change: RevisionChange;
+        evidenceRunIds: string[];
       }
     | {
         kind: "issue_filter";
         filter: string;
+      }
+    | {
+        kind: "lesson";
+        automationId: string;
+        automationName: string;
+        lessonId: string | null;
+        version: number | null;
+        lessonTitle: string;
+        content: string;
+        reason: string;
+        retire: boolean;
       }
   );
 export interface ChatTurnAttachment {

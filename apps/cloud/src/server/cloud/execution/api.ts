@@ -237,6 +237,17 @@ export async function handleExecutionApi(
             .parse(url.searchParams.get("projectId") ?? undefined),
         ),
       });
+    if (
+      path[0] === "execution-profiles" &&
+      path[2] === "revisions" &&
+      path.length === 3
+    )
+      return Response.json({
+        revisions: await runtime.execution.profiles.revisions(
+          actor,
+          cloudId.parse(path[1]),
+        ),
+      });
     if (path[0] === "execution-workers" && path.length === 1)
       return Response.json({
         workers: await runtime.execution.workers.list(

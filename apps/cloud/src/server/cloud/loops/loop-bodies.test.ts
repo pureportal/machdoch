@@ -1,7 +1,10 @@
+import { noRevisionChange } from "@machdoch/fleet-protocol/cloud-execution";
 import { randomUUID } from "node:crypto";
 import { expect, it } from "vitest";
 import { issueInputSchema } from "../../../lib/cloud-contract";
-import { automationInputSchema } from "../../../lib/cloud-automation-contract";
+import {
+  automationInputSchema,
+} from "../../../lib/cloud-automation-contract";
 import {
   createIssue,
   createLoop,
@@ -141,6 +144,7 @@ it("skips fanning out to itself", async () => {
   const { revision } = await runtime.automations.service.get(owner, id);
   await runtime.automations.service.update(owner, randomUUID(), id, {
     revision,
+    change: noRevisionChange,
     automation: automationInputSchema.parse({
       name: "Loop",
       teamId,

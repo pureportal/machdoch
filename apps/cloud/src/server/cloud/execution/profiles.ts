@@ -24,6 +24,12 @@ import { gitConnection, requireCodeAccess } from "../git/connections";
 import { gitClient } from "../git/git-client";
 import type { SettingsCipher } from "../../settings-crypto";
 import { detectRepositoryChecks } from "./check-detection";
+import {
+  profileChangedStopMessage,
+  readProfileRevisions,
+  recordProfileChange,
+} from "./profile-revisions";
+import type { RevisionRecord } from "../../../lib/cloud-revision-contract";
 
 async function requireSingleAutopilot(
   sql: CloudSql,
@@ -131,6 +137,13 @@ export class CloudExecutionProfiles {
     });
   }
 
+  revisions(actor: CloudActor, id: string): Promise<RevisionRecord[]> {
+    return this.database.transaction(async (sql) => {
+      await readProfile(sql, actor, id);
+      return readProfileRevisions(sql, actor.organizationId, id);
+    });
+  }
+
   create(
     actor: CloudActor,
     key: string,
@@ -234,7 +247,7 @@ export class CloudExecutionProfiles {
                 "Choose a configured model for this provider.",
               );
           }
-          const { revision: expected, enabled, ...definition } = input;
+          const { revision: expected, enabled, change, ...definition } = input;
           await requireSingleAutopilot(
             sql,
             actor,
@@ -252,6 +265,7 @@ export class CloudExecutionProfiles {
               enabled,
             ],
           );
+          await recordProfileChange(sql, actor.organizationId, id, change);
           await sql.query(
             "UPDATE cloud_execution_workers SET enabled=false WHERE organization_id=$1 AND profile_id=$2",
             [actor.organizationId, id],
@@ -266,7 +280,7 @@ export class CloudExecutionProfiles {
               actor.organizationId,
               await readRun(sql, actor.organizationId, run.id),
               "failed",
-              "Execution profile changed",
+              profileChangedStopMessage,
             );
           await recordEvent(
             sql,

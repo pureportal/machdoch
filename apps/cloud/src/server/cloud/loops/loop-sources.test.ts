@@ -1,10 +1,13 @@
+import { noRevisionChange } from "@machdoch/fleet-protocol/cloud-execution";
 import { randomBytes, randomUUID } from "node:crypto";
 import { afterAll, afterEach, beforeAll, beforeEach, expect, it } from "vitest";
 import {
   defaultEstimateScale,
   type CloudActor,
 } from "../../../lib/cloud-contract";
-import { automationInputSchema } from "../../../lib/cloud-automation-contract";
+import {
+  automationInputSchema,
+} from "../../../lib/cloud-automation-contract";
 import { SettingsCipher } from "../../settings-crypto";
 import { handleCloudApi } from "../api";
 import { createCloudRuntime, type CloudRuntime } from "../runtime";
@@ -189,6 +192,7 @@ it("rejects events from sources that are off, untrusted or paused and records th
   await runtime.automations.loops.updateConfig(owner, randomUUID(), loopId, {
     revision: loop.revision,
     config: { ...loop.config, trustedSources: [] },
+    change: noRevisionChange,
   });
   expect((await post(url, event)).status).toBe(202);
   await settle();

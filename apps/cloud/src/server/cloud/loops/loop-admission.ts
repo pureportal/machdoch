@@ -11,6 +11,7 @@ import type { CloudSql } from "../database";
 export interface LoopRunOrigin {
   originRunId?: string | null;
   dryRun?: boolean;
+  trialId?: string | null;
 }
 
 interface AdmissionRow extends Record<string, unknown> {
@@ -98,6 +99,7 @@ export async function admitAutomationRun(
       ...row,
       automationId: automation.id,
       dryRun: origin.dryRun ?? false,
+      trial: Boolean(origin.trialId),
       dailyLimit: automation.dailyLimit,
     }),
     maxDurationMinutes: row.maxDurationMinutes,

@@ -1,5 +1,10 @@
+import { noRevisionChange } from "@machdoch/fleet-protocol/cloud-execution";
 import { randomBytes, randomUUID } from "node:crypto";
 import { afterAll, afterEach, beforeAll, beforeEach, vi } from "vitest";
+import type {
+  AgentModelStartParams,
+  AgentModelTurn,
+} from "@machdoch/model-runtime/types";
 import {
   defaultEstimateScale,
   issueInputSchema,
@@ -24,7 +29,10 @@ export let member: CloudActor;
 export let teamId: string;
 export let providerId: string;
 export const webhookFetch = vi.fn<typeof fetch>();
-export const modelReplies: string[] = [];
+export const modelReplies: Array<
+  string | { text: string; toolCalls: AgentModelTurn["toolCalls"] }
+> = [];
+export const modelRequests: AgentModelStartParams[] = [];
 
 export function useLoopTestRuntime() {
   beforeAll(async () => {
@@ -61,15 +69,21 @@ export function useLoopTestRuntime() {
     [owner, member] = actors as [CloudActor, CloudActor];
     webhookFetch.mockReset();
     modelReplies.length = 0;
+    modelRequests.length = 0;
     runtime = createCloudRuntime(database, "https://cloud.example.test", {
       credentialsCipher: new SettingsCipher(randomBytes(32)),
       automationFetch: webhookFetch,
       modelAdapterFactory: async () => ({
-        startTurn: async () => ({
-          text: modelReplies.shift() ?? "Report body",
-          toolCalls: [],
-          usage: { totalTokens: 4 },
-        }),
+        startTurn: async (params) => {
+          modelRequests.push(params);
+          const reply = modelReplies.shift() ?? "Report body";
+          return {
+            ...(typeof reply === "string"
+              ? { text: reply, toolCalls: [] }
+              : reply),
+            usage: { totalTokens: 4 },
+          };
+        },
         continueTurn: async () => {
           throw new Error("Agent rounds restart with the full transcript.");
         },
@@ -132,6 +146,7 @@ export async function createLoop(
   await loops().updateConfig(owner, randomUUID(), id, {
     revision: loop.revision,
     config: loopConfigSchema.parse(config(loop.config)),
+    change: noRevisionChange,
   });
   return id;
 }

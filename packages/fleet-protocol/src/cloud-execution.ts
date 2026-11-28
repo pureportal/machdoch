@@ -115,7 +115,20 @@ export const executionProfileInputSchema = z.discriminatedUnion("target", [
   brokeredProfileInputSchema,
   clientProfileInputSchema,
 ]);
-const profileUpdateFields = { revision, enabled: z.boolean() };
+export const revisionChangeSchema = z.strictObject({
+  reason: z.string().trim().max(1_000).default(""),
+  expectedEffect: z.string().trim().max(1_000).default(""),
+});
+export type RevisionChange = z.output<typeof revisionChangeSchema>;
+export const noRevisionChange: RevisionChange = {
+  reason: "",
+  expectedEffect: "",
+};
+const profileUpdateFields = {
+  revision,
+  enabled: z.boolean(),
+  change: revisionChangeSchema.default(noRevisionChange),
+};
 export const executionProfileUpdateSchema = z.discriminatedUnion("target", [
   brokeredProfileInputSchema
     .omit({ projectId: true })

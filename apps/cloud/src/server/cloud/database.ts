@@ -89,6 +89,10 @@ export const cloudMigrations = [
   "086-git-issue-sync.sql",
   "087-git-backlinks.sql",
   "088-github-apps.sql",
+  "089-loop-revision-changes.sql",
+  "090-loop-lessons.sql",
+  "091-execution-profile-revisions.sql",
+  "092-loop-trials.sql",
 ];
 
 export interface CloudSql {

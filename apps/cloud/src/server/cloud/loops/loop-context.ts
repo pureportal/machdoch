@@ -9,6 +9,7 @@ import { teamVisibility } from "../access";
 import type { CloudSql } from "../database";
 import { issueFilterSql } from "../planning-queries";
 import { savedViewVisible } from "../saved-views";
+import { resolveLessonContext } from "./loop-lessons";
 
 interface LoopRunInput {
   organizationId: string;
@@ -19,6 +20,7 @@ interface LoopRunInput {
 
 const maximumItems = 50;
 const maximumPayloadLength = 8_000;
+const maximumChanges = 10;
 
 export async function loopContextSources(
   sql: CloudSql,
@@ -64,6 +66,13 @@ export async function loopContextSources(
         return { kind: row.kind, runCount: row.runCount! };
     }
   });
+}
+
+function oldestRevision(runs: { revision: number | null }[]): number | null {
+  const revisions = runs.flatMap((row) =>
+    row.revision === null ? [] : [row.revision],
+  );
+  return revisions.length ? Math.min(...revisions) : null;
 }
 
 async function visibleIssues(
@@ -193,18 +202,29 @@ async function resolveSource(
       };
     case "previous_runs": {
       const runs = (
-        await sql.query<{ line: string }>(
-          `SELECT to_char(created_at AT TIME ZONE 'UTC','YYYY-MM-DD HH24:MI')||' · '||state||COALESCE(' · '||(
-            SELECT string_agg(entry.value->>'detail',' · ') FROM jsonb_array_elements(steps) AS entry(value)),'') AS line
+        await sql.query<{ line: string; revision: number | null }>(
+          `SELECT to_char(created_at AT TIME ZONE 'UTC','YYYY-MM-DD HH24:MI')||COALESCE(' · revision '||loop_revision,'')||' · '||state||COALESCE(' · '||(
+            SELECT string_agg(entry.value->>'detail',' · ') FROM jsonb_array_elements(steps) AS entry(value)),'') AS line,loop_revision AS revision
           FROM cloud_automation_runs WHERE organization_id=$1 AND automation_id=$2 AND id<>$3 AND NOT dry_run
           AND state IN ('succeeded','failed') ORDER BY created_at DESC,id LIMIT $4`,
           [run.organizationId, run.automationId, run.id, source.runCount],
         )
       ).rows;
+      const changes = (
+        await sql.query<{ line: string }>(
+          `SELECT 'Revision '||v.revision||' change'||CASE WHEN v.reason<>'' THEN ': '||v.reason ELSE '' END
+            ||CASE WHEN v.expected_effect<>'' THEN ' · Expected: '||v.expected_effect ELSE '' END AS line
+          FROM cloud_loop_revisions v JOIN cloud_automation_runs current ON current.organization_id=v.organization_id AND current.id=$3
+          WHERE v.organization_id=$1 AND v.loop_id=$2 AND (v.reason<>'' OR v.expected_effect<>'') AND v.revision<=current.loop_revision
+          AND v.revision>=COALESCE($4::integer,current.loop_revision)
+          ORDER BY v.revision DESC LIMIT ${maximumChanges}`,
+          [run.organizationId, run.automationId, run.id, oldestRevision(runs)],
+        )
+      ).rows;
       return {
         kind: source.kind,
         title: "Earlier runs",
-        items: runs.map((row) => row.line.slice(0, 2_000)),
+        items: [...runs, ...changes].map((row) => row.line.slice(0, 2_000)),
       };
     }
   }
@@ -223,7 +243,8 @@ export async function resolveLoopContext(
   const entries: LoopContextEntry[] = [];
   for (const source of sources)
     entries.push(await resolveSource(sql, owner, run, source));
-  return entries;
+  const lessons = await resolveLessonContext(sql, run);
+  return lessons ? [...entries, lessons] : entries;
 }
 
 export function contextText(entries: LoopContextEntry[]): string {

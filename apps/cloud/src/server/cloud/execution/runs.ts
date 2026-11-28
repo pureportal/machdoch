@@ -46,17 +46,12 @@ export class CloudRuns {
   create(
     actor: CloudActor,
     key: string,
-    input: RunInput,
+    input: RunInput | { profileId: string; subject: PullRequestRunSubject },
+    trialRunId?: string,
   ): Promise<{ id: string }> {
-    return this.database.transaction((sql) => admitRun(sql, actor, key, input));
-  }
-
-  createForPullRequest(
-    actor: CloudActor,
-    key: string,
-    input: { profileId: string; subject: PullRequestRunSubject },
-  ): Promise<{ id: string }> {
-    return this.database.transaction((sql) => admitRun(sql, actor, key, input));
+    return this.database.transaction((sql) =>
+      admitRun(sql, actor, key, input, undefined, undefined, trialRunId),
+    );
   }
 
   countForPullRequest(

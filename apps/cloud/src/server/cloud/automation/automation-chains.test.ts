@@ -1,3 +1,4 @@
+import { noRevisionChange } from "@machdoch/fleet-protocol/cloud-execution";
 import { randomBytes, randomUUID } from "node:crypto";
 import {
   afterAll,
@@ -247,6 +248,7 @@ it("runs other automations and stops long chains", async () => {
   );
   await runtime.automations.service.update(owner, randomUUID(), loop.id, {
     revision: (await runtime.automations.service.get(owner, loop.id)).revision,
+    change: noRevisionChange,
     automation: automation({
       name: "Loop",
       actions: [{ kind: "run_automation", automationId: loop.id }],

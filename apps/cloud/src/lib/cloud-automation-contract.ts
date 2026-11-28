@@ -8,7 +8,11 @@ import {
   isPullRequestEvent,
 } from "./git-events";
 import { gitMergeMethods, gitReviewDecisionInputs } from "./cloud-git-contract";
-import { pullRequestTasks } from "@machdoch/fleet-protocol/cloud-execution";
+import {
+  noRevisionChange,
+  pullRequestTasks,
+  revisionChangeSchema,
+} from "@machdoch/fleet-protocol/cloud-execution";
 import { issueFilterConditionSchema } from "./issue-filter-model";
 import { maximumPulseProjects } from "./cloud-pulse-contract";
 
@@ -480,6 +484,7 @@ export type AutomationInput = z.output<typeof automationInputSchema>;
 export const automationUpdateSchema = z.strictObject({
   revision,
   automation: automationInputSchema,
+  change: revisionChangeSchema.default(noRevisionChange),
 });
 export const automationStateSchema = z.strictObject({
   revision,
@@ -536,6 +541,7 @@ export interface CloudAutomationRun {
   tokens: number;
   costCents: number;
   dryRun: boolean;
+  trial: boolean;
   replayOf: string | null;
   parentRunId: string | null;
   createdAt: string;
