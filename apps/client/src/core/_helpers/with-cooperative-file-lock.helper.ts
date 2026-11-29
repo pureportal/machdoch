@@ -10,6 +10,7 @@ import {
   writeFile,
 } from "node:fs/promises";
 import { dirname, join } from "node:path";
+import { readProcessStartTime } from "./read-process-start-time.helper.ts";
 
 const LOCK_SUFFIX = ".machdoch.lock";
 const OWNER_DIRECTORY_PREFIX = "owner.";
@@ -19,6 +20,7 @@ const LOCK_TIMEOUT_MS = 10_000;
 const STALE_LOCK_AGE_MS = 120_000;
 const TRANSIENT_WINDOWS_ERROR_CODES = new Set(["EACCES", "EPERM", "EBUSY"]);
 const LOCK_CLEANUP_RETRY_TIMEOUT_MS = 2_000;
+const PROCESS_START_TOLERANCE_MS = 5_000;
 
 interface FileLockOwner {
   token: string;
@@ -123,6 +125,36 @@ const isProcessAlive = (pid: number): boolean => {
   }
 };
 
+const isOwnerRunning = async (
+  owner: FileLockOwner,
+  staleLockAgeMs: number,
+  verifiedOwnerTokens?: Set<string>,
+): Promise<boolean> => {
+  if (!isProcessAlive(owner.pid)) {
+    return false;
+  }
+  const acquiredAtMs = owner.acquiredAt
+    ? Date.parse(owner.acquiredAt)
+    : Number.NaN;
+  if (
+    verifiedOwnerTokens?.has(owner.token) ||
+    !Number.isFinite(acquiredAtMs) ||
+    Date.now() - acquiredAtMs < staleLockAgeMs
+  ) {
+    return true;
+  }
+
+  const processStartedAt = await readProcessStartTime(owner.pid);
+  if (
+    processStartedAt !== null &&
+    processStartedAt > acquiredAtMs + PROCESS_START_TOLERANCE_MS
+  ) {
+    return false;
+  }
+  verifiedOwnerTokens?.add(owner.token);
+  return true;
+};
+
 const createQuarantinePath = (lockPath: string, token: string): string => {
   return `${lockPath}.quarantine.${process.pid}.${token}.${randomUUID()}`;
 };
@@ -194,7 +226,7 @@ const cleanupStaleCandidates = async (
         if (
           !metadata ||
           Date.now() - metadata.mtimeMs < staleLockAgeMs ||
-          (owner && isProcessAlive(owner.pid))
+          (owner && (await isOwnerRunning(owner, staleLockAgeMs)))
         ) {
           return;
         }
@@ -274,6 +306,7 @@ const removeCanonicalIfEmpty = async (lockPath: string): Promise<boolean> => {
 const quarantineAbandonedLock = async (
   lockPath: string,
   staleLockAgeMs: number,
+  verifiedOwnerTokens: Set<string>,
 ): Promise<void> => {
   const owner = await loadObservedOwner(lockPath);
   if (!owner) {
@@ -322,7 +355,7 @@ const quarantineAbandonedLock = async (
     return;
   }
 
-  if (isProcessAlive(owner.pid)) {
+  if (await isOwnerRunning(owner, staleLockAgeMs, verifiedOwnerTokens)) {
     return;
   }
 
@@ -381,7 +414,7 @@ export const inspectCooperativeFileLock = async (
     0,
     Date.now() - (ownerMetadata?.mtimeMs ?? lockMetadata.mtimeMs),
   );
-  const processAlive = isProcessAlive(owner.pid);
+  const processAlive = await isOwnerRunning(owner, staleAfterMs);
   return {
     lockPath,
     state: processAlive ? "active" : "orphaned",
@@ -508,6 +541,7 @@ export const withCooperativeFileLock = async <T>(
   const timeoutMs = options.timeoutMs ?? LOCK_TIMEOUT_MS;
   const staleLockAgeMs = options.staleLockAgeMs ?? STALE_LOCK_AGE_MS;
   const ownerDescription = options.ownerDescription?.trim().slice(0, 500);
+  const verifiedOwnerTokens = new Set<string>();
 
   await mkdir(dirname(destination), { recursive: true });
   await cleanupStaleCandidates(lockPath, staleLockAgeMs);
@@ -530,7 +564,11 @@ export const withCooperativeFileLock = async <T>(
         break;
       } catch (error) {
         if (await targetExists(lockPath)) {
-          await quarantineAbandonedLock(lockPath, staleLockAgeMs);
+          await quarantineAbandonedLock(
+            lockPath,
+            staleLockAgeMs,
+            verifiedOwnerTokens,
+          );
           if (!(await targetExists(lockPath))) continue;
         } else if (!(await targetExists(candidatePath))) {
           throw error;

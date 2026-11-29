@@ -308,6 +308,36 @@ describe("withCooperativeFileLock", () => {
     },
   );
 
+  it("recovers a lock whose pid was reused by a process started after acquisition", async () => {
+    const directory = await mkdtemp(
+      join(tmpdir(), "machdoch-file-lock-reused-pid-"),
+    );
+    const destination = join(directory, "config.json");
+    const ownerDirectory = join(`${destination}.machdoch.lock`, "owner.reboot");
+    const processStartedAt = Date.now() - process.uptime() * 1_000;
+
+    try {
+      await mkdir(ownerDirectory, { recursive: true });
+      await writeFile(
+        join(ownerDirectory, "owner.json"),
+        JSON.stringify({
+          token: "reboot",
+          pid: process.pid,
+          acquiredAt: new Date(processStartedAt - 3_600_000).toISOString(),
+        }),
+      );
+
+      await expect(
+        withCooperativeFileLock(destination, async () => "recovered", {
+          timeoutMs: 1,
+        }),
+      ).resolves.toBe("recovered");
+      expect(await readdir(directory)).toEqual([]);
+    } finally {
+      await rm(directory, { recursive: true, force: true });
+    }
+  });
+
   it.each(["EPERM", "EACCES", "EINVAL"])(
     "preserves a lock when the owner probe fails with %s",
     async (code) => {

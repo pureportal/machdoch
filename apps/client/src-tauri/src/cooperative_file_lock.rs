@@ -6,7 +6,9 @@ use std::{
     time::{Duration, SystemTime, UNIX_EPOCH},
 };
 
+use chrono::{DateTime, SecondsFormat, Utc};
 use serde::{Deserialize, Serialize};
+use sysinfo::{Pid, ProcessRefreshKind, ProcessesToUpdate, System};
 
 const LOCK_SUFFIX: &str = ".machdoch.lock";
 const OWNER_DIRECTORY_PREFIX: &str = "owner.";
@@ -15,12 +17,19 @@ const LOCK_RETRY_DELAY: Duration = Duration::from_millis(20);
 const LOCK_TIMEOUT: Duration = Duration::from_secs(10);
 const LOCK_CLEANUP_RETRY_TIMEOUT: Duration = Duration::from_secs(2);
 const STALE_LOCK_AGE: Duration = Duration::from_secs(120);
+const PROCESS_START_TOLERANCE: Duration = Duration::from_secs(5);
 static TOKEN_SEQUENCE: AtomicU64 = AtomicU64::new(0);
 
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
 struct FileLockOwner {
     token: String,
     pid: u32,
+    #[serde(
+        rename = "acquiredAt",
+        default,
+        skip_serializing_if = "Option::is_none"
+    )]
+    acquired_at: Option<String>,
 }
 
 #[derive(Debug)]
@@ -32,6 +41,7 @@ struct ObservedFileLockOwner {
 trait LockRuntime {
     fn now(&self) -> SystemTime;
     fn is_process_alive(&self, pid: u32) -> bool;
+    fn process_started_at(&self, pid: u32) -> Option<SystemTime>;
     fn elapsed(&self, started: std::time::Instant) -> Duration;
     fn sleep(&self, duration: Duration);
 }
@@ -45,6 +55,19 @@ impl LockRuntime for SystemLockRuntime {
 
     fn is_process_alive(&self, pid: u32) -> bool {
         process_is_alive(pid)
+    }
+
+    fn process_started_at(&self, pid: u32) -> Option<SystemTime> {
+        let pid = Pid::from_u32(pid);
+        let mut system = System::new();
+        system.refresh_processes_specifics(
+            ProcessesToUpdate::Some(&[pid]),
+            true,
+            ProcessRefreshKind::nothing(),
+        );
+        system
+            .process(pid)
+            .map(|process| UNIX_EPOCH + Duration::from_secs(process.start_time()))
     }
 
     fn elapsed(&self, started: std::time::Instant) -> Duration {
@@ -158,6 +181,31 @@ fn process_is_alive(_pid: u32) -> bool {
     true
 }
 
+fn is_owner_running(owner: &FileLockOwner, runtime: &impl LockRuntime) -> bool {
+    if !runtime.is_process_alive(owner.pid) {
+        return false;
+    }
+    let Some(acquired_at) = owner
+        .acquired_at
+        .as_deref()
+        .and_then(|value| DateTime::parse_from_rfc3339(value).ok())
+        .map(SystemTime::from)
+    else {
+        return true;
+    };
+    if runtime
+        .now()
+        .duration_since(acquired_at)
+        .map_or(true, |age| age < STALE_LOCK_AGE)
+    {
+        return true;
+    }
+
+    runtime
+        .process_started_at(owner.pid)
+        .is_none_or(|started_at| started_at <= acquired_at + PROCESS_START_TOLERANCE)
+}
+
 fn create_quarantine_path(path: &Path, token: &str) -> PathBuf {
     PathBuf::from(format!(
         "{}.quarantine.{}.{}.{}",
@@ -255,6 +303,7 @@ fn create_owned_directory_candidate(target: &Path, token: &str) -> Result<PathBu
     let owner = FileLockOwner {
         token: token.to_string(),
         pid: std::process::id(),
+        acquired_at: Some(Utc::now().to_rfc3339_opts(SecondsFormat::Millis, true)),
     };
     let raw = serde_json::to_vec(&owner)
         .map_err(|error| format!("Failed to serialize configuration lock owner: {error}"))?;
@@ -313,7 +362,7 @@ fn cleanup_stale_candidates(path: &Path, runtime: &impl LockRuntime) {
         }
         if owner
             .as_ref()
-            .is_some_and(|observed| runtime.is_process_alive(observed.owner.pid))
+            .is_some_and(|observed| is_owner_running(&observed.owner, runtime))
         {
             continue;
         }
@@ -386,7 +435,7 @@ fn quarantine_abandoned_lock(path: &Path, runtime: &impl LockRuntime) -> Result<
         }
         return Ok(());
     };
-    if runtime.is_process_alive(observed.owner.pid) {
+    if is_owner_running(&observed.owner, runtime) {
         return Ok(());
     }
 
@@ -505,11 +554,7 @@ fn acquire_cooperative_file_lock_with_runtime(
     let path = lock_path(destination);
     cleanup_stale_candidates(&path, runtime);
     let token = create_token();
-    let owner = FileLockOwner {
-        token: token.clone(),
-        pid: std::process::id(),
-    };
-    let candidate = create_owned_directory_candidate(&path, &owner.token)?;
+    let candidate = create_owned_directory_candidate(&path, &token)?;
     let started = std::time::Instant::now();
 
     let acquired = (|| -> Result<(), String> {
@@ -577,6 +622,7 @@ mod tests {
         now: SystemTime,
         elapsed_millis: AtomicU64,
         processes_alive: AtomicBool,
+        process_started_at: Option<SystemTime>,
     }
 
     impl TestLockRuntime {
@@ -585,6 +631,7 @@ mod tests {
                 now,
                 elapsed_millis: AtomicU64::new(0),
                 processes_alive: AtomicBool::new(processes_alive),
+                process_started_at: None,
             }
         }
     }
@@ -596,6 +643,10 @@ mod tests {
 
         fn is_process_alive(&self, _pid: u32) -> bool {
             self.processes_alive.load(Ordering::SeqCst)
+        }
+
+        fn process_started_at(&self, _pid: u32) -> Option<SystemTime> {
+            self.process_started_at
         }
 
         fn elapsed(&self, _started: Instant) -> Duration {
@@ -648,6 +699,7 @@ mod tests {
             serde_json::to_vec(&FileLockOwner {
                 token: "dead-owner".to_string(),
                 pid: 2_000_000_000,
+                acquired_at: None,
             })
             .expect("stale candidate owner should serialize"),
         )
@@ -712,6 +764,7 @@ mod tests {
             serde_json::to_vec(&FileLockOwner {
                 token: "invalid-pid".to_string(),
                 pid: 0,
+                acquired_at: None,
             })
             .expect("invalid owner should serialize"),
         )
@@ -777,6 +830,7 @@ mod tests {
             serde_json::to_vec(&FileLockOwner {
                 token: "replacement".to_string(),
                 pid: std::process::id(),
+                acquired_at: None,
             })
             .expect("replacement owner should serialize"),
         )
@@ -801,6 +855,7 @@ mod tests {
             serde_json::to_vec(&FileLockOwner {
                 token: "old".to_string(),
                 pid: std::process::id(),
+                acquired_at: None,
             })
             .expect("old owner should serialize"),
         )
@@ -815,6 +870,7 @@ mod tests {
             serde_json::to_vec(&FileLockOwner {
                 token: "successor".to_string(),
                 pid: std::process::id(),
+                acquired_at: None,
             })
             .expect("successor should serialize"),
         )
@@ -871,6 +927,7 @@ mod tests {
             serde_json::to_vec(&FileLockOwner {
                 token: "live".to_string(),
                 pid: 42,
+                acquired_at: None,
             })
             .expect("live owner should serialize"),
         )
@@ -914,6 +971,7 @@ mod tests {
             serde_json::to_vec(&FileLockOwner {
                 token: "dead".to_string(),
                 pid: 42,
+                acquired_at: None,
             })
             .expect("dead owner should serialize"),
         )
@@ -946,6 +1004,57 @@ mod tests {
             .expect("test directory should be removable");
     }
 
+    fn acquire_over_live_pid_owner(process_started_ago: Duration) -> (Result<(), String>, String) {
+        let (destination, directory) = test_destination();
+        let path = lock_path(&destination);
+        let owner_directory = path.join("owner.previous");
+        fs::create_dir_all(&owner_directory).expect("owner directory should be created");
+        let now = SystemTime::now();
+        fs::write(
+            owner_path(&owner_directory),
+            serde_json::to_vec(&FileLockOwner {
+                token: "previous".to_string(),
+                pid: 42,
+                acquired_at: Some(
+                    DateTime::<Utc>::from(now - Duration::from_secs(3_600))
+                        .to_rfc3339_opts(SecondsFormat::Millis, true),
+                ),
+            })
+            .expect("owner should serialize"),
+        )
+        .expect("owner should write");
+        let runtime = TestLockRuntime {
+            process_started_at: Some(now - process_started_ago),
+            ..TestLockRuntime::new(now, true)
+        };
+
+        let result = acquire_cooperative_file_lock_with_runtime(&destination, &runtime).map(drop);
+        let remaining_token = load_observed_owner(&path)
+            .map(|observed| observed.owner.token)
+            .unwrap_or_default();
+        remove_directory_tree(&directory, &SystemLockRuntime)
+            .expect("test directory should be removable");
+        (result, remaining_token)
+    }
+
+    #[test]
+    fn recovers_a_lock_whose_pid_was_reused_after_acquisition() {
+        let (result, remaining_token) = acquire_over_live_pid_owner(Duration::from_secs(600));
+
+        result.expect("lock with a reused pid should be recovered");
+        assert_eq!(remaining_token, "");
+    }
+
+    #[test]
+    fn keeps_a_long_held_lock_whose_owner_started_before_acquisition() {
+        let (result, remaining_token) = acquire_over_live_pid_owner(Duration::from_secs(7_200));
+
+        assert!(result
+            .expect_err("a genuine owner should cause timeout")
+            .contains("Timed out waiting for configuration lock"));
+        assert_eq!(remaining_token, "previous");
+    }
+
     #[test]
     fn serializes_two_contenders_recovering_the_same_recent_dead_owner() {
         let (destination, directory) = test_destination();
@@ -958,6 +1067,7 @@ mod tests {
             serde_json::to_vec(&FileLockOwner {
                 token: "dead-owner".to_string(),
                 pid: 2_000_000_000,
+                acquired_at: None,
             })
             .expect("stale owner should serialize"),
         )
@@ -1017,6 +1127,16 @@ mod tests {
     fn distinguishes_a_running_process_from_a_missing_process() {
         assert!(process_is_alive(std::process::id()));
         assert!(!process_is_alive(2_000_000_000));
+    }
+
+    #[test]
+    fn reports_the_start_time_of_a_running_process() {
+        let started_at = SystemLockRuntime
+            .process_started_at(std::process::id())
+            .expect("current process start time should be available");
+
+        assert!(started_at <= SystemTime::now());
+        assert!(SystemTime::now().duration_since(started_at).unwrap() < Duration::from_secs(3_600));
     }
 
     #[test]
