@@ -128,6 +128,18 @@ function createSitemap(landingUrl: URL): string {
     .replaceAll("&", "&amp;");
 }
 
+function createSecurityText(landingUrl: URL): string {
+  const expires = new Date(Date.now() + 365 * 24 * 60 * 60 * 1000);
+  return [
+    "Contact: mailto:security@pureportal.io",
+    `Expires: ${expires.toISOString()}`,
+    "Preferred-Languages: de, en",
+    "Policy: https://account.pureportal.io/legal/security",
+    `Canonical: ${new URL(".well-known/security.txt", landingUrl).href}`,
+    "",
+  ].join("\n");
+}
+
 function createLandingPagesPlugin(landingUrl: URL | undefined): Plugin {
   const sitemapUrl = landingUrl
     ? new URL("sitemap.xml", landingUrl).href
@@ -199,6 +211,11 @@ function createLandingPagesPlugin(landingUrl: URL | undefined): Plugin {
           type: "asset",
           fileName: "sitemap.xml",
           source: createSitemap(landingUrl),
+        });
+        this.emitFile({
+          type: "asset",
+          fileName: ".well-known/security.txt",
+          source: createSecurityText(landingUrl),
         });
       }
     },
