@@ -161,4 +161,6 @@ MiniMax H3 support uses code from [Fizgig](https://github.com/shootthesound/Fizg
 
 ## Licence
 
-Machdoch-owned code and documentation are licensed under the [PolyForm Noncommercial License 1.0.0](LICENSE). Commercial use requires a separate licence. Third-party components and models retain their own terms. See [end-user terms](EULA.md), [third-party notices](THIRD_PARTY_NOTICES.md) and [licensing status](legal/README.md).
+Machdoch is licensed under the [Fair Core License, Version 1.0, ALv2 Future License](LICENSE.md). Each release becomes available under the Apache License 2.0 two years after it is published. Paid features need a plan from PurePortal.
+
+See the [end-user licence agreement](EULA.md) and [third-party notices](THIRD_PARTY_NOTICES.md).

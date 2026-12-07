@@ -86,7 +86,7 @@ COPY packages/text-to-speech packages/text-to-speech
 COPY packages/model-runtime packages/model-runtime
 COPY packages/cloud-client packages/cloud-client
 COPY packages/recurrence packages/recurrence
-COPY LICENSE NOTICE EULA.md THIRD_PARTY_NOTICES.md ./
+COPY LICENSE.md NOTICE EULA.md THIRD_PARTY_NOTICES.md ./
 COPY legal legal
 COPY docs/licensing docs/licensing
 COPY scripts/licensing scripts/licensing

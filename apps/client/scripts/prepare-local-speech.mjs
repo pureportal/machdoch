@@ -91,7 +91,7 @@ async function prepare() {
         root,
         legal,
         python,
-        resolve(import.meta.dirname, "../../../LICENSE"),
+        resolve(import.meta.dirname, "../../../LICENSE.md"),
       );
     if (process.argv.includes("--download-only")) return;
     const input = createHash("sha256")

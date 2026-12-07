@@ -1,8 +1,9 @@
 [package]
 name = "machdoch-fleet-protocol"
 version = "0.1.0"
-license = "PolyForm-Noncommercial-1.0.0"
 edition = "2021"
+license-file = "../../LICENSE.md"
+publish = false
 
 [dependencies]
 base64 = "0.22"

@@ -27,7 +27,7 @@ val releaseVersion = productVersion.split(".").map(String::toInt)
 val legalAssetsDirectory = layout.buildDirectory.dir("generated/legal-assets")
 
 val prepareLegalAssets = tasks.register<PrepareLegalAssets>("prepareLegalAssets") {
-    legalDocuments.from(listOf("LICENSE", "NOTICE", "EULA.md", "THIRD_PARTY_NOTICES.md")
+    legalDocuments.from(listOf("LICENSE.md", "NOTICE", "EULA.md", "THIRD_PARTY_NOTICES.md")
         .map { rootProject.layout.projectDirectory.file("../../$it") })
     outputDirectory.set(legalAssetsDirectory)
 }

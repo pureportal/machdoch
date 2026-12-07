@@ -51,8 +51,8 @@
   "bundle": {
     "active": true,
     "publisher": "machdoch",
-    "license": "PolyForm-Noncommercial-1.0.0",
-    "licenseFile": "../../../LICENSE",
+    "license": "FCL-1.0-ALv2",
+    "licenseFile": "../../../LICENSE.md",
     "homepage": "https://github.com/pureportal/machdoch",
     "category": "Productivity",
     "shortDescription": "Local-first OS AI agent for CLI and desktop.",

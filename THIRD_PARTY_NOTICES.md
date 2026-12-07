@@ -1,6 +1,6 @@
 # Third-party notices
 
-The PolyForm Noncommercial licence in the repository root applies to Machdoch-owned material. It does not replace the following upstream licences or the licences of dependencies and downloaded models.
+[LICENSE.md](LICENSE.md) applies to Machdoch-owned material. It does not replace the following upstream licences or the licences of dependencies and downloaded models.
 
 Local upscaling uses [Spandrel](https://github.com/chaiNNer-org/spandrel) (MIT) and separately downloaded [SPAN](https://github.com/hongyuanyu/SPAN) by Cheng Wan, Hongyuan Yu and collaborators (Apache-2.0), [SwinIR](https://github.com/JingyunLiang/SwinIR) by Jingyun Liang and collaborators (Apache-2.0), and [ai-forever's Real-ESRGAN](https://github.com/ai-forever/Real-ESRGAN) (BSD-3-Clause). Full model license copies are retained in [legal/third-party/upscalers](legal/third-party/upscalers) and downloaded beside the unmodified weights. Video encoding uses the existing FFmpeg runtime. No ComfyUI code or upscaler weights are bundled.
 

@@ -88,13 +88,13 @@ const stage = await mkdtemp(join(outputParent, ".legal-stage-"));
 if (dirname(stage) !== outputParent)
   throw new Error("Unexpected licence staging directory.");
 try {
-  for (const name of [
-    "LICENSE",
-    "NOTICE",
-    "EULA.md",
-    "THIRD_PARTY_NOTICES.md",
+  for (const [source, target] of [
+    ["LICENSE.md", "LICENSE"],
+    ["NOTICE", "NOTICE"],
+    ["EULA.md", "EULA.md"],
+    ["THIRD_PARTY_NOTICES.md", "THIRD_PARTY_NOTICES.md"],
   ]) {
-    await cp(join(repositoryRoot, name), join(stage, name));
+    await cp(join(repositoryRoot, source), join(stage, target));
   }
   await cp(join(repositoryRoot, "legal"), join(stage, "legal"), {
     recursive: true,

@@ -2,11 +2,11 @@
 
 ## Scope
 
-Machdoch-owned code and documentation are licensed under the PolyForm Noncommercial License 1.0.0. Commercial use requires a separate licence from the licensor. The project licence does not relicense third-party source, dependencies, model weights, externally supplied assets or separately attributed material. Existing third-party licence and copyright notices take precedence for that material.
+Machdoch-owned code and documentation are licensed under the [Fair Core License, Version 1.0, ALv2 Future License](../LICENSE.md). Each release becomes available under the Apache License 2.0 two years after it is published. The project licence does not relicense third-party source, dependencies, model weights, externally supplied assets or separately attributed material. Existing third-party licence and copyright notices take precedence for that material.
 
 Releases published before this change remain available under Apache-2.0 for the versions already distributed under it.
 
-[EULA.md](../EULA.md) states the end-user terms. [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md) identifies copied and bundled material. Contributions require a written agreement that lets the licensor offer them under both the project licence and separate commercial licences.
+[EULA.md](../EULA.md) points to the PurePortal EULA. [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md) identifies copied and bundled material. Contributions are accepted under [CONTRIBUTING.md](../CONTRIBUTING.md).
 
 ## Release bundles
 

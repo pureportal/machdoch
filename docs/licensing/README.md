@@ -1,6 +1,6 @@
 # Machdoch licence audit
 
-The findings below describe the audit snapshot. Subsequent project licence, end-user terms and release notice collection are documented in [legal/README.md](../../legal/README.md). Those additions do not clear the unresolved GPL provenance or other source/model obligations.
+The findings below describe the audit snapshot. The project licence ([LICENSE.md](../../LICENSE.md)), end-user terms and release notice collection are documented in [legal/README.md](../../legal/README.md). Those additions do not clear the unresolved GPL provenance or other source/model obligations.
 
 Audit date: 5 October 2026. Software version: 29.0.0. Repository HEAD: `adca921d2463856b64edd0d3b03bb8a72abcb037`, including the working tree available during the audit. Lockfile fingerprints and counts are in [inventory-summary.json](inventory-summary.json).
 
