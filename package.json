@@ -59,7 +59,8 @@
     "version:bump": "node scripts/bump-version.mjs",
     "version:major": "node scripts/bump-version.mjs major",
     "version:minor": "node scripts/bump-version.mjs minor",
-    "version:patch": "node scripts/bump-version.mjs patch"
+    "version:patch": "node scripts/bump-version.mjs patch",
+    "licenses:check": "node ../pureportal-kit/licensing/licenses.mjs check"
   },
   "engines": {
     "node": ">=24",
