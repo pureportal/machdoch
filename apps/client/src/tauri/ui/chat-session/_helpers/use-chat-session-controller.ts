@@ -9262,6 +9262,7 @@ export const useChatSessionController = (
     savedPoseScenes,
     renamePoseScene: handleRemoteRenameSession,
     openProviderSettings: () => settingsActions.openSettings("providers"),
+    openPlanSettings: () => settingsActions.openSettings("plan"),
     sidebar: {
       totalSessions:
         state.shellState.sessions.length - (quickTaskSession ? 1 : 0),

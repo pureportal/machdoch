@@ -5,13 +5,16 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@machdoch/media-studio/tauri/ui/components/ui/dialog.js";
+import { UpgradeGate } from "../plan/upgrade-gate";
 import { RemoteAccessPanel } from "./remote-access-panel";
 import { CloudWorkspacesPanel } from "./workspaces-panel";
 
 export function CloudPanel({
   workspaceRoot,
+  onUpgrade,
 }: {
   workspaceRoot: string | null;
+  onUpgrade: () => void;
 }) {
   const tabClass =
     "border-b-2 border-transparent px-4 py-3 text-sm text-slate-400 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-sky-500 data-[state=active]:border-sky-400 data-[state=active]:text-slate-100";
@@ -26,31 +29,33 @@ export function CloudPanel({
           machdoch.cloud
         </DialogTitle>
       </DialogHeader>
-      <Tabs.Root defaultValue="account" className="flex min-h-0 flex-col">
-        <Tabs.List
-          aria-label="Cloud connection settings"
-          className="flex shrink-0 border-b border-slate-800 px-2"
-        >
-          <Tabs.Trigger className={tabClass} value="account">
-            Account
-          </Tabs.Trigger>
-          <Tabs.Trigger className={tabClass} value="workspaces">
-            Workspaces
-          </Tabs.Trigger>
-        </Tabs.List>
-        <Tabs.Content
-          value="workspaces"
-          className="min-h-0 overflow-y-auto outline-none"
-        >
-          <CloudWorkspacesPanel workspaceRoot={workspaceRoot ?? ""} />
-        </Tabs.Content>
-        <Tabs.Content
-          value="account"
-          className="min-h-0 overflow-y-auto outline-none"
-        >
-          <RemoteAccessPanel />
-        </Tabs.Content>
-      </Tabs.Root>
+      <UpgradeGate entitlement="remote.cloud" onUpgrade={onUpgrade}>
+        <Tabs.Root defaultValue="account" className="flex min-h-0 flex-col">
+          <Tabs.List
+            aria-label="Cloud connection settings"
+            className="flex shrink-0 border-b border-slate-800 px-2"
+          >
+            <Tabs.Trigger className={tabClass} value="account">
+              Account
+            </Tabs.Trigger>
+            <Tabs.Trigger className={tabClass} value="workspaces">
+              Workspaces
+            </Tabs.Trigger>
+          </Tabs.List>
+          <Tabs.Content
+            value="workspaces"
+            className="min-h-0 overflow-y-auto outline-none"
+          >
+            <CloudWorkspacesPanel workspaceRoot={workspaceRoot ?? ""} />
+          </Tabs.Content>
+          <Tabs.Content
+            value="account"
+            className="min-h-0 overflow-y-auto outline-none"
+          >
+            <RemoteAccessPanel />
+          </Tabs.Content>
+        </Tabs.Root>
+      </UpgradeGate>
     </DialogContent>
   );
 }

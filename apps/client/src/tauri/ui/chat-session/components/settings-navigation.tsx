@@ -1,6 +1,7 @@
 import {
   ArrowLeftRight,
   Brain,
+  CreditCard,
   Gauge,
   HardDrive,
   KeyRound,
@@ -42,6 +43,7 @@ export interface SettingsDialogSectionDefinition {
 }
 
 const SECTION_ICONS: Record<SettingsSection, LucideIcon> = {
+  plan: CreditCard,
   "answer-language": Languages,
   "session-defaults": MessageSquare,
   providers: KeyRound,

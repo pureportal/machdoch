@@ -12,6 +12,7 @@ import {
 } from "@tauri-apps/api/window";
 import {
   MAIN_WINDOW_LABEL,
+  OPEN_PLAN_EVENT,
   OPEN_QUICK_CHAT_EVENT,
   QUICK_VOICE_START_EVENT,
   QUICK_VOICE_WINDOW_LABEL,
@@ -192,6 +193,16 @@ export const revealQuickChat = async (): Promise<void> => {
     await getCurrentWindow().emitTo(MAIN_WINDOW_LABEL, OPEN_QUICK_CHAT_EVENT);
   } catch (error) {
     console.error("Failed to open Quick Chat", error);
+  }
+};
+
+export const revealPlan = async (): Promise<void> => {
+  await revealMainWindow();
+  if (!isTauri()) return;
+  try {
+    await getCurrentWindow().emitTo(MAIN_WINDOW_LABEL, OPEN_PLAN_EVENT);
+  } catch (error) {
+    console.error("Failed to open the plan", error);
   }
 };
 

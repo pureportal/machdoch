@@ -11,6 +11,7 @@ import {
   type JSX,
 } from "react";
 import {
+  revealPlan,
   revealQuickChat,
   resolveAssistantSurfaceLayout,
   setWindowPosition,
@@ -32,6 +33,7 @@ import {
 } from "./runtime";
 import { Button } from "@machdoch/media-studio/tauri/ui/components/ui/button.js";
 import { VoiceInputOverlay } from "./components/voice-input-overlay";
+import { UpgradeGate } from "./plan/upgrade-gate";
 import { CommandProvider } from "@machdoch/media-studio/tauri/ui/commands/command-context.js";
 import { getDefaultCommandShortcut } from "@machdoch/media-studio/tauri/ui/commands/command-defaults.js";
 import {
@@ -633,50 +635,59 @@ export const QuickVoiceShell = (): JSX.Element => {
         className="app-shell fixed inset-0 overflow-hidden bg-transparent"
         style={{ background: "transparent" }}
       >
-        <VoiceInputOverlay
-          title="Quick Voice"
-          recording={recording}
-          transcribing={finalizing || transcribing}
-          level={level}
-          statusText={statusText}
-          idleBadgeText={idleBadgeText}
-          showIdleStartAction
-          primaryActionDisabled={finalizing || transcribing}
-          onPrimaryAction={() => {
-            if (recording) {
-              void finalizeRecording();
-              return;
-            }
-
-            void startRecording();
+        <UpgradeGate
+          entitlement="voice"
+          onUpgrade={() => {
+            hideQuickVoice();
+            void revealPlan();
           }}
-          onCancel={hideQuickVoice}
-          className="rounded-3xl border border-slate-800"
-          headerActions={
-            <>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                aria-label="Open Quick Chat"
-                onClick={openQuickChat}
-                className="h-9 w-9 rounded-2xl text-slate-400 hover:bg-slate-900 hover:text-slate-100"
-              >
-                <ArrowUpRight className="h-4 w-4" />
-              </Button>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                aria-label="Hide quick voice"
-                onClick={hideQuickVoice}
-                className="h-9 w-9 rounded-2xl text-slate-400 hover:bg-slate-900 hover:text-slate-100"
-              >
-                <X className="h-4 w-4" />
-              </Button>
-            </>
-          }
-        />
+          className="h-full rounded-3xl border border-slate-800 bg-slate-950"
+        >
+          <VoiceInputOverlay
+            title="Quick Voice"
+            recording={recording}
+            transcribing={finalizing || transcribing}
+            level={level}
+            statusText={statusText}
+            idleBadgeText={idleBadgeText}
+            showIdleStartAction
+            primaryActionDisabled={finalizing || transcribing}
+            onPrimaryAction={() => {
+              if (recording) {
+                void finalizeRecording();
+                return;
+              }
+
+              void startRecording();
+            }}
+            onCancel={hideQuickVoice}
+            className="rounded-3xl border border-slate-800"
+            headerActions={
+              <>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  aria-label="Open Quick Chat"
+                  onClick={openQuickChat}
+                  className="h-9 w-9 rounded-2xl text-slate-400 hover:bg-slate-900 hover:text-slate-100"
+                >
+                  <ArrowUpRight className="h-4 w-4" />
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  aria-label="Hide quick voice"
+                  onClick={hideQuickVoice}
+                  className="h-9 w-9 rounded-2xl text-slate-400 hover:bg-slate-900 hover:text-slate-100"
+                >
+                  <X className="h-4 w-4" />
+                </Button>
+              </>
+            }
+          />
+        </UpgradeGate>
       </div>
     </CommandProvider>
   );

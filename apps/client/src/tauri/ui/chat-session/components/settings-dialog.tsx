@@ -54,6 +54,7 @@ import { DesktopSettingsPanel } from "./settings-dialog-panels/desktop-settings-
 import { AnswerLanguageSettingsPanel } from "./settings-dialog-panels/answer-language-settings-panel";
 import { SessionDefaultsSettingsPanel } from "./settings-dialog-panels/session-defaults-settings-panel";
 import { MemorySettingsPanel } from "./settings-dialog-panels/memory-settings-panel";
+import { PlanSettingsPanel } from "./settings-dialog-panels/plan-settings-panel";
 import {
   SettingsNavigationGuardProvider,
   type SettingsNavigationGuardState,
@@ -155,6 +156,8 @@ const renderSettingsPanel = ({
   voiceSetup,
 }: SettingsDialogProps): JSX.Element => {
   switch (settingsSection) {
+    case "plan":
+      return <PlanSettingsPanel />;
     case "privacy":
       return (
         <SettingsCard title="Privacy">

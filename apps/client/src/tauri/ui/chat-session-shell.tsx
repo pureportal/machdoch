@@ -36,6 +36,8 @@ import { ChatInputNeededDialog } from "@machdoch/client-ui/composer/chat-input-n
 import { FileDropOverlay } from "./chat-session/components/file-drop-overlay";
 import { FilePreviewDialogFallback } from "./chat-session/components/file-preview-dialog-fallback";
 import { CloudPanel } from "./cloud/cloud-panel";
+import { useEntitlement } from "./plan/plan-runtime";
+import { UpgradeGate } from "./plan/upgrade-gate";
 import { ProviderEmptyState } from "./chat-session/components/provider-empty-state";
 import { PoseScenePreview } from "./chat-session/components/pose-scene-preview";
 import { SchedulerPanel } from "./chat-session/components/scheduler-panel";
@@ -76,6 +78,7 @@ import {
   subscribeToFileManagerInvocations,
   syncScheduledPrompts,
   takeFileManagerInvocations,
+  OPEN_PLAN_EVENT,
   OPEN_QUICK_CHAT_EVENT,
   type FileManagerInvocation,
 } from "./runtime";
@@ -205,6 +208,12 @@ export const ChatSession = (): JSX.Element => {
   const [chatCompletedSinceView, setChatCompletedSinceView] = useState(false);
   const [schedulerOpen, setSchedulerOpen] = useState(false);
   const [cloudServerOpen, setCloudServerOpen] = useState(false);
+  const schedulerGranted = useEntitlement("scheduler") === true;
+  const openPlan = (): void => {
+    setSchedulerOpen(false);
+    setCloudServerOpen(false);
+    controller.openPlanSettings();
+  };
   const [quickChatOpen, setQuickChatOpen] = useState(false);
   const [pendingMediaRunId, setPendingMediaRunId] = useState<string | null>(
     null,
@@ -445,6 +454,25 @@ export const ChatSession = (): JSX.Element => {
       })
       .catch((error: unknown) =>
         console.error("Failed to listen for Quick Chat requests", error),
+      );
+    return () => {
+      disposed = true;
+      stop?.();
+    };
+  }, []);
+  const openPlanRef = useRef(openPlan);
+  openPlanRef.current = openPlan;
+  useEffect(() => {
+    if (!isTauri() || getCurrentShellWindowLabel() !== "main") return;
+    let disposed = false;
+    let stop: (() => void) | undefined;
+    void listen(OPEN_PLAN_EVENT, () => openPlanRef.current())
+      .then((unlisten) => {
+        if (disposed) unlisten();
+        else stop = unlisten;
+      })
+      .catch((error: unknown) =>
+        console.error("Failed to listen for plan requests", error),
       );
     return () => {
       disposed = true;
@@ -1031,7 +1059,7 @@ export const ChatSession = (): JSX.Element => {
         }),
       ),
     ).then((results) => {
-      if (results.some((result) => result?.jobs.length)) {
+      if (schedulerGranted && results.some((result) => result?.jobs.length)) {
         void ensurePersistentSchedulerService(null).catch((error) => {
           console.error(
             "Persistent Smart Scheduler service failed to start",
@@ -1040,7 +1068,7 @@ export const ChatSession = (): JSX.Element => {
         });
       }
     });
-  }, [schedulerWorkspaceRoots]);
+  }, [schedulerGranted, schedulerWorkspaceRoots]);
 
   const workspaceChatBridges = useWorkspaceChatBridges(
     controller.composer.activeSession.workspace,
@@ -1062,7 +1090,7 @@ export const ChatSession = (): JSX.Element => {
 
     const activeWorkspace = controller.composer.activeSession.workspace?.trim();
 
-    if (!activeWorkspace) {
+    if (!activeWorkspace || !schedulerGranted) {
       return;
     }
 
@@ -1105,7 +1133,7 @@ export const ChatSession = (): JSX.Element => {
       window.clearTimeout(initialTimer);
       window.clearInterval(intervalTimer);
     };
-  }, [controller.composer.activeSession.workspace]);
+  }, [controller.composer.activeSession.workspace, schedulerGranted]);
 
   const closeOnboarding = async (skipped: boolean): Promise<void> => {
     const timestamp = Date.now();
@@ -1161,6 +1189,7 @@ export const ChatSession = (): JSX.Element => {
           topbar={
             <ShellTitlebar
               {...controller.titlebar}
+              onUpgrade={openPlan}
               updateStatus={<UpdateStatus updater={updater} />}
               downloads={<MediaDownloadCenter />}
               quickChat={
@@ -1258,23 +1287,32 @@ export const ChatSession = (): JSX.Element => {
 
               {controller.voiceInputOverlay.visible ? (
                 <div className="absolute inset-0 z-50 overflow-hidden bg-slate-950/96 backdrop-blur-xl">
-                  <VoiceInputOverlay
-                    title="Voice input"
-                    starting={controller.voiceInputOverlay.starting}
-                    recording={controller.voiceInputOverlay.recording}
-                    transcribing={controller.voiceInputOverlay.transcribing}
-                    level={controller.voiceInputOverlay.level}
-                    statusText={controller.voiceInputOverlay.statusText}
-                    statusTone={controller.voiceInputOverlay.statusTone}
-                    primaryActionDisabled={
-                      controller.voiceInputOverlay.starting ||
-                      controller.voiceInputOverlay.transcribing
-                    }
-                    onPrimaryAction={controller.voiceInputOverlay.onAction}
-                    onCancel={controller.voiceInputOverlay.onCancel}
-                    className="rounded-xl border border-slate-800/70 bg-slate-950/96"
-                    headerClassName="px-8"
-                  />
+                  <UpgradeGate
+                    entitlement="voice"
+                    onUpgrade={() => {
+                      controller.voiceInputOverlay.onCancel();
+                      openPlan();
+                    }}
+                    className="h-full"
+                  >
+                    <VoiceInputOverlay
+                      title="Voice input"
+                      starting={controller.voiceInputOverlay.starting}
+                      recording={controller.voiceInputOverlay.recording}
+                      transcribing={controller.voiceInputOverlay.transcribing}
+                      level={controller.voiceInputOverlay.level}
+                      statusText={controller.voiceInputOverlay.statusText}
+                      statusTone={controller.voiceInputOverlay.statusTone}
+                      primaryActionDisabled={
+                        controller.voiceInputOverlay.starting ||
+                        controller.voiceInputOverlay.transcribing
+                      }
+                      onPrimaryAction={controller.voiceInputOverlay.onAction}
+                      onCancel={controller.voiceInputOverlay.onCancel}
+                      className="rounded-xl border border-slate-800/70 bg-slate-950/96"
+                      headerClassName="px-8"
+                    />
+                  </UpgradeGate>
                 </div>
               ) : null}
             </>
@@ -1437,29 +1475,33 @@ export const ChatSession = (): JSX.Element => {
               data-find-scope="Media Studio"
               className="relative flex min-h-0 min-w-0 flex-1 overflow-hidden"
             >
-              <Suspense fallback={appLoadingFallback}>
-                <MediaStudio
-                  savedPoseScenes={controller.savedPoseScenes}
-                  onRenamePoseScene={controller.renamePoseScene}
-                  onOpenPoseChat={(map) => {
-                    controller.createPoseChat(map);
-                    selectApp("chat");
-                  }}
-                  providerStatuses={controller.titlebar.providerStatuses}
-                  onOpenProviderSettings={controller.openProviderSettings}
-                  workspaceRoot={controller.composer.activeSession.workspace}
-                  openRunId={pendingMediaRunId}
-                  onOpenRunHandled={() => setPendingMediaRunId(null)}
-                  openSection={pendingMediaSection}
-                  onOpenSectionHandled={() => setPendingMediaSection(null)}
-                  openAssetId={pendingMediaAssetId}
-                  onOpenAssetHandled={() => setPendingMediaAssetId(null)}
-                  importPath={pendingMediaImportPath}
-                  onImportPathHandled={() => setPendingMediaImportPath(null)}
-                  draftPrompt={pendingMediaDraftPrompt}
-                  onDraftPromptHandled={() => setPendingMediaDraftPrompt(null)}
-                />
-              </Suspense>
+              <UpgradeGate entitlement="media.studio" onUpgrade={openPlan}>
+                <Suspense fallback={appLoadingFallback}>
+                  <MediaStudio
+                    savedPoseScenes={controller.savedPoseScenes}
+                    onRenamePoseScene={controller.renamePoseScene}
+                    onOpenPoseChat={(map) => {
+                      controller.createPoseChat(map);
+                      selectApp("chat");
+                    }}
+                    providerStatuses={controller.titlebar.providerStatuses}
+                    onOpenProviderSettings={controller.openProviderSettings}
+                    workspaceRoot={controller.composer.activeSession.workspace}
+                    openRunId={pendingMediaRunId}
+                    onOpenRunHandled={() => setPendingMediaRunId(null)}
+                    openSection={pendingMediaSection}
+                    onOpenSectionHandled={() => setPendingMediaSection(null)}
+                    openAssetId={pendingMediaAssetId}
+                    onOpenAssetHandled={() => setPendingMediaAssetId(null)}
+                    importPath={pendingMediaImportPath}
+                    onImportPathHandled={() => setPendingMediaImportPath(null)}
+                    draftPrompt={pendingMediaDraftPrompt}
+                    onDraftPromptHandled={() =>
+                      setPendingMediaDraftPrompt(null)
+                    }
+                  />
+                </Suspense>
+              </UpgradeGate>
             </div>
           ) : null}
 
@@ -1468,20 +1510,22 @@ export const ChatSession = (): JSX.Element => {
               data-find-scope="Text to Speech"
               className="relative flex min-h-0 min-w-0 flex-1 overflow-hidden"
             >
-              <Suspense fallback={appLoadingFallback}>
-                <AppControlViewMarker id="tts" />
-                <TextToSpeechStudio
-                  runtime={speechRuntime}
-                  assetUrl={speechAssetUrl}
-                  openProjectId={pendingSpeechProjectId}
-                  onProjectOpened={speechProjectOpened}
-                  onMediaHandoff={(handoff) => {
-                    setPendingMediaAssetId(handoff.assetId);
-                    setPendingMediaSection("library");
-                    selectApp("media");
-                  }}
-                />
-              </Suspense>
+              <UpgradeGate entitlement="voice" onUpgrade={openPlan}>
+                <Suspense fallback={appLoadingFallback}>
+                  <AppControlViewMarker id="tts" />
+                  <TextToSpeechStudio
+                    runtime={speechRuntime}
+                    assetUrl={speechAssetUrl}
+                    openProjectId={pendingSpeechProjectId}
+                    onProjectOpened={speechProjectOpened}
+                    onMediaHandoff={(handoff) => {
+                      setPendingMediaAssetId(handoff.assetId);
+                      setPendingMediaSection("library");
+                      selectApp("media");
+                    }}
+                  />
+                </Suspense>
+              </UpgradeGate>
             </div>
           ) : null}
 
@@ -1564,6 +1608,7 @@ export const ChatSession = (): JSX.Element => {
       >
         <CloudPanel
           workspaceRoot={controller.composer.activeSession.workspace}
+          onUpgrade={openPlan}
         />
       </Dialog>
 
@@ -1576,6 +1621,7 @@ export const ChatSession = (): JSX.Element => {
         >
           <SchedulerPanel
             workspaceRoot={controller.composer.activeSession.workspace}
+            onUpgrade={openPlan}
           />
         </Dialog>
       ) : null}
