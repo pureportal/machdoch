@@ -91,4 +91,21 @@ describe("desktop task run failures", () => {
     expect(normalizeDesktopTaskRunError(prose)).toBe(prose);
     expect(getDesktopTaskRunFailure(prose)).toBeUndefined();
   });
+
+  it("asks for an upgrade when the agent session limit is reached", () => {
+    const normalized = normalizeDesktopTaskRunError({
+      kind: "session-limit-reached",
+      limit: 2,
+    });
+    expect(getDesktopTaskRunFailure(normalized)).toEqual({
+      kind: "session-limit-reached",
+      limit: 2,
+    });
+    expect(normalized.message).toBe(
+      "Upgrade to run more than 2 agents at once.",
+    );
+    expect(
+      parseDesktopTaskRunFailure({ kind: "session-limit-reached", limit: -1 }),
+    ).toBeUndefined();
+  });
 });

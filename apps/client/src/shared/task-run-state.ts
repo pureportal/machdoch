@@ -3,6 +3,7 @@ import type { TaskExecutionProgress } from "../core/types.js";
 export type DesktopTaskRunFailure =
   | { kind: "task-already-active"; taskId: string }
   | { kind: "operation-already-active"; activeTaskId: string }
+  | { kind: "session-limit-reached"; limit: number }
   | { kind: "cancelled"; message: string }
   | {
       kind: "timed-out";

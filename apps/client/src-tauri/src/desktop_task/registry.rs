@@ -15,6 +15,7 @@ const MAX_PENDING_CANCEL_IDS: usize = 256;
 const MAX_RECENT_COMPLETED_TASK_RESULTS: usize = 128;
 const MAX_RECENT_COMPLETED_TASK_RESULT_BYTES: usize = 16 * 1024 * 1024;
 const MAX_CLAIMED_TASK_IDS: usize = 512;
+const AGENT_SESSION_KINDS: &[&str] = &["desktop", "chat-run", "ralph"];
 
 #[derive(Default)]
 struct DesktopTaskCancelState {
@@ -67,6 +68,7 @@ pub(super) enum ActiveDesktopTaskClaim {
     Claimed,
     TaskAlreadyActive,
     OperationAlreadyActive { active_task_id: String },
+    SessionLimitReached { limit: usize },
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -399,6 +401,7 @@ pub(super) fn completed_desktop_task_result(
 pub(super) fn register_active_task(
     state: &DesktopTaskCancelMap,
     registration: ActiveDesktopTaskRegistration,
+    agent_session_limit: Option<usize>,
 ) -> Result<ActiveDesktopTaskClaim, String> {
     let mut cancel_state = state.0.lock().map_err(|_| {
         "Unable to claim the desktop task because the task registry lock is unavailable."
@@ -414,6 +417,17 @@ pub(super) fn register_active_task(
             return Ok(ActiveDesktopTaskClaim::OperationAlreadyActive {
                 active_task_id: active_task_id.clone(),
             });
+        }
+    }
+
+    if let Some(limit) = agent_session_limit {
+        let active_sessions = cancel_state
+            .active
+            .values()
+            .filter(|task| AGENT_SESSION_KINDS.contains(&task.kind.as_str()))
+            .count();
+        if AGENT_SESSION_KINDS.contains(&registration.kind.as_str()) && active_sessions >= limit {
+            return Ok(ActiveDesktopTaskClaim::SessionLimitReached { limit });
         }
     }
 
@@ -630,11 +644,11 @@ mod tests {
         };
 
         assert_eq!(
-            register_active_task(&state, registration()),
+            register_active_task(&state, registration(), None),
             Ok(ActiveDesktopTaskClaim::Claimed)
         );
         assert_eq!(
-            register_active_task(&state, registration()),
+            register_active_task(&state, registration(), None),
             Ok(ActiveDesktopTaskClaim::TaskAlreadyActive)
         );
     }
@@ -655,11 +669,11 @@ mod tests {
         };
 
         assert_eq!(
-            register_active_task(&state, registration("task-1")),
+            register_active_task(&state, registration("task-1"), None),
             Ok(ActiveDesktopTaskClaim::Claimed)
         );
         assert_eq!(
-            register_active_task(&state, registration("task-2")),
+            register_active_task(&state, registration("task-2"), None),
             Ok(ActiveDesktopTaskClaim::OperationAlreadyActive {
                 active_task_id: "task-1".to_string(),
             })
@@ -667,7 +681,53 @@ mod tests {
 
         super::finish_active_task(&state, Some("task-1"));
         assert_eq!(
-            register_active_task(&state, registration("task-2")),
+            register_active_task(&state, registration("task-2"), None),
+            Ok(ActiveDesktopTaskClaim::Claimed)
+        );
+    }
+
+    #[test]
+    fn agent_sessions_stop_at_the_plan_limit() {
+        let state = DesktopTaskCancelMap::default();
+        let registration = |task_id: &str, kind: &str| ActiveDesktopTaskRegistration {
+            timeout: None,
+            task_id: task_id.to_string(),
+            cancel_flag: Arc::new(AtomicBool::new(false)),
+            kind: kind.to_string(),
+            session_id: None,
+            workspace_root: "workspace".to_string(),
+            arguments: Vec::new(),
+            started_at: 1,
+            operation_key: None,
+        };
+
+        for (task_id, kind) in [("chat-1", "desktop"), ("flow-1", "ralph")] {
+            assert_eq!(
+                register_active_task(&state, registration(task_id, kind), Some(2)),
+                Ok(ActiveDesktopTaskClaim::Claimed)
+            );
+        }
+        assert_eq!(
+            register_active_task(&state, registration("chat-2", "desktop"), Some(2)),
+            Ok(ActiveDesktopTaskClaim::SessionLimitReached { limit: 2 })
+        );
+        assert_eq!(
+            register_active_task(
+                &state,
+                registration("enhance-1", "prompt-enhancement"),
+                Some(2)
+            ),
+            Ok(ActiveDesktopTaskClaim::Claimed)
+        );
+        assert_eq!(
+            register_active_task(&state, registration("chat-2", "desktop"), None),
+            Ok(ActiveDesktopTaskClaim::Claimed)
+        );
+
+        super::finish_active_task(&state, Some("chat-2"));
+        super::finish_active_task(&state, Some("chat-1"));
+        assert_eq!(
+            register_active_task(&state, registration("chat-3", "desktop"), Some(2)),
             Ok(ActiveDesktopTaskClaim::Claimed)
         );
     }
@@ -688,6 +748,7 @@ mod tests {
                 started_at: 1,
                 operation_key: Some("session:session-1".to_string()),
             },
+            None,
         )
         .expect("task registration should succeed");
 
@@ -715,6 +776,7 @@ mod tests {
                     started_at: 1,
                     operation_key: None,
                 },
+                None,
             )
             .expect("task registration should succeed");
             let progress = json!({"message": "Implementing", "timelineEvent": {

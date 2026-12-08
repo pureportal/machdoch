@@ -140,6 +140,9 @@ pub enum DesktopTaskRunError {
     OperationAlreadyActive {
         active_task_id: String,
     },
+    SessionLimitReached {
+        limit: usize,
+    },
     Cancelled {
         message: String,
     },
@@ -418,6 +421,7 @@ pub(crate) async fn run_desktop_task_internal(
                     .as_deref()
                     .map(|session_id| format!("session:{session_id}")),
             },
+            crate::billing::agent_session_limit(),
         )
         .map_err(DesktopTaskRunError::runtime)?;
 
@@ -436,6 +440,9 @@ pub(crate) async fn run_desktop_task_internal(
             }
             ActiveDesktopTaskClaim::OperationAlreadyActive { active_task_id } => {
                 return Err(DesktopTaskRunError::OperationAlreadyActive { active_task_id });
+            }
+            ActiveDesktopTaskClaim::SessionLimitReached { limit } => {
+                return Err(DesktopTaskRunError::SessionLimitReached { limit });
             }
         }
     }
@@ -729,6 +736,7 @@ async fn run_registered_ralph_command(
                 started_at: task_started_at,
                 operation_key: None,
             },
+            crate::billing::agent_session_limit().filter(|_| !restoring),
         )?;
 
         match claim {
@@ -740,6 +748,9 @@ async fn run_registered_ralph_command(
                 return Err(format!(
                     "Desktop task operation is already active under task `{active_task_id}`."
                 ));
+            }
+            ActiveDesktopTaskClaim::SessionLimitReached { limit } => {
+                return Err(format!("Upgrade to run more than {limit} agents at once."));
             }
         }
     }

@@ -51,6 +51,16 @@ export const parseDesktopTaskRunFailure = (
       : undefined;
   }
 
+  if (
+    value.kind === "session-limit-reached" &&
+    hasExactKeys(value, ["kind", "limit"]) &&
+    typeof value.limit === "number" &&
+    Number.isInteger(value.limit) &&
+    value.limit >= 0
+  ) {
+    return { kind: "session-limit-reached", limit: value.limit };
+  }
+
   if (value.kind === "runtime" && hasExactKeys(value, ["kind", "message"])) {
     const message = readNonEmptyString(value, "message");
     return message ? { kind: "runtime", message } : undefined;
@@ -84,7 +94,9 @@ export class DesktopTaskRunProtocolError extends Error {
         ? `Desktop task ${failure.taskId} is already active.`
         : failure.kind === "operation-already-active"
           ? `Desktop task operation is already active under task ${failure.activeTaskId}.`
-          : failure.message;
+          : failure.kind === "session-limit-reached"
+            ? `Upgrade to run more than ${failure.limit} agents at once.`
+            : failure.message;
     super(message);
     this.name = "DesktopTaskRunProtocolError";
     this.failure = failure;
