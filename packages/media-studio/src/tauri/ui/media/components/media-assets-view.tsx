@@ -1,10 +1,13 @@
 import { MediaAssetSlideshow } from "./media-asset-slideshow";
 import { MediaModelInstallDialog } from "./media-model-install-dialog";
 import { useMediaViewPreference } from "../use-media-view-preference";
+import { useMediaSemanticSearch } from "../use-media-semantic-search";
 import { CivitaiBrowserDialog } from "./civitai-browser-dialog";
+import { MediaModelCapabilitiesDialog } from "./media-model-capabilities-dialog";
 import { MediaModelEditDialog } from "./media-model-edit-dialog";
 import {
   discoverMediaResources,
+  fuseMediaSearchResults,
   listMediaResourceTags,
   type MediaResourceSort,
 } from "../../../../core/media/resource-discovery.js";
@@ -18,10 +21,12 @@ import {
   FileImage,
   FileType,
   Import,
+  LoaderCircle,
   MoreVertical,
   Pencil,
   Play,
   Search,
+  Table2,
   Trash2,
   Video,
   X,
@@ -273,6 +278,8 @@ export const MediaAssetsView = ({
       : mediaRuntimeSetupLabel(runtimeSetup);
   const [filter, setFilter] = useMediaViewPreference("assetType", "all");
   const [query, setQuery] = useMediaViewPreference("assetQuery", "");
+  const { assetIds: semanticAssetIds, searching: semanticSearching } =
+    useMediaSemanticSearch(query);
   const [tagFilter, setTagFilter] = useMediaViewPreference("assetTag", "all");
   const [architectureFilter, setArchitectureFilter] = useMediaViewPreference(
     "assetArchitecture",
@@ -297,6 +304,7 @@ export const MediaAssetsView = ({
   );
   const [importOpen, setImportOpen] = useState(false);
   const [civitaiOpen, setCivitaiOpen] = useState(false);
+  const [capabilitiesOpen, setCapabilitiesOpen] = useState(false);
   const [civitaiSource, setCivitaiSource] = useState("");
   const [importPath, setImportPath] = useState<string | undefined>();
   const [importArchitecture, setImportArchitecture] = useState<
@@ -504,10 +512,27 @@ export const MediaAssetsView = ({
             );
           })
       : [];
-  const visibleMedia = discoverMediaResources(assets, metadata, categories, {
+  const mediaDiscoveryFilters = {
     ...resourceFilters,
-    sort: sort === "default" ? "newest" : sort,
-  }).filter(
+    sort: sort === "default" ? ("newest" as const) : sort,
+  };
+  const termMatchedMedia = discoverMediaResources(
+    assets,
+    metadata,
+    categories,
+    mediaDiscoveryFilters,
+  );
+  const searchedMedia = semanticAssetIds.length
+    ? fuseMediaSearchResults(
+        discoverMediaResources(assets, metadata, categories, {
+          ...mediaDiscoveryFilters,
+          query: "",
+        }),
+        new Set(termMatchedMedia.map((asset) => asset.id)),
+        semanticAssetIds,
+      )
+    : termMatchedMedia;
+  const visibleMedia = searchedMedia.filter(
     (asset) =>
       matchesCategoryFilter(asset.id) &&
       matchesMediaAssetFilters(asset, mediaFilters) &&
@@ -516,8 +541,8 @@ export const MediaAssetsView = ({
         : mediaAssetMatchesTypeFilter(asset, filter)),
   );
   const mediaGroups =
-    filter === "openpose"
-      ? [{ id: "openpose", label: "", assets: visibleMedia }]
+    filter === "openpose" || semanticAssetIds.length > 0
+      ? [{ id: "results", label: "", assets: visibleMedia }]
       : [
           {
             id: "generated",
@@ -544,7 +569,9 @@ export const MediaAssetsView = ({
           )
         : filter === "all"
           ? [...libraryModels, ...catalog.addons, ...assets]
-          : assets.filter((asset) => mediaAssetMatchesTypeFilter(asset, filter));
+          : assets.filter((asset) =>
+              mediaAssetMatchesTypeFilter(asset, filter),
+            );
   const availableTags = listMediaResourceTags(filteredTypeResources, metadata);
   const architectures = [
     ...new Set([
@@ -718,8 +745,15 @@ export const MediaAssetsView = ({
             onChange={(event) => setQuery(event.target.value)}
             aria-label="Search assets"
             placeholder="Search assets"
-            className="h-10 w-full rounded-xl border border-slate-800 bg-slate-900/70 pl-9 pr-3 text-sm text-slate-100 outline-none focus:border-sky-500"
+            className="h-10 w-full rounded-xl border border-slate-800 bg-slate-900/70 pl-9 pr-9 text-sm text-slate-100 outline-none focus:border-sky-500"
           />
+          {semanticSearching ? (
+            <LoaderCircle
+              role="status"
+              aria-label="Searching"
+              className="absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 animate-spin text-slate-500"
+            />
+          ) : null}
         </div>
         <MediaCategoryPicker
           categories={categories}
@@ -809,6 +843,14 @@ export const MediaAssetsView = ({
         <Button
           type="button"
           variant="outline"
+          onClick={() => setCapabilitiesOpen(true)}
+        >
+          <Table2 className="h-4 w-4" />
+          Compare models
+        </Button>
+        <Button
+          type="button"
+          variant="outline"
           onClick={onScanModels}
           disabled={importLoading}
         >
@@ -878,7 +920,11 @@ export const MediaAssetsView = ({
       <div className="min-h-0 flex-1 overflow-y-auto p-5">
         {totalVisible === 0 ? (
           <div className="flex min-h-72 items-center justify-center rounded-2xl border border-dashed border-slate-800 text-sm text-slate-500">
-            {activeFilterCount > 0 ? "No matching assets" : "Import an asset"}
+            {semanticSearching
+              ? "Searching…"
+              : activeFilterCount > 0
+                ? "No matching assets"
+                : "Import an asset"}
           </div>
         ) : (
           <div className="grid grid-cols-2 gap-4 md:grid-cols-3 2xl:grid-cols-4">
@@ -1241,7 +1287,8 @@ export const MediaAssetsView = ({
                           <div className="flex items-center gap-2">
                             {asset.kind === "video" ? (
                               <Video className="h-4 w-4 text-emerald-300" />
-                            ) : asset.kind === "splat" || asset.kind === "mesh" ? (
+                            ) : asset.kind === "splat" ||
+                              asset.kind === "mesh" ? (
                               <Box className="h-4 w-4 text-violet-300" />
                             ) : asset.kind === "vector" ? (
                               <FileType className="h-4 w-4 text-violet-300" />
@@ -1254,11 +1301,15 @@ export const MediaAssetsView = ({
                               </span>
                             ) : asset.kind === "splat" ? (
                               <span className="truncate text-xs text-slate-400">
-                                {mediaSplatGaussianCount(asset).toLocaleString()} Gaussians
+                                {mediaSplatGaussianCount(
+                                  asset,
+                                ).toLocaleString()}{" "}
+                                Gaussians
                               </span>
                             ) : asset.kind === "mesh" ? (
                               <span className="truncate text-xs text-slate-400">
-                                {mediaMeshFaceCount(asset).toLocaleString()} faces
+                                {mediaMeshFaceCount(asset).toLocaleString()}{" "}
+                                faces
                               </span>
                             ) : (
                               <span className="truncate text-xs text-slate-400">
@@ -1518,6 +1569,16 @@ export const MediaAssetsView = ({
           />
         </MediaAssetDetailsDialog>
       ) : null}
+
+      <MediaModelCapabilitiesDialog
+        models={catalog.models}
+        open={capabilitiesOpen}
+        onOpenChange={setCapabilitiesOpen}
+        onOpenModel={(modelId) => {
+          setCapabilitiesOpen(false);
+          showResource(modelId);
+        }}
+      />
 
       {civitaiOpen ? (
         <CivitaiBrowserDialog

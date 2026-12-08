@@ -43,6 +43,7 @@ import { isMediaModelReady } from "../../../../core/media/model-readiness.js";
 import { hasMediaImageMaskContent } from "../../../../core/media/image-mask.js";
 import {
   getMediaReferenceConditioningCapabilities,
+  mediaModelSupportsPose,
   mediaModelSupportsPromptlessConditioning,
 } from "../../../../core/media/reference-conditioning.js";
 import {
@@ -368,14 +369,7 @@ export const MediaGenerateView = ({
     (directPoseModelIds?.includes(selectedModel.id) ?? false);
   const poseModelFamily = selectedModel?.architecture;
   const poseSetupMessage =
-    !selectedModel ||
-    selectedModel.target !== "local" ||
-    ![
-      "stable-diffusion-1",
-      "stable-diffusion-2",
-      "stable-diffusion-xl",
-      "pony",
-    ].includes(poseModelFamily ?? "")
+    !selectedModel || !mediaModelSupportsPose(selectedModel)
       ? "Choose a local Stable Diffusion model to use a pose."
       : !isMediaModelReady(selectedModel)
         ? "Install this model to use a pose."

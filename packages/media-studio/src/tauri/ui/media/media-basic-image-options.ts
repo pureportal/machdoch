@@ -6,7 +6,7 @@ import type {
 } from "../../../core/media/contracts.js";
 
 import {
-  getMediaReferenceConditioningCapabilities,
+  getMediaModelReferenceImageLimit,
   mediaModelSupportsReferenceRole,
 } from "../../../core/media/reference-conditioning.js";
 import {
@@ -80,22 +80,12 @@ export const reconcileBasicImageModelSettings = (
 export const basicImageReferenceLimit = (
   settings: ImageRecipeSettings,
   model: MediaModelDescriptor | null,
-): number => {
-  const maximum =
-    getMediaReferenceConditioningCapabilities(model).maximumReferenceImages;
-  const sourceLimit = model?.capabilities.includes("multi-reference-edit")
-    ? 8
-    : 1;
-  return Math.min(
-    maximum,
-    Math.max(
-      0,
-      sourceLimit -
-        Number(Boolean(settings.baseImageAssetId)) -
-        Number(Boolean(settings.poseImageAssetId)),
-    ),
+): number =>
+  getMediaModelReferenceImageLimit(
+    model,
+    Number(Boolean(settings.baseImageAssetId)) +
+      Number(Boolean(settings.poseImageAssetId)),
   );
-};
 
 export const basicImageModelError = (
   settings: ImageRecipeSettings,

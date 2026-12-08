@@ -95,6 +95,32 @@ export const getMediaReferenceConditioningCapabilities = (
   }
 };
 
+export const getMediaModelReferenceImageLimit = (
+  model: MediaModelDescriptor | null,
+  occupiedSourceImages = 0,
+): number => {
+  const sourceLimit = model?.capabilities.includes("multi-reference-edit")
+    ? 8
+    : 1;
+  return Math.min(
+    getMediaReferenceConditioningCapabilities(model).maximumReferenceImages,
+    Math.max(0, sourceLimit - occupiedSourceImages),
+  );
+};
+
+const POSE_ARCHITECTURES: readonly string[] = [
+  "stable-diffusion-1",
+  "stable-diffusion-2",
+  "stable-diffusion-xl",
+  "pony",
+];
+
+export const mediaModelSupportsPose = (
+  model: MediaModelDescriptor | null,
+): boolean =>
+  model?.target === "local" &&
+  POSE_ARCHITECTURES.includes(model.architecture ?? "");
+
 export const mediaModelSupportsReferenceRole = (
   model: MediaModelDescriptor | null,
   role: MediaImageReferenceRole,
