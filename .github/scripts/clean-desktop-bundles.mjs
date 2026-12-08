@@ -1,5 +1,5 @@
-import { rm } from "node:fs/promises";
-import { isAbsolute, relative, resolve, sep } from "node:path";
+import { readdir, rm } from "node:fs/promises";
+import { isAbsolute, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
 export async function cleanDesktopBundles(targetDirectory, workspaceDirectory) {
@@ -23,6 +23,18 @@ export async function cleanDesktopBundles(targetDirectory, workspaceDirectory) {
   }
 
   await rm(bundlePath, { recursive: true, force: true });
+  const releasePath = resolve(bundlePath, "..");
+  const entries = await readdir(releasePath, { withFileTypes: true }).catch(
+    (error) => {
+      if (error.code === "ENOENT") return [];
+      throw error;
+    },
+  );
+  for (const entry of entries) {
+    if (entry.isFile() && entry.name.toLowerCase().endsWith(".dll")) {
+      await rm(join(releasePath, entry.name), { force: true });
+    }
+  }
 }
 
 if (

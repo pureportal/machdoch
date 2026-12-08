@@ -12,7 +12,7 @@ import { join } from "node:path";
 import test from "node:test";
 import { cleanDesktopBundles } from "./clean-desktop-bundles.mjs";
 
-test("removes cached installers while preserving compiled artifacts", async (t) => {
+test("removes cached installers and bundled libraries while preserving compiled artifacts", async (t) => {
   const workspaceDirectory = await mkdtemp(
     join(tmpdir(), "machdoch-clean-bundles-"),
   );
@@ -25,6 +25,7 @@ test("removes cached installers while preserving compiled artifacts", async (t) 
     "stale installer",
   );
   await writeFile(join(releaseDirectory, "machdoch.exe"), "compiled binary");
+  await writeFile(join(releaseDirectory, "vulkan-1.dll"), "stale library");
 
   await cleanDesktopBundles(".cache/rust", workspaceDirectory);
 

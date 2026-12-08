@@ -27,6 +27,7 @@ fn find_node_binary() -> Option<PathBuf> {
 
 fn main() {
     configure_windows_common_controls_manifest();
+    configure_vulkan_delay_load();
     println!("cargo:rustc-check-cfg=cfg(machdoch_embedded_runtime)");
 
     if !is_distributable_build() {
@@ -100,6 +101,14 @@ fn configure_windows_common_controls_manifest() {
          name='Microsoft.Windows.Common-Controls' version='6.0.0.0' \
          processorArchitecture='*' publicKeyToken='6595b64144ccf1df' language='*'"
     );
+}
+
+fn configure_vulkan_delay_load() {
+    if env::var("CARGO_CFG_TARGET_ENV").as_deref() != Ok("msvc") {
+        return;
+    }
+    println!("cargo:rustc-link-arg=/DELAYLOAD:vulkan-1.dll");
+    println!("cargo:rustc-link-arg=delayimp.lib");
 }
 
 fn required_env_path(name: &str) -> PathBuf {

@@ -61,14 +61,11 @@ if (profileName === "desktop") {
     "apps/client/src-tauri/Cargo.toml",
     "apps/client/src-tauri/Cargo.lock",
     "packages/fleet-protocol/Cargo.toml",
-    "apps/client/scripts/local-speech-assets.json",
-    "apps/client/src-tauri/python/local_speech_requirements.txt",
-    "apps/client/src-tauri/resources/speech-legal/python-packages.json",
-    "apps/client/src-tauri/resources/speech-legal/python-native.json",
   );
   if (process.platform === "win32")
     inputFiles.push(
-      "apps/client/src-tauri/resources/speech-legal/windows-runtime.json",
+      "apps/client/scripts/windows-runtime-assets.json",
+      "apps/client/src-tauri/resources/windows-runtime-legal/windows-runtime.json",
     );
 }
 async function collectInputHashes() {
@@ -118,21 +115,18 @@ try {
     "apps/client/src-tauri/python/LICENSE-gguf.txt",
     "apps/client/src-tauri/python/NOTICE-HunyuanImage-3.txt",
     "apps/client/src-tauri/resources/whisper/LICENSE-whisper.cpp.txt",
-    "apps/client/src-tauri/resources/whisper/LICENSE-whisper-model.txt",
-    "apps/client/src-tauri/resources/whisper/LICENSE-vulkan-loader.txt",
   ]) {
     await mkdir(dirname(join(stage, file)), { recursive: true });
     await cp(join(repositoryRoot, file), join(stage, file));
   }
-  if (profileName === "desktop") {
+  if (profileName === "desktop" && process.platform === "win32") {
     await cp(
-      join(repositoryRoot, "apps/client/src-tauri/resources/speech-legal"),
-      join(stage, "speech"),
+      join(
+        repositoryRoot,
+        "apps/client/src-tauri/resources/windows-runtime-legal",
+      ),
+      join(stage, "windows-runtime"),
       { recursive: true },
-    );
-    await cp(
-      join(repositoryRoot, "apps/client/scripts/local-speech-assets.json"),
-      join(stage, "speech/assets.json"),
     );
   }
   const metadata = JSON.parse(
