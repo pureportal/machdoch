@@ -55,6 +55,10 @@ async fn render_input(service:&Arc<SpeechService>,snapshot:&Value,segment:&Value
                 let (duration,rate,channels)=super::drama3::render(service,snapshot,segment,&temporary,cancel.clone()).await?;
                 (json!([]),duration,rate,channels,Value::Null)
             },
+            super::qwen3_tts::BACKEND=>{
+                let (duration,rate,channels)=super::qwen3_tts::render(snapshot,segment,&temporary,cancel.clone()).await?;
+                (json!([]),duration,rate,channels,Value::Null)
+            },
             "sglang"=>{
                 let connection=&snapshot["connection"];let url=connection["url"].as_str().ok_or("Set a self-hosted speech URL.")?;
                 if connection["runtimeVersion"].as_str().unwrap_or("").is_empty(){return Err("Pin the self-hosted runtime version before rendering.".to_string())}
@@ -98,7 +102,7 @@ async fn render_input(service:&Arc<SpeechService>,snapshot:&Value,segment:&Value
         }
         Ok((asset,alignment,provider_response))
     };
-    let result=if backend=="drama3"{rendering.await}else{tokio::select!{biased;_=cancel.cancelled()=>Err("Speech cancelled.".to_string()),result=rendering=>result}};
+    let result=if super::runs_on_device(backend){rendering.await}else{tokio::select!{biased;_=cancel.cancelled()=>Err("Speech cancelled.".to_string()),result=rendering=>result}};
     let elapsed=started.elapsed().as_secs_f64()*1000.0;
     if result.is_err(){service.stream_files.lock().map_err(|_|"The speech stream registry is unavailable.")?.remove(&stream_key);}
     if temporary.exists(){std::fs::remove_file(&temporary).map_err(|_|"Speech working audio could not be cleaned up.".to_string())?;}
@@ -123,7 +127,8 @@ pub fn import_reference(service:&Arc<SpeechService>,input:&Value)->Result<Value,
 
 pub async fn test_connection(service:&Arc<SpeechService>,input:&Value)->Result<Value,String>{
     let backend=input["backend"].as_str().ok_or("Choose a speech connection.")?;
-    if backend=="drama3"{super::drama3::check(&service.app).await?;return Ok(super::drama3_model::connection());}
+    if backend=="drama3"{super::drama3::check().await?;return Ok(super::drama3_model::connection());}
+    if backend==super::qwen3_tts::BACKEND{super::qwen3_tts::check().await?;return Ok(super::qwen3_tts::connection());}
     let current=service.with_store(|store|settings::settings(store))?;
     let mut connection=current["connections"].as_array().and_then(|values|values.iter().find(|value|value["backend"]==backend)).cloned().ok_or("Choose a supported speech backend.")?;
     let url=match backend{"fish-cloud"=>"https://api.fish.audio/model?page_size=1".to_string(),"openai"=>"https://api.openai.com/v1/models".to_string(),"google"=>"https://generativelanguage.googleapis.com/v1beta/models".to_string(),"sglang"=>format!("{}/v1/models",connection["url"].as_str().ok_or("Set the runtime URL.")?),_=>return Err("Choose a supported speech backend.".to_string())};

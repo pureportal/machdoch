@@ -197,6 +197,7 @@ export interface VoiceSettingsControls {
   speechToTextAvailabilityDescription: string;
   speechToTextProvider: SpeechToTextProvider;
   speechToTextProviderAvailability: SpeechToTextProviderAvailability[];
+  onSpeechComponentInstalled?: () => void;
   speechKeyTerms: string[];
   speechContext: string;
   speechAutoTranslateToEnglish: boolean;

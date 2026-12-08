@@ -69,6 +69,14 @@ export function createRuntimeVoiceSettingsControls(
     aiProviderSaving: runtime.voiceSetupSaving,
     aiProviderMessage: runtime.voiceSetupMessage,
     onSpeechToTextProviderChange: runtime.handleSpeechToTextActiveProviderSave,
+    onSpeechComponentInstalled: () => {
+      void Promise.all([
+        runtime.reloadUserSpeechToTextSettings(),
+        runtime.reloadUserVoiceSettings(),
+      ]).catch((error: unknown) =>
+        console.error("Failed to reload speech settings", error),
+      );
+    },
     onSpeechInputDeviceChange: runtime.handleSpeechToTextInputDeviceSave,
     onSpeechKeyTermsSave: runtime.handleSpeechToTextKeyTermsSave,
     onSpeechContextSave: runtime.handleSpeechToTextContextSave,

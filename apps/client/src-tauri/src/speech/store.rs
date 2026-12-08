@@ -1266,7 +1266,7 @@ fn unsigned(value: &Value, key: &str, maximum: u64) -> Result<u64, String> {
 }
 
 fn backend(value: &Value) -> Result<(), String> {
-    if !matches!(text(value, "backend", 1, 32)?, "drama3" | "fish-cloud" | "sglang" | "openai" | "google") {
+    if !matches!(text(value, "backend", 1, 32)?, "drama3" | "fish-cloud" | "sglang" | "openai" | "google" | "qwen3-tts") {
         return Err("Unknown speech backend".into());
     }
     Ok(())

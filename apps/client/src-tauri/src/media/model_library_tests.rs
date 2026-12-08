@@ -10,6 +10,7 @@ struct Library {
 
 impl Library {
     fn new() -> Self {
+        crate::install::install_test_parts();
         let root = std::env::temp_dir().join(format!(
             "machdoch-model-library-{}-{}",
             std::process::id(),
@@ -116,7 +117,7 @@ fn unmanaged_installations_do_not_block_discovery_or_the_model_catalog() {
     let imported = configure(&paths, &source);
     write_checkpoint(&library.models.join("new.safetensors"), "New XL");
     let unmanaged_id = "local:flux-1-schnell";
-    assert!(!model_install::has_manifest(unmanaged_id));
+    assert!(!managed_models::has_manifest(unmanaged_id));
     database::open(&paths)
         .unwrap()
         .execute(
@@ -164,7 +165,7 @@ fn managed_installations_still_reject_invalid_package_paths() {
         .unwrap();
 
     let error = available_models(&paths).unwrap_err();
-    assert_eq!(error, "the installed model path is not a managed package path");
+    assert_eq!(error, "model manifest contains an unsafe file path");
 }
 
 #[test]
@@ -174,7 +175,7 @@ fn missing_and_truncated_models_disappear_and_restored_models_keep_their_configu
     let source = library.root.join("source.safetensors");
     write_checkpoint(&source, "Shared XL");
     let model = configure(&paths, &source);
-    let stored = model_install::library_path(&paths, &model.model_id)
+    let stored = managed_models::library_path(&paths, &model.model_id)
         .unwrap()
         .join("checkpoint.safetensors");
     let bytes = fs::read(&stored).unwrap();
@@ -213,7 +214,7 @@ fn shared_packages_are_discovered_and_configured_without_copying_them_again() {
     let source = library.root.join("source.safetensors");
     write_checkpoint(&source, "Shared XL");
     let model = configure(&prod, &source);
-    let stored = model_install::library_path(&prod, &model.model_id)
+    let stored = managed_models::library_path(&prod, &model.model_id)
         .unwrap()
         .join("checkpoint.safetensors");
     let modified = fs::metadata(&stored).unwrap().modified().unwrap();
@@ -322,7 +323,7 @@ fn configuring_an_existing_checkpoint_repairs_missing_and_truncated_weights() {
     let source = library.root.join("source.safetensors");
     write_checkpoint(&source, "Shared XL");
     let model = configure(&paths, &source);
-    let stored = model_install::library_path(&paths, &model.model_id)
+    let stored = managed_models::library_path(&paths, &model.model_id)
         .unwrap()
         .join("checkpoint.safetensors");
     let expected = fs::read(&stored).unwrap();

@@ -1,6 +1,5 @@
 import profiles from "../../../../../apps/client/src-tauri/python/open_media_models.json" with { type: "json" };
-import manifests from "../../../../../apps/client/src-tauri/src/media/open_model_manifests.json" with { type: "json" };
-import studentManifests from "../../../../../apps/client/src-tauri/src/media/student_model_manifests.json" with { type: "json" };
+import installManifest from "../../../../../apps/client/src-tauri/src/install/manifest.json" with { type: "json" };
 import type { MediaCapability, MediaModelDescriptor } from "./contracts.js";
 import { getMediaModelAddonCapabilities } from "./model-addons.js";
 
@@ -46,6 +45,19 @@ export interface OpenMediaModelProfile {
   );
 }
 
+const managedDownloadBytes = new Map(
+  installManifest.components.flatMap((component) =>
+    "mediaModel" in component && typeof component.mediaModel === "string"
+      ? [
+          [
+            component.mediaModel,
+            component.files.reduce((total, file) => total + file.size, 0),
+          ] as const,
+        ]
+      : [],
+  ),
+);
+
 export const OPEN_MEDIA_MODEL_PROFILES: readonly OpenMediaModelProfile[] =
   profiles as OpenMediaModelProfile[];
 
@@ -60,9 +72,7 @@ export const createOpenMediaModels = (
   catalogRevision: string,
 ): MediaModelDescriptor[] =>
   profiles.map((profile) => {
-    const manifest = [...manifests, ...studentManifests].find(
-      (item) => item.modelId === profile.id,
-    );
+    const downloadBytes = managedDownloadBytes.get(profile.id);
     const source = `https://huggingface.co/${profile.repository}`;
     return {
       id: profile.id,
@@ -83,7 +93,8 @@ export const createOpenMediaModels = (
       installationStatus: "not-installed",
       packageType: "diffusers",
       management: {
-        acquisition: manifest ? "managed-install" : "file-import",
+        acquisition:
+          downloadBytes === undefined ? "file-import" : "managed-install",
       },
       addonCapabilities: getMediaModelAddonCapabilities(
         "local-diffusers",
@@ -101,13 +112,9 @@ export const createOpenMediaModels = (
       recommended: false,
       speedScore: 0,
       qualityScore: 0,
-      ...(manifest
-        ? {
-            expectedDownloadGb:
-              manifest.files.reduce((total, file) => total + file.byteSize, 0) /
-              1_024 ** 3,
-          }
-        : {}),
+      ...(downloadBytes === undefined
+        ? {}
+        : { expectedDownloadGb: downloadBytes / 1_024 ** 3 }),
       privacySummary: "Generation runs on this device.",
       userImported: false,
     };

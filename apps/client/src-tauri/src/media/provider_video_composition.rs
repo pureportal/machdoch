@@ -61,22 +61,14 @@ pub(crate) fn upscale_video(
     publish_video_output(paths, &staging.0, result, false)
 }
 
-pub(crate) fn inspect_video(
-    app: &AppHandle,
-    path: &Path,
-    training: bool,
-) -> MediaResult<serde_json::Value> {
+pub(crate) fn inspect_video(app: &AppHandle, path: &Path) -> MediaResult<serde_json::Value> {
     let (script, python) = media_worker(app)?;
     let request = serde_json::to_vec(&serde_json::json!({"inputPath": path}))
         .map_err(|error| error.to_string())?;
     let output = run_worker(
         &python,
         &script,
-        if training {
-            "training-video-inspect"
-        } else {
-            "video-inspect"
-        },
+        "training-video-inspect",
         Some(&request),
         Duration::from_secs(900),
         None,
@@ -125,7 +117,7 @@ pub(crate) fn inspect_video(
     Ok(result["output"].clone())
 }
 
-pub(super) fn stage_media(
+pub(crate) fn stage_media(
     paths: &MediaRuntimePaths,
     directory: &Path,
     asset_id: &str,
@@ -216,7 +208,7 @@ pub(crate) fn compose_video(
     publish_video_output(paths, &staging.0, result, audio_asset_id.is_some())
 }
 
-pub(super) fn publish_video_output(
+pub(crate) fn publish_video_output(
     paths: &MediaRuntimePaths,
     staging: &Path,
     result: serde_json::Value,

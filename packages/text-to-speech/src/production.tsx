@@ -46,7 +46,7 @@ export function TakeRow({ take, selected, busy, audition, update, select, addCli
         <dt>Profile</dt><dd>{generation.profile.name}</dd>
         <dt>Direction</dt><dd>{generation.profile.direction}</dd>
         <dt>Voices</dt><dd>{generation.segment.voiceIds.join(", ")}</dd>
-        {["fish-cloud","sglang","drama3"].includes(generation.profile.backend) && <><dt>Temperature</dt><dd>{generation.profile.temperature}</dd>
+        {["fish-cloud","sglang","drama3","qwen3-tts"].includes(generation.profile.backend) && <><dt>Temperature</dt><dd>{generation.profile.temperature}</dd>
         <dt>Top P</dt><dd>{generation.profile.topP}</dd></>}
         {generation.profile.backend === "fish-cloud" && <><dt>Text normalization</dt><dd>{generation.profile.normalize === undefined ? "Provider default" : generation.profile.normalize ? "On" : "Off"}</dd></>}
         {generation.profile.language && <><dt>Language</dt><dd>{generation.profile.language}</dd></>}

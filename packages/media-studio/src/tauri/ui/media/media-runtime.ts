@@ -19,11 +19,8 @@ import {
   createMediaFlowLayoutDigest,
 } from "../../../core/media/canonicalize.js";
 import {
-  createLocalBiRefNetInstallPlan,
-  createLocalFluxInstallPlan,
-  LOCAL_BIREFNET_INSTALL_FILES,
+  createPreviewInstallPlan,
   LOCAL_BIREFNET_MODEL_ID,
-  LOCAL_FLUX_INSTALL_FILES,
   LOCAL_FLUX_MODEL_ID,
 } from "../../../core/media/model-install.js";
 import { resolveMediaFlowVariables } from "../../../core/media/variables.js";
@@ -44,6 +41,7 @@ import type {
   RemoveMediaModelAddonRequest,
   InspectMediaFlowImportRequest,
   MediaAssetExportRecord,
+  MediaSemanticSearchResult,
   MediaAssetExportRequest,
   MediaAssetDeletionImpact,
   MediaAssetDeletionRequest,
@@ -77,7 +75,7 @@ import type {
   MediaModelAddonRemovalPlan,
   MediaModelAddonRemovalResult,
   MediaCivitaiModelAddonInspection,
-  MediaModelInstallJob,
+  MediaModelDownload,
   MediaModelInstallPlan,
   MediaModelRemovalPlan,
   MediaModelRemovalResult,
@@ -98,7 +96,6 @@ import type {
   RemoveMediaModelRequest,
   SaveMediaFlowRevisionRequest,
   SaveMediaFlowRevisionResult,
-  StartMediaModelInstallRequest,
 } from "../../../core/media/contracts.js";
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -483,10 +480,9 @@ const browserProviderCancellations = new Set<string>();
 const browserEditSourceAssets = new Map<string, string[]>();
 const browserAttempts = new Map<string, number>();
 const browserQualityReports = new Map<string, MediaQualityReport>();
-const browserModelInstallJobs = new Map<string, MediaModelInstallJob>();
+const browserModelDownloads = new Map<string, number>();
 let browserLocalFluxInstalled = false;
 let browserLocalBiRefNetInstalled = false;
-let nextBrowserModelInstallId = 1;
 let nextBrowserEventId = 1;
 let nativeAssetSnapshot: MediaAssetLibrarySnapshot | null = null;
 let nativeAssetSnapshotRequest: Promise<MediaAssetLibrarySnapshot> | null =
@@ -1602,60 +1598,44 @@ export const discoverMediaWorkspaceModels = async (
   };
 };
 
-const advanceBrowserModelInstall = (
-  job: MediaModelInstallJob,
-): MediaModelInstallJob => {
-  if (["installed", "failed", "canceled"].includes(job.status)) {
-    return job;
+const browserModelInstalled = (modelId: string): boolean =>
+  modelId === LOCAL_BIREFNET_MODEL_ID
+    ? browserLocalBiRefNetInstalled
+    : browserLocalFluxInstalled;
+
+const browserModelDownload = (modelId: string): MediaModelDownload | null => {
+  const startedAt = browserModelDownloads.get(modelId);
+  if (startedAt === undefined) {
+    return null;
   }
-  const elapsed = Date.now() - Date.parse(job.createdAt);
-  if (elapsed < 250) {
-    job.status = "queued";
-    job.currentFile = null;
-  } else if (elapsed < 3_000) {
-    const downloadProgress = Math.min(1, (elapsed - 250) / 2_750);
-    job.status = "downloading";
-    job.progress = 0.02 + downloadProgress * 0.88;
-    job.bytesDownloaded = Math.floor(job.bytesTotal * job.progress);
-    job.filesCompleted = Math.min(
-      job.filesTotal - 1,
-      Math.floor(downloadProgress * job.filesTotal),
-    );
-    const files =
-      job.modelId === LOCAL_BIREFNET_MODEL_ID
-        ? LOCAL_BIREFNET_INSTALL_FILES
-        : LOCAL_FLUX_INSTALL_FILES;
-    job.currentFile =
-      files[
-        Math.min(files.length - 1, Math.floor(downloadProgress * files.length))
-      ]?.path ?? null;
-  } else if (elapsed < 3_600) {
-    job.status = "verifying";
-    job.progress = 0.96;
-    job.bytesDownloaded = job.bytesTotal;
-    job.filesCompleted = job.filesTotal;
-    job.currentFile = "Verifying the reviewed SHA-256 allowlist";
-  } else if (elapsed < 4_000) {
-    job.status = "activating";
-    job.progress = 0.99;
-    job.bytesDownloaded = job.bytesTotal;
-    job.filesCompleted = job.filesTotal;
-    job.currentFile = null;
-  } else {
-    job.status = "installed";
-    job.progress = 1;
-    job.bytesDownloaded = job.bytesTotal;
-    job.filesCompleted = job.filesTotal;
-    job.currentFile = null;
-    job.completedAt = now();
-    if (job.modelId === LOCAL_BIREFNET_MODEL_ID) {
+  const plan = createPreviewInstallPlan(modelId);
+  const elapsed = Date.now() - startedAt;
+  const state =
+    elapsed < 250
+      ? "queued"
+      : elapsed < 3_000
+        ? "downloading"
+        : elapsed < 3_600
+          ? "verifying"
+          : "complete";
+  if (state === "complete") {
+    browserModelDownloads.delete(modelId);
+    if (modelId === LOCAL_BIREFNET_MODEL_ID) {
       browserLocalBiRefNetInstalled = true;
     } else {
       browserLocalFluxInstalled = true;
     }
   }
-  job.updatedAt = now();
-  return job;
+  return {
+    modelId,
+    displayName: plan.displayName,
+    state,
+    bytesTotal: plan.downloadBytes,
+    bytesReceived: Math.floor(
+      plan.downloadBytes * Math.min(1, Math.max(0, elapsed - 250) / 2_750),
+    ),
+    error: null,
+  };
 };
 
 export const planMediaModelInstall = async (
@@ -1666,17 +1646,7 @@ export const planMediaModelInstall = async (
       modelId,
     });
   }
-  if (modelId === LOCAL_FLUX_MODEL_ID) {
-    return createLocalFluxInstallPlan({
-      alreadyInstalled: browserLocalFluxInstalled,
-    });
-  }
-  if (modelId === LOCAL_BIREFNET_MODEL_ID) {
-    return createLocalBiRefNetInstallPlan({
-      alreadyInstalled: browserLocalBiRefNetInstalled,
-    });
-  }
-  throw new Error("This model does not have a managed installation manifest.");
+  return createPreviewInstallPlan(modelId, browserModelInstalled(modelId));
 };
 
 export const inspectMediaLocalModel = async (
@@ -1782,122 +1752,53 @@ export const removeMediaModelAddon = async (
 };
 
 export const startMediaModelInstall = async (
-  request: StartMediaModelInstallRequest,
-): Promise<MediaModelInstallJob> => {
+  modelId: string,
+): Promise<MediaModelDownload> => {
   if (canInvokeNativeRuntime()) {
-    return invoke<MediaModelInstallJob>("media_start_model_install", {
-      request,
-    });
+    return invoke<MediaModelDownload>("media_start_model_install", { modelId });
   }
-  const plan = await planMediaModelInstall(request.modelId);
-  if (
-    request.modelId !== plan.modelId ||
-    request.reviewToken !== plan.reviewToken ||
-    request.manifestDigest !== plan.manifestDigest ||
-    request.licenseDigest !== plan.licenseDigest
-  ) {
-    throw new Error(
-      "The reviewed model installation plan is stale; review it again.",
-    );
+  if (!browserModelDownloads.has(modelId)) {
+    browserModelDownloads.set(modelId, Date.now());
   }
-  if (!request.acceptLicense) {
-    throw new Error(
-      "Explicit license acceptance is required before installation.",
-    );
+  const download = browserModelDownload(modelId);
+  if (!download) {
+    throw new Error("This model has no managed download.");
   }
-  if (plan.alreadyInstalled) {
-    throw new Error("This exact model revision is already installed.");
-  }
-  const active = [...browserModelInstallJobs.values()]
-    .map(advanceBrowserModelInstall)
-    .find((job) =>
-      [
-        "queued",
-        "downloading",
-        "verifying",
-        "activating",
-        "canceling",
-      ].includes(job.status),
-    );
-  if (active) {
-    return clone(active);
-  }
-  const createdAt = now();
-  const job: MediaModelInstallJob = {
-    id: `browser-model-install-${nextBrowserModelInstallId++}`,
-    modelId: plan.modelId,
-    displayName: plan.displayName,
-    sourceUrl: plan.sourceUrl,
-    revision: plan.revision,
-    status: "queued",
-    manifestDigest: plan.manifestDigest,
-    filesTotal: plan.files.length,
-    filesCompleted: 0,
-    bytesTotal: plan.totalBytes,
-    bytesDownloaded: 0,
-    progress: 0,
-    currentFile: null,
-    error: null,
-    failure: null,
-    createdAt,
-    updatedAt: createdAt,
-    completedAt: null,
-  };
-  browserModelInstallJobs.set(job.id, job);
-  return clone(job);
+  return download;
 };
 
-export const listMediaModelInstallJobs = async (): Promise<
-  MediaModelInstallJob[]
+export const listMediaModelInstalls = async (): Promise<
+  MediaModelDownload[]
 > => {
-  if (canInvokeNativeRuntime())
-    return invoke<MediaModelInstallJob[]>("media_list_model_install_jobs");
-  return [...browserModelInstallJobs.values()]
-    .map((job) => clone(advanceBrowserModelInstall(job)))
-    .reverse();
-};
-
-export const getMediaModelInstallJob = async (
-  jobId: string,
-): Promise<MediaModelInstallJob> => {
   if (canInvokeNativeRuntime()) {
-    return invoke<MediaModelInstallJob>("media_get_model_install_job", {
-      jobId,
-    });
+    return invoke<MediaModelDownload[]>("media_list_model_installs");
   }
-  const job = browserModelInstallJobs.get(jobId);
-  if (!job) {
-    throw new Error(`Model installation ${jobId} was not found.`);
-  }
-  return clone(advanceBrowserModelInstall(job));
+  return [...browserModelDownloads.keys()]
+    .map(browserModelDownload)
+    .filter(
+      (download): download is MediaModelDownload =>
+        download !== null && download.state !== "complete",
+    );
 };
 
 export const cancelMediaModelInstall = async (
-  jobId: string,
-): Promise<MediaModelInstallJob> => {
+  modelId: string,
+): Promise<MediaModelDownload> => {
   if (canInvokeNativeRuntime()) {
-    return invoke<MediaModelInstallJob>("media_cancel_model_install", {
-      jobId,
+    return invoke<MediaModelDownload>("media_cancel_model_install", {
+      modelId,
     });
   }
-  const job = browserModelInstallJobs.get(jobId);
-  if (!job) {
-    throw new Error(`Model installation ${jobId} was not found.`);
-  }
-  advanceBrowserModelInstall(job);
-  if (["installed", "failed", "canceled"].includes(job.status)) {
-    return clone(job);
-  }
-  if (job.status === "activating") {
-    throw new Error(
-      "Model activation has reached its atomic commit and can no longer be canceled safely.",
-    );
-  }
-  job.status = "canceled";
-  job.currentFile = null;
-  job.completedAt = now();
-  job.updatedAt = job.completedAt;
-  return clone(job);
+  const plan = createPreviewInstallPlan(modelId);
+  browserModelDownloads.delete(modelId);
+  return {
+    modelId,
+    displayName: plan.displayName,
+    state: browserModelInstalled(modelId) ? "complete" : "missing",
+    bytesTotal: plan.downloadBytes,
+    bytesReceived: 0,
+    error: null,
+  };
 };
 
 const browserRemovalToken = (
@@ -1922,48 +1823,28 @@ export const planMediaModelRemoval = async (
       modelId,
     });
   }
-  const plan =
-    modelId === LOCAL_FLUX_MODEL_ID
-      ? createLocalFluxInstallPlan({
-          alreadyInstalled: browserLocalFluxInstalled,
-        })
-      : modelId === LOCAL_BIREFNET_MODEL_ID
-        ? createLocalBiRefNetInstallPlan({
-            alreadyInstalled: browserLocalBiRefNetInstalled,
-          })
-        : null;
-  if (!plan?.alreadyInstalled) {
+  if (
+    ![LOCAL_FLUX_MODEL_ID, LOCAL_BIREFNET_MODEL_ID].includes(modelId) ||
+    !browserModelInstalled(modelId)
+  ) {
     throw new Error("The model is not currently installed.");
   }
-  const active = [...browserModelInstallJobs.values()]
-    .map(advanceBrowserModelInstall)
-    .find((job) =>
-      [
-        "queued",
-        "downloading",
-        "verifying",
-        "activating",
-        "canceling",
-      ].includes(job.status),
-    );
+  const plan = createPreviewInstallPlan(modelId, true);
   return {
     schemaVersion: 1,
     modelId,
     displayName: plan.displayName,
-    revision: plan.revision,
-    installedBytes: plan.totalBytes,
-    targetLabel: plan.targetLabel,
+    revision: plan.componentId,
+    installedBytes: plan.diskBytes,
+    targetLabel: plan.componentId,
     confirmationToken: browserRemovalToken(
       plan.modelId,
-      plan.revision,
-      plan.totalBytes,
+      plan.componentId,
+      plan.diskBytes,
     ),
-    canRemove: active === undefined,
-    blockingJobId: active?.id ?? null,
-    warnings: [
-      "Saved flows remain intact but return to model-not-installed preflight until this revision is installed again.",
-      "The desktop app journals removal and atomically detaches the active revision before cleanup.",
-    ],
+    canRemove: true,
+    blockingJobId: null,
+    warnings: [],
   };
 };
 
@@ -2791,6 +2672,17 @@ export const listMediaAssets = async (): Promise<MediaAssetRecord[]> => {
     })
     .map(clone);
 };
+
+export const searchMediaAssets = async (
+  query: string,
+  limit: number,
+): Promise<MediaSemanticSearchResult> =>
+  canInvokeNativeRuntime()
+    ? invoke<MediaSemanticSearchResult>("media_semantic_search", {
+        query,
+        limit,
+      })
+    : { assetIds: [], pending: 0 };
 
 export const inspectMediaHardware =
   async (): Promise<MediaHardwareInspection> => {

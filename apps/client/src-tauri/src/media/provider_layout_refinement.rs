@@ -69,7 +69,7 @@ pub(super) fn refine(app: &AppHandle, paths: &MediaRuntimePaths, request: &Gener
             let [left, top, right, bottom] = element.bounds;
             let mut region = image::imageops::crop_imm(&result, left, top, right - left, bottom - top).to_image();
             let cutout = if element.cutout.unwrap_or(true) {
-                let cutout = subject_cutout::cutout(paths, &DynamicImage::ImageRgba8(region), &[subject_cutout::BIREFNET_MODEL_ID.into()])?;
+                let cutout = subject_cutout::cutout(&DynamicImage::ImageRgba8(region), &[subject_cutout::BIREFNET_MODEL_ID.into()])?;
                 region = cutout.cutout.into_rgba8();
                 Some(cutout.summary)
             } else { None };

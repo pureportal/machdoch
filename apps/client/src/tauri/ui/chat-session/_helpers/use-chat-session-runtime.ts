@@ -9,7 +9,6 @@ import {
 } from "react";
 import { type RuntimeProvider } from "../../model-catalog";
 import { getProviderLabel } from "@machdoch/client-ui/provider-labels";
-import { speechProviderLabel } from "../../../../shared/local-speech";
 import {
   DEFAULT_USER_AGENT_LIMITS_SETTINGS,
   DEFAULT_USER_DESKTOP_SETTINGS,
@@ -139,6 +138,8 @@ export interface ChatSessionRuntimeController {
   handleSpeechToTextActiveProviderSave: (
     provider: SpeechToTextProvider,
   ) => Promise<void>;
+  reloadUserSpeechToTextSettings: () => Promise<void>;
+  reloadUserVoiceSettings: () => Promise<void>;
   handleSpeechToTextInputDeviceSave: (
     inputDeviceId: string | null,
   ) => Promise<void>;
@@ -470,6 +471,15 @@ export const useChatSessionRuntime = (
     },
     [],
   );
+
+  const reloadUserSpeechToTextSettings =
+    useCallback(async (): Promise<void> => {
+      applyLoadedUserSpeechToTextSettings(await loadUserSpeechToTextSettings());
+    }, [applyLoadedUserSpeechToTextSettings]);
+
+  const reloadUserVoiceSettings = useCallback(async (): Promise<void> => {
+    applyLoadedUserVoiceSettings(await loadUserVoiceSettings());
+  }, [applyLoadedUserVoiceSettings]);
 
   const refreshWorkspaceRuntimeSnapshot = useCallback(
     async (workspaceRoot: string | null): Promise<RuntimeSnapshot | null> => {
@@ -1443,26 +1453,11 @@ export const useChatSessionRuntime = (
 
       try {
         const settings = await saveUserVoiceActiveProvider(provider);
-        const providerLabel =
-          provider === "none"
-            ? "System voices"
-            : provider === "fish" ? "Fish Audio · Drama 3" : getProviderLabel(provider);
 
         if (voiceMutationRevisionRef.current !== mutationRevision) {
           return;
         }
         applyLoadedUserVoiceSettings(settings);
-        setVoiceSetupMessage({
-          tone: "success",
-          text:
-            provider === "none"
-              ? "System voices selected."
-              : settings.providerAvailability.some(
-                    (entry) => entry.provider === provider && entry.configured,
-                  )
-                ? `${providerLabel} will handle new spoken replies.`
-                : `Configure ${providerLabel} before playing replies.`,
-        });
       } catch (error) {
         setVoiceSetupMessage({
           tone: "error",
@@ -1487,23 +1482,11 @@ export const useChatSessionRuntime = (
 
       try {
         const settings = await saveUserSpeechToTextActiveProvider(provider);
-        const providerLabel = speechProviderLabel(provider);
 
         if (speechMutationRevisionRef.current !== mutationRevision) {
           return;
         }
         applyLoadedUserSpeechToTextSettings(settings);
-        setSpeechToTextSetupMessage({
-          tone: "success",
-          text:
-            provider === "none"
-              ? "Speak to text is turned off."
-              : settings.providerAvailability.some(
-                    (entry) => entry.provider === provider && entry.configured,
-                  )
-                ? `${providerLabel} will handle new spoken prompts.`
-                : `${providerLabel} was selected, but speech input will stay unavailable until its API key is configured.`,
-        });
       } catch (error) {
         setSpeechToTextSetupMessage({
           tone: "error",
@@ -1530,12 +1513,6 @@ export const useChatSessionRuntime = (
           ...userSpeechToTextSettings,
           inputDeviceId: normalizedInputDeviceId,
         });
-        setSpeechToTextSetupMessage({
-          tone: "success",
-          text: normalizedInputDeviceId
-            ? "Voice input device saved."
-            : "Voice input will use the system default microphone.",
-        });
         return;
       }
 
@@ -1551,12 +1528,6 @@ export const useChatSessionRuntime = (
           return;
         }
         applyLoadedUserSpeechToTextSettings(settings);
-        setSpeechToTextSetupMessage({
-          tone: "success",
-          text: normalizedInputDeviceId
-            ? "Voice input device saved."
-            : "Voice input will use the system default microphone.",
-        });
       } catch (error) {
         setSpeechToTextSetupMessage({
           tone: "error",
@@ -1603,10 +1574,6 @@ export const useChatSessionRuntime = (
       try {
         const settings = await saveUserSpeechToTextKeyTerms(keyTerms);
         applyLoadedUserSpeechToTextSettings(settings);
-        setSpeechToTextSetupMessage({
-          tone: "success",
-          text: "Key terms saved.",
-        });
       } catch (error) {
         setSpeechToTextSetupMessage({
           tone: "error",
@@ -1629,10 +1596,6 @@ export const useChatSessionRuntime = (
       try {
         const settings = await saveUserSpeechToTextContext(speechContext);
         applyLoadedUserSpeechToTextSettings(settings);
-        setSpeechToTextSetupMessage({
-          tone: "success",
-          text: "Speech context saved.",
-        });
       } catch (error) {
         setSpeechToTextSetupMessage({
           tone: "error",
@@ -2078,6 +2041,8 @@ export const useChatSessionRuntime = (
     handleProviderSetupSave,
     handleVoiceActiveProviderSave,
     handleSpeechToTextActiveProviderSave,
+    reloadUserSpeechToTextSettings,
+    reloadUserVoiceSettings,
     handleSpeechToTextInputDeviceSave,
     handleSpeechToTextKeyTermsSave,
     handleSpeechToTextContextSave,

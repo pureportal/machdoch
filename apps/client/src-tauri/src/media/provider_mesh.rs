@@ -28,7 +28,7 @@ fn stage_views(
         let (_, bytes) = transform::read_asset_original(paths, asset_id)?;
         let decoded = transform::decode_image_bytes(&bytes)?;
         let prepared = if request.remove_background && !has_transparency(&decoded) {
-            let result = subject_cutout::cutout(paths, &decoded, &priority)?;
+            let result = subject_cutout::cutout(&decoded, &priority)?;
             cutouts.insert(
                 view.clone(),
                 serde_json::to_value(&result.summary).map_err(|error| error.to_string())?,

@@ -1120,7 +1120,7 @@ mod tests {
         assert!(parse_source("https://example.com/models/122359").is_err());
     }
 
-    #[tokio::test]
+    #[tokio::test(flavor = "multi_thread")]
     #[ignore]
     async fn civitai_live_download_and_import_checkpoint() {
         let resolved = resolve_source("4384@128713", Some(93211)).await.unwrap();
@@ -1180,7 +1180,7 @@ mod tests {
         std::fs::remove_dir_all(root).unwrap();
     }
 
-    #[tokio::test]
+    #[tokio::test(flavor = "multi_thread")]
     #[ignore]
     async fn civitai_live_download_and_import_embedding() {
         let resolved = resolve_source("7808@9208", Some(8955)).await.unwrap();

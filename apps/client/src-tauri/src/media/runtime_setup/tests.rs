@@ -8,7 +8,6 @@ use std::{
 };
 
 use super::*;
-use crate::atomic_file::{rename_file_atomic, write_file_atomic};
 
 #[test]
 #[ignore = "Installs the managed runtime; set MACHDOCH_REFMOD_SETUP_ROOT to an isolated absolute directory"]
@@ -20,7 +19,7 @@ fn refmod_runtime_installation_without_model_weights() {
     let worker = Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("python")
         .join("media_diffusers_worker.py");
-    let runtime = installer::install(&root, &worker, |status| {
+    let runtime = installer::install(&root, &test_uv(), &worker, |status| {
         println!("{}", serde_json::to_string(&status).unwrap());
     })
     .unwrap();
@@ -154,7 +153,12 @@ fn setup_lock_prevents_concurrent_modification() {
         .open(root.join("setup.lock"))
         .unwrap();
     lock.try_lock().unwrap();
-    let result = installer::install(&root, Path::new("missing-worker.py"), |_| {});
+    let result = installer::install(
+        &root,
+        Path::new("uv"),
+        Path::new("missing-worker.py"),
+        |_| {},
+    );
     assert!(result.unwrap_err().contains("Another Media Studio setup"));
 }
 
@@ -163,10 +167,6 @@ fn manifest_bundles_match_the_worker_requirements() {
     let manifest: Manifest =
         serde_json::from_str(include_str!("../../../python/media_runtime_manifest.json")).unwrap();
     assert_eq!(manifest.accelerators.len(), 4);
-    for archive in manifest.installers.values() {
-        assert_eq!(archive.sha256.len(), 64);
-        assert!(!Path::new(&archive.executable).is_absolute());
-    }
     for bundle in manifest.accelerators.values() {
         assert!(bundle.index.starts_with("https://"));
         assert_eq!(
@@ -176,273 +176,10 @@ fn manifest_bundles_match_the_worker_requirements() {
     }
 }
 
-fn test_installer_archive(executable: &[u8]) -> (InstallerArchive, Vec<u8>) {
-    let archive = InstallerArchive {
-        archive: "uv-test.zip".to_string(),
-        sha256: String::new(),
-        executable: "uv".to_string(),
-    };
-    let mut zip = zip::ZipWriter::new(io::Cursor::new(Vec::new()));
-    zip.start_file("uv", zip::write::SimpleFileOptions::default())
-        .unwrap();
-    zip.write_all(executable).unwrap();
-    (archive, zip.finish().unwrap().into_inner())
-}
-
-#[test]
-fn download_publication_replaces_complete_files() {
-    let root = test_root("download-replacement");
-    fs::create_dir_all(&root).unwrap();
-    let (archive, bytes) = test_installer_archive(b"new executable contents");
-    let archive_path = root.join(&archive.archive);
-    let executable_path = root.join(if cfg!(windows) { "uv.exe" } else { "uv" });
-    fs::write(&archive_path, b"old archive").unwrap();
-    fs::write(&executable_path, b"old executable").unwrap();
-
-    download::publish_download(
-        Some(&archive_path),
-        &executable_path,
-        &archive,
-        &bytes,
-        write_file_atomic,
-        rename_file_atomic,
+fn test_uv() -> PathBuf {
+    PathBuf::from(
+        std::env::var_os("MACHDOCH_UV").expect("Set MACHDOCH_UV to the installed uv executable"),
     )
-    .unwrap();
-
-    assert_eq!(fs::read(&archive_path).unwrap(), bytes);
-    assert_eq!(
-        fs::read(&executable_path).unwrap(),
-        b"new executable contents"
-    );
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::PermissionsExt;
-        assert_eq!(
-            fs::metadata(&executable_path).unwrap().permissions().mode() & 0o777,
-            0o700
-        );
-    }
-    fs::remove_dir_all(root).unwrap();
-}
-
-#[test]
-fn download_install_publishes_complete_executable_from_verified_cache() {
-    use sha2::{Digest, Sha256};
-
-    let root = test_root("download-verified-cache");
-    fs::create_dir_all(&root).unwrap();
-    let (mut archive, bytes) = test_installer_archive(b"cached executable contents");
-    archive.sha256 = format!("{:x}", Sha256::digest(&bytes));
-    let archive_path = root.join(&archive.archive);
-    fs::write(&archive_path, &bytes).unwrap();
-
-    let executable_path = download::install(&root, "unused", &archive, &|_| {
-        panic!("verified cache must not require a download")
-    })
-    .unwrap();
-
-    assert_eq!(fs::read(&archive_path).unwrap(), bytes);
-    assert_eq!(
-        fs::read(&executable_path).unwrap(),
-        b"cached executable contents"
-    );
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::PermissionsExt;
-        assert_eq!(
-            fs::metadata(&executable_path).unwrap().permissions().mode() & 0o777,
-            0o700
-        );
-    }
-    assert_eq!(fs::read_dir(&root).unwrap().count(), 2);
-    fs::remove_dir_all(root).unwrap();
-}
-
-#[test]
-fn download_preparation_failures_preserve_existing_files() {
-    for fail_archive in [true, false] {
-        let root = test_root("download-preparation-failure");
-        fs::create_dir_all(&root).unwrap();
-        let (archive, bytes) = test_installer_archive(b"new executable contents");
-        let archive_path = root.join(&archive.archive);
-        let executable_path = root.join(if cfg!(windows) { "uv.exe" } else { "uv" });
-        fs::write(&archive_path, b"old archive").unwrap();
-        fs::write(&executable_path, b"old executable").unwrap();
-        let failed_path = if fail_archive {
-            &archive_path
-        } else {
-            &executable_path
-        };
-        let failed_prefix = format!(".{}.", failed_path.file_name().unwrap().to_string_lossy());
-
-        let error = download::publish_download(
-            Some(&archive_path),
-            &executable_path,
-            &archive,
-            &bytes,
-            |path, contents, options| {
-                if path
-                    .file_name()
-                    .unwrap()
-                    .to_string_lossy()
-                    .starts_with(&failed_prefix)
-                {
-                    fs::write(path, &contents[..contents.len() / 2])?;
-                    return Err(io::Error::other("injected preparation failure"));
-                }
-                assert_eq!(fs::read(&archive_path).unwrap(), b"old archive");
-                assert_eq!(fs::read(&executable_path).unwrap(), b"old executable");
-                write_file_atomic(path, contents, options)
-            },
-            |_, _| panic!("preparation must finish before publication"),
-        )
-        .unwrap_err();
-
-        assert!(error.contains("injected preparation failure"));
-        assert_eq!(fs::read(&executable_path).unwrap(), b"old executable");
-        assert_eq!(fs::read(&archive_path).unwrap(), b"old archive");
-        assert_eq!(fs::read_dir(&root).unwrap().count(), 2);
-        fs::remove_dir_all(root).unwrap();
-    }
-}
-
-#[test]
-fn download_publication_errors_before_and_after_rename_restore_both_files() {
-    for existing in [true, false] {
-        for failed_move in [1, 2] {
-            for fail_after_move in [false, true] {
-                let root = test_root("download-rename-failure");
-                fs::create_dir_all(&root).unwrap();
-                let (archive, bytes) = test_installer_archive(b"new executable contents");
-                let archive_path = root.join(&archive.archive);
-                let executable_path = root.join(if cfg!(windows) { "uv.exe" } else { "uv" });
-                if existing {
-                    fs::write(&archive_path, b"old archive").unwrap();
-                    fs::write(&executable_path, b"old executable").unwrap();
-                    #[cfg(unix)]
-                    {
-                        use std::os::unix::fs::PermissionsExt;
-                        fs::set_permissions(&executable_path, fs::Permissions::from_mode(0o750))
-                            .unwrap();
-                    }
-                }
-                let mut moves = 0;
-                let error = download::publish_download(
-                    Some(&archive_path),
-                    &executable_path,
-                    &archive,
-                    &bytes,
-                    write_file_atomic,
-                    |from, to| {
-                        moves += 1;
-                        if moves == failed_move {
-                            if fail_after_move {
-                                rename_file_atomic(from, to)?;
-                            }
-                            Err(io::Error::other("injected publication failure"))
-                        } else {
-                            rename_file_atomic(from, to)
-                        }
-                    },
-                )
-                .unwrap_err();
-
-                assert!(error.contains("injected publication failure"));
-                assert!(!error.contains("could not restore"), "{error}");
-                if existing {
-                    assert_eq!(fs::read(&archive_path).unwrap(), b"old archive");
-                    assert_eq!(fs::read(&executable_path).unwrap(), b"old executable");
-                    #[cfg(unix)]
-                    {
-                        use std::os::unix::fs::PermissionsExt;
-                        assert_eq!(
-                            fs::metadata(&executable_path).unwrap().permissions().mode() & 0o777,
-                            0o750
-                        );
-                    }
-                } else {
-                    assert!(!archive_path.exists());
-                    assert!(!executable_path.exists());
-                }
-                assert_eq!(
-                    fs::read_dir(&root).unwrap().count(),
-                    if existing { 2 } else { 0 }
-                );
-                fs::remove_dir_all(root).unwrap();
-            }
-        }
-    }
-}
-
-#[test]
-fn download_failed_restoration_retains_the_previous_executable() {
-    let root = test_root("download-restoration-failure");
-    fs::create_dir_all(&root).unwrap();
-    let (archive, bytes) = test_installer_archive(b"new executable contents");
-    let archive_path = root.join(&archive.archive);
-    let executable_path = root.join(if cfg!(windows) { "uv.exe" } else { "uv" });
-    fs::write(&archive_path, b"old archive").unwrap();
-    fs::write(&executable_path, b"old executable").unwrap();
-    let mut moves = 0;
-    let mut recovery_path = None;
-    let error = download::publish_download(
-        Some(&archive_path),
-        &executable_path,
-        &archive,
-        &bytes,
-        write_file_atomic,
-        |from, to| {
-            moves += 1;
-            match moves {
-                2 => {
-                    rename_file_atomic(from, to)?;
-                    Err(io::Error::other("injected publication failure"))
-                }
-                3 => {
-                    recovery_path = Some(from.to_path_buf());
-                    Err(io::Error::other("injected restoration failure"))
-                }
-                _ => rename_file_atomic(from, to),
-            }
-        },
-    )
-    .unwrap_err();
-
-    let recovery_path = recovery_path.unwrap();
-    assert!(error.contains("injected publication failure"));
-    assert!(error.contains("injected restoration failure"));
-    assert!(error.contains(recovery_path.to_str().unwrap()));
-    assert_eq!(fs::read(&recovery_path).unwrap(), b"old executable");
-    assert_eq!(fs::read(&archive_path).unwrap(), b"old archive");
-    assert_eq!(fs::read_dir(&root).unwrap().count(), 3);
-    rename_file_atomic(&recovery_path, &executable_path).unwrap();
-    assert_eq!(fs::read(&executable_path).unwrap(), b"old executable");
-    fs::remove_dir_all(root).unwrap();
-}
-
-#[test]
-fn invalid_download_is_not_published() {
-    let root = test_root("invalid-download");
-    fs::create_dir_all(&root).unwrap();
-    let (archive, _) = test_installer_archive(b"new executable contents");
-    let archive_path = root.join(&archive.archive);
-    let executable_path = root.join(if cfg!(windows) { "uv.exe" } else { "uv" });
-    fs::write(&archive_path, b"old archive").unwrap();
-    fs::write(&executable_path, b"old executable").unwrap();
-
-    assert!(download::publish_download(
-        Some(&archive_path),
-        &executable_path,
-        &archive,
-        b"not a zip archive",
-        write_file_atomic,
-        rename_file_atomic,
-    )
-    .is_err());
-
-    assert_eq!(fs::read(&archive_path).unwrap(), b"old archive");
-    assert_eq!(fs::read(&executable_path).unwrap(), b"old executable");
-    fs::remove_dir_all(root).unwrap();
 }
 
 fn test_root(name: &str) -> PathBuf {
@@ -981,7 +718,7 @@ fn live_fresh_repair_and_already_configured() {
             phases.push(status.phase);
         }
     };
-    let fresh = installer::install(&root, &worker, report).unwrap();
+    let fresh = installer::install(&root, &test_uv(), &worker, report).unwrap();
     assert!(fresh.ready, "{}", fresh.diagnostic);
     assert!(fresh
         .capabilities
@@ -1010,7 +747,7 @@ fn live_repair_and_reuse() {
         .to_string_lossy()
         .starts_with("machdoch media setup live "));
     let worker = Path::new(env!("CARGO_MANIFEST_DIR")).join("python/media_diffusers_worker.py");
-    let runtime = installer::install(&root, &worker, |status| {
+    let runtime = installer::install(&root, &test_uv(), &worker, |status| {
         eprintln!("Check phase: {:?}", status.phase)
     })
     .unwrap();
@@ -1064,7 +801,7 @@ fn exercise_repair_and_reuse(
         "Screenshot dependency errors reproduced: {}",
         broken.diagnostic
     );
-    let repaired = installer::install(&root, &worker, |status| {
+    let repaired = installer::install(&root, &test_uv(), &worker, |status| {
         eprintln!("Repair phase: {:?}", status.phase)
     })
     .unwrap();
@@ -1075,7 +812,7 @@ fn exercise_repair_and_reuse(
     let sentinel = root.join("environment/already-configured.txt");
     fs::write(&sentinel, "preserve").unwrap();
     let phases = Mutex::new(Vec::new());
-    let configured = installer::install(&root, &worker, |status| {
+    let configured = installer::install(&root, &test_uv(), &worker, |status| {
         phases.lock().unwrap().push(status.phase)
     })
     .unwrap();

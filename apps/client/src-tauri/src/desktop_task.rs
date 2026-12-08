@@ -20,6 +20,7 @@ mod commands;
 mod diagnostics;
 mod dropped_paths;
 mod file_changes;
+mod knowledge_search;
 pub(crate) mod file_preview;
 pub(crate) mod local_file_links;
 pub(crate) mod media_flow_agent;
@@ -874,7 +875,8 @@ pub async fn run_workspace_library_command(
     input: Value,
 ) -> Result<Value, String> {
     tauri::async_runtime::spawn_blocking(move || {
-        cli_commands::execute_json_payload_command(&workspace_root, &input, "knowledge")
+        let result = cli_commands::execute_json_payload_command(&workspace_root, &input, "knowledge")?;
+        knowledge_search::add_semantic_hits(&workspace_root, &input, result)
     })
     .await
     .map_err(|error| format!("The workspace library command stopped unexpectedly. {error}"))?

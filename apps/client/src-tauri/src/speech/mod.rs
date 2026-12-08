@@ -19,8 +19,10 @@ mod active_request;
 mod sse;
 mod pcm_spool;
 mod sglang_transport;
+mod audiocpp;
 mod drama3;
 mod drama3_model;
+mod qwen3_tts;
 mod voice_jobs;
 mod diagnostics;
 mod provider_response;
@@ -62,6 +64,8 @@ mod job_usage;
 mod profile_binding;
 
 pub(crate) fn fish_configured() -> bool { settings::credential("fish-cloud").ok().flatten().is_some() }
+pub(crate) fn qwen3_tts_configured() -> bool { qwen3_tts::installed() }
+pub(super) fn runs_on_device(backend: &str) -> bool { matches!(backend, "drama3" | "qwen3-tts") }
 
 pub(super) struct SpeechService {
     pub store: Mutex<store::SpeechStore>,
@@ -98,10 +102,10 @@ fn service(app: &tauri::AppHandle) -> Result<Arc<SpeechService>, String> {
         let root = app.path().app_data_dir().map_err(|_| "Speech storage location is unavailable.".to_string())?.join("speech");
         let mut store = store::SpeechStore::open(root)?;
         let profiles = store.execute("listProfiles", &json!({}))?;
-        for (backend, model, voice) in [("drama3","drama-3",""),("openai","gpt-4o-mini-tts","cedar"),("google","gemini-3.1-flash-tts-preview","Kore")] {
+        for (backend, name, model, voice, temperature, top_p) in [("drama3","Drama 3 · Local","drama-3","",0.7,0.7),("openai","OpenAI assistant","gpt-4o-mini-tts","cedar",0.7,0.7),("google","Google assistant","gemini-3.1-flash-tts-preview","Kore",0.7,0.7),(qwen3_tts::BACKEND,"Qwen3-TTS · Local",qwen3_tts::MODEL,qwen3_tts::DEFAULT_SPEAKER,0.9,1.0)] {
             let id = format!("default-{backend}");
             if !profiles.as_array().ok_or("Invalid profile store")?.iter().any(|profile| profile["id"] == id) {
-                store.execute("saveProfile", &json!({"profile":{"id":id,"name":if backend=="drama3" {"Drama 3 · Local".to_string()} else {format!("{} assistant",if backend=="openai" {"OpenAI"} else {"Google"})},"backend":backend,"model":model,"voiceId":voice,"direction":"","temperature":0.7,"topP":0.7,"chunkLength":300,"minChunkLength":50,"latency":"normal","dictionaryIds":[],"playbackRate":1.0}}))?;
+                store.execute("saveProfile", &json!({"profile":{"id":id,"name":name,"backend":backend,"model":model,"voiceId":voice,"direction":"","temperature":temperature,"topP":top_p,"chunkLength":300,"minChunkLength":50,"latency":"normal","dictionaryIds":[],"playbackRate":1.0}}))?;
             }
         }
         let service = Arc::new(SpeechService { store:Mutex::new(store),client:Client::builder().redirect(reqwest::redirect::Policy::none()).connect_timeout(std::time::Duration::from_secs(30)).build().map_err(|_| "Speech network client could not be created.".to_string())?,app:app.clone(),cancellations:Mutex::new(HashMap::new()),stream_files:Mutex::new(HashMap::new()),wake:Notify::new() });

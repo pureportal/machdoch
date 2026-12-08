@@ -88,7 +88,7 @@ async fn execute(
     #[cfg(windows)]
     command.creation_flags(0x08000000);
     let mut child = command.spawn().map_err(|error| {
-        format!("Could not start local speech recognition: {error}. Reinstall Machdoch.")
+        format!("Could not start local speech recognition: {error}. Repair the speech component in Settings > Components.")
     })?;
     let stdout = child
         .stdout
@@ -125,7 +125,7 @@ async fn execute(
     if !status.success() {
         if stderr.iter().all(u8::is_ascii_whitespace) {
             return Err(
-                "Local speech recognition stopped unexpectedly. Reinstall Machdoch.".to_string(),
+                "Local speech recognition stopped unexpectedly. Repair the speech component in Settings > Components.".to_string(),
             );
         }
         return Err(format!(
@@ -198,10 +198,7 @@ pub(super) async fn transcribe(
         _ = tokio::time::sleep_until(deadline) => return Err("Speech transcription timed out. Try a shorter recording.".to_string()),
         guard = INFERENCE.get_or_init(|| Mutex::new(())).lock() => guard,
     };
-    let root = app
-        .path()
-        .resolve("speech", BaseDirectory::Resource)
-        .map_err(|error| error.to_string())?;
+    let root = super::speech_components::speech_root(provider)?;
     let worker = app
         .path()
         .resolve("python/local_speech_worker.py", BaseDirectory::Resource)
@@ -333,10 +330,10 @@ mod tests {
     }
 
     #[tokio::test]
-    #[ignore = "requires prepared local speech resources and MACHDOCH_WHISPER_TEST_AUDIO"]
+    #[ignore = "requires installed speech components in MACHDOCH_COMPONENTS_DIR and MACHDOCH_WHISPER_TEST_AUDIO"]
     async fn bundled_models_transcribe_real_speech() {
         let directory = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
-        let root = directory.join("resources/speech");
+        let root = PathBuf::from(std::env::var("MACHDOCH_COMPONENTS_DIR").unwrap()).join("speech");
         let audio = std::fs::read(std::env::var("MACHDOCH_WHISPER_TEST_AUDIO").unwrap()).unwrap();
         let samples = local_audio::read_wav(&audio).unwrap();
         for provider in ["whistle", "whistle-tiny", "phonon2"] {
@@ -365,9 +362,10 @@ mod tests {
     }
 
     #[tokio::test]
-    #[ignore = "requires the bundled Python runtime"]
+    #[ignore = "requires the speech Python component in MACHDOCH_COMPONENTS_DIR"]
     async fn disables_native_speech_telemetry() {
-        let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("resources/speech/runtime");
+        let root =
+            PathBuf::from(std::env::var("MACHDOCH_COMPONENTS_DIR").unwrap()).join("speech/runtime");
         let python = root.join(if cfg!(windows) {
             "python.exe"
         } else {
@@ -391,9 +389,10 @@ mod tests {
     }
 
     #[tokio::test]
-    #[ignore = "requires the bundled Python runtime"]
+    #[ignore = "requires the speech Python component in MACHDOCH_COMPONENTS_DIR"]
     async fn stops_runtime_on_cancellation_and_deadline() {
-        let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("resources/speech/runtime");
+        let root =
+            PathBuf::from(std::env::var("MACHDOCH_COMPONENTS_DIR").unwrap()).join("speech/runtime");
         let python = root.join(if cfg!(windows) {
             "python.exe"
         } else {

@@ -3,8 +3,8 @@
 import { createElement } from "react";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { createLocalFluxInstallPlan } from "../../../../core/media/model-install.js";
-import type { MediaModelInstallJob } from "../../../../core/media/contracts.js";
+import { createPreviewInstallPlan, LOCAL_FLUX_MODEL_ID } from "../../../../core/media/model-install.js";
+import type { MediaModelDownload as MediaModelDownloadStatus } from "../../../../core/media/contracts.js";
 import { MediaModelDownload } from "./media-model-download";
 
 const runtime = vi.hoisted(() => ({
@@ -17,7 +17,7 @@ vi.mock("../media-runtime", () => ({
   planMediaModelInstall: runtime.plan,
   startMediaModelInstall: runtime.start,
   cancelMediaModelInstall: runtime.cancel,
-  listMediaModelInstallJobs: runtime.list,
+  listMediaModelInstalls: runtime.list,
 }));
 vi.mock("../media-runtime-setup", () => ({
   EMPTY_MEDIA_RUNTIME_SETUP: { phase: "ready" },
@@ -25,31 +25,25 @@ vi.mock("../media-runtime-setup", () => ({
   isMediaRuntimeSetupActive: () => false,
 }));
 
-const plan = createLocalFluxInstallPlan();
+const plan = createPreviewInstallPlan(LOCAL_FLUX_MODEL_ID);
 const model = {
   id: plan.modelId,
   displayName: plan.displayName,
-  license: plan.license,
+  license: {
+    name: plan.licenseName,
+    spdxId: "Apache-2.0",
+    sourceUrl: "https://www.apache.org/licenses/LICENSE-2.0",
+    commercialUse: "allowed" as const,
+    requiresAcceptance: true,
+  },
 };
-const job: MediaModelInstallJob = {
-  id: "job:direct",
+const job: MediaModelDownloadStatus = {
   modelId: plan.modelId,
   displayName: plan.displayName,
-  sourceUrl: plan.sourceUrl,
-  revision: plan.revision,
-  manifestDigest: plan.manifestDigest,
-  status: "downloading",
-  progress: 0.5,
-  bytesDownloaded: 2e9,
+  state: "downloading",
+  bytesReceived: 2e9,
   bytesTotal: 4e9,
-  filesCompleted: 0,
-  filesTotal: 1,
-  currentFile: null,
   error: null,
-  failure: null,
-  createdAt: "2026-11-24T00:00:00Z",
-  updatedAt: "2026-11-24T00:00:00Z",
-  completedAt: null,
 };
 
 beforeEach(() => {
@@ -63,18 +57,12 @@ afterEach(cleanup);
 it("starts the download in one click and refreshes models when it is installed", async () => {
   const onInstalled = vi.fn(async () => undefined);
   render(createElement(MediaModelDownload, { model, onInstalled, children: "Download FLUX" }));
-  expect(screen.getByText(plan.license.name)).toBeTruthy();
+  expect(screen.getByText(plan.licenseName)).toBeTruthy();
   runtime.list.mockResolvedValue([job]);
   fireEvent.click(screen.getByRole("button", { name: "Download FLUX" }));
   expect(await screen.findByText(/2\.0 GB \/ 4\.0 GB · 50%/)).toBeTruthy();
-  expect(runtime.start).toHaveBeenCalledWith({
-    modelId: plan.modelId,
-    reviewToken: plan.reviewToken,
-    manifestDigest: plan.manifestDigest,
-    licenseDigest: plan.licenseDigest,
-    acceptLicense: true,
-  });
-  runtime.list.mockResolvedValue([{ ...job, status: "installed", progress: 1 }]);
+  expect(runtime.start).toHaveBeenCalledWith(plan.modelId);
+  runtime.list.mockResolvedValue([]);
   await waitFor(() => expect(onInstalled).toHaveBeenCalledOnce(), { timeout: 3_000 });
 });
 
@@ -88,7 +76,7 @@ it("refreshes models without downloading when the files are already installed", 
 });
 
 it("shows why the download cannot start and offers a retry", async () => {
-  runtime.plan.mockResolvedValue({ ...plan, hasSufficientSpace: false });
+  runtime.plan.mockResolvedValue({ ...plan, availableBytes: plan.diskBytes - 1 });
   render(
     createElement(MediaModelDownload, {
       model,

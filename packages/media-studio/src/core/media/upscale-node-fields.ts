@@ -21,6 +21,27 @@ const field = (
 const choices = (...items: [string, string][]) =>
   items.map(([value, label]) => ({ value, label, description: "" }));
 
+export const UPSCALE_VIDEO_FRAME_RATE_FIELD: MediaNodeFieldDefinition = field(
+  "frameRate",
+  "Frame rate multiplier",
+  "number",
+  1,
+  { min: 1, max: 2, integer: true },
+);
+
+export const UPSCALE_IMAGE_CREATIVITY_FIELD: MediaNodeFieldDefinition = field(
+  "creativity",
+  "Creativity",
+  "number",
+  DEFAULT_UPSCALE_SETTINGS.creativity,
+  {
+    min: 0,
+    max: 8,
+    integer: true,
+    visibleWhen: { fieldId: "modelPath", equals: "kandinsky:image-sr" },
+  },
+);
+
 export const UPSCALE_NODE_FIELDS: readonly MediaNodeFieldDefinition[] = [
   field("modelPath", "Upscaler model", "file", "", {
     allowEmpty: true,

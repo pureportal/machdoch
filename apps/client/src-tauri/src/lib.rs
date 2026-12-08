@@ -20,10 +20,13 @@ mod fleet;
 mod fleet_control;
 mod fleet_operations;
 mod idle_shutdown;
+mod inference;
+mod install;
 mod launcher;
 mod media;
 mod runtime_contract_generated;
 mod runtime_snapshot;
+mod semantic_search;
 mod scheduler_activity;
 mod settings_transfer;
 mod shared_cli;
@@ -212,6 +215,7 @@ pub fn run() {
         })
         .setup(move |app| {
             cli_settings_bridge::initialize(app.handle()).map_err(std::io::Error::other)?;
+            install::initialize(app.handle()).map_err(std::io::Error::other)?;
             fleet_operations::initialize(app.handle());
             settings_transfer::initialize(app.handle()).map_err(std::io::Error::other)?;
             desktop_task::cleanup_stale_task_context_files();
@@ -295,6 +299,19 @@ pub fn run() {
             app_update::download::install_app_update,
             desktop_shell::startup::main_window_ready,
             idle_shutdown::supports_idle_shutdown,
+            install::install_overview,
+            install::install_start,
+            install::install_pause,
+            install::install_resume,
+            install::install_cancel,
+            install::install_verify,
+            install::install_repair,
+            install::install_delete,
+            install::install_set_location,
+            install::install_set_backend,
+            install::install_finish_setup,
+            install::install_license,
+            inference::translate_text,
             idle_shutdown::get_shutdown_when_idle,
             idle_shutdown::set_window_pending_media_work,
             idle_shutdown::set_window_pending_chat_work,
@@ -424,11 +441,10 @@ pub fn run() {
             media::media_get_model_catalog,
             media::media_discover_workspace_models,
             media::media_get_flow,
-            media::media_plan_model_install,
-            media::media_start_model_install,
-            media::media_get_model_install_job,
-            media::media_list_model_install_jobs,
-            media::media_cancel_model_install,
+            media::model_downloads::media_plan_model_install,
+            media::model_downloads::media_start_model_install,
+            media::model_downloads::media_cancel_model_install,
+            media::model_downloads::media_list_model_installs,
             media::media_plan_model_removal,
             media::media_remove_model,
             media::media_initialize_runtime,
@@ -469,6 +485,7 @@ pub fn run() {
             media::media_remove_model_addon,
             media::media_list_assets,
             media::media_list_asset_page,
+            media::asset_search::media_semantic_search,
             media::media_list_flows,
             media::media_set_asset_tags,
             media::media_auto_tag_asset,

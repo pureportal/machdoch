@@ -9390,6 +9390,7 @@ export const useChatSessionController = (
       voicePlayback: {
         supported: voice.supported,
         errorText: voice.errorText,
+        onDismissError: voice.dismissError,
         speakingMessageId: voice.speakingMessageId,
         onSpeakMessage: voice.speakMessage,
         onOpenInStudio: voice.openInStudio,

@@ -16,6 +16,7 @@ struct TestWorkspace {
 
 impl TestWorkspace {
     fn new() -> Self {
+        crate::install::install_test_parts();
         let root = std::env::temp_dir().join(format!(
             "media-training-test-{}-{}",
             std::process::id(),

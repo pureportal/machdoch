@@ -1,7 +1,11 @@
+import { invoke } from "@tauri-apps/api/core";
 import { runInternalDesktopTask } from "./internal-task-model";
 import { cancelDesktopTask, type UserSpeechToTextProvider } from "./runtime";
 import { awaitSpeechOperation } from "./speech-operation";
-import { isLocalSpeechProvider } from "../../shared/local-speech";
+import {
+  isLocalSpeechProvider,
+  translatesNatively,
+} from "../../shared/local-speech";
 
 import { speechEditingPrompt, extractEditedSpeech } from "../../shared/speech-text";
 
@@ -24,10 +28,22 @@ export const processUserSpeechText = async (
   if (transcript.length > 20_000) {
     throw new Error("Speech transcript is too long to process.");
   }
-  if (
-    isLocalSpeechProvider(options.provider) ||
-    (!options.autoFormat && !options.autoTranslateToEnglish)
-  ) {
+  if (isLocalSpeechProvider(options.provider)) {
+    if (
+      !options.autoTranslateToEnglish ||
+      translatesNatively(options.provider)
+    ) {
+      return transcript;
+    }
+    return awaitSpeechOperation(
+      invoke<string>("translate_text", {
+        text: transcript,
+        targetLanguage: "English",
+      }),
+      options.signal,
+    );
+  }
+  if (!options.autoFormat && !options.autoTranslateToEnglish) {
     return transcript;
   }
 

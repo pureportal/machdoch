@@ -84,11 +84,16 @@ pub(crate) fn import_asset(
     result
 }
 
-pub(crate) fn import_speech(paths: &MediaRuntimePaths, source_path: &str, provenance: serde_json::Value) -> MediaResult<MediaAssetImportResult> {
+pub(crate) fn import_speech(
+    paths: &MediaRuntimePaths,
+    source_path: &str,
+    provenance: serde_json::Value,
+) -> MediaResult<MediaAssetImportResult> {
     let source_path = validate_source_path(source_path)?;
     let staged = stage_and_hash(paths, &source_path)?;
     let result = audio::import_audio(paths, &staged, &source_path, Some(provenance));
-    fs::remove_file(&staged.path).map_err(|error| format!("Speech import working file could not be removed: {error}"))?;
+    fs::remove_file(&staged.path)
+        .map_err(|error| format!("Speech import working file could not be removed: {error}"))?;
     result
 }
 

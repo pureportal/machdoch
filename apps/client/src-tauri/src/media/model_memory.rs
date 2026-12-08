@@ -135,6 +135,7 @@ pub(crate) fn shutdown() {
     if let Err(error) = subject_cutout::release_session() {
         eprintln!("{error}");
     }
+    crate::inference::release();
 }
 
 fn release(resident: &mut Option<ResidentWorker>) -> MediaResult<()> {
@@ -159,6 +160,7 @@ fn manage(receiver: mpsc::Receiver<Request>, stopping: &AtomicBool) {
                 let _ = work.result.send(result);
             }
             Ok(Request::Release(result)) => {
+                crate::inference::release();
                 let _ = result.send(release(&mut resident));
             }
             Ok(Request::Shutdown) | Err(mpsc::RecvTimeoutError::Disconnected) => break,
@@ -269,11 +271,23 @@ fn execute(
     };
     monitor(None)?;
     let identity = format!("{:?}", work.process);
-    let model = if matches!(work.command.as_str(), "generate" | "generate-video" | "generate-splat" | "generate-mesh") {
-        let request: serde_json::Value = serde_json::from_slice(work.input.as_deref().ok_or("Model request is missing")?)
-            .map_err(|error| format!("Invalid model request: {error}"))?;
-        Some(request.get("model").filter(|model| model.is_object()).cloned().ok_or("Model identity is missing")?)
-    } else { None };
+    let model = if matches!(
+        work.command.as_str(),
+        "generate" | "generate-video" | "generate-splat" | "generate-mesh"
+    ) {
+        let request: serde_json::Value =
+            serde_json::from_slice(work.input.as_deref().ok_or("Model request is missing")?)
+                .map_err(|error| format!("Invalid model request: {error}"))?;
+        Some(
+            request
+                .get("model")
+                .filter(|model| model.is_object())
+                .cloned()
+                .ok_or("Model identity is missing")?,
+        )
+    } else {
+        None
+    };
     let uses_model_worker = matches!(
         work.command.as_str(),
         "generate" | "generate-video" | "generate-splat" | "generate-mesh" | "probe"
@@ -288,8 +302,10 @@ fn execute(
             release(resident)?;
         }
     }
-    if matches!(work.command.as_str(), "generate" | "generate-video" | "generate-splat" | "generate-mesh")
-        || (work.command == "probe" && resident.is_some())
+    if matches!(
+        work.command.as_str(),
+        "generate" | "generate-video" | "generate-splat" | "generate-mesh"
+    ) || (work.command == "probe" && resident.is_some())
     {
         if resident.is_none() {
             *resident = Some(ResidentWorker::spawn(

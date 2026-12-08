@@ -2387,20 +2387,6 @@ mod tests {
             serde_json::to_vec_pretty(&snapshot).unwrap(),
         )
         .unwrap();
-        let component_root = output.join("fresh-sd15-config");
-        super::super::model_components::ensure_sd_config(&component_root, "stable-diffusion-1")
-            .unwrap();
-        assert!(component_root
-            .join("tokenizer/tokenizer_config.json")
-            .is_file());
-        assert!(component_root.join("text_encoder/config.json").is_file());
-        let first = fs::read(component_root.join("model_index.json")).unwrap();
-        super::super::model_components::ensure_sd_config(&component_root, "stable-diffusion-1")
-            .unwrap();
-        assert_eq!(
-            first,
-            fs::read(component_root.join("model_index.json")).unwrap()
-        );
     }
 
     #[test]

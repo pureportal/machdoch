@@ -125,7 +125,7 @@ fn video_extension(path: &Path) -> MediaResult<String> {
 
 fn inspect_video(app: &AppHandle, path: PathBuf) -> MediaResult<TrainingSampleInspection> {
     video_extension(&path)?;
-    let metadata = provider_local_diffusers::inspect_video(app, &path, true)?;
+    let metadata = provider_local_diffusers::inspect_video(app, &path)?;
     Ok(TrainingSampleInspection {
         path,
         width: metadata["width"]

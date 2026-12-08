@@ -1,10 +1,13 @@
-mod download;
 pub(super) mod installer;
 mod process;
 #[cfg(test)]
 mod tests;
 
-use std::{collections::HashMap, path::PathBuf, sync::RwLock};
+use std::{
+    collections::HashMap,
+    path::{Path, PathBuf},
+    sync::{Arc, RwLock},
+};
 
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Manager};
@@ -13,6 +16,15 @@ use super::{
     error::{command_result, MediaCommandResult},
     provider_local_diffusers, MediaResult, MediaRuntimeState,
 };
+use crate::install::{
+    self,
+    manager::{DerivedHandler, DerivedJob},
+    prepare,
+    store::FileState,
+};
+
+pub(crate) const COMPONENT: &str = "runtime-media-python";
+const ROOT: &str = "runtimes/media-python";
 
 pub(crate) use installer::python_path;
 pub(crate) static RUNTIME_USE: RwLock<()> = RwLock::new(());
@@ -40,16 +52,7 @@ fn retain_diagnostic_context(diagnostic: &str, limit: usize) -> String {
 #[serde(rename_all = "camelCase")]
 struct Manifest {
     python_version: String,
-    uv_version: String,
-    installers: HashMap<String, InstallerArchive>,
     accelerators: HashMap<String, AcceleratorBundle>,
-}
-
-#[derive(Deserialize)]
-struct InstallerArchive {
-    archive: String,
-    sha256: String,
-    executable: String,
 }
 
 #[derive(Deserialize)]
@@ -136,11 +139,8 @@ impl SetupStatus {
     }
 }
 
-pub(crate) fn root(app: &AppHandle) -> MediaResult<PathBuf> {
-    app.path()
-        .app_data_dir()
-        .map(|root| root.join("media-studio").join("runtime"))
-        .map_err(|error| format!("Could not locate Media Studio setup: {error}"))
+pub(crate) fn root(_app: &AppHandle) -> MediaResult<PathBuf> {
+    install::path(ROOT)
 }
 
 fn update(app: &AppHandle, status: SetupStatus) {
@@ -151,74 +151,126 @@ fn update(app: &AppHandle, status: SetupStatus) {
         .unwrap_or_else(|poisoned| poisoned.into_inner()) = status;
 }
 
-fn setup(app: &AppHandle) -> MediaResult<()> {
-    let runtime = installer::install(
-        &root(app)?,
-        &provider_local_diffusers::worker_script(app)?,
-        |status| update(app, status),
+fn uv(job: &DerivedJob, root: &Path) -> MediaResult<PathBuf> {
+    if cfg!(windows) {
+        return Ok(root.join("uv.exe"));
+    }
+    let tools = root.join("tools");
+    if tools.exists() {
+        std::fs::remove_dir_all(&tools).map_err(|error| error.to_string())?;
+    }
+    prepare::extract_tar_gz(&root.join("uv.tar.gz"), &tools, &job.stop)?;
+    std::fs::read_dir(&tools)
+        .map_err(|error| error.to_string())?
+        .filter_map(Result::ok)
+        .map(|entry| entry.path().join("uv"))
+        .find(|path| path.is_file())
+        .ok_or_else(|| "The uv archive does not contain uv".to_string())
+}
+
+fn prepare_environment(app: &AppHandle, job: &DerivedJob) -> MediaResult<()> {
+    let state = app.state::<MediaRuntimeState>();
+    if state.active_count() > 0 {
+        return Err("Wait for Media Studio jobs to finish, then retry setup.".to_string());
+    }
+    let root = job.location.join(ROOT);
+    let result = (|| {
+        let uv = uv(job, &root)?;
+        installer::install(
+            &root,
+            &uv,
+            &provider_local_diffusers::worker_script(app)?,
+            |status| update(app, status),
+        )
+    })();
+    match result {
+        Ok(runtime) => {
+            *state
+                .local_diffusers_status
+                .lock()
+                .unwrap_or_else(|poisoned| poisoned.into_inner()) = Some(runtime);
+            update(app, SetupStatus::running(SetupPhase::Ready));
+            Ok(())
+        }
+        Err(error) => {
+            *state
+                .local_diffusers_status
+                .lock()
+                .unwrap_or_else(|poisoned| poisoned.into_inner()) = None;
+            update(app, SetupStatus::failed(error.clone()));
+            Err(error)
+        }
+    }
+}
+
+pub(crate) fn handlers(app: &AppHandle) -> Vec<(&'static str, DerivedHandler)> {
+    let app = app.clone();
+    let handler: DerivedHandler = Arc::new(move |job: &DerivedJob| prepare_environment(&app, job));
+    vec![("media-python", handler)]
+}
+
+fn current_status(app: &AppHandle) -> MediaResult<SetupStatus> {
+    let manager = install::manager()?;
+    let manifest = manager.manifest();
+    let component = manifest.component(COMPONENT).ok_or(
+        "Setup is not available for this computer. Use a supported desktop to run local models.",
     )?;
-    *app.state::<MediaRuntimeState>()
-        .local_diffusers_status
+    let status = manager.status_of(component);
+    let stored = app
+        .state::<MediaRuntimeState>()
+        .runtime_setup
         .lock()
-        .map_err(|_| "Media runtime status is unavailable")? = Some(runtime);
-    update(app, SetupStatus::running(SetupPhase::Ready));
-    Ok(())
+        .map_err(|_| "Media setup status is unavailable")?
+        .clone();
+    let total = component.download_bytes().max(1);
+    Ok(match status.state {
+        FileState::Complete => SetupStatus::running(SetupPhase::Ready),
+        FileState::Downloading | FileState::Queued | FileState::Preparing if stored.active() => {
+            stored
+        }
+        FileState::Downloading | FileState::Queued => SetupStatus {
+            phase: SetupPhase::Downloading,
+            download_percent: Some((status.received.saturating_mul(100) / total).min(100) as u8),
+            ..SetupStatus::default()
+        },
+        FileState::Verifying => SetupStatus::running(SetupPhase::Verifying),
+        FileState::Preparing => SetupStatus::running(SetupPhase::Dependencies),
+        FileState::Failed | FileState::Corrupt => {
+            let reason = status
+                .files
+                .iter()
+                .find_map(|file| file.reason.clone())
+                .unwrap_or_default();
+            if stored.phase == SetupPhase::Failed {
+                stored
+            } else {
+                SetupStatus::failed(reason)
+            }
+        }
+        _ => SetupStatus::default(),
+    })
 }
 
 #[tauri::command]
 pub(crate) fn media_get_runtime_setup(app: AppHandle) -> MediaCommandResult<SetupStatus> {
-    command_result(
-        "media_get_runtime_setup",
-        app.state::<MediaRuntimeState>()
-            .runtime_setup
-            .lock()
-            .map(|status| status.clone())
-            .map_err(|_| "Media setup status is unavailable".to_string()),
-    )
+    command_result("media_get_runtime_setup", current_status(&app))
 }
 
 #[tauri::command]
 pub(crate) fn media_start_runtime_setup(app: AppHandle) -> MediaCommandResult<SetupStatus> {
     let result = (|| {
-        let state = app.state::<MediaRuntimeState>();
-        let mut status = state
-            .runtime_setup
-            .lock()
-            .map_err(|_| "Media setup status is unavailable")?;
-        if status.active() {
-            return Ok(status.clone());
-        }
-        if state.active_count() > 0 {
-            *status = SetupStatus {
+        if app.state::<MediaRuntimeState>().active_count() > 0 {
+            return Ok(SetupStatus {
                 phase: SetupPhase::Failed,
                 message: "Wait for Media Studio jobs to finish, then retry setup.".to_string(),
                 ..SetupStatus::default()
-            };
-            return Ok(status.clone());
+            });
         }
-        *status = SetupStatus::running(SetupPhase::Checking);
-        let worker_app = app.clone();
-        if let Err(error) = std::thread::Builder::new()
-            .name("media-runtime-setup".to_string())
-            .spawn(move || {
-                let result =
-                    std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| setup(&worker_app)))
-                        .unwrap_or_else(|_| {
-                            Err("Media Studio setup stopped unexpectedly".to_string())
-                        });
-                if let Err(error) = result {
-                    *worker_app
-                        .state::<MediaRuntimeState>()
-                        .local_diffusers_status
-                        .lock()
-                        .unwrap_or_else(|poisoned| poisoned.into_inner()) = None;
-                    update(&worker_app, SetupStatus::failed(error));
-                }
-            })
-        {
-            *status = SetupStatus::failed(format!("Could not start setup: {error}"));
-        }
-        Ok(status.clone())
+        let manager = install::manager()?;
+        let ids = [COMPONENT.to_string()];
+        manager.repair(&ids);
+        manager.start(&ids);
+        current_status(&app)
     })();
     command_result("media_start_runtime_setup", result)
 }

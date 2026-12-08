@@ -1,6 +1,6 @@
 import {useState} from "react";
 import {Save,Settings2,Trash2,Plus} from "lucide-react";
-import type {SpeechProfile,SpeechDictionary,SpeechBackend,SpeechSettings,SpeechRuntime,SpeechAsset} from "@machdoch/speech";
+import {QWEN3_TTS_VOICES,type SpeechProfile,type SpeechDictionary,type SpeechBackend,type SpeechSettings,type SpeechRuntime,type SpeechAsset} from "@machdoch/speech";
 import {Field,BACKENDS,BACKEND_LABELS,type Run} from "./controls.tsx";
 import {ProfileReferences} from "./profile-references.tsx";
 export function ProfilesPanel({ runtime, profiles, dictionaries, settings, run, busy, saved, deleted,playReference,openSettings }: {
@@ -13,7 +13,7 @@ export function ProfilesPanel({ runtime, profiles, dictionaries, settings, run, 
   const fresh = (): SpeechProfile => ({
     id: crypto.randomUUID(), name: "", backend: connections[0]?.backend ?? "drama3",
     model: connections[0]?.model ?? "",
-    voiceId: connections[0]?.backend === "openai" ? "cedar" : connections[0]?.backend === "google" ? "Kore" : "", language: "", normalize: true, direction: "", temperature: 0.7, topP: 0.7,
+    voiceId: defaultVoice(connections[0]?.backend), language: "", normalize: true, direction: "", ...defaultSampling(connections[0]?.backend),
     chunkLength: 300, minChunkLength: 50, latency: "normal", dictionaryIds: [], playbackRate: 1,
   });
   const [draft, setDraft] = useState<SpeechProfile>(fresh);
@@ -23,9 +23,10 @@ export function ProfilesPanel({ runtime, profiles, dictionaries, settings, run, 
   const patch = (change: Partial<SpeechProfile>) => setDraft(value => ({ ...value, ...change }));
   const fish = draft.backend === "fish-cloud";
   const drama = fish || draft.backend === "sglang" || draft.backend === "drama3";
+  const qwen = draft.backend === "qwen3-tts";
   const numericFields = [
-    { key: "temperature", label: "Temperature", min: 0, max: fish ? 1 : 2, step: "any", visible: drama },
-    { key: "topP", label: "Top P", min: 0, max: 1, step: "any", visible: drama },
+    { key: "temperature", label: "Temperature", min: 0, max: fish || qwen ? 1 : 2, step: "any", visible: drama || qwen },
+    { key: "topP", label: "Top P", min: 0, max: 1, step: "any", visible: drama || qwen },
     { key: "chunkLength", label: "Chunk length", min: 100, max: 300, step: "1", visible: fish },
     { key: "minChunkLength", label: "Minimum chunk length", min: 0, max: 100, step: "1", visible: fish },
     { key: "playbackRate", label: "Playback speed", min: 0.25, max: 4, step: "any", visible: true },
@@ -56,8 +57,8 @@ export function ProfilesPanel({ runtime, profiles, dictionaries, settings, run, 
           setSource(["sglang","drama3"].includes(backend)?"references":"voice");
           setDraft(value => {
             const next = { ...value, backend, model: settings?.connections.find(item => item.backend === backend)?.model ?? (backend === "openai" ? "gpt-4o-mini-tts" : backend === "google" ? "gemini-3.1-flash-tts-preview" : "drama-3"),
-              voiceId: backend === "openai" ? "cedar" : backend === "google" ? "Kore" : "", language: "", dictionaryIds: [],
-              temperature: 0.7, topP: 0.7, chunkLength: 300, minChunkLength: 50, latency: "normal" as const };
+              voiceId: defaultVoice(backend), language: "", dictionaryIds: [],
+              ...defaultSampling(backend), chunkLength: 300, minChunkLength: 50, latency: "normal" as const };
             if (backend === "fish-cloud") next.normalize = true;
             else delete next.normalize;
             delete next.referenceAssetIds;
@@ -66,7 +67,13 @@ export function ProfilesPanel({ runtime, profiles, dictionaries, settings, run, 
         }}><option value="" disabled>Select provider</option>{connections.map(connection => <option key={connection.backend} value={connection.backend}>{BACKEND_LABELS[connection.backend]}</option>)}</select></Field>
         <Field label="Model"><input value={draft.model} required readOnly /></Field>
         {fish&&<Field label="Voice source"><select value={source} onChange={event=>{const source=event.target.value as "voice"|"references";setSource(source);patch({voiceId:"",referenceAssetIds:[]});}}><option value="voice">Voice ID</option><option value="references">Reference recordings</option></select></Field>}
-        {!["sglang","drama3"].includes(draft.backend)&&source==="voice" && <Field label="Default voice ID"><input value={draft.voiceId ?? ""} readOnly={!drama} onChange={event => patch({ voiceId: event.target.value })} /></Field>}
+        {qwen && <Field label="Voice"><select value={draft.voiceId ?? ""} onChange={event => patch({ voiceId: event.target.value })}>
+          {QWEN3_TTS_VOICES.map(voice => <option key={voice} value={voice}>{voice.replace("_", " ")}</option>)}
+        </select></Field>}
+        {qwen && <Field label="Spoken language"><select value={draft.language ?? ""} onChange={event => patch({ language: event.target.value })}>
+          <option value="">Automatic</option>{QWEN3_LANGUAGES.map(language => <option key={language}>{language}</option>)}
+        </select></Field>}
+        {!["sglang","drama3","qwen3-tts"].includes(draft.backend)&&source==="voice" && <Field label="Default voice ID"><input value={draft.voiceId ?? ""} readOnly={!drama} onChange={event => patch({ voiceId: event.target.value })} /></Field>}
         {draft.backend === "google" && <Field label="Spoken language"><select value={draft.language ?? ""} onChange={event => patch({ language: event.target.value })}>
           <option value="">Automatic</option>{GOOGLE_LANGUAGES.map(language => <option key={language}>{language}</option>)}
         </select></Field>}
@@ -101,5 +108,13 @@ export function ProfilesPanel({ runtime, profiles, dictionaries, settings, run, 
     </form>}
   </div>;
 }
+
+const defaultVoice = (backend: SpeechBackend | undefined): string =>
+  backend === "openai" ? "cedar" : backend === "google" ? "Kore" : backend === "qwen3-tts" ? QWEN3_TTS_VOICES[0] : "";
+
+const defaultSampling = (backend: SpeechBackend | undefined): Pick<SpeechProfile, "temperature" | "topP"> =>
+  backend === "qwen3-tts" ? { temperature: 0.9, topP: 1 } : { temperature: 0.7, topP: 0.7 };
+
+const QWEN3_LANGUAGES = ["Chinese", "English", "Japanese", "Korean", "German", "French", "Russian", "Portuguese", "Spanish", "Italian"];
 
 const GOOGLE_LANGUAGES = ["de-DE", "en-AU", "en-GB", "en-IN", "en-US", "es-US", "fr-FR", "hi-IN", "pt-BR", "ar-XA", "es-ES", "fr-CA", "id-ID", "it-IT", "ja-JP", "tr-TR", "vi-VN", "bn-IN", "gu-IN", "kn-IN", "ml-IN", "mr-IN", "ta-IN", "te-IN", "nl-NL", "ko-KR", "cmn-CN", "pl-PL", "ru-RU", "th-TH"];

@@ -1,5 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { isLocalSpeechProvider } from "../../../../shared/local-speech";
+import {
+  isLocalSpeechProvider,
+  translatesNatively,
+} from "../../../../shared/local-speech";
 import type {
   SpeechToTextProvider,
   UserSpeechToTextProvider,
@@ -151,10 +154,16 @@ export const useChatSessionSpeechInput = (
       let draftText = transcriptText;
       let processingError: string | null = null;
       if (
-        !isLocalSpeechProvider(provider) &&
-        (speechSettings.autoTranslateToEnglish || speechSettings.autoFormat)
+        isLocalSpeechProvider(provider)
+          ? speechSettings.autoTranslateToEnglish &&
+            !translatesNatively(provider)
+          : speechSettings.autoTranslateToEnglish || speechSettings.autoFormat
       ) {
-        setStatusText("Processing speech...");
+        setStatusText(
+          isLocalSpeechProvider(provider)
+            ? "Translating..."
+            : "Processing speech...",
+        );
         try {
           draftText = await processUserSpeechText({
             provider,

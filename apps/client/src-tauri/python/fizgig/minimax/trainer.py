@@ -1229,14 +1229,13 @@ _EGRID_CACHE = [None]
 def _load_h3_egrid():
     """The full model's silu(t_emb) rows on a 1025-point t grid, [1025, 2688].
 
-    Bundled from larryvrh's ComfyUI-MiniMax-H3-Turbo node (Apache-2.0) — it exists because
+    Installed with the media runtime from larryvrh's ComfyUI-MiniMax-H3-Turbo node (Apache-2.0) — it exists because
     the PRUNED base collapsed the time embedder into an 8-wide curve table, so silu(t_emb)
     cannot be computed from the loaded weights; the grid is the full model's answer,
     precomputed."""
     if _EGRID_CACHE[0] is None:
-        import fizgig
         from safetensors.torch import load_file
-        p = os.path.join(os.path.dirname(fizgig.__file__), "assets",
+        p = os.path.join(os.path.dirname(sys.prefix), "assets",
                          "h3_silu_temb_grid.safetensors")
         _EGRID_CACHE[0] = load_file(p)["silu_t_emb_grid"]
     return _EGRID_CACHE[0]

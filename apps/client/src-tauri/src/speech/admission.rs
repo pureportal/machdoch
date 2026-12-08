@@ -10,6 +10,15 @@ pub fn retry_input(snapshot:&Value,job_id:&str,confirmed_uncertain:bool)->Result
     Ok(Value::Object(input))
 }
 
+fn same_json(left:&Value,right:&Value)->bool{
+    match (left,right){
+        (Value::Number(left),Value::Number(right))=>left.as_f64()==right.as_f64(),
+        (Value::Array(left),Value::Array(right))=>left.len()==right.len()&&left.iter().zip(right).all(|(left,right)|same_json(left,right)),
+        (Value::Object(left),Value::Object(right))=>left.len()==right.len()&&left.iter().all(|(key,value)|right.get(key).is_some_and(|other|same_json(value,other))),
+        _=>left==right,
+    }
+}
+
 pub fn admit(store: &mut SpeechStore, input: Value, settings: Value, now: String, job_id: String) -> Result<Value, String> {
     admit_request(store,input,settings,now,job_id,None,None)
 }
@@ -34,7 +43,7 @@ fn admit_request(store: &mut SpeechStore, mut input: Value, settings: Value, now
         let profiles = store.execute("listProfiles", &json!({}))?;
         profiles.as_array().and_then(|values| values.iter().find(|value| value["id"] == input["profileId"])).cloned().ok_or("Choose a saved speech profile.")?
     };
-    if input.get("expectedProfile").is_some_and(|expected|*expected!=profile){return Err("The reviewed speech profile changed. Review the scripts and estimate again before rendering.".into());}
+    if input.get("expectedProfile").is_some_and(|expected|!same_json(expected,&profile)){return Err("The reviewed speech profile changed. Review the scripts and estimate again before rendering.".into());}
     if generation.is_some()&&input.get("dictionaryRevisions").is_some(){return Err("Keep the original dictionaries when requesting another performance.".into());}
     let pinned_dictionaries=super::dictionary_snapshots::resolve(store,&input,&mut profile)?;
     super::store::validate_profile(&profile)?;
@@ -151,7 +160,7 @@ fn admit_request(store: &mut SpeechStore, mut input: Value, settings: Value, now
     }
     if billable_bytes>0 {
         if connection["configured"]!=true{return Err("Configure the selected speech backend before rendering.".into());}
-        if !matches!(backend,"sglang"|"drama3")&&(input["cloudConsent"]!=true||settings["cloudConsent"]!=true){return Err("Enable cloud synthesis before sending text or references to this provider.".into());}
+        if backend!="sglang"&&!super::runs_on_device(backend)&&(input["cloudConsent"]!=true||settings["cloudConsent"]!=true){return Err("Enable cloud synthesis before sending text or references to this provider.".into());}
     }
     let estimate = estimate(&settings, backend, billable_bytes, billable_characters)?;
     let requested_limit = input["budgetLimit"].as_f64();
@@ -192,7 +201,7 @@ fn admit_request(store: &mut SpeechStore, mut input: Value, settings: Value, now
 }
 
 fn estimate(settings: &Value, backend:&str, bytes:u64, characters:u64)->Result<Option<f64>,String>{
-    if backend=="drama3"{return Ok(Some(0.0))}
+    if super::runs_on_device(backend){return Ok(Some(0.0))}
     if bytes==0&&characters==0{return Ok(Some(0.0))}
     if backend!="fish-cloud" || settings["pricing"].is_null(){return Ok(None)}
     let price=&settings["pricing"];

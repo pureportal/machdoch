@@ -30,7 +30,9 @@ mod mesh;
 pub(crate) use mesh::generate_mesh;
 #[path = "provider_video_composition.rs"]
 mod video_composition;
-pub(crate) use video_composition::{compose_video, inspect_video, upscale_video};
+pub(crate) use video_composition::{
+    compose_video, inspect_video, publish_video_output, stage_media, upscale_video,
+};
 #[path = "provider_lip_sync.rs"]
 mod lip_sync;
 pub(crate) use lip_sync::{lip_sync_video, LipSyncRequest};
@@ -597,7 +599,7 @@ impl<'a> From<&'a ResolvedAddon> for WorkerAddon<'a> {
     }
 }
 
-struct StagingDirectory(PathBuf);
+pub(crate) struct StagingDirectory(pub(crate) PathBuf);
 
 impl Drop for StagingDirectory {
     fn drop(&mut self) {
@@ -650,9 +652,16 @@ fn run_worker(
         for folder in ["tmp", "miopen/kernels", "miopen/db", "inductor", "triton"] {
             fs::create_dir_all(cache.join(folder)).map_err(|error| error.to_string())?;
         }
-        worker.env("HF_HOME", cache.join("huggingface")).env("HF_HUB_CACHE", cache.join("huggingface").join("hub"))
-            .env("TORCH_HOME", cache.join("torch")).env("TMP", cache.join("tmp")).env("TEMP", cache.join("tmp"))
-            .env("MIOPEN_CUSTOM_CACHE_DIR", cache.join("miopen").join("kernels"))
+        worker
+            .env("HF_HOME", cache.join("huggingface"))
+            .env("HF_HUB_CACHE", cache.join("huggingface").join("hub"))
+            .env("TORCH_HOME", cache.join("torch"))
+            .env("TMP", cache.join("tmp"))
+            .env("TEMP", cache.join("tmp"))
+            .env(
+                "MIOPEN_CUSTOM_CACHE_DIR",
+                cache.join("miopen").join("kernels"),
+            )
             .env("MIOPEN_USER_DB_PATH", cache.join("miopen").join("db"))
             .env("TORCHINDUCTOR_CACHE_DIR", cache.join("inductor"))
             .env("TRITON_CACHE_DIR", cache.join("triton"));
@@ -983,13 +992,15 @@ pub(super) fn installed_model(
     let architecture = row.1.ok_or_else(|| {
         "the selected local diffusion model has no architecture identity".to_string()
     })?;
-    let relative_path = row
-        .5
-        .ok_or_else(|| "the selected local diffusion model has no managed path".to_string())?;
-    let package_root = safe_managed_path(&paths.models_root()?, &relative_path)?;
-    if super::model_install::has_manifest(&row.0) {
-        super::model_install::verify_library_model(paths, &row.0)?;
-    }
+    let package_root = match super::managed_models::component(&row.0) {
+        Some(_) => super::managed_models::installed_root(&row.0)?,
+        None => {
+            let relative_path = row.5.as_deref().ok_or_else(|| {
+                "the selected local diffusion model has no managed path".to_string()
+            })?;
+            safe_managed_path(&paths.models_root()?, relative_path)?
+        }
+    };
     let (package_kind, path, config_path) = match row.2.as_str() {
         "diffusers" => ("diffusers-directory".to_string(), package_root, None),
         "transformers" => ("transformers-directory".to_string(), package_root, None),
@@ -998,16 +1009,7 @@ pub(super) fn installed_model(
         "safetensors" => (
             "single-file".to_string(),
             safe_managed_path(&package_root, "checkpoint.safetensors")?,
-            {
-                let candidate = package_root.join("config");
-                if candidate.exists() {
-                    let candidate = safe_managed_path(&package_root, "config")?;
-                    validate_model_tree(&candidate)?;
-                    Some(candidate)
-                } else {
-                    None
-                }
-            },
+            model_components::model_config(&package_root, &architecture)?,
         ),
         _ => return Err("the selected model package is not executable by Diffusers".to_string()),
     };
@@ -1172,12 +1174,10 @@ fn resolve_addons(
                 !matches!(
                     profile.algorithm.as_str(),
                     "lora" | "locon" | "dora" | "lokr" | "loha"
-                )
-                    || !matches!(
-                        profile.dialect.as_str(),
-                        "kohya" | "diffusers-peft" | "generic"
-                    )
-                    || profile.rank_minimum == 0
+                ) || !matches!(
+                    profile.dialect.as_str(),
+                    "kohya" | "diffusers-peft" | "generic"
+                ) || profile.rank_minimum == 0
                     || profile.rank_minimum > profile.rank_maximum
                     || profile.rank_maximum > 4_096
                     || profile.heterogeneous_ranks != (profile.rank_minimum != profile.rank_maximum)
@@ -1331,13 +1331,18 @@ fn runnable_models(
     let mut runnable = Vec::new();
     let models_root = paths.models_root()?;
     for (model_id, architecture, package_type, relative_path) in candidates {
-        let (Some(architecture), Some(relative_path)) = (architecture, relative_path) else {
+        let Some(architecture) = architecture else {
             continue;
         };
         if !runtime.architectures.contains(&architecture) {
             continue;
         }
-        let Ok(package_root) = safe_managed_path(&models_root, &relative_path) else {
+        let package_root = match (super::managed_models::component(&model_id), relative_path) {
+            (Some(_), _) => super::managed_models::installed_root(&model_id),
+            (None, Some(relative_path)) => safe_managed_path(&models_root, &relative_path),
+            (None, None) => continue,
+        };
+        let Ok(package_root) = package_root else {
             continue;
         };
         let package_path = match package_type.as_str() {
@@ -1504,7 +1509,10 @@ fn read_staged_output(
         || metadata.len() != evidence.byte_size
         || metadata.len() > limit
     {
-        return Err(format!("{} is not a bounded regular file.", evidence.file_name));
+        return Err(format!(
+            "{} is not a bounded regular file.",
+            evidence.file_name
+        ));
     }
     let bytes = fs::read(&path)
         .map_err(|error| format!("Could not read {}: {error}", evidence.file_name))?;
@@ -1516,7 +1524,7 @@ fn read_staged_output(
     Ok(bytes)
 }
 
-fn create_staging_directory(paths: &MediaRuntimePaths) -> MediaResult<StagingDirectory> {
+pub(crate) fn create_staging_directory(paths: &MediaRuntimePaths) -> MediaResult<StagingDirectory> {
     let root = paths
         .database
         .parent()
@@ -2224,7 +2232,9 @@ fn validate_image_sampling_evidence(
             "ddim" => "DDIMScheduler",
             "deis" => "DEISMultistepScheduler",
             "unipc" => "UniPCMultistepScheduler",
-            "flow-euler" if matches!(architecture, "moss-image-base" | "moss-image-sft") => "MOSSImageScheduler",
+            "flow-euler" if matches!(architecture, "moss-image-base" | "moss-image-sft") => {
+                "MOSSImageScheduler"
+            }
             "flow-euler" => "FlowMatchEulerDiscreteScheduler",
             "flow-heun" => "FlowMatchHeunDiscreteScheduler",
             "lcm" => "LCMScheduler",
@@ -2258,7 +2268,9 @@ pub(crate) fn generate(
     request: &GenerateMediaImagesRequest,
     mask_asset_id: Option<&str>,
 ) -> MediaResult<LocalGeneratedImageBatch> {
-    if request.image_layout.is_some() && request.layout_method != Some(super::image_layout::LayoutMethod::Native) {
+    if request.image_layout.is_some()
+        && request.layout_method != Some(super::image_layout::LayoutMethod::Native)
+    {
         return image_layout::generate(app, paths, request);
     }
     let script = worker_script(app)?;
@@ -2342,10 +2354,7 @@ pub(crate) fn generate(
             model.architecture.as_str(),
             "stable-diffusion-1" | "stable-diffusion-xl" | "pony"
         ) {
-        Some(model_components::ensure_ip_adapter(
-            paths,
-            &model.architecture,
-        )?)
+        Some(model_components::ensure_ip_adapter(&model.architecture)?)
     } else {
         None
     };
@@ -2400,7 +2409,7 @@ pub(crate) fn generate(
         .as_ref()
         .map(|control| {
             let model_path =
-                super::controlnet::ensure_model(paths, &model.architecture, &control.kind)?;
+                super::controlnet::ensure_model(&model.architecture, &control.kind)?;
             let (source, image_path) = stage_conditioning_image(
                 paths,
                 &input_directory,
@@ -2496,11 +2505,23 @@ pub(crate) fn generate(
     let response = decode_generation_response(&output)?;
     if let Some(layout) = &request.image_layout {
         let expected = serde_json::to_value(layout).map_err(|error| error.to_string())?;
-        if response.image_layout.as_ref().and_then(|evidence| evidence.get("layout")) != Some(&expected)
-            || response.image_layout.as_ref().and_then(|evidence| evidence.get("method")).and_then(serde_json::Value::as_str) != Some("native") {
+        if response
+            .image_layout
+            .as_ref()
+            .and_then(|evidence| evidence.get("layout"))
+            != Some(&expected)
+            || response
+                .image_layout
+                .as_ref()
+                .and_then(|evidence| evidence.get("method"))
+                .and_then(serde_json::Value::as_str)
+                != Some("native")
+        {
             return Err("The image worker did not confirm the immutable layout.".into());
         }
-        if response.outputs.iter().any(|output| output.width != layout.canvas.width || output.height != layout.canvas.height) {
+        if response.outputs.iter().any(|output| {
+            output.width != layout.canvas.width || output.height != layout.canvas.height
+        }) {
             return Err("The generated image dimensions differ from the layout canvas.".into());
         }
     } else if response.image_layout.is_some() {
@@ -2593,7 +2614,6 @@ pub(crate) fn generate(
         }
         let subject_cutout = if request.transparent_background {
             let cutout = subject_cutout::cutout_encoded(
-                paths,
                 &bytes,
                 &request.output_format,
                 &request.subject_cutout_model_priority,
@@ -2645,12 +2665,15 @@ pub(crate) fn generate(
     Ok(LocalGeneratedImageBatch {
         assets,
         provenance: LocalDiffusersProvenance {
-            image_layout: response.image_layout.map(|mut evidence| -> MediaResult<serde_json::Value> {
-                if let Some(layout) = &request.image_layout {
-                    evidence["digest"] = serde_json::json!(layout.digest()?);
-                }
-                Ok(evidence)
-            }).transpose()?,
+            image_layout: response
+                .image_layout
+                .map(|mut evidence| -> MediaResult<serde_json::Value> {
+                    if let Some(layout) = &request.image_layout {
+                        evidence["digest"] = serde_json::json!(layout.digest()?);
+                    }
+                    Ok(evidence)
+                })
+                .transpose()?,
             worker_version: response.worker_version,
             packages: response.packages,
             device: response.device,
@@ -2767,7 +2790,6 @@ pub(crate) fn workflow_operation(
     }
     if command == "depth-map" {
         request["modelPath"] = serde_json::json!(super::controlnet::ensure_component(
-            paths,
             "depth-anything-v2-small"
         )?);
     }
@@ -5518,7 +5540,8 @@ time.sleep(60)
             blobs: root.join("blobs").join("sha256"),
         };
         database::initialize(&paths).expect("database should initialize");
-        let model_id = "local:flux-2-klein-4b";
+        let template_id = "local:flux-2-klein-4b";
+        let model_id = "local:user:readiness";
         let relative_path = "packages/readiness/revisions/test";
         let revision_root = paths.models_root().unwrap().join(relative_path);
         fs::create_dir_all(&revision_root).unwrap();
@@ -5527,10 +5550,11 @@ time.sleep(60)
         let (_, digest) = model_import::hash_file(&checkpoint).unwrap();
         let connection = database::open(&paths).unwrap();
         connection
-            .execute(
-                "UPDATE media_models SET package_type = 'safetensors' WHERE id = ?1",
-                [model_id],
-            )
+            .execute_batch(&format!(
+                "CREATE TEMP TABLE template AS SELECT * FROM media_models WHERE id = '{template_id}';
+                 UPDATE template SET id = '{model_id}', package_type = 'safetensors';
+                 INSERT INTO media_models SELECT * FROM template;"
+            ))
             .unwrap();
         connection
             .execute(

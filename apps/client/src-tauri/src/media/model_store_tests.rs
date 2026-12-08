@@ -52,18 +52,18 @@ fn playwright_model_store() {
                     )
                 }
                 "media_plan_model_removal" => {
-                    serde_json::to_value(super::super::model_install::plan_removal(
+                    serde_json::to_value(super::super::model_removal::plan_removal(
                         &paths,
                         args["modelId"].as_str().unwrap(),
                     )?)
                 }
-                "media_remove_model" => serde_json::to_value(super::super::model_install::remove(
+                "media_remove_model" => serde_json::to_value(super::super::model_removal::remove(
                     &paths,
                     &serde_json::from_value(args["request"].clone())
                         .map_err(|error| error.to_string())?,
                 )?),
                 "recover" => {
-                    super::super::model_install::recover_removals(&paths)?;
+                    super::super::model_removal::recover_removals(&paths)?;
                     database::initialize(&paths)?;
                     Ok(serde_json::Value::Null)
                 }

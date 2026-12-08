@@ -101,7 +101,12 @@ export const USER_WEB_SEARCH_PROVIDERS = [
 ] as const;
 export type UserWebSearchProvider = (typeof USER_WEB_SEARCH_PROVIDERS)[number];
 
-export const USER_AUDIO_AI_PROVIDERS = ["openai", "google", "fish"] as const;
+export const USER_AUDIO_AI_PROVIDERS = [
+  "openai",
+  "google",
+  "fish",
+  "qwen3-tts",
+] as const;
 export type AudioProvider = (typeof USER_AUDIO_AI_PROVIDERS)[number];
 
 export const VALID_AUDIO_AI_PROVIDERS = [
@@ -109,6 +114,7 @@ export const VALID_AUDIO_AI_PROVIDERS = [
   "openai",
   "google",
   "fish",
+  "qwen3-tts",
 ] as const;
 export type VoiceAiProvider = (typeof VALID_AUDIO_AI_PROVIDERS)[number];
 export const VALID_SPEECH_TO_TEXT_PROVIDERS = [

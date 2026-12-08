@@ -163,7 +163,7 @@ export const getSpeechInputAvailabilityDescription = (
   }
 
   return isLocalSpeechProvider(settings.activeProvider)
-    ? `${providerLabel} is missing. Reinstall Machdoch.`
+    ? `${providerLabel} is not installed. Install it in Settings > Voice.`
     : `${providerLabel} is selected for speak-to-text, but it is not configured yet. Add its API key first.`;
 };
 

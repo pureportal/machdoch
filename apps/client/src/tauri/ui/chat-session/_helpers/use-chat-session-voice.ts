@@ -39,6 +39,7 @@ export interface ChatSessionVoiceController {
   rate: number;
   speakingMessageId: string | null;
   errorText: string | null;
+  dismissError: () => void;
   voiceOptions: ChatSessionVoiceOption[];
   setAutoSpeakResponses: (enabled: boolean) => void;
   setPreferredVoiceURI: (voiceURI: string | null) => void;
@@ -251,7 +252,7 @@ export const useChatSessionVoice = (options: UseChatSessionVoiceOptions): ChatSe
     setConversationProfile: options.onConversationProfileChange,
     availabilityDescription: errorText ?? (supported ? "" : "Choose a configured speech profile or an available system voice."),
     preferredVoiceURI: options.settings.speechProfileId ? `profile:${options.settings.speechProfileId}` : options.settings.preferredVoiceURI ?? null,
-    rate: rate(options.settings.rate), speakingMessageId, errorText, voiceOptions,
+    rate: rate(options.settings.rate), speakingMessageId, errorText, dismissError: () => setErrorText(null), voiceOptions,
     setAutoSpeakResponses: enabled => options.onSettingsChange(settings => ({ ...settings, autoSpeakResponses: enabled })),
     setPreferredVoiceURI: voiceURI => options.onSettingsChange(settings => {
       const next = { ...settings };

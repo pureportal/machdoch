@@ -23,8 +23,6 @@ pub(crate) const USER_MODEL_ID_PREFIX: &str = "local:user:";
 const IMPORT_CATALOG_REVISION: &str = "user-import-v1";
 const MAX_HEADER_BYTES: u64 = 64 * 1_024 * 1_024;
 const COPY_BUFFER_BYTES: usize = 4 * 1_024 * 1_024;
-const KREA_QWEN3_VL_REVISION: &str = "ebb281ec70b05090aa6165b016eac8ec08e71b17";
-const KREA_QWEN_IMAGE_REVISION: &str = "75e0b4be04f60ec59a75f475837eced720f823b6";
 pub(super) const SUPPORTED_ARCHITECTURES: &[&str] = &[
     "stable-diffusion-1",
     "stable-diffusion-2",
@@ -657,101 +655,6 @@ fn imported_duplicate(
         .map_err(|error| format!("failed to inspect duplicate model state: {error}"))
 }
 
-fn krea_runtime_descriptor(paths: &MediaRuntimePaths) -> MediaResult<Value> {
-    let runtime_root = paths.models_root()?.join("components").join("krea-2");
-    let canonical_root = super::model_components::ensure_krea_components(&runtime_root)?;
-    Ok(serde_json::json!({
-        "schemaVersion": 1,
-        "runtimeRoot": canonical_root,
-        "textEncoder": {
-            "repository": "Qwen/Qwen3-VL-4B-Instruct",
-            "revision": KREA_QWEN3_VL_REVISION,
-            "relativePath": "qwen3-vl"
-        },
-        "vae": {
-            "repository": "Qwen/Qwen-Image",
-            "revision": KREA_QWEN_IMAGE_REVISION,
-            "relativePath": "qwen-image/vae"
-        }
-    }))
-}
-
-fn qwen21_runtime_descriptor(paths: &MediaRuntimePaths) -> MediaResult<Value> {
-    let runtime_root = paths
-        .models_root()?
-        .join("components")
-        .join("qwen-image-2.1");
-    let canonical_root = super::model_components::ensure_components(
-        &runtime_root,
-        include_str!("qwen21_components.json"),
-    )?;
-    Ok(serde_json::json!({
-        "schemaVersion": 1,
-        "runtimeRoot": canonical_root,
-        "repository": "Qwen/Qwen-Image-2.1",
-        "revision": "790c92633540aa0cb11d9abf19eb46d861714758"
-    }))
-}
-
-pub(super) fn prepare_model_config(
-    paths: &MediaRuntimePaths,
-    revision_root: &Path,
-    architecture: &str,
-) -> MediaResult<Option<PathBuf>> {
-    let config_root = revision_root.join("config");
-    match architecture {
-        "sd-turbo" => super::model_components::ensure_components(
-            &config_root,
-            include_str!("sd_turbo_components.json"),
-        )
-        .map(Some),
-        "wan-2.2-ti2v" => super::model_components::ensure_components(
-            &config_root,
-            include_str!("wan_components.json"),
-        )
-        .map(Some),
-        "krea-2" | "krea-2-raw" | "krea-2-turbo" => {
-            let runtime = krea_runtime_descriptor(paths)?;
-            super::runtime_setup::installer::validate_directory(&config_root)?;
-            crate::atomic_file::write_file_atomic(
-                &config_root.join("krea-runtime.json"),
-                &serde_json::to_vec_pretty(&runtime).map_err(|error| {
-                    format!("failed to encode the KREA runtime manifest: {error}")
-                })?,
-                crate::atomic_file::AtomicWriteOptions::default(),
-            )
-            .map_err(|error| format!("failed to publish the KREA runtime manifest: {error}"))?;
-            Ok(Some(config_root))
-        }
-        "qwen-image-2.1" => {
-            let runtime = qwen21_runtime_descriptor(paths)?;
-            super::runtime_setup::installer::validate_directory(&config_root)?;
-            crate::atomic_file::write_file_atomic(
-                &config_root.join("qwen21-runtime.json"),
-                &serde_json::to_vec_pretty(&runtime).map_err(|error| {
-                    format!("failed to encode the Qwen runtime manifest: {error}")
-                })?,
-                crate::atomic_file::AtomicWriteOptions::default(),
-            )
-            .map_err(|error| format!("failed to publish the Qwen runtime manifest: {error}"))?;
-            Ok(Some(config_root))
-        }
-        architecture
-            if matches!(
-                pipeline_architecture(architecture),
-                "stable-diffusion-1" | "stable-diffusion-xl"
-            ) =>
-        {
-            super::model_components::ensure_sd_config(
-                &config_root,
-                pipeline_architecture(architecture),
-            )
-            .map(Some)
-        }
-        _ => Ok(None),
-    }
-}
-
 pub(super) fn validated_text(
     field: &str,
     value: &str,
@@ -1053,7 +956,7 @@ pub(crate) fn import_reviewed(
         "packages/user-{}/revisions/{source_digest}",
         &source_digest[..32]
     );
-    let existing_root = super::model_install::safe_relative_path(&models_root, &existing_relative)?;
+    let existing_root = super::managed_models::safe_relative_path(&models_root, &existing_relative)?;
     if existing_root.is_dir() {
         let existing_checkpoint = existing_root.join("checkpoint.safetensors");
         let same_source = fs::canonicalize(&existing_checkpoint).ok().as_deref()
@@ -1080,7 +983,7 @@ pub(crate) fn import_reviewed(
             }
             repair?;
         }
-        prepare_model_config(paths, &existing_root, &request.architecture)?;
+        super::model_components::start_config(&request.architecture)?;
         let imported_at = database::now();
         let model_id = format!("{USER_MODEL_ID_PREFIX}{source_digest}");
         let already_installed = stored_installation_exists(paths, &model_id)?;
@@ -1114,18 +1017,7 @@ pub(crate) fn import_reviewed(
             already_installed,
         });
     }
-    let component_bytes = match request.architecture.as_str() {
-        "stable-diffusion-1" => {
-            super::model_components::manifest_bytes(include_str!("sd15_components.json"))?
-        }
-        "wan-2.2-ti2v" => {
-            super::model_components::manifest_bytes(include_str!("wan_components.json"))?
-        }
-        "qwen-image-2.1" => {
-            super::model_components::manifest_bytes(include_str!("qwen21_components.json"))?
-        }
-        _ => 0,
-    };
+    let component_bytes = super::model_components::missing_config_bytes(&request.architecture);
     let required_bytes = inspection
         .byte_size
         .saturating_mul(105)
@@ -1199,12 +1091,7 @@ pub(crate) fn import_reviewed(
             );
         }
     }
-    let config_revision = if existing_revision {
-        &revision_root
-    } else {
-        &stage_repository
-    };
-    if let Err(error) = prepare_model_config(paths, config_revision, &request.architecture) {
+    if let Err(error) = super::model_components::start_config(&request.architecture) {
         fs::remove_dir_all(&stage_root)
             .map_err(|cleanup| format!("{error}; failed to clean model import: {cleanup}"))?;
         return Err(error);
@@ -1278,7 +1165,7 @@ mod tests {
     };
 
     use super::*;
-    use crate::media::{model_install, RemoveMediaModelRequest};
+    use crate::media::{model_removal, RemoveMediaModelRequest};
 
     fn temp_path(name: &str) -> PathBuf {
         let unique = SystemTime::now()
@@ -1289,6 +1176,7 @@ mod tests {
     }
 
     fn test_paths(name: &str) -> (PathBuf, MediaRuntimePaths) {
+        crate::install::install_test_parts();
         let source = temp_path(name);
         let root = source.with_extension("store");
         let paths = MediaRuntimePaths {
@@ -1866,9 +1754,6 @@ mod tests {
             "packages/user-{}/revisions/{digest}",
             &digest[..32]
         ));
-        let config = revision_root.join("config/model_index.json");
-        let config_bytes = fs::read(&config).unwrap();
-        fs::remove_file(&config).unwrap();
         let inspection = inspect(source.to_string_lossy().as_ref()).unwrap();
         let repaired = import_reviewed(
             &paths,
@@ -1885,7 +1770,6 @@ mod tests {
         .unwrap();
         assert!(repaired.already_installed);
         assert_eq!(repaired.model_id, result.model_id);
-        assert_eq!(fs::read(config).unwrap(), config_bytes);
         assert_eq!(
             hash_file(&revision_root.join("checkpoint.safetensors"))
                 .unwrap()
@@ -1939,9 +1823,9 @@ mod tests {
             ]
         );
 
-        let removal_plan = model_install::plan_removal(&paths, &result.model_id)
+        let removal_plan = model_removal::plan_removal(&paths, &result.model_id)
             .expect("imported model removal should be planned");
-        let removal = model_install::remove(
+        let removal = model_removal::remove(
             &paths,
             &RemoveMediaModelRequest {
                 model_id: result.model_id.clone(),
@@ -1962,7 +1846,6 @@ mod tests {
             "media_model_installations",
             "media_model_lifecycle_snapshots",
             "media_model_license_acceptances",
-            "media_model_install_jobs",
             "media_model_removals",
         ] {
             let key = if table == "media_models" {

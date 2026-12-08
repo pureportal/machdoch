@@ -2,7 +2,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { runInternalDesktopTask } from "./internal-task-model";
 import { processUserSpeechText } from "./speech-text-processing";
 import type { UserSpeechToTextProvider } from "./runtime";
-import { LOCAL_SPEECH_PROVIDERS } from "../../shared/local-speech";
 
 const cancelTask = vi.hoisted(() => vi.fn().mockResolvedValue(undefined));
 vi.mock("./runtime", () => ({ cancelDesktopTask: cancelTask }));
@@ -12,8 +11,11 @@ vi.mock("./internal-task-model", () => ({
 }));
 
 const runTask = vi.mocked(runInternalDesktopTask);
+const invokeCommand = vi.hoisted(() => vi.fn());
+vi.mock("@tauri-apps/api/core", () => ({ invoke: invokeCommand }));
 
 beforeEach(() => {
+  invokeCommand.mockReset();
   runTask.mockReset();
   runTask.mockResolvedValue({
     execution: {
@@ -69,8 +71,8 @@ describe("speech text processing", () => {
     );
   });
 
-  it.each(LOCAL_SPEECH_PROVIDERS)(
-    "keeps %s transcripts local with processing enabled",
+  it.each(["whisper", "whisper-tiny"] as const)(
+    "keeps %s transcripts unchanged because Whisper translates while transcribing",
     async (provider) => {
       await expect(
         processUserSpeechText({
@@ -82,6 +84,28 @@ describe("speech text processing", () => {
       ).resolves.toBe("Open the file.");
 
       expect(runTask).not.toHaveBeenCalled();
+      expect(invokeCommand).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each(["whistle", "whistle-tiny", "phonon2"] as const)(
+    "translates %s transcripts with the local translation model",
+    async (provider) => {
+      invokeCommand.mockResolvedValueOnce("Open the file.");
+      await expect(
+        processUserSpeechText({
+          provider,
+          text: "Öffne die Datei.",
+          autoTranslateToEnglish: true,
+          autoFormat: true,
+        }),
+      ).resolves.toBe("Open the file.");
+
+      expect(runTask).not.toHaveBeenCalled();
+      expect(invokeCommand).toHaveBeenCalledExactlyOnceWith("translate_text", {
+        text: "Öffne die Datei.",
+        targetLanguage: "English",
+      });
     },
   );
 

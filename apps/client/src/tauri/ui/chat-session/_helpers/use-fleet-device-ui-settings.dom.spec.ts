@@ -50,6 +50,7 @@ function useDevice(supported = true): void {
     availabilityDescription: "Voice configured",
     speakingMessageId: null,
     errorText: null,
+    dismissError: vi.fn(),
     voiceOptions: [
       {
         voiceURI: "device-voice",

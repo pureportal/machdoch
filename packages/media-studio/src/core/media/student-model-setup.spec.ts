@@ -1,35 +1,31 @@
 import { expect, it } from "vitest";
-import studentManifests from "../../../../../apps/client/src-tauri/src/media/student_model_manifests.json" with { type: "json" };
+import installManifest from "../../../../../apps/client/src-tauri/src/install/manifest.json" with { type: "json" };
 import { studentModelSetup } from "./student-model-setup.js";
 import { createOpenMediaModels } from "./open-model-profiles.js";
 
 it("downloads both SDXL students as complete packages without teacher UNet weights", () => {
-  for (const manifest of studentManifests) {
-    const model = createOpenMediaModels("test").find(
-      (model) => model.id === manifest.modelId,
-    )!;
+  const students = installManifest.components.filter((component) =>
+    component.id.startsWith("model-stable-diffusion-xl-dmad-"),
+  );
+  expect(students).toHaveLength(2);
+  for (const component of students) {
+    const modelId = "mediaModel" in component ? component.mediaModel : undefined;
+    const model = createOpenMediaModels("test").find((entry) => entry.id === modelId)!;
     const setup = studentModelSetup(model.architecture)!;
+    const root = `models/${component.id.replace(/^model-/u, "")}/`;
+    const paths = component.files.map((file) => file.path.slice(root.length));
     expect(model.management.acquisition).toBe("managed-install");
+    expect(paths.some((path) => path.startsWith("unet/") && path !== "unet/config.json")).toBe(false);
     expect(
-      manifest.files.some(
-        (file) =>
-          file.path.startsWith("unet/") && file.path !== "unet/config.json",
-      ),
-    ).toBe(false);
-    expect(
-      manifest.files.filter((file) => file.path.startsWith("distillation/")),
-    ).toEqual([expect.objectContaining({ downloadUrl: setup.checkpointUrl })]);
+      component.files.filter((file) => file.path.startsWith(`${root}distillation/`)),
+    ).toEqual([expect.objectContaining({ url: setup.checkpointUrl })]);
     for (const path of setup.requiredPaths) {
       expect(
-        manifest.files.some((file) =>
-          path.endsWith("/") ? file.path.startsWith(path) : file.path === path,
-        ),
+        paths.some((entry) => (path.endsWith("/") ? entry.startsWith(path) : entry === path)),
       ).toBe(true);
     }
-    for (const file of manifest.files) {
-      expect(file.downloadUrl).toMatch(
-        /^https:\/\/huggingface\.co\/.+\/resolve\/[a-f0-9]{40}\//u,
-      );
+    for (const file of component.files) {
+      expect(file.url).toMatch(/^https:\/\/huggingface\.co\/.+\/resolve\/[a-f0-9]{40}\//u);
     }
   }
 });

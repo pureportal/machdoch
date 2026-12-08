@@ -8,6 +8,8 @@ export interface MediaUpscaleSettings {
   tileMode: "automatic" | "manual" | "factor" | "full";
   tileSize: number;
   tileFactor: number;
+  frameRate: 1 | 2;
+  creativity: number;
 }
 
 export const DEFAULT_UPSCALE_SETTINGS: MediaUpscaleSettings = {
@@ -20,6 +22,8 @@ export const DEFAULT_UPSCALE_SETTINGS: MediaUpscaleSettings = {
   tileMode: "automatic",
   tileSize: 256,
   tileFactor: 4,
+  frameRate: 1,
+  creativity: 4,
 };
 
 export function serializeUpscaleSettings(
@@ -29,6 +33,8 @@ export function serializeUpscaleSettings(
     ...DEFAULT_UPSCALE_SETTINGS,
     sizeMode: value.sizeMode,
     tileMode: value.tileMode,
+    frameRate: value.frameRate === 2 ? 2 : 1,
+    creativity: value.creativity ?? DEFAULT_UPSCALE_SETTINGS.creativity,
     ...(value.sizeMode === "scale"
       ? { scale: value.scale }
       : value.sizeMode === "dimensions"
@@ -65,6 +71,12 @@ export function validateUpscaleSettings(
     (value.sizeMode === "short-edge" && !value.minShortEdge)
   )
     return "Enter at least one minimum size.";
+  if (
+    !Number.isInteger(value.creativity) ||
+    value.creativity < 0 ||
+    value.creativity > 8
+  )
+    return "Choose a creativity from 0 to 8.";
   if (
     !Number.isInteger(value.tileSize) ||
     value.tileSize < 32 ||

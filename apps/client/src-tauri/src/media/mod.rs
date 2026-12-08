@@ -1,9 +1,8 @@
 mod analysis;
+pub(crate) mod asset_search;
 pub(crate) mod audio;
-pub(crate) mod splat;
-pub(crate) mod mesh;
-mod catalog;
 mod canonical_json;
+mod catalog;
 mod civitai_addon;
 mod civitai_catalog;
 pub(crate) mod civitai_commands;
@@ -23,25 +22,30 @@ pub(crate) mod fleet_worker;
 mod flow;
 mod gguf_weights;
 mod hardware;
-mod image_sampling;
 mod image_layout;
 mod image_layout_compositor;
-mod layout_asset_store;
+mod image_sampling;
 mod ingest;
+mod layout_asset_store;
 mod local_flow;
+pub(crate) mod mesh;
 mod model_addon;
 mod model_addon_lycoris;
 mod model_components;
 mod model_discovery;
+pub(crate) mod model_downloads;
+mod model_import;
+mod managed_models;
+mod model_removal;
 mod model_library;
 mod model_library_source;
-mod model_import;
-mod model_install;
 pub(crate) mod model_memory;
 mod model_package_import;
 mod model_resource_edit;
 mod model_storage;
 mod model_worker;
+mod native_upscale;
+mod native_video;
 mod open_models;
 mod pose_map;
 mod provider_codex;
@@ -53,6 +57,7 @@ mod provider_svg;
 mod refmod_models;
 pub(crate) mod refmods;
 pub(crate) mod runtime_setup;
+pub(crate) mod splat;
 pub(crate) mod storage;
 mod storage_migration;
 mod subject_cutout;
@@ -77,12 +82,23 @@ use tauri::{AppHandle, Manager as _};
 
 pub(crate) type MediaResult<T> = Result<T, String>;
 
-pub(crate) async fn import_speech_asset(app: &AppHandle, take: &serde_json::Value, project_id: &str) -> MediaResult<String> {
+pub(crate) async fn import_speech_asset(
+    app: &AppHandle,
+    take: &serde_json::Value,
+    project_id: &str,
+) -> MediaResult<String> {
     let paths = MediaRuntimePaths::resolve(app)?;
     database::ensure_initialized(&paths)?;
-    let path = take["asset"]["path"].as_str().ok_or("Speech take has no audio asset")?.to_string();
+    let path = take["asset"]["path"]
+        .as_str()
+        .ok_or("Speech take has no audio asset")?
+        .to_string();
     let provenance = serde_json::json!({"sourceProjectId":project_id,"takeId":take["id"],"revisionId":take["revisionId"],"backend":take["backend"],"model":take["model"],"requestHash":take["requestHash"],"alignment":take["alignment"],"timingEvidence":take["timingEvidence"]});
-    tauri::async_runtime::spawn_blocking(move || ingest::import_speech(&paths, &path, provenance).map(|result| result.asset.id)).await.map_err(|error|format!("Speech handoff failed: {error}"))?
+    tauri::async_runtime::spawn_blocking(move || {
+        ingest::import_speech(&paths, &path, provenance).map(|result| result.asset.id)
+    })
+    .await
+    .map_err(|error| format!("Speech handoff failed: {error}"))?
 }
 
 const MAX_IMAGE_GENERATION_SEED: u64 = 9_007_199_254_740_991;
@@ -111,7 +127,8 @@ impl MediaRuntimePaths {
     }
 
     fn configured_models_root(&self) -> MediaResult<PathBuf> {
-        self.database.parent()
+        self.database
+            .parent()
             .ok_or_else(|| "Media Studio storage path has no parent directory".to_string())
             .and_then(model_storage::configured_folder)
     }
@@ -120,7 +137,6 @@ impl MediaRuntimePaths {
 #[derive(Default)]
 pub(crate) struct MediaRuntimeState {
     active_runs: Mutex<HashSet<String>>,
-    active_model_installs: Mutex<HashSet<String>>,
     local_diffusers_status: Mutex<Option<provider_local_diffusers::LocalDiffusersRuntimeStatus>>,
     runtime_setup: Mutex<runtime_setup::SetupStatus>,
 }
@@ -157,11 +173,6 @@ pub(crate) fn has_pending_shutdown_work(app: &AppHandle) -> MediaResult<bool> {
         .lock()
         .map_err(|_| "Media worker state is unavailable.")?
         .is_empty()
-        || !state
-            .active_model_installs
-            .lock()
-            .map_err(|_| "Media installer state is unavailable.")?
-            .is_empty()
     {
         return Ok(true);
     }
@@ -253,20 +264,6 @@ impl MediaRuntimeState {
         let probed = provider_local_diffusers::probe(app);
         *status = Some(probed.clone());
         probed
-    }
-
-    fn begin_model_install(&self, job_id: &str) -> MediaResult<bool> {
-        let mut active_installs = self
-            .active_model_installs
-            .lock()
-            .map_err(|_| "Media Studio model installer state is unavailable".to_string())?;
-        Ok(active_installs.insert(job_id.to_string()))
-    }
-
-    fn finish_model_install(&self, job_id: &str) {
-        if let Ok(mut active_installs) = self.active_model_installs.lock() {
-            active_installs.remove(job_id);
-        }
     }
 }
 
@@ -631,71 +628,6 @@ pub(crate) struct MediaModelAddonRemovalResult {
     removed_at: String,
     reclaimed_bytes: u64,
     cleanup_pending: bool,
-}
-
-#[derive(Debug, Clone, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub(crate) struct MediaModelInstallManifestFile {
-    path: String,
-    byte_size: u64,
-    sha256: String,
-}
-
-#[derive(Debug, Clone, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub(crate) struct MediaModelInstallPlan {
-    schema_version: u32,
-    model_id: String,
-    display_name: String,
-    revision: String,
-    manifest_digest: String,
-    license_digest: String,
-    review_token: String,
-    source_url: String,
-    target_label: String,
-    files: Vec<MediaModelInstallManifestFile>,
-    excluded_paths: Vec<String>,
-    total_bytes: u64,
-    required_working_bytes: u64,
-    available_bytes: Option<u64>,
-    has_sufficient_space: Option<bool>,
-    already_installed: bool,
-    active_job: Option<MediaModelInstallJob>,
-    license: MediaModelLicense,
-    warnings: Vec<String>,
-}
-
-#[derive(Debug, Clone, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub(crate) struct StartMediaModelInstallRequest {
-    model_id: String,
-    review_token: String,
-    manifest_digest: String,
-    license_digest: String,
-    accept_license: bool,
-}
-
-#[derive(Debug, Clone, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub(crate) struct MediaModelInstallJob {
-    id: String,
-    model_id: String,
-    display_name: String,
-    source_url: String,
-    revision: String,
-    status: String,
-    manifest_digest: String,
-    files_total: u32,
-    files_completed: u32,
-    bytes_total: u64,
-    bytes_downloaded: u64,
-    progress: f64,
-    current_file: Option<String>,
-    error: Option<String>,
-    failure: Option<MediaError>,
-    created_at: String,
-    updated_at: String,
-    completed_at: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -1983,7 +1915,9 @@ impl GenerateMediaImagesRequest {
     fn validate(&mut self) -> MediaResult<()> {
         if let Some(layout) = &self.image_layout {
             layout.validate()?;
-            if self.layout_method.is_none() { return Err("Choose a layout method.".into()); }
+            if self.layout_method.is_none() {
+                return Err("Choose a layout method.".into());
+            }
             if provider_images::is_remote_image_model(&self.model_id) {
                 return Err("Choose a local image model for layouts.".into());
             }
@@ -2084,11 +2018,16 @@ impl GenerateMediaImagesRequest {
             return Err("outputFormat must be png, jpeg, or webp".to_string());
         }
         if self.layout_method == Some(image_layout::LayoutMethod::Masked)
-            && (self.output_format != "png" || self.output_branches.iter().any(|branch| {
-                branch.format != "png" || branch.operations.iter().any(|operation| {
-                    !matches!(operation, MediaImagePostProcessingOperation::MetadataStrip { .. })
-                })
-            }))
+            && (self.output_format != "png"
+                || self.output_branches.iter().any(|branch| {
+                    branch.format != "png"
+                        || branch.operations.iter().any(|operation| {
+                            !matches!(
+                                operation,
+                                MediaImagePostProcessingOperation::MetadataStrip { .. }
+                            )
+                        })
+                }))
         {
             return Err("Masked layout output must be PNG without pixel-changing operations. Export or transform the saved image separately.".into());
         }
@@ -2244,7 +2183,13 @@ impl GenerateMediaImagesRequest {
         let has_image_conditioning = !self.reference_images.is_empty()
             || self.base_image_asset_id.is_some()
             || self.pose_image_asset_id.is_some()
-            || (self.image_layout.is_some() && matches!(self.layout_method, Some(image_layout::LayoutMethod::Reference | image_layout::LayoutMethod::Masked)));
+            || (self.image_layout.is_some()
+                && matches!(
+                    self.layout_method,
+                    Some(
+                        image_layout::LayoutMethod::Reference | image_layout::LayoutMethod::Masked
+                    )
+                ));
         if has_image_conditioning {
             let edit_strength = self.edit_strength.get_or_insert(0.5);
             if !edit_strength.is_finite() || !(0.0..=1.0).contains(edit_strength) {
@@ -3631,17 +3576,15 @@ pub(crate) fn inspect_ralph_media_run(
 struct MediaRuntimeRecovery {
     queued_run_ids: Vec<String>,
     provider_run_ids: Vec<String>,
-    queued_model_install_ids: Vec<String>,
 }
 
 fn recover_runtime_storage(paths: &MediaRuntimePaths) -> MediaResult<MediaRuntimeRecovery> {
     database::initialize(paths)?;
-    model_install::recover_removals(paths)?;
+    model_removal::recover_removals(paths)?;
     model_addon::recover_removals(paths)?;
     Ok(MediaRuntimeRecovery {
         queued_run_ids: database::list_queued_run_ids(paths)?,
         provider_run_ids: provider_mock::recover_interrupted(paths)?,
-        queued_model_install_ids: model_install::recover_interrupted(paths)?,
     })
 }
 
@@ -3651,9 +3594,6 @@ fn resume_runtime_workers(app: &AppHandle, recovery: &MediaRuntimeRecovery) -> M
     }
     for run_id in &recovery.provider_run_ids {
         spawn_provider_worker(app.clone(), run_id.clone())?;
-    }
-    for job_id in &recovery.queued_model_install_ids {
-        spawn_model_install_worker(app.clone(), job_id.clone())?;
     }
     Ok(())
 }
@@ -3745,31 +3685,6 @@ fn spawn_fixture_worker(app: AppHandle, run_id: String) -> MediaResult<()> {
     Ok(())
 }
 
-fn spawn_model_install_worker(app: AppHandle, job_id: String) -> MediaResult<()> {
-    if !app
-        .state::<MediaRuntimeState>()
-        .begin_model_install(&job_id)?
-    {
-        return Ok(());
-    }
-
-    let worker_app = app.clone();
-    let worker_job_id = job_id.clone();
-    tauri::async_runtime::spawn(async move {
-        let result = match MediaRuntimePaths::resolve(&worker_app) {
-            Ok(paths) => model_install::execute(&paths, &worker_job_id).await,
-            Err(error) => Err(error),
-        };
-        if let Err(error) = result {
-            eprintln!("Media Studio model installation {worker_job_id} failed: {error}");
-        }
-        worker_app
-            .state::<MediaRuntimeState>()
-            .finish_model_install(&worker_job_id);
-    });
-    Ok(())
-}
-
 #[tauri::command]
 pub(crate) async fn media_initialize_runtime(
     app: AppHandle,
@@ -3785,9 +3700,6 @@ pub(crate) async fn media_initialize_runtime(
             let provider_run_ids = provider_mock::list_resumable_run_ids(&paths)?;
             for run_id in &provider_run_ids {
                 spawn_provider_worker(app.clone(), run_id.clone())?;
-            }
-            for job_id in model_install::list_queued_job_ids(&paths)? {
-                spawn_model_install_worker(app.clone(), job_id)?;
             }
             let local_diffusers = app
                 .state::<MediaRuntimeState>()
@@ -4187,90 +4099,6 @@ pub(crate) async fn media_remove_model_addon(
 }
 
 #[tauri::command]
-pub(crate) fn media_plan_model_install(
-    app: AppHandle,
-    model_id: String,
-) -> MediaCommandResult<MediaModelInstallPlan> {
-    command_result(
-        "media_plan_model_install",
-        (|| {
-            let model_id = required_text("modelId", &model_id, 128)?;
-            let paths = MediaRuntimePaths::resolve(&app)?;
-            database::ensure_initialized(&paths)?;
-            model_install::plan(&paths, &model_id)
-        })(),
-    )
-}
-
-#[tauri::command]
-pub(crate) fn media_start_model_install(
-    app: AppHandle,
-    mut request: StartMediaModelInstallRequest,
-) -> MediaCommandResult<MediaModelInstallJob> {
-    command_result(
-        "media_start_model_install",
-        (|| {
-            request.model_id = required_text("modelId", &request.model_id, 128)?;
-            request.review_token = required_text("reviewToken", &request.review_token, 128)?;
-            request.manifest_digest =
-                required_text("manifestDigest", &request.manifest_digest, 128)?;
-            request.license_digest = required_text("licenseDigest", &request.license_digest, 128)?;
-            let paths = MediaRuntimePaths::resolve(&app)?;
-            database::ensure_initialized(&paths)?;
-            let job = model_install::start(&paths, &request)?;
-            spawn_model_install_worker(app, job.id.clone())?;
-            Ok(job)
-        })(),
-    )
-}
-
-#[tauri::command]
-pub(crate) fn media_get_model_install_job(
-    app: AppHandle,
-    job_id: String,
-) -> MediaCommandResult<MediaModelInstallJob> {
-    command_result(
-        "media_get_model_install_job",
-        (|| {
-            let job_id = required_text("jobId", &job_id, 128)?;
-            let paths = MediaRuntimePaths::resolve(&app)?;
-            database::ensure_initialized(&paths)?;
-            model_install::get_job(&paths, &job_id)
-        })(),
-    )
-}
-
-#[tauri::command]
-pub(crate) fn media_list_model_install_jobs(
-    app: AppHandle,
-) -> MediaCommandResult<Vec<MediaModelInstallJob>> {
-    command_result(
-        "media_list_model_install_jobs",
-        (|| {
-            let paths = MediaRuntimePaths::resolve(&app)?;
-            database::ensure_initialized(&paths)?;
-            model_install::list_recent_jobs(&paths)
-        })(),
-    )
-}
-
-#[tauri::command]
-pub(crate) fn media_cancel_model_install(
-    app: AppHandle,
-    job_id: String,
-) -> MediaCommandResult<MediaModelInstallJob> {
-    command_result(
-        "media_cancel_model_install",
-        (|| {
-            let job_id = required_text("jobId", &job_id, 128)?;
-            let paths = MediaRuntimePaths::resolve(&app)?;
-            database::ensure_initialized(&paths)?;
-            model_install::request_cancellation(&paths, &job_id)
-        })(),
-    )
-}
-
-#[tauri::command]
 pub(crate) fn media_plan_model_removal(
     app: AppHandle,
     model_id: String,
@@ -4281,7 +4109,7 @@ pub(crate) fn media_plan_model_removal(
             let model_id = required_text("modelId", &model_id, 128)?;
             let paths = MediaRuntimePaths::resolve(&app)?;
             database::ensure_initialized(&paths)?;
-            let mut plan = model_install::plan_removal(&paths, &model_id)?;
+            let mut plan = model_removal::plan_removal(&paths, &model_id)?;
             plan.can_remove &= app.state::<MediaRuntimeState>().active_count() == 0;
             Ok(plan)
         })(),
@@ -4302,7 +4130,7 @@ pub(crate) async fn media_remove_model(
             required_text("confirmationToken", &request.confirmation_token, 128)?;
         let paths = MediaRuntimePaths::resolve(&app)?;
         database::ensure_initialized(&paths)?;
-        tauri::async_runtime::spawn_blocking(move || model_install::remove(&paths, &request))
+        tauri::async_runtime::spawn_blocking(move || model_removal::remove(&paths, &request))
             .await
             .map_err(|error| format!("model removal worker could not be joined: {error}"))?
     }
@@ -4516,7 +4344,12 @@ async fn generate_local_diffusers(
     database::transition_nodes_by_type(
         &paths,
         &request.run_id,
-        &["source.prompt", "source.image-layout", "source.image", "source.seed"],
+        &[
+            "source.prompt",
+            "source.image-layout",
+            "source.image",
+            "source.seed",
+        ],
         "completed",
         Some("local-diffusers.resolve-inputs"),
         Some("Local model and immutable add-on inputs resolved"),
@@ -5375,15 +5208,15 @@ pub(crate) async fn media_discover_workspace_models(
     app: AppHandle,
     workspace_root: Option<String>,
 ) -> MediaCommandResult<MediaWorkspaceModelDiscovery> {
-    let result =
-        tauri::async_runtime::spawn_blocking(move || {
-            model_library::discover(&MediaRuntimePaths::resolve(&app)?, workspace_root.as_deref())
-        })
-            .await
-            .map_err(|error| {
-                format!("workspace model discovery worker could not be joined: {error}")
-            })
-            .and_then(|result| result);
+    let result = tauri::async_runtime::spawn_blocking(move || {
+        model_library::discover(
+            &MediaRuntimePaths::resolve(&app)?,
+            workspace_root.as_deref(),
+        )
+    })
+    .await
+    .map_err(|error| format!("workspace model discovery worker could not be joined: {error}"))
+    .and_then(|result| result);
     command_result("media_discover_workspace_models", result)
 }
 
@@ -5531,7 +5364,7 @@ pub(crate) async fn media_import_asset(
                 .and_then(|value| value.to_str())
                 .is_some_and(|value| value.eq_ignore_ascii_case("webm"))
             {
-                ingest::import_video(&paths, &app, &path)
+                ingest::import_video(&paths, &path)
             } else {
                 ingest::import_asset(&paths, &path)
             }
@@ -5619,19 +5452,11 @@ pub(crate) async fn media_write_pose_scene(
 
 #[tauri::command]
 pub(crate) async fn media_install_pose_control(
-    app: AppHandle,
     architecture: String,
 ) -> MediaCommandResult<String> {
-    let result: MediaResult<_> = async {
-        let paths = MediaRuntimePaths::resolve(&app)?;
-        tauri::async_runtime::spawn_blocking(move || {
-            controlnet::install_openpose(&paths, &architecture)
-                .map(|path| path.to_string_lossy().into_owned())
-        })
+    let result = controlnet::install_openpose(&architecture)
         .await
-        .map_err(|error| format!("OpenPose install worker could not be joined: {error}"))?
-    }
-    .await;
+        .map(|path| path.to_string_lossy().into_owned());
     command_result("media_install_pose_control", result)
 }
 

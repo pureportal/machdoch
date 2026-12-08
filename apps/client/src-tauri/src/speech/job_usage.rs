@@ -85,7 +85,7 @@ fn text_counts(snapshot:&Value,segment:&Value,uncertain:bool)->Result<(u64,u64),
 }
 
 fn text_cost(snapshot:&Value,characters:u64,bytes:u64)->Result<Option<f64>,String>{
-    if snapshot["profile"]["backend"]=="drama3"{return Ok(Some(0.0));}
+    if snapshot["profile"]["backend"].as_str().is_some_and(super::runs_on_device){return Ok(Some(0.0));}
     if characters==0&&bytes==0{return Ok(Some(0.0));}
     if snapshot["profile"]["backend"]!="fish-cloud"||snapshot["pricing"].is_null(){return Ok(None);}
     let price=&snapshot["pricing"];

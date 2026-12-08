@@ -158,7 +158,12 @@ fn inventory(source: &Path, verify_pinned_weights: bool) -> MediaResult<PackageI
         .and_then(Value::as_str)
         .ok_or("The model folder has no pipeline class")?
         .to_string();
-    if modular && !matches!(pipeline.as_str(), "AnimaModularPipeline" | "Flux3DistilledModularPipeline") {
+    if modular
+        && !matches!(
+            pipeline.as_str(),
+            "AnimaModularPipeline" | "Flux3DistilledModularPipeline"
+        )
+    {
         return Err("Select a supported modular model folder.".to_string());
     }
     let gguf_files = files
@@ -177,7 +182,8 @@ fn inventory(source: &Path, verify_pinned_weights: bool) -> MediaResult<PackageI
             }
         };
         if index.get("machdoch_quantization") != Some(&expected)
-            || index["transformer"][0] != "diffusers" || index["transformer"][1] != transformer_class
+            || index["transformer"][0] != "diffusers"
+            || index["transformer"][1] != transformer_class
             || gguf_files != vec![&root.join("transformer/model.gguf")]
         {
             return Err("Choose a model folder with its declared GGUF transformer.".to_string());
@@ -213,12 +219,23 @@ fn inventory(source: &Path, verify_pinned_weights: bool) -> MediaResult<PackageI
     let moss = pipeline == "MOSSImagePipeline";
     if flux3 {
         for (name, library, class, folder) in [
-            ("transformer", "diffusers", "Flux3Transformer2DModel", "transformer"),
-            ("text_encoder", "transformers", "Qwen3VLForConditionalGeneration", "text_encoder"),
+            (
+                "transformer",
+                "diffusers",
+                "Flux3Transformer2DModel",
+                "transformer",
+            ),
+            (
+                "text_encoder",
+                "transformers",
+                "Qwen3VLForConditionalGeneration",
+                "text_encoder",
+            ),
             ("tokenizer", "transformers", "AutoProcessor", "text_encoder"),
             ("vae", "diffusers", "AutoencoderKLFlux2", "vae"),
         ] {
-            if index[name][0] != library || index[name][1] != class
+            if index[name][0] != library
+                || index[name][1] != class
                 || index[name][2]["subfolder"] != folder
             {
                 return Err(format!("Missing or incompatible FLUX 3 component: {name}"));
@@ -293,7 +310,12 @@ fn inventory(source: &Path, verify_pinned_weights: bool) -> MediaResult<PackageI
         }
     }
     for (name, specification) in index.as_object().ok_or("Invalid model index")? {
-        if flux3 && matches!(name.as_str(), "prompt_upsampler" | "prompt_upsampler_processor") {
+        if flux3
+            && matches!(
+                name.as_str(),
+                "prompt_upsampler" | "prompt_upsampler_processor"
+            )
+        {
             continue;
         }
         if pipeline == "QwenImage21Pipeline" && name == "sample_sigmas" {
@@ -314,7 +336,12 @@ fn inventory(source: &Path, verify_pinned_weights: bool) -> MediaResult<PackageI
                 .as_object()
                 .ok_or("Invalid modular component specification")?;
             if loading.get("type_hint") != Some(&Value::Array(component[..2].to_vec()))
-                || loading.get("subfolder").and_then(Value::as_str) != Some(if flux3 && name == "tokenizer" { "text_encoder" } else { name.as_str() })
+                || loading.get("subfolder").and_then(Value::as_str)
+                    != Some(if flux3 && name == "tokenizer" {
+                        "text_encoder"
+                    } else {
+                        name.as_str()
+                    })
                 || (h3_student
                     && loading
                         .get("pretrained_model_name_or_path")
@@ -343,10 +370,15 @@ fn inventory(source: &Path, verify_pinned_weights: bool) -> MediaResult<PackageI
             && name == "model"
             && component[0] == "hunyuan_image_3"
             && class == "HunyuanImage3ForCausalMM";
-        let native_moss_component = moss && component[0] == "pipeline_moss_image"
-            && matches!((name.as_str(), class), ("scheduler", "MOSSImageScheduler") | ("transformer", "MOSSImageTransformer"));
+        let native_moss_component = moss
+            && component[0] == "pipeline_moss_image"
+            && matches!(
+                (name.as_str(), class),
+                ("scheduler", "MOSSImageScheduler") | ("transformer", "MOSSImageTransformer")
+            );
         let native_sd_safety_checker = pipeline == "StableDiffusionPipeline"
-            && name == "safety_checker" && component[0] == "stable_diffusion"
+            && name == "safety_checker"
+            && component[0] == "stable_diffusion"
             && class == "StableDiffusionSafetyChecker";
         if !matches!(component[0].as_str(), Some("diffusers" | "transformers"))
             && !native_audio_component
@@ -356,7 +388,11 @@ fn inventory(source: &Path, verify_pinned_weights: bool) -> MediaResult<PackageI
         {
             return Err(format!("Component {name} requires custom repository code."));
         }
-        let relative = Path::new(if flux3 && name == "tokenizer" { "text_encoder" } else { name.as_str() });
+        let relative = Path::new(if flux3 && name == "tokenizer" {
+            "text_encoder"
+        } else {
+            name.as_str()
+        });
         if relative.components().count() != 1
             || !matches!(relative.components().next(), Some(Component::Normal(_)))
         {
@@ -408,7 +444,10 @@ fn inventory(source: &Path, verify_pinned_weights: bool) -> MediaResult<PackageI
                 .collect::<Vec<_>>();
             let quantized_transformer = matches!(
                 pipeline.as_str(),
-                "QwenImagePipeline" | "QwenImage21Pipeline" | "Flux2Pipeline" | "Flux3DistilledModularPipeline"
+                "QwenImagePipeline"
+                    | "QwenImage21Pipeline"
+                    | "Flux2Pipeline"
+                    | "Flux3DistilledModularPipeline"
             ) && name == "transformer"
                 && index.get("machdoch_quantization").is_some();
             if quantized_transformer && !weights.is_empty() {

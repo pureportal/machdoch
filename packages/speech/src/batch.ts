@@ -2,7 +2,7 @@ import {compileSpeechScript,speechRenderSegment,type SpeechCompileOptions} from 
 import {importDialogue,importSpeechDocument,parseDialogueTable,type DialogueMapping} from "./imports.ts";
 import {estimateSpeechRender,type SpeechRenderEstimate} from "./pricing.ts";
 import {validateSpeechCastStructure} from "./scene-casting.ts";
-import type {SpeechCastMember,SpeechProfile,SpeechProject,SpeechRenderSegment,SpeechRuntime,SpeechSettings} from "./runtime.ts";
+import {needsCloudConsent,type SpeechCastMember,type SpeechProfile,type SpeechProject,type SpeechRenderSegment,type SpeechRuntime,type SpeechSettings} from "./runtime.ts";
 
 export interface SpeechBatchFile{id:string;name:string;source:string;format:"text"|"markdown"|"csv"|"tsv"}
 export interface SpeechBatchMapping{header:boolean;textColumn:number;speakerColumn:number}
@@ -45,7 +45,7 @@ export async function submitSpeechBatch(runtime:SpeechRuntime,prepared:SpeechBat
   if(!prepared.items.length||prepared.items.some(item=>item.errors.length||!item.segments.length)||!prepared.estimate)throw new Error("Review every script and resolve its errors before rendering this batch.");
   if(!options.id||!Number.isSafeInteger(options.takes)||options.takes<1||options.takes>32)throw new Error("Choose a batch identity and 1 to 32 takes.");
   if(options.budgetLimit!==null&&(!Number.isFinite(options.budgetLimit)||options.budgetLimit<0||prepared.estimate.amount===null||prepared.estimate.amount>options.budgetLimit))throw new Error("Verify an account rate and keep the complete batch estimate within its spending limit.");
-  if(!["sglang","drama3"].includes(options.profile.backend)&&!options.cloudConsent)throw new Error("Allow these scripts and references in the selected cloud provider before rendering.");
+  if(needsCloudConsent(options.profile.backend)&&!options.cloudConsent)throw new Error("Allow these scripts and references in the selected cloud provider before rendering.");
   const receipt:SpeechBatchReceipt={id:options.id,items:prepared.items.map(item=>({id:item.id,name:item.name,state:"pending",projectId:crypto.randomUUID(),jobId:null,error:null})),stopped:false};
   const progress=()=>options.onProgress(structuredClone(receipt));progress();
   for(const [index,item] of prepared.items.entries()){

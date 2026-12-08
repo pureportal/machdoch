@@ -381,7 +381,7 @@ fn execute_started(
                 output_matte,
             } => {
                 let mut input = require_single_input(&node.id, inputs, "image")?;
-                let result = subject_cutout::cutout(paths, &input.image, model_priority)?;
+                let result = subject_cutout::cutout(&input.image, model_priority)?;
                 input.image = result.cutout;
                 input.alpha_extraction = None;
                 trace.push(json!({

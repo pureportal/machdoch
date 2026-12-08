@@ -18,7 +18,7 @@ Inference uses bundled files. Local providers bypass cloud transcript formatting
 
 ## Building
 
-Run `node apps/client/scripts/prepare-whisper-model.mjs` and `node apps/client/scripts/prepare-local-speech.mjs`. Tauri's build hooks run both. These packaging steps download assets; inference does not download models or install packages. Repeated preparation verifies cached assets against pinned SHA-256 digests.
+Speech models, binaries and the speech Python runtime are Install-step components pinned in `apps/client/src-tauri/src/install/manifest.json`. The app downloads them from their publishers into the component folder and verifies each file against its pinned size and SHA-256. Inference does not download models or install packages.
 
 The desktop bundle includes both Whisper checkpoints, Whistle, the native Needle executable, Phonon-2, and portable Python with CPU PyTorch and Fermion dependencies. Windows also bundles the Microsoft C++ runtime beside the application and Python executables. The Windows speech resources occupy approximately 1 GB before installer compression. Packaging removes compiler libraries, headers, debug symbols, and bytecode caches while retaining licence files. No system Python installation is required. Microphone permission is still required at first use.
 
@@ -36,7 +36,7 @@ Windows retains Microsoft's runtime terms, Visual Studio distribution terms, dis
 
 ## Verification
 
-`node --test apps/client/scripts/download-verified-asset.test.mjs apps/client/scripts/windows-speech-runtime.test.mjs` verifies cached assets, corruption handling, interrupted downloads, cleanup, and cabinet extraction boundaries. Python boundary and offline tests are in `apps/client/src-tauri/python/test_local_speech.py`.
+`node --test apps/client/scripts/download-verified-asset.test.mjs apps/client/scripts/windows-runtime.test.mjs` verifies cached assets, corruption handling, interrupted downloads, cleanup, and cabinet extraction boundaries. Python boundary and offline tests are in `apps/client/src-tauri/python/test_local_speech.py`.
 
 Frontend tests cover each local provider's WAV conversion, request lifecycle, cancellation, and avoidance of cloud processing. Rust tests cover audio validation, chunk continuity, silence, output limits, and temporary recording cleanup.
 

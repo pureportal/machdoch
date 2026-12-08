@@ -15,6 +15,7 @@ import {
   AudioLines,
   Save,
   WandSparkles,
+  X,
 } from "lucide-react";
 import {
   memo,
@@ -147,6 +148,7 @@ export interface ConversationFeedProps {
   voicePlayback: {
     supported: boolean;
     errorText?: string | null;
+    onDismissError?: () => void;
     speakingMessageId: string | null;
     onSpeakMessage: (message: ChatSessionMessage) => void;
     onOpenInStudio?: (message: ChatSessionMessage) => void;
@@ -1255,11 +1257,33 @@ export const ConversationFeed = ({
 
   return (
     <div className="app-conversation-feed mx-auto flex w-full max-w-6xl min-w-0 flex-col gap-5 pb-2 px-5 pt-5 lg:px-6">
-      {voicePlayback.errorText ? (
-        <p role="alert" className="text-sm text-red-400">
-          {voicePlayback.errorText}
-        </p>
-      ) : null}
+      <div className="sticky top-2 z-40 -mb-5 h-0">
+        {voicePlayback.errorText ? (
+          <div
+            role="alert"
+            className={cn(
+              "absolute inset-x-0 mx-auto flex w-fit max-w-xl items-start gap-1 rounded-xl border border-red-500/30 bg-slate-950/95 py-1 pr-1 pl-3 text-sm text-red-300 shadow-lg shadow-slate-950/35 backdrop-blur-xl",
+              activeNavigationMessageId && currentNavigationPosition
+                ? "top-10"
+                : "top-0",
+            )}
+          >
+            <span className="min-w-0 py-0.5">{voicePlayback.errorText}</span>
+            {voicePlayback.onDismissError ? (
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-xs"
+                aria-label="Dismiss"
+                onClick={voicePlayback.onDismissError}
+                className="shrink-0 rounded-lg text-red-300 hover:bg-slate-800 hover:text-red-200"
+              >
+                <X className="h-3.5 w-3.5" />
+              </Button>
+            ) : null}
+          </div>
+        ) : null}
+      </div>
       {activeNavigationMessageId && currentNavigationPosition ? (
         <nav
           aria-label="Message navigation"

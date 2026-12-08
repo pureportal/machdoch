@@ -17,6 +17,7 @@ fn backend_model(backend: &str) -> Result<&'static str, String> {
         "drama3" | "fish-cloud" | "sglang" => Ok("drama-3"),
         "openai" => Ok("gpt-4o-mini-tts"),
         "google" => Ok("gemini-3.1-flash-tts-preview"),
+        super::qwen3_tts::BACKEND => Ok(super::qwen3_tts::MODEL),
         _ => Err("Choose a supported speech backend.".to_string()),
     }
 }
@@ -49,7 +50,7 @@ pub fn credential(backend: &str) -> Result<Option<String>, String> {
 
 pub fn settings(store: &SpeechStore) -> Result<Value, String> {
     let mut settings = raw_settings(store)?;
-    let mut connections = vec![super::drama3_model::connection()];
+    let mut connections = vec![super::drama3_model::connection(), super::qwen3_tts::connection()];
     for backend in ["fish-cloud", "sglang", "openai", "google"] {
         let saved = settings["connections"].as_array().and_then(|values| values.iter().find(|value| value["backend"] == backend));
         let model = backend_model(backend)?;
@@ -67,6 +68,7 @@ pub fn settings(store: &SpeechStore) -> Result<Value, String> {
 
 pub fn connection_snapshot(store:&SpeechStore,backend:&str)->Result<Value,String>{
     if backend=="drama3"{return Ok(super::drama3_model::connection())}
+    if backend==super::qwen3_tts::BACKEND{return Ok(super::qwen3_tts::connection())}
     let settings=raw_settings(store)?;
     Ok(settings["connections"].as_array().and_then(|connections|connections.iter().find(|connection|connection["backend"]==backend)).cloned().unwrap_or(default_connection(backend,backend_model(backend)?)))
 }
@@ -226,6 +228,7 @@ fn validate_connection(input: &Value) -> Result<ConnectionUpdate<'_>, String> {
     input_fields(input, &["backend", "secret", "deleteSecret", "url", "runtimeVersion", "model"])?;
     let backend = input["backend"].as_str().ok_or("Choose a speech backend.")?;
     if backend == "drama3" { return Err("Manage the local Drama 3 model in Text to Speech settings.".into()) }
+    if backend == super::qwen3_tts::BACKEND { return Err("Install Qwen3-TTS in Voice settings.".into()) }
     let expected_model = backend_model(backend)?;
     let secret = optional_string(input, "secret")?;
     if secret.is_some_and(|value| value.chars().any(char::is_control)) {

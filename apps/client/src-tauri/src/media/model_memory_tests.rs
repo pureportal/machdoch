@@ -67,7 +67,11 @@ for line in sys.stdin:
         mut input: serde_json::Value,
     ) -> (Work, mpsc::Receiver<MediaResult<Output>>) {
         if matches!(command, "generate" | "generate-video") {
-            input.as_object_mut().unwrap().entry("model").or_insert_with(|| serde_json::json!({"id":"fixture","revision":"1"}));
+            input
+                .as_object_mut()
+                .unwrap()
+                .entry("model")
+                .or_insert_with(|| serde_json::json!({"id":"fixture","revision":"1"}));
         }
         let mut process = Command::new("python");
         process
@@ -312,7 +316,12 @@ fn resident_and_isolated_generation_time_out_after_progress_stops() {
             Ok(())
         };
         let error = if command == "generate" {
-            let mut worker = ResidentWorker::spawn(work.process, "test".into(), serde_json::json!({"id":"fixture","revision":"1"})).unwrap();
+            let mut worker = ResidentWorker::spawn(
+                work.process,
+                "test".into(),
+                serde_json::json!({"id":"fixture","revision":"1"}),
+            )
+            .unwrap();
             worker
                 .request("probe", None, work.timeout, |_| Ok(()))
                 .unwrap();
@@ -354,7 +363,12 @@ for index in range(200):
         let input =
             serde_json::to_vec(&serde_json::json!({"prompt": "x".repeat(1024 * 1024)})).unwrap();
         let error = if command == "generate" {
-            let mut worker = ResidentWorker::spawn(work.process, "test".into(), serde_json::json!({"id":"fixture","revision":"1"})).unwrap();
+            let mut worker = ResidentWorker::spawn(
+                work.process,
+                "test".into(),
+                serde_json::json!({"id":"fixture","revision":"1"}),
+            )
+            .unwrap();
             let result = worker.request(command, Some(&input), work.timeout, |_| Ok(()));
             assert!(!worker.alive().unwrap());
             result.unwrap_err()
@@ -379,7 +393,12 @@ fn cancellation_and_monitor_failures_reap_in_flight_workers() {
     for reason in ["generation was canceled", "database unavailable"] {
         let fixture = Fixture::new();
         let (work, _) = fixture.work("generate", serde_json::json!({}));
-        let mut worker = ResidentWorker::spawn(work.process, "test".into(), serde_json::json!({"id":"fixture","revision":"1"})).unwrap();
+        let mut worker = ResidentWorker::spawn(
+            work.process,
+            "test".into(),
+            serde_json::json!({"id":"fixture","revision":"1"}),
+        )
+        .unwrap();
         let output = worker
             .request("generate", Some(b"{}"), Duration::from_secs(10), |_| Ok(()))
             .unwrap();

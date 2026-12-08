@@ -6,7 +6,7 @@ fn upscale_schema_validates_sizing_and_tile_modes() {
         "id":"upscale", "type":"operation.upscale", "version":1, "label":"AI upscale", "layer":"operation",
         "config": {"modelPath":"model.safetensors", "sizeMode":"dimensions", "scale":2.75,
             "minWidth":1920, "minHeight":1024, "minLongEdge":1920, "minShortEdge":1024,
-            "tileMode":"automatic", "tileSize":256, "tileFactor":4}
+            "tileMode":"automatic", "tileSize":256, "tileFactor":4, "creativity":4}
     })).unwrap();
     for mode in ["automatic", "manual", "factor", "full"] {
         node.config.insert("tileMode".into(), json!(mode));
@@ -23,6 +23,9 @@ fn upscale_schema_validates_sizing_and_tile_modes() {
     assert!(workflow_schema::validate_node(&node).is_err());
     node.config.insert("scale".into(), json!(1.25));
     node.config.insert("tileFactor".into(), json!(1));
+    assert!(workflow_schema::validate_node(&node).is_err());
+    node.config.insert("tileFactor".into(), json!(4));
+    node.config.insert("creativity".into(), json!(9));
     assert!(workflow_schema::validate_node(&node).is_err());
 }
 
@@ -50,7 +53,7 @@ fn upscale_preflight_requires_a_model_file_and_reports_missing_models() {
         "createdAt": "2026-10-15T00:00:00Z", "updatedAt": "2026-10-15T00:00:00Z",
         "nodes": [
             {"id":"video","type":"source.video","version":1,"label":"Video","layer":"source","config":{"assetId":"asset:video"}},
-            {"id":"upscale","type":"operation.upscale-video","version":1,"label":"Upscale video","layer":"operation","config":{"modelPath":model,"scale":2,"sizeMode":"scale","minWidth":1920,"minHeight":1024,"minLongEdge":1920,"minShortEdge":1024,"tileMode":"automatic","tileSize":64,"tileFactor":4}},
+            {"id":"upscale","type":"operation.upscale-video","version":1,"label":"Upscale video","layer":"operation","config":{"modelPath":model,"scale":2,"frameRate":1,"sizeMode":"scale","minWidth":1920,"minHeight":1024,"minLongEdge":1920,"minShortEdge":1024,"tileMode":"automatic","tileSize":64,"tileFactor":4}},
             {"id":"save","type":"output.video","version":1,"label":"Save","layer":"output","config":{"format":"webm","role":"opaque"}}
         ], "edges": []
     })).unwrap();

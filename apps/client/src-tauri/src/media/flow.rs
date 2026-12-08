@@ -1216,7 +1216,9 @@ fn validate_remote_edit_snapshot(
             return Err("compiled plan steps do not match the pinned remote edit flow".to_string());
         }
         let (target, cacheable, side_effect) = match actual.kind.as_str() {
-            "normalize-prompt" | "resolve-asset" | "resolve-seed" | "resolve-layout" => ("orchestrator", true, None),
+            "normalize-prompt" | "resolve-asset" | "resolve-seed" | "resolve-layout" => {
+                ("orchestrator", true, None)
+            }
             "resolve-model" => ("orchestrator", false, None),
             "edit-image" => ("remote", false, Some("paid-request")),
             "cutout-subject" => ("local", true, None),
@@ -1383,8 +1385,11 @@ fn resolve_ralph_config_value(flow: &MediaFlowDocument, value: &Value) -> MediaR
         Value::Object(entries) => entries
             .iter()
             .map(|(key, entry)| {
-                if key == "imageLayout" { Ok((key.clone(), entry.clone())) }
-                else { resolve_ralph_config_value(flow, entry).map(|resolved| (key.clone(), resolved)) }
+                if key == "imageLayout" {
+                    Ok((key.clone(), entry.clone()))
+                } else {
+                    resolve_ralph_config_value(flow, entry).map(|resolved| (key.clone(), resolved))
+                }
             })
             .collect::<MediaResult<Map<_, _>>>()
             .map(Value::Object),
@@ -1442,7 +1447,13 @@ fn create_ralph_plan_steps(nodes: &[MediaFlowNode]) -> MediaResult<Vec<MediaRunP
                 None,
             )),
             "source.image-layout" => steps.push(create_step(
-                "resolve-layout", "resolve-layout", "Resolve image layout".to_string(), "orchestrator", true, None, None,
+                "resolve-layout",
+                "resolve-layout",
+                "Resolve image layout".to_string(),
+                "orchestrator",
+                true,
+                None,
+                None,
             )),
             "task.generate-image" => {
                 steps.push(create_step(
@@ -1733,8 +1744,11 @@ pub(crate) fn create_ralph_fixture_run_request(
             .config
             .iter()
             .map(|(key, value)| {
-                if key == "imageLayout" { Ok((key.clone(), value.clone())) }
-                else { resolve_ralph_config_value(&flow, value).map(|resolved| (key.clone(), resolved)) }
+                if key == "imageLayout" {
+                    Ok((key.clone(), value.clone()))
+                } else {
+                    resolve_ralph_config_value(&flow, value).map(|resolved| (key.clone(), resolved))
+                }
             })
             .collect::<MediaResult<Map<_, _>>>()?;
     }
@@ -3278,8 +3292,10 @@ impl MediaFlowDocument {
                 ));
             }
             for port_id in required_input_ports(&node.r#type, is_svg_vectorization) {
-                if node.r#type == "task.edit-image" && *port_id == "image"
-                    && incoming_ports.contains_key(&(node.id.as_str(), "layout")) {
+                if node.r#type == "task.edit-image"
+                    && *port_id == "image"
+                    && incoming_ports.contains_key(&(node.id.as_str(), "layout"))
+                {
                     continue;
                 }
                 if node.r#type == "task.generate-video"
@@ -3416,8 +3432,12 @@ impl MediaFlowDocument {
             Value::Object(entries) => entries
                 .iter()
                 .map(|(key, entry)| {
-                    if key == "imageLayout" { Ok((key.clone(), entry.clone())) }
-                    else { self.resolve_config_value(entry).map(|resolved| (key.clone(), resolved)) }
+                    if key == "imageLayout" {
+                        Ok((key.clone(), entry.clone()))
+                    } else {
+                        self.resolve_config_value(entry)
+                            .map(|resolved| (key.clone(), resolved))
+                    }
                 })
                 .collect::<MediaResult<Map<_, _>>>()
                 .map(Value::Object),
@@ -4008,7 +4028,10 @@ fn validate_node_config(node: &MediaFlowNode) -> MediaResult<()> {
         | "operation.lip-sync" => super::workflow_schema::validate_node(node),
         "source.image-layout" => {
             validate_config_keys(node, &["imageLayout"])?;
-            super::image_layout::MediaImageLayout::parse(node.config.get("imageLayout").ok_or("Choose a layout")?).map(|_| ())
+            super::image_layout::MediaImageLayout::parse(
+                node.config.get("imageLayout").ok_or("Choose a layout")?,
+            )
+            .map(|_| ())
         }
         "source.prompt" => {
             validate_config_keys(node, &["prompt"])?;
@@ -4125,7 +4148,11 @@ fn validate_node_config(node: &MediaFlowNode) -> MediaResult<()> {
             )?;
             super::image_sampling::ImageSampling::from_config(&node.config)?;
             if node.config.contains_key("layoutMethod") {
-                config_enum(node, "layoutMethod", &["native", "composition", "reference", "masked"])?;
+                config_enum(
+                    node,
+                    "layoutMethod",
+                    &["native", "composition", "reference", "masked"],
+                )?;
             }
             config_enum(node, "providerPolicy", &["auto", "local", "remote"])?;
             config_enum(node, "modelPolicy", &["balanced", "fast", "quality"])?;
@@ -4431,7 +4458,8 @@ fn validate_node_config(node: &MediaFlowNode) -> MediaResult<()> {
                         .as_u64()
                         .is_none_or(|number| number > 9_007_199_254_740_991)
             });
-            if !gaussians.is_some_and(|count| (32_768..=1_048_576).contains(&count) && count % 32 == 0)
+            if !gaussians
+                .is_some_and(|count| (32_768..=1_048_576).contains(&count) && count % 32 == 0)
                 || !steps.is_some_and(|steps| (4..=100).contains(&steps))
                 || seed_invalid
             {
@@ -4476,7 +4504,10 @@ fn validate_node_config(node: &MediaFlowNode) -> MediaResult<()> {
                 integer(key).is_some_and(|value| (minimum..=maximum).contains(&value))
             };
             let face_limit_valid = node.config.get("maxFaceCount").is_some_and(|value| {
-                value.is_null() || value.as_u64().is_some_and(|count| (1_000..=2_000_000).contains(&count))
+                value.is_null()
+                    || value
+                        .as_u64()
+                        .is_some_and(|count| (1_000..=2_000_000).contains(&count))
             });
             let seed_invalid = node.config.get("seed").is_some_and(|value| {
                 !value.is_null()
@@ -4492,7 +4523,8 @@ fn validate_node_config(node: &MediaFlowNode) -> MediaResult<()> {
                 || !style_valid
                 || !in_range("voxelResolution", 8, 128)
                 || !in_range("polygonCount", 100, 20_000)
-                || !voxel_fill.is_some_and(|value| value.is_finite() && (0.1..=0.9).contains(&value))
+                || !voxel_fill
+                    .is_some_and(|value| value.is_finite() && (0.1..=0.9).contains(&value))
                 || seed_invalid
             {
                 return Err("Check the 3D mesh steps, guidance, resolution, chunk size, face limit, style settings, and seed".into());
@@ -5576,7 +5608,6 @@ fn digest_value(value: &Value) -> MediaResult<String> {
     let canonical = canonical_json(value)?;
     Ok(format!("sha256:{:x}", Sha256::digest(canonical.as_bytes())))
 }
-
 
 #[test]
 fn canonical_numbers_preserve_browser_mask_coordinates() {

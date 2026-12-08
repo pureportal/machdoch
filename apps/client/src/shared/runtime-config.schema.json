@@ -113,11 +113,11 @@
     },
     "AudioProvider": {
       "type": "string",
-      "enum": ["openai", "google", "fish"]
+      "enum": ["openai", "google", "fish", "qwen3-tts"]
     },
     "VoiceAiProvider": {
       "type": "string",
-      "enum": ["none", "openai", "google", "fish"]
+      "enum": ["none", "openai", "google", "fish", "qwen3-tts"]
     },
     "SpeechToTextProvider": {
       "type": "string",

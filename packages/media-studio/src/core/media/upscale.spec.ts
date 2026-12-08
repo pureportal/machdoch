@@ -5,7 +5,12 @@ import {
   createDefaultMediaNodeConfig,
   validateMediaFlowDocument,
 } from "./node-registry.js";
-import { createMediaUpscaleFlow } from "./upscale.js";
+import {
+  createMediaUpscaleFlow,
+  isNativeUpscaler,
+  matchingSteppeUpscaler,
+  validateUpscaleModel,
+} from "./upscale.js";
 import { DEFAULT_UPSCALE_SETTINGS } from "./upscale-settings.js";
 
 const draft = (kind: "image" | "video") =>
@@ -137,5 +142,140 @@ describe("upscaling workflows", () => {
         compiledAt: invalid.createdAt,
       }).status,
     ).toBe("blocked");
+  });
+
+  it("limits Steppe to 2x or 4x image upscales", () => {
+    const image = { kind: "image" } as const;
+    const settings = {
+      ...DEFAULT_UPSCALE_SETTINGS,
+      sizeMode: "scale",
+    } as const;
+    expect(
+      validateUpscaleModel("upscale-steppe", { ...settings, scale: 2 }, image),
+    ).toBeNull();
+    expect(
+      validateUpscaleModel("upscale-steppe", { ...settings, scale: 4 }, image),
+    ).toBeNull();
+    expect(
+      validateUpscaleModel("upscale-steppe", { ...settings, scale: 3 }, image),
+    ).not.toBeNull();
+    expect(
+      validateUpscaleModel(
+        "upscale-steppe",
+        { ...settings, scale: 2 },
+        { kind: "video" },
+      ),
+    ).not.toBeNull();
+    expect(
+      validateUpscaleModel("upscale-span", { ...settings, scale: 3 }, image),
+    ).toBeNull();
+  });
+
+  it("limits Steppe Wan videos to 2x and doubled frame rates", () => {
+    const video = { kind: "video" } as const;
+    const settings = {
+      ...DEFAULT_UPSCALE_SETTINGS,
+      sizeMode: "scale",
+    } as const;
+    const check = (scale: number, frameRate: 1 | 2) =>
+      validateUpscaleModel(
+        "upscale-steppe-wan",
+        { ...settings, scale, frameRate },
+        video,
+      );
+    expect(check(2, 1)).toBeNull();
+    expect(check(2, 2)).toBeNull();
+    expect(check(1, 2)).toBeNull();
+    expect(check(1, 1)).not.toBeNull();
+    expect(check(4, 1)).not.toBeNull();
+    expect(
+      validateUpscaleModel(
+        "upscale-span",
+        { ...settings, scale: 2, frameRate: 2 },
+        video,
+      ),
+    ).not.toBeNull();
+    expect(
+      validateUpscaleModel(
+        "upscale-steppe-wan",
+        { ...settings, scale: 4 },
+        { kind: "image" },
+      ),
+    ).toBeNull();
+  });
+
+  it("matches Steppe to the source generation model", () => {
+    const generated = (kind: "image" | "video", modelId: string) => ({
+      kind,
+      operation: { kind: "generate", modelId },
+    });
+    expect(
+      matchingSteppeUpscaler(generated("image", "flux2-dev") as never),
+    ).toBe("upscale-steppe");
+    expect(
+      matchingSteppeUpscaler(generated("image", "qwen-image") as never),
+    ).toBe("upscale-steppe-wan");
+    expect(
+      matchingSteppeUpscaler(generated("video", "wan2.2-ti2v") as never),
+    ).toBe("upscale-steppe-wan");
+    expect(
+      matchingSteppeUpscaler(generated("video", "flux2-dev") as never),
+    ).toBeNull();
+  });
+
+  it("limits Kandinsky ImageSR to 1x, 2x or 4x images with creativity", () => {
+    const image = { kind: "image" } as const;
+    const settings = {
+      ...DEFAULT_UPSCALE_SETTINGS,
+      sizeMode: "scale",
+    } as const;
+    for (const scale of [1, 2, 4])
+      expect(
+        validateUpscaleModel(
+          "upscale-kandinsky-sr",
+          { ...settings, scale },
+          image,
+        ),
+      ).toBeNull();
+    expect(
+      validateUpscaleModel(
+        "upscale-kandinsky-sr",
+        { ...settings, scale: 3 },
+        image,
+      ),
+    ).not.toBeNull();
+    expect(
+      validateUpscaleModel(
+        "upscale-kandinsky-sr",
+        { ...settings, scale: 2 },
+        { kind: "video" },
+      ),
+    ).not.toBeNull();
+    const flow = createMediaUpscaleFlow({
+      id: "upscale-kandinsky",
+      createdAt: "2026-11-30T00:00:00Z",
+      asset: { id: "asset:source", kind: "image" },
+      modelPath: "kandinsky:image-sr",
+      settings: { ...DEFAULT_UPSCALE_SETTINGS, creativity: 6 },
+    });
+    expect(flow.nodes[1]!.config.creativity).toBe(6);
+    expect(flow.nodes[1]!.config.frameRate).toBeUndefined();
+  });
+
+  it("limits Kandinsky VSR to 2x, 2.25x or 4x videos", () => {
+    const settings = {
+      ...DEFAULT_UPSCALE_SETTINGS,
+      sizeMode: "scale",
+    } as const;
+    const check = (scale: number, kind: "image" | "video") =>
+      validateUpscaleModel(
+        "upscale-kandinsky-vsr",
+        { ...settings, scale },
+        { kind },
+      );
+    for (const scale of [2, 2.25, 4]) expect(check(scale, "video")).toBeNull();
+    expect(check(3, "video")).not.toBeNull();
+    expect(check(2, "image")).not.toBeNull();
+    expect(isNativeUpscaler("upscale-kandinsky-vsr")).toBe(true);
   });
 });

@@ -110,6 +110,40 @@ export function MediaUpscaleOptions({
         source={source}
         disabled={disabled}
       />
+      {modelId === "upscale-steppe-wan" && source?.kind === "video" ? (
+        <label className="flex items-center gap-2 text-sm text-slate-300">
+          <input
+            type="checkbox"
+            checked={value.frameRate === 2}
+            disabled={disabled}
+            onChange={(event) =>
+              onChange({ ...value, frameRate: event.target.checked ? 2 : 1 })
+            }
+            className="accent-sky-400"
+          />
+          Double frame rate
+        </label>
+      ) : null}
+      {modelId === "upscale-kandinsky-sr" && source?.kind !== "video" ? (
+        <label className="block space-y-2 text-sm font-medium text-slate-200">
+          <span className="flex justify-between">
+            Creativity
+            <span className="text-slate-400">{value.creativity}</span>
+          </span>
+          <input
+            type="range"
+            min={0}
+            max={8}
+            step={1}
+            value={value.creativity}
+            disabled={disabled}
+            onChange={(event) =>
+              onChange({ ...value, creativity: event.target.valueAsNumber })
+            }
+            className="w-full accent-sky-400"
+          />
+        </label>
+      ) : null}
       <details className="group border-t border-slate-800 pt-4">
         <summary className="flex cursor-pointer list-none items-center justify-between rounded-md text-sm font-medium text-slate-300 outline-none focus-visible:ring-2 focus-visible:ring-sky-400/60">
           Advanced settings

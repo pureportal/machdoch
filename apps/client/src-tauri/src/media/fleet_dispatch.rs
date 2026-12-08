@@ -344,38 +344,30 @@ pub(crate) async fn invoke(
         "media_plan_model_install" => {
             check_arguments(&args, &["modelId"])?;
             serde_json::to_value(
-                super::media_plan_model_install(app.clone(), argument(&args, "modelId")?)
+                super::model_downloads::media_plan_model_install(argument(&args, "modelId")?)
                     .map_err(error_value)?,
             )
             .map_err(|error| json!(error.to_string()))?
         }
         "media_start_model_install" => {
-            check_arguments(&args, &["request"])?;
+            check_arguments(&args, &["modelId"])?;
             serde_json::to_value(
-                super::media_start_model_install(app.clone(), argument(&args, "request")?)
+                super::model_downloads::media_start_model_install(argument(&args, "modelId")?)
                     .map_err(error_value)?,
             )
             .map_err(|error| json!(error.to_string()))?
         }
-        "media_get_model_install_job" => {
-            check_arguments(&args, &["jobId"])?;
-            serde_json::to_value(
-                super::media_get_model_install_job(app.clone(), argument(&args, "jobId")?)
-                    .map_err(error_value)?,
-            )
-            .map_err(|error| json!(error.to_string()))?
-        }
-        "media_list_model_install_jobs" => {
+        "media_list_model_installs" => {
             check_arguments(&args, &[])?;
             serde_json::to_value(
-                super::media_list_model_install_jobs(app.clone()).map_err(error_value)?,
+                super::model_downloads::media_list_model_installs().map_err(error_value)?,
             )
             .map_err(|error| json!(error.to_string()))?
         }
         "media_cancel_model_install" => {
-            check_arguments(&args, &["jobId"])?;
+            check_arguments(&args, &["modelId"])?;
             serde_json::to_value(
-                super::media_cancel_model_install(app.clone(), argument(&args, "jobId")?)
+                super::model_downloads::media_cancel_model_install(argument(&args, "modelId")?)
                     .map_err(error_value)?,
             )
             .map_err(|error| json!(error.to_string()))?
@@ -550,6 +542,19 @@ pub(crate) async fn invoke(
             )
             .map_err(|error| json!(error.to_string()))?
         }
+        "media_semantic_search" => {
+            check_arguments(&args, &["query", "limit"])?;
+            serde_json::to_value(
+                super::asset_search::media_semantic_search(
+                    app.clone(),
+                    argument(&args, "query")?,
+                    argument(&args, "limit")?,
+                )
+                .await
+                .map_err(error_value)?,
+            )
+            .map_err(|error| json!(error.to_string()))?
+        }
         "media_get_model_catalog" => {
             check_arguments(&args, &["configuredProviderIds", "includeRuntimeReadiness"])?;
             serde_json::to_value(
@@ -638,7 +643,7 @@ pub(crate) async fn invoke(
         "media_install_pose_control" => {
             check_arguments(&args, &["architecture"])?;
             serde_json::to_value(
-                super::media_install_pose_control(app.clone(), argument(&args, "architecture")?)
+                super::media_install_pose_control(argument(&args, "architecture")?)
                     .await
                     .map_err(error_value)?,
             )
@@ -738,10 +743,7 @@ pub(crate) async fn invoke(
         "media_install_workflow_model" => {
             check_arguments(&args, &["kind"])?;
             serde_json::to_value(
-                super::workflow_models::media_install_workflow_model(
-                    app.clone(),
-                    argument(&args, "kind")?,
-                )
+                super::workflow_models::media_install_workflow_model(argument(&args, "kind")?)
                 .await
                 .map_err(error_value)?,
             )

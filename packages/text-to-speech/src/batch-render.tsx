@@ -1,5 +1,5 @@
 import {useEffect,useMemo,useRef,useState} from "react";
-import {speechCastBindings,submitSpeechBatch,type SpeechBatchFile,type SpeechBatchMapping,type SpeechBatchPreparation,type SpeechBatchReceipt,type SpeechDictionary,type SpeechProfile,type SpeechProject,type SpeechRuntime,type SpeechSettings,type PhonemeAlphabet} from "@machdoch/speech";
+import {needsCloudConsent,speechCastBindings,submitSpeechBatch,type SpeechBatchFile,type SpeechBatchMapping,type SpeechBatchPreparation,type SpeechBatchReceipt,type SpeechDictionary,type SpeechProfile,type SpeechProject,type SpeechRuntime,type SpeechSettings,type PhonemeAlphabet} from "@machdoch/speech";
 import {Field,errorText,type Run} from "./controls.tsx";
 import type {BatchWorkerInput,BatchWorkerOutput} from "./batch-worker.ts";
 
@@ -53,10 +53,10 @@ export function BatchRender({runtime,project,profiles,dictionaries,settings,run,
     <button disabled={unavailable||!files.length||!profile||!worker.current} onClick={()=>{if(!profile||!worker.current)return;setReviewing(true);setError(null);setReview(null);const id=++sequence.current;request.current={id,files,key};const input:BatchWorkerInput={id,files,options:{compile:{backend:profile.backend,cast:speechCastBindings(cast,id=>id),maxUtf8Bytes:connection?.maxTextBytes??undefined,maxSpeakers:connection?.maxSpeakers??undefined,phonemeAlphabet:alphabet},profile,pricing:settings?.pricing??null,takes,cast,stripMetadata,mappings,bindings}};worker.current.postMessage(input);}}>Review batch</button>
     {current?.estimate&&<output>{current.estimate.amount===null?"Batch cost unavailable. Verify an account rate in Settings to use a spending limit.":`Batch estimate: ${current.estimate.amount.toLocaleString(undefined,{maximumSignificantDigits:6})} ${current.estimate.currency}`}</output>}
     <Field label="Batch budget"><input type="number" min={0} step="any" disabled={unavailable} value={budget} onChange={event=>setBudget(event.target.value)}/></Field>
-    {!["sglang","drama3"].includes(profile?.backend ?? "")&&<label><input type="checkbox" disabled={unavailable} checked={consent} onChange={event=>setConsent(event.target.checked)}/>Allow batch scripts and references in the selected cloud provider</label>}
-    {!["sglang","drama3"].includes(profile?.backend ?? "")&&!settings?.cloudConsent&&<p>Enable cloud synthesis in Settings before rendering this batch.</p>}
+    {profile&&needsCloudConsent(profile.backend)&&<label><input type="checkbox" disabled={unavailable} checked={consent} onChange={event=>setConsent(event.target.checked)}/>Allow batch scripts and references in the selected cloud provider</label>}
+    {profile&&needsCloudConsent(profile.backend)&&!settings?.cloudConsent&&<p>Enable cloud synthesis in Settings before rendering this batch.</p>}
     {error&&<p role="alert">{error}</p>}
-    <button disabled={unavailable||!!receipt||!current?.estimate||!profile||!connection?.configured||(!["sglang","drama3"].includes(profile.backend)&&(!consent||!settings?.cloudConsent))} onClick={()=>void run(async()=>{
+    <button disabled={unavailable||!!receipt||!current?.estimate||!profile||!connection?.configured||(needsCloudConsent(profile.backend)&&(!consent||!settings?.cloudConsent))} onClick={()=>void run(async()=>{
       if(!current||!profile)throw new Error("Review the batch before rendering.");if(dictionaryRevisions.length!==profile.dictionaryIds.length)throw new Error("Restore the profile's dictionaries before rendering.");
       const abort=new AbortController();controller.current=abort;setAdmitting(true);setError(null);
       try{await submitSpeechBatch(runtime,current,{id:crypto.randomUUID(),profile,cast,takes,cloudConsent:consent,budgetLimit:budget===""?null:Number(budget),dictionaryRevisions,signal:abort.signal,onProgress:setReceipt});}

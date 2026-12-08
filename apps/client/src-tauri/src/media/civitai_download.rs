@@ -2,10 +2,20 @@ use super::{
     civitai_addon::{SelectedFile, MAX_RESOURCE_BYTES},
     civitai_storage, model_import, MediaResult, MediaRuntimePaths,
 };
-use reqwest::{redirect::Policy, Client, StatusCode, Url};
-use sha2::{Digest as _, Sha256};
-use std::time::Duration;
-use tokio::io::AsyncWriteExt as _;
+use crate::install::{
+    manager::Config,
+    manifest::FileSpec,
+    transfer::{transfer_with_retries, Phase, TransferError},
+};
+use reqwest::{header, redirect::Policy, Client, StatusCode, Url};
+use std::{
+    sync::{
+        atomic::{AtomicU64, Ordering},
+        Arc,
+    },
+    time::Duration,
+};
+use tokio_util::sync::CancellationToken;
 
 static DOWNLOAD_LOCK: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
 
@@ -31,7 +41,15 @@ pub(super) fn is_allowed_download_redirect(url: &Url) -> bool {
 }
 
 fn download_client() -> MediaResult<Client> {
+    let mut headers = header::HeaderMap::new();
+    if let Some(token) = super::civitai_catalog::api_key()? {
+        let mut value = header::HeaderValue::from_str(&format!("Bearer {token}"))
+            .map_err(|_| "The saved Civitai API key is invalid".to_string())?;
+        value.set_sensitive(true);
+        headers.insert(header::AUTHORIZATION, value);
+    }
     Client::builder()
+        .default_headers(headers)
         .redirect(Policy::custom(|attempt| {
             if attempt.previous().len() >= 3 || !is_allowed_download_redirect(attempt.url()) {
                 attempt.stop()
@@ -47,72 +65,13 @@ fn download_client() -> MediaResult<Client> {
         .map_err(|error| format!("failed to prepare Civitai download client: {error}"))
 }
 
-pub(super) async fn download_selected(
-    paths: &MediaRuntimePaths,
-    selected: &SelectedFile,
-    progress: impl Fn(u64, u64, Option<civitai_storage::CivitaiStorage>) -> MediaResult<()>,
-) -> MediaResult<String> {
-    let lock = DOWNLOAD_LOCK.lock();
-    tokio::pin!(lock);
-    let _download_guard = loop {
-        tokio::select! {
-            guard = &mut lock => break guard,
-            _ = tokio::time::sleep(Duration::from_millis(200)) => {
-                progress(0, selected.public.byte_size, None)?;
-            }
-        }
-    };
-    progress(0, selected.public.byte_size, None)?;
-    let models_root = paths.models_root()?;
-    let imports_root = models_root.join("civitai-imports");
-    tokio::fs::create_dir_all(&imports_root)
-        .await
-        .map_err(|error| format!("failed to prepare Civitai import storage: {error}"))?;
-    let destination_root = imports_root.join("sha256").join(&selected.public.sha256);
-    let destination = destination_root.join("addon.safetensors");
-    if destination.exists() {
-        let destination_for_hash = destination.clone();
-        let (bytes, digest) = tauri::async_runtime::spawn_blocking(move || {
-            model_import::hash_file(&destination_for_hash)
-        })
-        .await
-        .map_err(|error| format!("Civitai cache verification worker failed: {error}"))??;
-        if bytes.abs_diff(selected.public.byte_size) <= 16 && digest == selected.public.sha256 {
-            return Ok(destination.to_string_lossy().into_owned());
-        }
-        return Err(
-            "The managed Civitai download cache conflicts with the reviewed SHA-256".to_string(),
-        );
-    }
-
-    let storage = civitai_storage::check(&imports_root, selected.public.byte_size, 0)?;
-    if let Some(reason) = &storage.blocking_reason {
-        return Err(reason.clone());
-    }
-    progress(0, selected.public.byte_size, Some(storage))?;
-    let import_id = model_import::new_import_id()?;
-    let staging_root = imports_root.join("staging");
-    tokio::fs::create_dir_all(&staging_root)
-        .await
-        .map_err(|error| format!("failed to prepare Civitai download staging: {error}"))?;
-    let partial = staging_root.join(format!("{import_id}.safetensors.part"));
-    let client = download_client()?;
-    let mut request = client
+async fn exact_size(client: &Client, selected: &SelectedFile) -> MediaResult<u64> {
+    let response = client
         .get(selected.download_url.clone())
-        .header(reqwest::header::ACCEPT, "application/octet-stream");
-    if let Some(token) = super::civitai_catalog::api_key()? {
-        request = request.bearer_auth(token);
-    }
-    let response = request.send();
-    tokio::pin!(response);
-    let mut response = loop {
-        tokio::select! {
-            result = &mut response => break result.map_err(|error| format!("Civitai download failed: {}", error.without_url()))?,
-            _ = tokio::time::sleep(Duration::from_millis(200)) => {
-                progress(0, selected.public.byte_size, None)?;
-            }
-        }
-    };
+        .header(header::RANGE, "bytes=0-0")
+        .send()
+        .await
+        .map_err(|error| format!("Civitai download failed: {}", error.without_url()))?;
     match response.status() {
         StatusCode::UNAUTHORIZED | StatusCode::FORBIDDEN => {
             return Err(
@@ -128,83 +87,116 @@ pub(super) async fn download_selected(
     if !is_allowed_download_redirect(response.url()) {
         return Err("Civitai redirected the download to an unapproved host".to_string());
     }
-    if response
-        .content_length()
-        .map(|value| value.abs_diff(selected.public.byte_size) > 16)
-        == Some(true)
-    {
+    let size = match response.status() {
+        StatusCode::PARTIAL_CONTENT => response
+            .headers()
+            .get(header::CONTENT_RANGE)
+            .and_then(|value| value.to_str().ok())
+            .and_then(|value| value.rsplit('/').next())
+            .and_then(|value| value.parse::<u64>().ok()),
+        _ => response.content_length(),
+    }
+    .ok_or("Civitai did not report the download size")?;
+    if size.abs_diff(selected.public.byte_size) > 16 || size > MAX_RESOURCE_BYTES {
         return Err("Civitai download size does not match the reviewed file metadata".to_string());
     }
-    let storage = civitai_storage::check(&imports_root, selected.public.byte_size, 0)?;
+    Ok(size)
+}
+
+pub(super) async fn download_selected(
+    paths: &MediaRuntimePaths,
+    selected: &SelectedFile,
+    progress: impl Fn(u64, u64, Option<civitai_storage::CivitaiStorage>) -> MediaResult<()>,
+) -> MediaResult<String> {
+    let total = selected.public.byte_size;
+    let lock = DOWNLOAD_LOCK.lock();
+    tokio::pin!(lock);
+    let _download_guard = loop {
+        tokio::select! {
+            guard = &mut lock => break guard,
+            _ = tokio::time::sleep(Duration::from_millis(200)) => {
+                progress(0, total, None)?;
+            }
+        }
+    };
+    progress(0, total, None)?;
+    let imports_root = paths.models_root()?.join("civitai-imports");
+    tokio::fs::create_dir_all(&imports_root)
+        .await
+        .map_err(|error| format!("failed to prepare Civitai import storage: {error}"))?;
+    let destination = imports_root
+        .join("sha256")
+        .join(&selected.public.sha256)
+        .join("addon.safetensors");
+    if destination.exists() {
+        let destination_for_hash = destination.clone();
+        let (bytes, digest) = tauri::async_runtime::spawn_blocking(move || {
+            model_import::hash_file(&destination_for_hash)
+        })
+        .await
+        .map_err(|error| format!("Civitai cache verification worker failed: {error}"))??;
+        if bytes.abs_diff(total) <= 16 && digest == selected.public.sha256 {
+            return Ok(destination.to_string_lossy().into_owned());
+        }
+        return Err(
+            "The managed Civitai download cache conflicts with the reviewed SHA-256".to_string(),
+        );
+    }
+    let storage = civitai_storage::check(&imports_root, total, 0)?;
     if let Some(reason) = &storage.blocking_reason {
         return Err(reason.clone());
     }
-    progress(0, selected.public.byte_size, Some(storage))?;
-    let mut file = tokio::fs::OpenOptions::new()
-        .create_new(true)
-        .write(true)
-        .open(&partial)
-        .await
-        .map_err(|error| format!("failed to create Civitai download staging file: {error}"))?;
-    let mut hasher = Sha256::new();
-    let mut byte_size = 0_u64;
-    let mut last_storage_check = std::time::Instant::now();
-    let download_result: MediaResult<()> = async {
-        loop {
-            let chunk = tokio::select! {
-                chunk = response.chunk() => chunk.map_err(|error| format!("Civitai download interrupted: {}", error.without_url()))?,
-                _ = tokio::time::sleep(Duration::from_millis(200)) => {
-                    progress(byte_size, selected.public.byte_size, None)?;
-                    continue;
-                }
-            };
-            let Some(chunk) = chunk else { break; };
-            progress(byte_size, selected.public.byte_size, None)?;
-            byte_size = byte_size.saturating_add(chunk.len() as u64);
-            if byte_size > selected.public.byte_size.saturating_add(16) || byte_size > MAX_RESOURCE_BYTES {
-                return Err("The Civitai download exceeded the reviewed size limit".to_string());
-            }
-            if last_storage_check.elapsed() >= Duration::from_secs(1) {
-                let storage = civitai_storage::check(&imports_root, selected.public.byte_size, byte_size.saturating_sub(chunk.len() as u64))?;
-                if let Some(reason) = &storage.blocking_reason {
-                    return Err(reason.clone());
-                }
-                progress(byte_size, selected.public.byte_size, Some(storage))?;
-                last_storage_check = std::time::Instant::now();
-            }
-            hasher.update(&chunk);
-            file.write_all(&chunk)
-                .await
-                .map_err(|error| format!("failed to write Civitai add-on staging data: {error}"))?;
+    progress(0, total, Some(storage))?;
+    let client = download_client()?;
+    let size = exact_size(&client, selected).await?;
+    let file = FileSpec {
+        path: "addon.safetensors".to_string(),
+        repo: "civitai".to_string(),
+        revision: selected.public.sha256.clone(),
+        source: selected.public.name.clone(),
+        url: selected.download_url.to_string(),
+        size,
+        sha256: selected.public.sha256.clone(),
+        entry: None,
+        executable: false,
+        platforms: Vec::new(),
+    };
+    let stop = CancellationToken::new();
+    let received = Arc::new(AtomicU64::new(0));
+    let sink_received = Arc::clone(&received);
+    let sink = move |phase: Phase| {
+        if let Phase::Downloading(bytes) = phase {
+            sink_received.store(bytes, Ordering::Relaxed);
         }
-        progress(selected.public.byte_size, selected.public.byte_size, None)?;
-        file.flush()
-            .await
-            .map_err(|error| format!("failed to flush Civitai add-on staging data: {error}"))?;
-        file.sync_all().await.map_err(|error| {
-            format!("failed to synchronize Civitai add-on staging data: {error}")
-        })?;
-        Ok(())
-    }
-    .await;
-    drop(file);
-    if let Err(error) = download_result {
-        let _ = tokio::fs::remove_file(&partial).await;
+    };
+    let delays = Config::default().retry_delays;
+    let transfer = transfer_with_retries(&client, &file, &destination, &stop, &delays, &sink, &|_| {});
+    tokio::pin!(transfer);
+    let mut interrupted = None;
+    let outcome = loop {
+        tokio::select! {
+            outcome = &mut transfer => break outcome,
+            _ = tokio::time::sleep(Duration::from_millis(200)), if interrupted.is_none() => {
+                if let Err(error) = progress(received.load(Ordering::Relaxed), total, None) {
+                    interrupted = Some(error);
+                    stop.cancel();
+                }
+            }
+        }
+    };
+    if let Some(error) = interrupted {
         return Err(error);
     }
-    let digest = format!("{:x}", hasher.finalize());
-    if byte_size.abs_diff(selected.public.byte_size) > 16 || digest != selected.public.sha256 {
-        let _ = tokio::fs::remove_file(&partial).await;
-        return Err(
-            "The downloaded Civitai bytes failed SHA-256 or byte-size verification".to_string(),
-        );
-    }
-    tokio::fs::create_dir_all(&destination_root)
-        .await
-        .map_err(|error| format!("failed to prepare verified Civitai cache entry: {error}"))?;
-    tokio::fs::rename(&partial, &destination)
-        .await
-        .map_err(|error| format!("failed to publish verified Civitai download: {error}"))?;
+    outcome.map_err(|error| match error {
+        TransferError::Retryable(reason) | TransferError::Fatal(reason) => {
+            format!("Civitai download failed: {reason}")
+        }
+        TransferError::Corrupt(reason) => {
+            format!("The downloaded Civitai bytes failed verification: {reason}")
+        }
+        TransferError::Stopped => "Download cancelled".to_string(),
+    })?;
+    progress(total, total, None)?;
     Ok(destination.to_string_lossy().into_owned())
 }
 

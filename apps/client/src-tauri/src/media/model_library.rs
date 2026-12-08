@@ -5,7 +5,7 @@ use std::{
 };
 
 use super::{
-    database, model_discovery, model_import, model_install, MediaModelCatalogSnapshot, MediaResult,
+    database, model_discovery, model_import, managed_models, MediaModelCatalogSnapshot, MediaResult,
     MediaRuntimePaths, MediaWorkspaceModelDiscovery,
 };
 
@@ -76,13 +76,13 @@ pub(super) fn available_models(paths: &MediaRuntimePaths) -> MediaResult<HashMap
     let mut present = HashMap::new();
     for (id, package_type, expected_bytes) in rows {
         if !folder_available
-            || (!model_install::has_manifest(&id)
+            || (!managed_models::has_manifest(&id)
                 && !id.starts_with(model_import::USER_MODEL_ID_PREFIX))
         {
             continue;
         }
-        let root = model_install::library_path(paths, &id)?;
-        let exists = if !model_install::library_files_present(paths, &id)? {
+        let root = managed_models::library_path(paths, &id)?;
+        let exists = if !managed_models::library_files_present(paths, &id)? {
             false
         } else if id.starts_with(model_import::USER_MODEL_ID_PREFIX) {
             if package_type == "safetensors" {
@@ -153,7 +153,7 @@ pub(super) fn discover(
 ) -> MediaResult<MediaWorkspaceModelDiscovery> {
     database::ensure_initialized(paths)?;
     let connection = database::open(paths)?;
-    model_install::reconcile_library(paths, &connection)?;
+    managed_models::reconcile_library(&connection)?;
     let mut snapshot = super::catalog::snapshot(&connection, &HashSet::new())?;
     let mut excluded = annotate(paths, &mut snapshot)?;
     let root = paths.models_root()?;

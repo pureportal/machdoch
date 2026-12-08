@@ -4,6 +4,7 @@ import { createEmptyMediaGenerationAssetMetadata } from "./asset-metadata.js";
 import type { MediaAssetRecord } from "./contracts.js";
 import {
   discoverMediaResources,
+  fuseMediaSearchResults,
   listMediaResourceTags,
   matchesMediaResourceQuery,
 } from "./resource-discovery.js";
@@ -176,5 +177,14 @@ describe("resource discovery", () => {
       }).map((item) => item.id),
     ).toEqual(["10", "2", "1"]);
     expect(resources.map((item) => item.id)).toEqual(["10", "2", "1"]);
+  });
+
+  it("ranks results found by both searches first and keeps semantic-only matches", () => {
+    const resources = ["a", "b", "c", "d"].map((id) => ({ ...model, id }));
+    expect(
+      fuseMediaSearchResults(resources, new Set(["a", "b"]), ["c", "b"]).map(
+        (item) => item.id,
+      ),
+    ).toEqual(["b", "a", "c"]);
   });
 });

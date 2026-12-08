@@ -169,3 +169,27 @@ export const discoverMediaResources = <T extends MediaLibraryResource>(
         left.id.localeCompare(right.id)
       );
     });
+
+const SEARCH_FUSION_OFFSET = 60;
+
+export const fuseMediaSearchResults = <T extends MediaLibraryResource>(
+  candidates: readonly T[],
+  termMatchIds: ReadonlySet<string>,
+  semanticIds: readonly string[],
+): T[] => {
+  const semanticRanks = new Map(semanticIds.map((id, rank) => [id, rank]));
+  const score = (id: string): number => {
+    const semanticRank = semanticRanks.get(id);
+    return (
+      (termMatchIds.has(id) ? 1 / (SEARCH_FUSION_OFFSET + 1) : 0) +
+      (semanticRank === undefined
+        ? 0
+        : 1 / (SEARCH_FUSION_OFFSET + 1 + semanticRank))
+    );
+  };
+  return candidates
+    .map((resource, order) => ({ resource, order, score: score(resource.id) }))
+    .filter((entry) => entry.score > 0)
+    .sort((left, right) => right.score - left.score || left.order - right.order)
+    .map((entry) => entry.resource);
+};

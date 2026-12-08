@@ -33,10 +33,10 @@ use super::{
 
 #[path = "database_audio.rs"]
 pub(crate) mod audio;
-#[path = "database_splat.rs"]
-pub(crate) mod splat;
 #[path = "database_mesh.rs"]
 pub(crate) mod mesh;
+#[path = "database_splat.rs"]
+pub(crate) mod splat;
 
 pub(crate) const SCHEMA_VERSION: u32 = 26;
 
@@ -180,7 +180,7 @@ pub(crate) fn get_model_catalog(
     configured_provider_ids: &HashSet<String>,
 ) -> MediaResult<MediaModelCatalogSnapshot> {
     let connection = open(paths)?;
-    super::model_install::reconcile_library(paths, &connection)?;
+    super::managed_models::reconcile_library(&connection)?;
     let mut snapshot = catalog::snapshot(&connection, configured_provider_ids)?;
     super::model_library::annotate(paths, &mut snapshot)?;
     Ok(snapshot)
@@ -2142,7 +2142,12 @@ pub(crate) fn complete_local_diffusers_generation(
             )
             .map_err(|error| format!("failed to register locally generated image asset: {error}"))?;
         if let Some(layout) = &batch.provenance.image_layout {
-            let variant = batch.provenance.outputs.iter().find(|output| output.index == asset.output_index).map_or(0, |output| output.source_index as usize);
+            let variant = batch
+                .provenance
+                .outputs
+                .iter()
+                .find(|output| output.index == asset.output_index)
+                .map_or(0, |output| output.source_index as usize);
             for (input_id, role) in super::layout_asset_store::source_assets(layout, variant) {
                 transaction.execute("INSERT OR IGNORE INTO asset_inputs(asset_id,input_asset_id,role) VALUES (?1,?2,?3)",
                     params![asset_id,input_id,role]).map_err(|error| error.to_string())?;

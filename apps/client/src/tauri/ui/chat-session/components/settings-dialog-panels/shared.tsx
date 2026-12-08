@@ -13,6 +13,7 @@ import {
 import { Button } from "@machdoch/media-studio/tauri/ui/components/ui/button.js";
 import { Input } from "@machdoch/media-studio/tauri/ui/components/ui/input.js";
 import { AppNotification } from "@machdoch/media-studio/tauri/ui/components/ui/notification.js";
+import { ControlTooltip } from "@machdoch/media-studio/tauri/ui/components/ui/tooltip.js";
 import {
   SUBMIT_SHORTCUT_ACTION_PROPS,
   SubmitShortcut,
@@ -283,16 +284,16 @@ export function ChoiceButtons<TValue extends string>({
     >
       {options.map((option) => {
         const selected = value === option.value;
-
-        return (
+        const optionDisabled = disabled || option.disabled;
+        const button = (
           <Button
             key={option.value}
             type="button"
             variant="outline"
             aria-label={option.ariaLabel}
-            tooltip={option.title}
+            tooltip={optionDisabled ? undefined : option.title}
             aria-pressed={selected}
-            disabled={disabled || option.disabled}
+            disabled={optionDisabled}
             onClick={() => onChange(option.value)}
             className={cn(
               "h-8 shrink-0 rounded-md border-transparent bg-transparent px-3 text-[13px] font-medium text-slate-400 shadow-none hover:bg-slate-900 hover:text-slate-100 disabled:opacity-40",
@@ -302,6 +303,14 @@ export function ChoiceButtons<TValue extends string>({
           >
             {option.label}
           </Button>
+        );
+
+        return optionDisabled && option.title ? (
+          <ControlTooltip key={option.value} content={option.title}>
+            <span className="inline-flex">{button}</span>
+          </ControlTooltip>
+        ) : (
+          button
         );
       })}
     </div>

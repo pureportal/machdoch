@@ -19,13 +19,22 @@ import {
 } from "./shared";
 import { useSettingsNavigationGuard } from "./navigation-guard";
 import type { VoiceSettingsControls } from "./types";
+import {
+  LOCAL_TRANSLATION_COMPONENT,
+  localSpeechComponent,
+  translatesNatively,
+} from "../../../../../shared/local-speech";
+import { ComponentInstallAction } from "../../../install/component-install-action";
 
-const getVoiceAiProviderLabel = (provider: VoiceAiProvider): string => {
+export const getVoiceAiProviderLabel = (provider: VoiceAiProvider): string => {
   if (provider === "fish") return "Fish Audio · Drama 3";
+  if (provider === "qwen3-tts") return "Qwen3-TTS · Local";
   return provider === "none"
     ? "System voices only"
     : getProviderLabel(provider);
 };
+
+const LOCAL_VOICE_OUTPUT_COMPONENT = "speech-qwen3-tts";
 
 export interface VoiceSettingsPanelProps {
   setup: VoiceSettingsControls;
@@ -125,18 +134,29 @@ export const VoiceSettingsPanel = ({
               ariaLabel: `Speak to text provider ${speechProviderLabel(provider)}`,
               disabled:
                 provider !== "none" &&
+                !isLocalSpeechProvider(provider) &&
                 !speechToTextProviderConfigured.get(provider),
               title:
                 provider !== "none" &&
+                !isLocalSpeechProvider(provider) &&
                 !speechToTextProviderConfigured.get(provider)
-                  ? isLocalSpeechProvider(provider)
-                    ? "Reinstall Machdoch to restore this speech model."
-                    : "Add this provider's API key before selecting it."
+                  ? "Add this provider's API key before selecting it."
                   : undefined,
             }))}
             disabled={setup.speechToTextProviderSaving}
             onChange={setup.onSpeechToTextProviderChange}
           />
+          {isLocalSpeechProvider(setup.speechToTextProvider) ? (
+            <ComponentInstallAction
+              component={localSpeechComponent(setup.speechToTextProvider)}
+              onInstalled={setup.onSpeechComponentInstalled}
+            />
+          ) : null}
+          {isLocalSpeechProvider(setup.speechToTextProvider) &&
+          setup.speechAutoTranslateToEnglish &&
+          !translatesNatively(setup.speechToTextProvider) ? (
+            <ComponentInstallAction component={LOCAL_TRANSLATION_COMPONENT} />
+          ) : null}
 
           <SettingPanel
             label="Key terms"
@@ -284,9 +304,6 @@ export const VoiceSettingsPanel = ({
         <div className="grid gap-0">
           <SettingsProviderChoice
             label="Default provider"
-            detail={
-              voiceOutputAvailable ? undefined : setup.availabilityDescription
-            }
             value={setup.aiProvider}
             options={(["none", ...USER_VOICE_AI_PROVIDER_ORDER] as const).map(
               (provider) => ({
@@ -294,9 +311,11 @@ export const VoiceSettingsPanel = ({
                 label: getVoiceAiProviderLabel(provider),
                 disabled:
                   provider !== "none" &&
+                  provider !== "qwen3-tts" &&
                   !aiVoiceProviderConfigured.get(provider),
                 title:
                   provider !== "none" &&
+                  provider !== "qwen3-tts" &&
                   !aiVoiceProviderConfigured.get(provider)
                     ? "Add this provider's API key before selecting it."
                     : undefined,
@@ -305,22 +324,28 @@ export const VoiceSettingsPanel = ({
             disabled={setup.aiProviderSaving}
             onChange={setup.onAiProviderChange}
           />
+          {setup.aiProvider === "qwen3-tts" ? (
+            <ComponentInstallAction
+              component={LOCAL_VOICE_OUTPUT_COMPONENT}
+              onInstalled={setup.onSpeechComponentInstalled}
+            />
+          ) : null}
 
-          <SettingPanel
-            label="Spoken replies"
-            detail={
-              voiceOutputAvailable
-                ? undefined
-                : "No configured speech output is currently available."
-            }
-          >
+          <SettingPanel label="Spoken replies">
             <ChoiceButtons
               label="Spoken reply behavior"
               value={setup.autoSpeakResponses ? "auto" : "manual"}
-              options={[
-                { value: "auto", label: "Auto-read new replies" },
-                { value: "manual", label: "Manual only" },
-              ]}
+              options={(
+                [
+                  { value: "auto", label: "Auto-read new replies" },
+                  { value: "manual", label: "Manual only" },
+                ] as const
+              ).map((option) => ({
+                ...option,
+                title: voiceOutputAvailable
+                  ? undefined
+                  : setup.availabilityDescription,
+              }))}
               disabled={!voiceOutputAvailable}
               onChange={(value) => {
                 setup.onAutoSpeakResponsesChange(value === "auto");
@@ -347,14 +372,7 @@ export const VoiceSettingsPanel = ({
             </SettingPanel>
           )}
           {setup.onAnswerModeChange && (
-            <SettingPanel
-              label="Answer playback"
-              detail={
-                !setup.streamingSupported
-                  ? "Choose a Fish Cloud speech profile to enable streaming replies."
-                  : undefined
-              }
-            >
+            <SettingPanel label="Answer playback">
               <ChoiceButtons
                 label="Answer playback mode"
                 value={setup.answerMode ?? "completed"}
@@ -364,6 +382,9 @@ export const VoiceSettingsPanel = ({
                     value: "streaming",
                     label: "Stream final reply",
                     disabled: !setup.streamingSupported,
+                    title: setup.streamingSupported
+                      ? undefined
+                      : "Choose a Fish Cloud speech profile to stream replies.",
                   },
                 ]}
                 onChange={(value) =>

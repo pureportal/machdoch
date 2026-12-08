@@ -43,6 +43,16 @@ vi.mock("./media-category-picker", () => ({
   MediaCategoryPicker: () => null,
 }));
 
+const semanticSearch = vi.hoisted(() =>
+  vi.fn((_query: string) => ({
+    assetIds: [] as string[],
+    searching: false,
+  })),
+);
+vi.mock("../use-media-semantic-search", () => ({
+  useMediaSemanticSearch: semanticSearch,
+}));
+
 const asset: MediaAssetRecord = {
   id: "asset:portrait",
   runId: "run:import",
@@ -391,6 +401,24 @@ describe("MediaAssetsView discovery", () => {
     expect(visibleNames()).toEqual(["View Zebra model", "View Alpha model"]);
   });
 
+  it("keeps semantic results in relevance order across origins", () => {
+    semanticSearch.mockImplementation((query: string) => ({
+      assetIds: query ? ["added:new", "generated:old", "added:old"] : [],
+      searching: false,
+    }));
+    render(createElement(MediaAssetsView, createProps({ assets: media })));
+    change("Search assets", "lake");
+    expect(visibleNames()).toEqual([
+      "View Zebra.jpg",
+      "View Image 1",
+      "View Apple.png",
+    ]);
+    expect(screen.queryByRole("heading", { name: "Generations" })).toBeNull();
+    expect(
+      screen.queryByRole("heading", { name: "Uploads and imports" }),
+    ).toBeNull();
+  });
+
   it("combines media filters and clears them without leaving hidden model results", () => {
     render(
       createElement(
@@ -565,6 +593,7 @@ describe("MediaAssetsView discovery", () => {
 
 afterEach(() => {
   vi.restoreAllMocks();
+  semanticSearch.mockReset();
   window.localStorage.clear();
 });
 
@@ -891,6 +920,7 @@ describe("asset copy actions", () => {
         disconnect() {}
       },
     );
+    vi.stubGlobal("matchMedia", () => ({ matches: false }));
     const writeText = vi.fn().mockResolvedValue(undefined);
     Object.defineProperty(navigator, "clipboard", {
       configurable: true,

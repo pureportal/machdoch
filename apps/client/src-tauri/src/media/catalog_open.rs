@@ -1,7 +1,7 @@
 use std::{borrow::Cow, sync::OnceLock};
 
 use super::BuiltinModel;
-use crate::media::{model_install, open_models};
+use crate::media::{managed_models, open_models};
 
 pub(super) fn models() -> &'static [BuiltinModel] {
     static SOURCES: OnceLock<Vec<String>> = OnceLock::new();
@@ -36,10 +36,10 @@ pub(super) fn models() -> &'static [BuiltinModel] {
                 speed_score: 0,
                 quality_score: 0,
                 min_vram_gb: None,
-                expected_download_gb: model_install::download_size_gb(&profile.id),
+                expected_download_gb: managed_models::download_size_gb(&profile.id),
                 cost_hint: None,
                 privacy_summary: "Generation runs on this device.",
-                limitation: (!model_install::has_manifest(&profile.id))
+                limitation: (!managed_models::has_manifest(&profile.id))
                     .then_some("Import a complete local Diffusers package."),
                 stale_after_seconds: 31_536_000,
                 source_url: Some(source),

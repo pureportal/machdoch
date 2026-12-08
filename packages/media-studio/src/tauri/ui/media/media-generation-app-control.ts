@@ -1,7 +1,7 @@
 import type {
   MediaAssetRecord,
   MediaModelCatalogSnapshot,
-  MediaModelInstallJob,
+  MediaModelDownload,
   MediaStudioState,
 } from "../../../core/media/contracts.js";
 import type { AppControlAction } from "../app-control/app-control-registry";
@@ -18,7 +18,7 @@ import { mediaImportQueue } from "./media-import-queue";
 import type { MediaGenerationQueueJob } from "./media-generation-queue";
 import {
   exportMediaAsset,
-  getMediaModelInstallJob,
+  listMediaModelInstalls,
   planMediaModelInstall,
   startMediaModelInstall,
 } from "./media-runtime";
@@ -26,7 +26,7 @@ import {
 const LONG_ACTION_MS = 14 * 60_000;
 const POLL_MS = 1_000;
 const ACTIVE_JOB_STATES = ["queued", "running", "canceling", "needs-review", "waiting-for-review"];
-const ACTIVE_INSTALL_STATES = ["queued", "downloading", "verifying", "activating", "canceling"];
+const ACTIVE_INSTALL_STATES = ["queued", "downloading", "verifying"];
 const MAX_LISTED_ASSETS = 50;
 const ASSET_KINDS = ["image", "video", "audio", "splat", "mesh", "vector"] as const;
 
@@ -99,17 +99,14 @@ const describeJob = (job: MediaGenerationQueueJob) => ({
   assets: job.assets.map(describeAsset),
 });
 
-const describeInstall = (job: MediaModelInstallJob) => ({
-  jobId: job.id,
+const describeInstall = (job: MediaModelDownload) => ({
   modelId: job.modelId,
   name: job.displayName,
-  source: job.sourceUrl,
-  status: job.status,
-  progress: Math.round(job.progress * 100) / 100,
-  bytesDownloaded: job.bytesDownloaded,
+  status: job.state,
+  progress: job.bytesTotal > 0 ? Math.round((job.bytesReceived / job.bytesTotal) * 100) / 100 : 0,
+  bytesDownloaded: job.bytesReceived,
   bytesTotal: job.bytesTotal,
-  currentFile: job.currentFile,
-  error: job.failure?.message ?? job.error,
+  error: job.error,
 });
 
 const resolveImage = async (
@@ -182,34 +179,27 @@ export const createMediaGenerationControlActions = (
         const modelId = String(input.modelId);
         const plan = await planMediaModelInstall(modelId);
         if (plan.alreadyInstalled) return { modelId, status: "installed" };
-        let job = plan.activeJob;
-        if (!job) {
-          if (plan.license.requiresAcceptance && input.acceptLicense !== true)
-            return {
-              modelId,
-              status: "license-required",
-              license: { name: plan.license.name, url: plan.license.sourceUrl },
-              downloadBytes: plan.totalBytes,
-              source: plan.sourceUrl,
-            };
-          if (plan.hasSufficientSpace === false)
-            throw new Error("The model storage volume does not have enough free space.");
-          job = await startMediaModelInstall({
+        if (plan.licenseRequiresAcceptance && input.acceptLicense !== true)
+          return {
             modelId,
-            reviewToken: plan.reviewToken,
-            manifestDigest: plan.manifestDigest,
-            licenseDigest: plan.licenseDigest,
-            acceptLicense: input.acceptLicense === true || !plan.license.requiresAcceptance,
-          });
-          mediaDownloadMonitor.refresh();
-        }
+            status: "license-required",
+            license: { name: plan.licenseName },
+            downloadBytes: plan.downloadBytes,
+          };
+        if (plan.availableBytes !== null && plan.availableBytes < plan.diskBytes)
+          throw new Error("The model storage volume does not have enough free space.");
+        let job = await startMediaModelInstall(modelId);
+        mediaDownloadMonitor.refresh();
         if (input.wait === false) return describeInstall(job);
         const deadline = Date.now() + LONG_ACTION_MS;
-        while (ACTIVE_INSTALL_STATES.includes(job.status) && Date.now() < deadline) {
+        while (ACTIVE_INSTALL_STATES.includes(job.state) && Date.now() < deadline) {
           await wait(POLL_MS, signal);
-          job = await getMediaModelInstallJob(job.id);
+          job = (await listMediaModelInstalls()).find((entry) => entry.modelId === modelId) ?? {
+            ...job,
+            state: (await planMediaModelInstall(modelId)).alreadyInstalled ? "complete" : "missing",
+          };
         }
-        if (job.status === "installed") await context.refreshCatalog();
+        if (job.state === "complete") await context.refreshCatalog();
         return describeInstall(job);
       },
     },

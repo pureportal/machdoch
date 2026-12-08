@@ -10,6 +10,7 @@ mod local_audio;
 mod local_speech;
 mod openai;
 mod requests;
+pub(crate) mod speech_components;
 mod whisper;
 
 #[derive(Debug, Clone, Serialize)]
@@ -176,7 +177,6 @@ pub async fn transcribe_user_speech_audio(
             }
             SpeechTranscriptionProvider::Whisper | SpeechTranscriptionProvider::WhisperTiny => {
                 whisper::transcribe_whisper(
-                    app,
                     &normalized_provider,
                     audio_bytes,
                     &normalized_mime_type,

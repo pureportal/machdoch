@@ -14,6 +14,7 @@ pub fn validate_segment_references(segment:&Value,profile:&Value)->Result<(),Str
     let references=segment["referenceAssetIds"].as_array().ok_or("Supply the segment reference list.")?;
     if matches!(backend,"openai"|"google")&&(!references.is_empty()||voices.iter().any(|voice|voice!=&profile["voiceId"])){return Err("This backend supports its configured assistant voice. Choose that voice and remove cloning references.".into());}
     if backend=="sglang"&&(!voices.is_empty()||references.is_empty()||profile["voiceId"].as_str().is_some_and(|voice|!voice.is_empty())){return Err("Bind reference recordings for the selected self-hosted runtime. Fish library voice IDs require Fish Cloud.".into());}
+    if backend==super::qwen3_tts::BACKEND&&(!references.is_empty()||voices.len()!=1||voices.iter().any(|voice|!voice.as_str().is_some_and(|voice|super::qwen3_tts::SPEAKERS.contains(&voice)))){return Err(format!("Choose one built-in Qwen3-TTS voice: {}.",super::qwen3_tts::SPEAKERS.join(", ")));}
     if backend=="drama3"&&(!voices.is_empty()||profile["voiceId"].as_str().is_some_and(|voice|!voice.is_empty())){return Err("Use reference recordings for local voice cloning. Fish library voices require Fish Cloud.".into());}
     if !voices.is_empty()&&!references.is_empty(){return Err("Choose either stored voice IDs or inline reference sets for this request.".into());}
     let mut slots=voices.len().max(1);
@@ -49,14 +50,15 @@ pub fn validate_profile(profile:&Value)->Result<(),String>{
         if profile.get("normalize").is_some(){return Err("Text normalization control requires Fish Cloud. Remove it for this backend.".into());}
         if profile["dictionaryIds"].as_array().is_none_or(|ids|!ids.is_empty()){return Err("This backend has no verified pronunciation-dictionary contract. Use Fish Cloud for dictionaries.".into());}
         if profile["chunkLength"].as_u64()!=Some(300)||profile["minChunkLength"].as_u64()!=Some(50)||profile["latency"]!="normal"{return Err("This backend has no chunking or latency controls. Use the profile defaults (300, 50 and normal).".into());}
-        if !matches!(backend,"sglang"|"drama3")&&(profile["temperature"].as_f64()!=Some(0.7)||profile["topP"].as_f64()!=Some(0.7)){return Err("This assistant backend has no configured sampling controls. Use the profile defaults (0.7 and 0.7).".into());}
-        if backend!="google"&&profile["language"].as_str().is_some_and(|value|!value.is_empty()){return Err("This backend does not accept a language setting. Leave it empty and write the intended spoken language in the script.".into());}
+        if !matches!(backend,"sglang"|"drama3"|"qwen3-tts")&&(profile["temperature"].as_f64()!=Some(0.7)||profile["topP"].as_f64()!=Some(0.7)){return Err("This assistant backend has no configured sampling controls. Use the profile defaults (0.7 and 0.7).".into());}
+        if !matches!(backend,"google"|"qwen3-tts")&&profile["language"].as_str().is_some_and(|value|!value.is_empty()){return Err("This backend does not accept a language setting. Leave it empty and write the intended spoken language in the script.".into());}
     }
     if matches!(backend,"openai"|"google"){
         let (model,voice)=if backend=="openai"{("gpt-4o-mini-tts","cedar")}else{("gemini-3.1-flash-tts-preview","Kore")};
         if profile["model"]!=model||profile["voiceId"]!=voice{return Err("Use this provider's configured assistant model and voice.".into());}
         if backend=="google"{if let Some(language)=profile["language"].as_str().filter(|value|!value.is_empty()){if !GOOGLE_SPEECH_LANGUAGES.contains(&language){return Err("Choose a documented Google speech language or leave it empty for automatic detection.".into());}}}
     }
+    if backend==super::qwen3_tts::BACKEND{super::qwen3_tts::validate_profile(profile)?;}
     if profile["direction"].as_str().unwrap_or("").contains(['<','>','[',']','\r','\n']){return Err("Use plain speech direction without control delimiters.".to_string())}
     Ok(())
 }
@@ -65,7 +67,7 @@ const GOOGLE_SPEECH_LANGUAGES:[&str;30]=["de-DE","en-AU","en-GB","en-IN","en-US"
 
 pub fn provider_text(segment:&Value,profile:&Value)->Result<String,String>{
     let text=segment["text"].as_str().ok_or("Supply compiled speech text.")?;
-    if !matches!(profile["backend"].as_str(),Some("openai"|"google")){return Ok(text.into());}
+    if !matches!(profile["backend"].as_str(),Some("openai"|"google"|"qwen3-tts")){return Ok(text.into());}
     let mut plain=String::with_capacity(text.len());let mut remaining=text;
     while let Some(start)=remaining.find("<|speaker:"){
         plain.push_str(&remaining[..start]);
@@ -74,7 +76,7 @@ pub fn provider_text(segment:&Value,profile:&Value)->Result<String,String>{
         remaining=&cue[end+2..];
     }
     plain.push_str(remaining);
-    if plain.contains(['<','>','[',']']){return Err("Choose Drama 3 for performance markup, or use plain text with the speech profile direction for this provider.".into());}
+    if profile["backend"]!="qwen3-tts"&&plain.contains(['<','>','[',']']){return Err("Choose Drama 3 for performance markup, or use plain text with the speech profile direction for this provider.".into());}
     if plain.trim()!=segment["spokenText"].as_str().ok_or("Supply the compiled spoken transcript.")?{return Err("The compiled text differs from the spoken transcript. Recompile the script before rendering.".into());}
     Ok(plain)
 }

@@ -178,9 +178,11 @@ fn execute_started(
             let output = match node.r#type.as_str() {
                 "source.image-layout" => {
                     output_port = "layout";
-                    Some(WorkflowValue::Layout(super::image_layout::MediaImageLayout::parse(
-                        node.config.get("imageLayout").ok_or("Choose a layout")?,
-                    )?))
+                    Some(WorkflowValue::Layout(
+                        super::image_layout::MediaImageLayout::parse(
+                            node.config.get("imageLayout").ok_or("Choose a layout")?,
+                        )?,
+                    ))
                 }
                 "source.prompt" => {
                     output_port = "prompt";
@@ -239,7 +241,14 @@ fn execute_started(
                         & MAX_IMAGE_GENERATION_SEED;
                     output_port = "splat";
                     Some(WorkflowValue::Splat(av::generate_splat(
-                        app, paths, request, flow, node, image()?, seed, iteration,
+                        app,
+                        paths,
+                        request,
+                        flow,
+                        node,
+                        image()?,
+                        seed,
+                        iteration,
                     )?))
                 }
                 "output.splat" => {
@@ -476,7 +485,9 @@ fn execute_started(
                 | "operation.image-mask"
                 | "operation.upscale"
                 | "operation.canny"
-                | "operation.depth-map" => {
+                | "operation.depth-map"
+                    if !native_upscale::is_native(&node.config) =>
+                {
                     let source = image()?;
                     let mut config = Value::Object(node.config.clone());
                     let mut mask_reference = source.clone();
@@ -795,8 +806,15 @@ fn execute_started(
                                     .ok_or("Choose a cutout model")?,
                             )
                             .map_err(|e| e.to_string())?;
-                            subject_cutout::cutout(paths, &decoded.image, &priority)?.cutout
+                            subject_cutout::cutout(&decoded.image, &priority)?.cutout
                         }
+                        "operation.upscale" => native_upscale::upscale(
+                            paths,
+                            &request.run_id,
+                            decoded.image,
+                            &node.config,
+                            config_number(node, "seed", 0.0) as u64,
+                        )?,
                         "output.asset" => decoded.image,
                         _ => return Err(format!("{} is not executable", node.label)),
                     };

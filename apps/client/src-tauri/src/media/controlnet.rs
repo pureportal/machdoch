@@ -1,6 +1,6 @@
 use serde::{Deserialize, Serialize};
 
-use super::{model_components, required_text, MediaResult, MediaRuntimePaths};
+use super::{managed_models, required_text, MediaResult};
 
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -44,52 +44,37 @@ impl ControlNetConditioning {
     }
 }
 
-pub(super) fn ensure_model(
-    paths: &MediaRuntimePaths,
-    architecture: &str,
-    kind: &str,
-) -> MediaResult<std::path::PathBuf> {
+pub(super) fn ensure_model(architecture: &str, kind: &str) -> MediaResult<std::path::PathBuf> {
     if architecture != "stable-diffusion-1" || !matches!(kind, "canny" | "depth") {
         return Err("Choose an SD1.5 model for Canny or Depth ControlNet.".into());
     }
-    ensure_component(paths, &format!("controlnet-sd15-{kind}"))
+    ensure_component(&format!("controlnet-sd15-{kind}"))
 }
 
-pub(super) fn ensure_component(
-    paths: &MediaRuntimePaths,
-    kind: &str,
-) -> MediaResult<std::path::PathBuf> {
-    let manifests: serde_json::Value =
-        serde_json::from_str(include_str!("controlnet_components.json"))
-            .map_err(|error| error.to_string())?;
-    let files = manifests.get(kind).ok_or("Unknown control image model")?;
-    model_components::ensure_components(
-        &paths.models_root()?.join("components").join(kind),
-        &files.to_string(),
+pub(super) fn ensure_component(kind: &str) -> MediaResult<std::path::PathBuf> {
+    if !matches!(
+        kind,
+        "controlnet-sd15-canny" | "controlnet-sd15-depth" | "depth-anything-v2-small"
+    ) {
+        return Err("Unknown control image model".into());
+    }
+    managed_models::install_parts_blocking(
+        &format!("model-parts-{kind}"),
+        &format!("models/parts/{kind}"),
     )
 }
 
-pub(super) fn install_openpose(
-    paths: &MediaRuntimePaths,
-    architecture: &str,
-) -> MediaResult<std::path::PathBuf> {
+pub(super) async fn install_openpose(architecture: &str) -> MediaResult<std::path::PathBuf> {
     let profile = match architecture {
         "stable-diffusion-1" => "sd15",
         "stable-diffusion-xl" | "pony" => "sdxl",
         _ => return Err("Choose an SD 1.5, SDXL, or Pony model for OpenPose installation.".into()),
     };
-    let manifests: serde_json::Value =
-        serde_json::from_str(include_str!("openpose_components.json"))
-            .map_err(|error| error.to_string())?;
-    let files = manifests.get(profile).ok_or("Unknown OpenPose model")?;
-    model_components::ensure_components(
-        &paths
-            .models_root()?
-            .join("controlnet")
-            .join("openpose")
-            .join(profile),
-        &files.to_string(),
+    managed_models::install_parts(
+        &format!("model-parts-openpose-{profile}"),
+        &format!("models/parts/openpose-{profile}"),
     )
+    .await
 }
 
 #[cfg(test)]
@@ -115,29 +100,5 @@ mod tests {
         let mut input = valid;
         input["modelPath"] = serde_json::json!("arbitrary-model");
         assert!(serde_json::from_value::<ControlNetConditioning>(input).is_err());
-    }
-
-    #[test]
-    fn component_manifest_pins_every_download() {
-        let manifests: serde_json::Value =
-            serde_json::from_str(include_str!("controlnet_components.json")).unwrap();
-        for files in manifests.as_object().unwrap().values() {
-            for file in files.as_array().unwrap() {
-                assert_eq!(file["sha256"].as_str().unwrap().len(), 64);
-                assert!(file["bytes"].as_u64().unwrap() > 0);
-                let url = file["url"].as_str().unwrap();
-                let revision = url
-                    .split("/resolve/")
-                    .nth(1)
-                    .unwrap()
-                    .split('/')
-                    .next()
-                    .unwrap();
-                assert_eq!(revision.len(), 40);
-                assert!(revision
-                    .chars()
-                    .all(|character| character.is_ascii_hexdigit()));
-            }
-        }
     }
 }

@@ -204,6 +204,12 @@ pub(super) fn get_audio_provider_availability(
                     configured: crate::speech::fish_configured(),
                 });
             }
+            if *provider == "qwen3-tts" {
+                return Some(AudioProviderAvailability {
+                    provider: "qwen3-tts".to_string(),
+                    configured: crate::speech::qwen3_tts_configured(),
+                });
+            }
             let env_key = PROVIDER_ENV_KEYS
                 .iter()
                 .find_map(|(entry_provider, env_key)| {
@@ -236,7 +242,8 @@ pub(super) fn get_speech_to_text_provider_availability(
         ]
         .map(|provider| AudioProviderAvailability {
             provider: provider.to_string(),
-            configured: true,
+            configured: crate::voice::speech_components::component_for(provider)
+                .is_some_and(crate::install::installed),
         }),
     );
     availability
@@ -580,11 +587,11 @@ mod speech_to_text_tests {
     }
 
     #[test]
-    fn bundled_whisper_is_available_only_for_speech_input() {
+    fn local_whisper_is_offered_only_for_speech_input() {
         let availability = get_speech_to_text_provider_availability(&HashMap::new());
         assert!(availability
             .iter()
-            .any(|entry| entry.provider == "whisper" && entry.configured));
+            .any(|entry| entry.provider == "whisper" && !entry.configured));
         assert_eq!(
             resolve_speech_to_text_active_provider(Some("whisper")),
             "whisper"

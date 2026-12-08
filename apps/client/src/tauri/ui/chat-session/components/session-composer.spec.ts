@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { LOCAL_SPEECH_PROVIDERS } from "../../../../shared/local-speech.js";
 
 import {
   cleanup,
@@ -604,44 +605,8 @@ describe("SessionComposer goal", () => {
 });
 
 describe("SessionComposer enhancement", () => {
-  it.each(["whistle", "whistle-tiny", "phonon2"] as const)(
-    "omits cloud processing controls for %s",
-    (provider) => {
-      render(
-        createElement(
-          SessionComposer,
-          createProps({
-            editingMessageId: null,
-            isExecuting: false,
-            speechInput: {
-              ...createProps().speechInput,
-              provider,
-              enabled: true,
-              autoTranslateToEnglish: true,
-              autoFormat: true,
-            },
-          }),
-        ),
-      );
-      const microphone = screen.getByRole("button", { name: "Speak to text" });
-      expect(microphone.querySelector(".lucide-languages")).toBeNull();
-      expect(microphone.querySelector(".lucide-wand-sparkles")).toBeNull();
-      fireEvent.contextMenu(microphone);
-      expect(
-        screen.queryByRole("menuitemcheckbox", {
-          name: "Translate to English",
-        }),
-      ).toBeNull();
-      expect(
-        screen.queryByRole("menuitemcheckbox", {
-          name: "Format and improve text",
-        }),
-      ).toBeNull();
-    },
-  );
-
-  it.each(["whisper", "whisper-tiny"] as const)(
-    "offers model translation without cloud formatting for %s",
+  it.each(LOCAL_SPEECH_PROVIDERS)(
+    "offers local translation without cloud formatting for %s",
     async (provider) => {
       render(
         createElement(

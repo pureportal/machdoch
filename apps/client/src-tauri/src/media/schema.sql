@@ -294,37 +294,6 @@ CREATE TABLE media_model_installations (
   relative_path TEXT
 );
 
-CREATE TABLE media_model_install_jobs (
-  id TEXT PRIMARY KEY,
-  model_id TEXT NOT NULL REFERENCES media_models(id),
-  revision TEXT NOT NULL,
-  status TEXT NOT NULL,
-  manifest_digest TEXT NOT NULL,
-  license_digest TEXT NOT NULL,
-  files_total INTEGER NOT NULL,
-  files_completed INTEGER NOT NULL DEFAULT 0,
-  bytes_total INTEGER NOT NULL,
-  bytes_downloaded INTEGER NOT NULL DEFAULT 0,
-  current_file TEXT,
-  error TEXT,
-  cancel_requested INTEGER NOT NULL DEFAULT 0,
-  created_at TEXT NOT NULL,
-  updated_at TEXT NOT NULL,
-  completed_at TEXT
-);
-
-CREATE TABLE media_model_install_files (
-  job_id TEXT NOT NULL REFERENCES media_model_install_jobs(id) ON DELETE CASCADE,
-  path TEXT NOT NULL,
-  sha256 TEXT NOT NULL,
-  byte_size INTEGER NOT NULL,
-  status TEXT NOT NULL DEFAULT 'pending',
-  bytes_downloaded INTEGER NOT NULL DEFAULT 0,
-  error TEXT,
-  updated_at TEXT NOT NULL,
-  PRIMARY KEY(job_id, path)
-);
-
 CREATE TABLE media_model_removals (
   id TEXT PRIMARY KEY,
   model_id TEXT NOT NULL REFERENCES media_models(id),
@@ -503,8 +472,6 @@ CREATE INDEX blob_gc_queue_status_idx ON blob_gc_queue(status, deletion_id);
 CREATE INDEX media_models_provider_idx ON media_models(provider_id, lifecycle);
 CREATE INDEX media_model_lifecycle_idx
   ON media_model_lifecycle_snapshots(model_id, observed_at DESC);
-CREATE INDEX media_model_install_jobs_model_idx
-  ON media_model_install_jobs(model_id, created_at DESC);
 CREATE INDEX media_model_removals_status_idx
   ON media_model_removals(status, created_at);
 CREATE INDEX media_model_addons_architecture_kind_idx

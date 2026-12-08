@@ -14,8 +14,7 @@ import {
   resolveMediaVideoQualityPresetSettings,
   MEDIA_VIDEO_QUALITY_PRESETS,
 } from "./video-quality.js";
-import manifests from "../../../../../apps/client/src-tauri/src/media/open_model_manifests.json" with { type: "json" };
-import studentManifests from "../../../../../apps/client/src-tauri/src/media/student_model_manifests.json" with { type: "json" };
+import installManifest from "../../../../../apps/client/src-tauri/src/install/manifest.json" with { type: "json" };
 import { DEFAULT_MEDIA_STUDIO_STATE } from "../../tauri/ui/media/media-studio-store.js";
 
 const readyModel = (architecture: string) => {
@@ -241,42 +240,39 @@ describe("open media generation contracts", () => {
 
   it("offers downloads only for complete pinned packages", () => {
     const models = createOpenMediaModels("test");
-    for (const manifest of [...manifests, ...studentManifests]) {
-      const model = models.find((entry) => entry.id === manifest.modelId)!;
+    const components = installManifest.components.filter(
+      (component) =>
+        "mediaModel" in component &&
+        models.some((model) => model.id === component.mediaModel),
+    );
+    expect(components.length).toBeGreaterThan(0);
+    for (const component of components) {
+      const model = models.find(
+        (entry) => "mediaModel" in component && entry.id === component.mediaModel,
+      )!;
       expect(model.management.acquisition).toBe("managed-install");
-      // A package assembled from several repositories has no single commit: its
-      // revision digests the package, so no file can be fetched by that revision.
-      const assembled = manifest.revision.length === 64;
-      expect(manifest.revision).toMatch(/^[a-f0-9]{40}(?:[a-f0-9]{24})?$/u);
-      expect(new Set(manifest.files.map((file) => file.path)).size).toBe(
-        manifest.files.length,
-      );
+      const root = `models/${component.id.replace(/^model-/u, "")}/`;
+      const paths = [
+        ...component.files.map((file) => file.path),
+        ...("derived" in component ? component.derived.map((entry) => entry.path) : []),
+      ];
+      expect(new Set(paths).size).toBe(paths.length);
       expect(
-        manifest.files.some(
-          (file) =>
-            file.path ===
-            (assembled ? "modular_model_index.json" : "model_index.json"),
+        paths.some((path) =>
+          [`${root}model_index.json`, `${root}modular_model_index.json`].includes(path),
         ),
       ).toBe(true);
-      expect(
-        manifest.files.some((file) => file.sha256 === manifest.licenseDigest),
-      ).toBe(true);
-      for (const file of manifest.files) {
+      expect(paths).toContain(component.license.file);
+      for (const file of component.files) {
+        expect(file.path.startsWith(root)).toBe(true);
         expect(file.sha256).toMatch(/^[a-f0-9]{64}$/u);
-        expect(file.byteSize).toBeGreaterThan(0);
-        if ("downloadUrl" in file) {
-          expect(file.downloadUrl).toMatch(/\/resolve\/[a-f0-9]{40}\//u);
-        } else if (assembled) {
-          expect("content" in file).toBe(true);
-        }
+        expect(file.size).toBeGreaterThan(0);
         const student = openMediaModelProfile(model.architecture)?.distillation;
-        if (file.path === student?.checkpointFile) {
-          expect(file.byteSize).toBe(student.checkpointByteSize);
-          expect(file.sha256).toBe(student.checkpointSha256);
+        if (file.path === `${root}${student?.checkpointFile}`) {
+          expect(file.size).toBe(student?.checkpointByteSize);
+          expect(file.sha256).toBe(student?.checkpointSha256);
         } else {
-          expect(file.path).not.toMatch(
-            /(?:^|\/)\.\.(?:\/|$)|\.(?:bin|pt|py)$/u,
-          );
+          expect(file.path).not.toMatch(/(?:^|\/)\.\.(?:\/|$)|\.(?:bin|pt|py)$/u);
         }
       }
     }

@@ -39,7 +39,6 @@ import type {
   RunMode,
   SpeechToTextProvider,
 } from "../../../../core/runtime-contract.generated.js";
-import { isLocalSpeechProvider } from "../../../../shared/local-speech.js";
 import type { ConversationMemoryEntry } from "../../../../core/types.js";
 import type { ParallelAgentMode } from "@machdoch/model-runtime/types";
 import { useOptionalRegisterCommands } from "@machdoch/media-studio/tauri/ui/commands/command-context.js";
@@ -707,11 +706,7 @@ export const SessionComposer = ({
   ]);
 
   const actions = useMemo<AgentComposerAction[]>(() => {
-    const canTranslate =
-      speechInput.provider !== "none" &&
-      (!isLocalSpeechProvider(speechInput.provider) ||
-        speechInput.provider === "whisper" ||
-        speechInput.provider === "whisper-tiny");
+    const canTranslate = speechInput.provider !== "none";
     const canFormat =
       speechInput.provider === "openai" || speechInput.provider === "google";
     const translateEnabled = canTranslate && speechInput.autoTranslateToEnglish;

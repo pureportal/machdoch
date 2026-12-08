@@ -11,7 +11,7 @@ import {
   TriangleAlert,
   X,
 } from "lucide-react";
-import type { MediaModelInstallJob } from "../../../../core/media/contracts.js";
+import type { MediaModelDownload } from "../../../../core/media/contracts.js";
 import { Button } from "../../components/ui/button";
 import {
   Dialog,
@@ -87,60 +87,54 @@ const KIND_ICONS: Record<DownloadKind, typeof Box> = {
 };
 
 const installEntry = (
-  job: MediaModelInstallJob,
+  job: MediaModelDownload,
   bytesPerSecond: number | undefined,
-  onRetry: (job: MediaModelInstallJob) => void,
+  onRetry: (job: MediaModelDownload) => void,
 ): DownloadEntry => {
   const active = isMediaModelInstallJobActive(job);
+  const failed = job.state === "failed" || job.state === "corrupt";
   const state: DownloadState =
-    job.status === "queued"
+    job.state === "queued"
       ? "queued"
-      : job.status === "downloading"
+      : job.state === "downloading"
         ? "active"
-        : job.status === "verifying" || job.status === "activating" || job.status === "canceling"
+        : job.state === "verifying" || job.state === "preparing"
           ? "finishing"
-          : job.status === "installed"
-            ? "done"
-            : job.status === "failed"
-              ? "failed"
-              : "canceled";
+          : failed
+            ? "failed"
+            : "canceled";
   const status =
-    job.status === "queued"
+    job.state === "queued"
       ? "Queued"
-      : job.status === "downloading"
-        ? `File ${Math.min(job.filesTotal, job.filesCompleted + 1)} of ${job.filesTotal}`
-        : job.status === "verifying"
+      : job.state === "downloading"
+        ? "Downloading"
+        : job.state === "verifying"
           ? "Verifying files"
-          : job.status === "activating"
-            ? "Installing"
-            : job.status === "canceling"
-              ? "Canceling"
-              : job.status === "installed"
-                ? "Installed"
-                : job.status === "failed"
-                  ? "Failed"
-                  : "Canceled";
-  const key = `model:${job.id}`;
+          : job.state === "preparing"
+            ? "Preparing"
+          : failed
+            ? "Failed"
+            : "Paused";
+  const key = `model:${job.modelId}`;
   return {
     key,
     kind: "model",
     name: job.displayName,
-    sourceUrl: job.sourceUrl || null,
+    sourceUrl: null,
     state,
     status,
-    received: job.bytesDownloaded,
+    received: job.bytesReceived,
     total: job.bytesTotal,
     bytesPerSecond: bytesPerSecond ?? null,
-    detail: active ? job.currentFile : null,
-    error: job.status === "failed" ? (job.failure?.message ?? job.error) : null,
-    canceling: job.status === "canceling",
+    detail: null,
+    error: failed ? job.error : null,
+    canceling: false,
     ...(active
       ? {
           onCancel: () =>
-            void cancelMediaModelInstall(job.id).finally(() => mediaDownloadMonitor.refresh()),
+            void cancelMediaModelInstall(job.modelId).finally(() => mediaDownloadMonitor.refresh()),
         }
-      : { onDismiss: () => dismissedKeys.add(key) }),
-    ...(job.status === "failed" || job.status === "canceled" ? { onRetry: () => onRetry(job) } : {}),
+      : { onDismiss: () => dismissedKeys.add(key), onRetry: () => onRetry(job) }),
   };
 };
 
@@ -350,14 +344,13 @@ const STATE_ORDER: Record<DownloadState, number> = {
 export const MediaDownloadCenter = (): JSX.Element | null => {
   const [open, setOpen] = useState(false);
   const [, setDismissals] = useState(0);
-  const [retryJob, setRetryJob] = useState<MediaModelInstallJob | null>(null);
+  const [retryJob, setRetryJob] = useState<MediaModelDownload | null>(null);
   const monitor = useSyncExternalStore(mediaDownloadMonitor.subscribe, mediaDownloadMonitor.getSnapshot);
   const importJobs = useSyncExternalStore(mediaImportQueue.subscribe, mediaImportQueue.getSnapshot);
   const runtime = runtimeEntry(monitor.runtimeSetup);
   const entries = [
     ...monitor.installJobs
-      .filter((job, index, jobs) => jobs.findIndex((other) => other.modelId === job.modelId) === index)
-      .map((job) => installEntry(job, monitor.bytesPerSecond[job.id], setRetryJob)),
+      .map((job) => installEntry(job, monitor.bytesPerSecond[job.modelId], setRetryJob)),
     ...importJobs.filter((job) => job.downloadKey).map(civitaiEntry),
     ...(runtime ? [runtime] : []),
   ]
@@ -464,7 +457,7 @@ export const MediaDownloadCenter = (): JSX.Element | null => {
       </Dialog>
       {retryJob ? (
         <MediaModelInstallDialog
-          key={retryJob.id}
+          key={retryJob.modelId}
           model={{ id: retryJob.modelId, displayName: retryJob.displayName }}
           onClose={() => {
             setRetryJob(null);

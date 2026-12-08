@@ -2,7 +2,7 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react"
 import { ArrowLeft, AudioLines, BookOpen, ChevronDown, FileText, FolderOpen, MoreHorizontal, Pause, Play, Redo2, Save, Settings2, SlidersHorizontal, Square, Trash2, Undo2, Users, X } from "lucide-react";
 import {
   DELIVERY_TAGS, compileSpeechScript, speechRenderSegment, createAudioPlaybackHandle,
-  speechContentHash, speechPlayback, createSpeechPlayback, orderedProductionTakes,collectSpeechReferenceAssetIds,speechCastBindings,validateSpeechCastStructure,
+  speechContentHash, speechPlayback, createSpeechPlayback, orderedProductionTakes,collectSpeechReferenceAssetIds,speechCastBindings,validateSpeechCastStructure,needsCloudConsent,
   type PhonemeAlphabet, type PlaybackState, type SourceRange, type SpeechAsset,
   type SpeechDictionary,
   type SpeechOperations, type SpeechProfile,
@@ -258,7 +258,7 @@ export function TextToSpeechStudio({ runtime, assetUrl, onMediaHandoff, openProj
   ] as const;
   const renderReason = !project ? "Open a project to render." : analysis.error ? analysis.error : !analysis.ready ? "Analyzing script…" : !profile ? "Select a synthesis profile." :
     !settings ? "Load settings to render." : !connection?.configured ? "Configure the selected provider in Settings." :
-    !["sglang", "drama3"].includes(profile.backend) && !settings.cloudConsent ? "Allow cloud processing in Settings to use this provider." : null;
+    needsCloudConsent(profile.backend) && !settings.cloudConsent ? "Allow cloud processing in Settings to use this provider." : null;
   const canGenerate = !busy && !workspace.conflict && !renderReason && !!project?.source.trim() && !compiled.diagnostics.some(item => item.severity === "error");
 
   useEffect(() => {
@@ -432,7 +432,7 @@ export function TextToSpeechStudio({ runtime, assetUrl, onMediaHandoff, openProj
               <Field label="Takes"><input type="number" min={1} step={1} required value={takeCount} onChange={event => setTakeCount(event.target.valueAsNumber)} /></Field>
               <label className="tts-check"><input type="checkbox" checked={reuseCache} onChange={event => setReuseCache(event.target.checked)} />Reuse cache</label>
               </div></details>
-              <div className="tts-setup-action" role="status"><span>{renderReason}</span>{renderReason && profile && settings && (!connection?.configured || !["sglang", "drama3"].includes(profile.backend) && !settings.cloudConsent) ? <button className="tts-icon-button" aria-label="Open settings" title="Open settings" onClick={() => setPanel("settings")}><Settings2 size={16} aria-hidden="true" /></button> : null}</div>
+              <div className="tts-setup-action" role="status"><span>{renderReason}</span>{renderReason && profile && settings && (!connection?.configured || needsCloudConsent(profile.backend) && !settings.cloudConsent) ? <button className="tts-icon-button" aria-label="Open settings" title="Open settings" onClick={() => setPanel("settings")}><Settings2 size={16} aria-hidden="true" /></button> : null}</div>
             </div>
             <details className="tts-advanced tts-script-advanced"><summary>Advanced tools<ChevronDown size={16} /></summary><div className="tts-stack">
             <SceneCasting project={project} scopes={scenes} edit={edit} report={report}/>

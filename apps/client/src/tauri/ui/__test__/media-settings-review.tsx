@@ -140,28 +140,20 @@ async function start() {
         const model = catalog.models.find(
           (model) => model.id === args.modelId,
         )!;
-        const totalBytes = (model.expectedDownloadGb ?? 0) * 1024 ** 3;
+        const totalBytes = (model.expectedDownloadGb ?? 0) * 1e9;
         return {
-          schemaVersion: 1,
           modelId: model.id,
           displayName: model.displayName,
-          revision: "review",
-          manifestDigest: "a".repeat(64),
-          licenseDigest: "b".repeat(64),
-          reviewToken: "c".repeat(64),
-          sourceUrl: model.license.sourceUrl,
-          targetLabel: "models",
-          files: [],
-          excludedPaths: [],
-          totalBytes,
-          requiredWorkingBytes: totalBytes * 1.12,
-          availableBytes: 100 * 1024 ** 3,
-          hasSufficientSpace: true,
+          componentId: model.id.replace("local:", "model-"),
+          downloadBytes: totalBytes,
+          diskBytes: totalBytes,
+          availableBytes: 100e9,
           alreadyInstalled: false,
-          license: model.license,
-          warnings: [],
+          licenseName: model.license.name,
+          licenseRequiresAcceptance: model.license.requiresAcceptance,
         };
       }
+      if (command === "media_list_model_installs") return [];
       if (command === "media_get_runtime_setup")
         return {
           phase: "ready",

@@ -14,6 +14,20 @@ export const isLocalSpeechProvider = (
 ): provider is LocalSpeechProvider =>
   LOCAL_SPEECH_PROVIDERS.some((value) => value === provider);
 
+export const localSpeechComponent = (provider: LocalSpeechProvider): string =>
+  ({
+    whisper: "speech-whisper-base",
+    "whisper-tiny": "speech-whisper-tiny",
+    whistle: "speech-whistle",
+    "whistle-tiny": "speech-whistle",
+    phonon2: "speech-phonon2",
+  })[provider];
+
+export const translatesNatively = (provider: string): boolean =>
+  provider === "whisper" || provider === "whisper-tiny";
+
+export const LOCAL_TRANSLATION_COMPONENT = "model-hy-mt3-1.8b";
+
 export const speechProviderLabel = (provider: SpeechToTextProvider): string =>
   ({
     none: "Disabled",

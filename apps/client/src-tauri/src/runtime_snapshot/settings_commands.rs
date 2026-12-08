@@ -362,10 +362,10 @@ pub(super) fn save_user_web_search_active_provider_value(
 
 pub(super) fn save_user_voice_active_provider_value(provider: &str) -> Result<PathBuf, String> {
     let normalized_provider = normalize_optional_string(Some(provider))
-        .ok_or_else(|| "Expected provider to be one of none, openai, or google.".to_string())?;
+        .ok_or_else(|| "Choose a speech output provider.".to_string())?;
 
     if !is_user_audio_ai_provider(&normalized_provider) && normalized_provider != "none" {
-        return Err("Expected provider to be one of none, openai, or google.".to_string());
+        return Err("Choose a speech output provider.".to_string());
     }
 
     update_user_config_file(|config| {

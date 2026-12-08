@@ -1,6 +1,6 @@
 import {useState} from "react";
 import {PlugZap,Save,Trash2} from "lucide-react";
-import type {SpeechSettings,SpeechRuntime,SpeechBackend} from "@machdoch/speech";
+import {runsOnDevice,type SpeechSettings,type SpeechRuntime,type SpeechBackend} from "@machdoch/speech";
 import {Field,formNumber,BACKENDS,BACKEND_LABELS,type Run} from "./controls.tsx";
 import {LocalModel} from "./local-model.tsx";
 import {SpeechDiagnosticsPanel} from "./diagnostics.tsx";
@@ -14,7 +14,7 @@ export function SettingsPanel({ runtime, settings, saved, run, busy }: {
     <h2>Settings</h2>
     {runtime.transport === "native" && <LocalModel runtime={runtime} saved={saved} run={run} busy={busy} />}
     <section className="tts-stack" aria-label="Connections">
-      {runtime.transport === "remote" ? settings.connections.map(connection => <div className="tts-row" key={connection.backend}><span>{BACKEND_LABELS[connection.backend]}</span><span>{connection.configured ? "Configured" : "Configure on owning device"}</span></div>) : BACKENDS.filter(backend => backend !== "drama3").map(backend => <ConnectionEditor key={backend} runtime={runtime} backend={backend}
+      {runtime.transport === "remote" ? settings.connections.map(connection => <div className="tts-row" key={connection.backend}><span>{BACKEND_LABELS[connection.backend]}</span><span>{connection.configured ? "Configured" : "Configure on owning device"}</span></div>) : BACKENDS.filter(backend => !runsOnDevice(backend)).map(backend => <ConnectionEditor key={backend} runtime={runtime} backend={backend}
         connection={settings.connections.find(item => item.backend === backend)} run={run} busy={busy}
         saved={connection => saved({ ...settings, connections: [...settings.connections.filter(item => item.backend !== backend), connection] })} />)}
     </section>

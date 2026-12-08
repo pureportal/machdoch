@@ -1,8 +1,21 @@
 use super::*;
 
+fn inspect(path: &Path) -> MediaResult<serde_json::Value> {
+    let info = super::super::native_video::probe(path)?;
+    let fps = info.frame_rate.0 as f64 / info.frame_rate.1 as f64;
+    Ok(serde_json::json!({
+        "width": info.width,
+        "height": info.height,
+        "fps": fps,
+        "numFrames": info.frames,
+        "durationSeconds": info.frames as f64 / fps,
+        "hasAudio": info.has_audio,
+        "hasAlpha": info.has_alpha,
+    }))
+}
+
 pub(crate) fn import_video(
     paths: &MediaRuntimePaths,
-    app: &tauri::AppHandle,
     source_path: &str,
 ) -> MediaResult<MediaAssetImportResult> {
     let source_path = validate_source_path(source_path)?;
@@ -16,9 +29,7 @@ pub(crate) fn import_video(
             digest: staged.digest.clone(),
             byte_size: staged.byte_size,
         };
-        let metadata =
-            super::super::provider_local_diffusers::inspect_video(app, &decode_path, false);
-        let result = metadata.and_then(|metadata| {
+        let result = inspect(&decode_path).and_then(|metadata| {
             let source_file_name = source_path.file_name().and_then(|name| name.to_str()).unwrap_or("video.webm");
             let operation = serde_json::json!({"kind": "local-import", "mediaType": "video", "sourceFileName": source_file_name, "output": metadata}).to_string();
             let relative_path = promote_to_cas(paths, &staged)?;

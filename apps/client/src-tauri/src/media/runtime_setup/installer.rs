@@ -9,7 +9,7 @@ use super::super::{
     provider_local_diffusers::{self, LocalDiffusersRuntimeStatus},
     MediaResult,
 };
-use super::{download, process, Manifest, SetupPhase, SetupStatus, RUNTIME_USE};
+use super::{process, Manifest, SetupPhase, SetupStatus, RUNTIME_USE};
 
 const INSTALL_TIMEOUT: Duration = Duration::from_secs(90 * 60);
 const DETECTION_TIMEOUT: Duration = Duration::from_secs(3 * 60);
@@ -348,6 +348,7 @@ pub(super) fn replace_environment<T>(
 
 pub(crate) fn install(
     root: &Path,
+    uv: &Path,
     worker: &Path,
     report: impl Fn(SetupStatus),
 ) -> MediaResult<LocalDiffusersRuntimeStatus> {
@@ -379,12 +380,7 @@ pub(crate) fn install(
     let manifest: Manifest =
         serde_json::from_str(include_str!("../../../python/media_runtime_manifest.json"))
             .map_err(|error| error.to_string())?;
-    let platform = format!("{}-{}", std::env::consts::OS, std::env::consts::ARCH);
-    let archive = manifest
-        .installers
-        .get(&platform)
-        .ok_or_else(|| format!("Media Studio setup is not supported on {platform}"))?;
-    for directory in ["tools", "python", "cache"] {
+    for directory in ["python", "cache"] {
         validate_directory(&root.join(directory))?;
     }
     let accelerator = detect_accelerator()?;
@@ -392,20 +388,18 @@ pub(crate) fn install(
         .accelerators
         .get(accelerator)
         .ok_or("The graphics bundle is missing")?;
-    report(SetupStatus::running(SetupPhase::Downloading));
-    let uv = download::install(&root.join("tools"), &manifest.uv_version, archive, &report)?;
     report(SetupStatus::running(SetupPhase::Python));
     let guard = RUNTIME_USE
         .write()
         .unwrap_or_else(|poisoned| poisoned.into_inner());
     super::super::model_memory::release_idle()?;
-    ensure_managed_python(&uv, &root, &manifest.python_version, process::run)?;
+    ensure_managed_python(uv, &root, &manifest.python_version, process::run)?;
     drop(guard);
     let runtime = replace_environment(
         &root,
         |environment| {
             process::run(
-                uv_command(&uv, &root)
+                uv_command(uv, &root)
                     .args([
                         "venv",
                         "--relocatable",
@@ -419,7 +413,7 @@ pub(crate) fn install(
             )?;
             report(SetupStatus::running(SetupPhase::Dependencies));
             install_packages(
-                &uv,
+                uv,
                 &root,
                 environment,
                 &bundle.index,
@@ -431,7 +425,7 @@ pub(crate) fn install(
             if accelerator == "amd" {
                 let device = amd_device(environment)?;
                 install_packages(
-                    &uv,
+                    uv,
                     &root,
                     environment,
                     &bundle.index,
@@ -451,7 +445,7 @@ pub(crate) fn install(
             )
             .map_err(|error| error.to_string())?;
             process::run(
-                uv_command(&uv, &root)
+                uv_command(uv, &root)
                     .args(["pip", "install", "--python"])
                     .arg(environment_python_path(environment))
                     .args([
@@ -468,7 +462,7 @@ pub(crate) fn install(
             )?;
             report(SetupStatus::running(SetupPhase::Verifying));
             process::run(
-                uv_command(&uv, &root)
+                uv_command(uv, &root)
                     .args(["pip", "check", "--python"])
                     .arg(environment_python_path(environment)),
                 DETECTION_TIMEOUT,

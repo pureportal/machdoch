@@ -3,7 +3,11 @@ import type {
   MediaNodeFieldDefinition,
   MediaNodePortDefinition,
 } from "./node-registry.js";
-import { UPSCALE_NODE_FIELDS } from "./upscale-node-fields.js";
+import {
+  UPSCALE_IMAGE_CREATIVITY_FIELD,
+  UPSCALE_NODE_FIELDS,
+  UPSCALE_VIDEO_FRAME_RATE_FIELD,
+} from "./upscale-node-fields.js";
 
 const image: MediaNodePortDefinition = {
   id: "image",
@@ -384,7 +388,7 @@ export const WORKFLOW_NODE_DEFINITIONS: readonly MediaNodeDefinition[] = [
     outputs: [image],
     privacyEffects: [],
     costEffects: [],
-    fields: UPSCALE_NODE_FIELDS,
+    fields: [...UPSCALE_NODE_FIELDS, UPSCALE_IMAGE_CREATIVITY_FIELD],
   },
   {
     type: "operation.upscale-video",
@@ -398,7 +402,7 @@ export const WORKFLOW_NODE_DEFINITIONS: readonly MediaNodeDefinition[] = [
     outputs: [{ ...image, id: "video", label: "Video", dataType: "video" }],
     privacyEffects: [],
     costEffects: [],
-    fields: UPSCALE_NODE_FIELDS,
+    fields: [...UPSCALE_NODE_FIELDS, UPSCALE_VIDEO_FRAME_RATE_FIELD],
   },
   {
     type: "control.repeat",

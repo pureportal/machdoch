@@ -930,71 +930,43 @@ export interface MediaModelAddonSourceMetadata {
   metadata: MediaCivitaiModelAddonInspection;
 }
 
-export interface MediaModelInstallManifestFile {
-  path: string;
-  byteSize: number;
-  sha256: string;
-}
-
 export interface MediaModelInstallPlan {
-  schemaVersion: 1;
   modelId: string;
   displayName: string;
-  revision: string;
-  manifestDigest: string;
-  licenseDigest: string;
-  reviewToken: string;
-  sourceUrl: string;
-  targetLabel: string;
-  files: MediaModelInstallManifestFile[];
-  excludedPaths: string[];
-  totalBytes: number;
-  requiredWorkingBytes: number;
+  componentId: string;
+  downloadBytes: number;
+  diskBytes: number;
   availableBytes: number | null;
-  hasSufficientSpace: boolean | null;
   alreadyInstalled: boolean;
-  activeJob: MediaModelInstallJob | null;
-  license: MediaModelLicense;
-  warnings: string[];
+  licenseName: string;
+  licenseRequiresAcceptance: boolean;
 }
 
-export type MediaModelInstallJobStatus =
+export type MediaModelDownloadState =
+  | "missing"
   | "queued"
   | "downloading"
+  | "paused"
+  | "partial"
   | "verifying"
-  | "activating"
-  | "canceling"
-  | "installed"
+  | "preparing"
+  | "complete"
   | "failed"
-  | "canceled";
+  | "corrupt"
+  | "outdated";
 
-export interface MediaModelInstallJob {
-  id: string;
-  modelId: string;
-  displayName: string;
-  sourceUrl: string;
-  revision: string;
-  status: MediaModelInstallJobStatus;
-  manifestDigest: string;
-  filesTotal: number;
-  filesCompleted: number;
-  bytesTotal: number;
-  bytesDownloaded: number;
-  progress: number;
-  currentFile: string | null;
-  error: string | null;
-  failure: MediaErrorDetail | null;
-  createdAt: string;
-  updatedAt: string;
-  completedAt: string | null;
+export interface MediaSemanticSearchResult {
+  assetIds: string[];
+  pending: number;
 }
 
-export interface StartMediaModelInstallRequest {
+export interface MediaModelDownload {
   modelId: string;
-  reviewToken: string;
-  manifestDigest: string;
-  licenseDigest: string;
-  acceptLicense: boolean;
+  displayName: string;
+  state: MediaModelDownloadState;
+  bytesTotal: number;
+  bytesReceived: number;
+  error: string | null;
 }
 
 export interface MediaModelRemovalPlan {

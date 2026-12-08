@@ -1,5 +1,5 @@
 import { ImageUp, LoaderCircle, Upload } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type {
   MediaAssetRecord,
   MediaFlow,
@@ -8,6 +8,9 @@ import { mediaAssetLabel } from "../../../../core/media/asset-label.js";
 import {
   MEDIA_UPSCALERS,
   createMediaUpscaleFlow,
+  isNativeUpscaler,
+  matchingSteppeUpscaler,
+  validateUpscaleModel,
 } from "../../../../core/media/upscale.js";
 import { Button } from "../../components/ui/button";
 import { EmptyState } from "../../components/ui/empty-state";
@@ -67,6 +70,11 @@ export function MediaUpscaleView({
   const [runId, setRunId] = useState<string | null>(null);
   const [choosing, setChoosing] = useState(false);
   const source = assets.find((asset) => asset.id === selectedAssetId);
+  const steppe = source ? matchingSteppeUpscaler(source) : null;
+  useEffect(() => {
+    if (steppe) setOptions((current) => ({ ...current, modelId: steppe }));
+  }, [source?.id, steppe]);
+  const runnable = ready || isNativeUpscaler(modelId);
   const visualAssets = assets.filter(
     (asset) => asset.kind === "image" || asset.kind === "video",
   );
@@ -79,7 +87,9 @@ export function MediaUpscaleView({
     job?.failure?.code === "MODEL_NOT_INSTALLED"
       ? "The model file is missing. Choose another model or browse to its file."
       : (job?.failure?.message ?? job?.error);
-  const settingsError = validateUpscaleSettings(options);
+  const settingsError =
+    validateUpscaleSettings(options) ??
+    validateUpscaleModel(modelId, options, source);
   const estimate =
     source && !settingsError
       ? estimateUpscaleMemory({
@@ -253,7 +263,7 @@ export function MediaUpscaleView({
             ) : null}
             <Button
               className="h-12 w-full bg-sky-600 text-base font-semibold text-white hover:bg-sky-700 disabled:bg-slate-800 disabled:text-slate-500"
-              disabled={!ready || !canPrepare}
+              disabled={!runnable || !canPrepare}
               onClick={() => void prepare(false)}
             >
               {busy || pending ? (
@@ -263,7 +273,7 @@ export function MediaUpscaleView({
               )}
               {busy ? "Preparing upscale…" : pending ? "Upscaling…" : "Upscale"}
             </Button>
-            {!ready ? (
+            {!runnable ? (
               <p className="text-center text-xs text-slate-500">
                 Set up the media runtime to upscale.
               </p>

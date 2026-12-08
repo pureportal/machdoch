@@ -10,7 +10,7 @@ pub(super) fn generate(app: &AppHandle, paths: &MediaRuntimePaths, request: &Gen
     layout.validate()?;
     image_layout_compositor::validate_fonts(layout)?;
     if layout.elements.iter().any(|element| element.kind == ElementKind::Object && element.cutout.unwrap_or(true))
-        && !crate::media::model_install::library_files_present(paths, subject_cutout::BIREFNET_MODEL_ID)? {
+        && !crate::media::managed_models::library_files_present(paths, subject_cutout::BIREFNET_MODEL_ID)? {
         return Err("Install BiRefNet before generating subject cutouts.".into());
     }
     if !matches!(request.layout_method, Some(LayoutMethod::Composition | LayoutMethod::Reference | LayoutMethod::Masked)) { return Err("Choose a virtual layout method.".into()); }
@@ -93,7 +93,7 @@ pub(super) fn generate(app: &AppHandle, paths: &MediaRuntimePaths, request: &Gen
             if super::super::database::is_cancellation_requested(paths, &request.run_id)? { return Err("Generation canceled".into()); }
             let mut prepared_asset = None;
             let cutout = if element.cutout.unwrap_or(true) && decoded.pixels().all(|pixel| pixel[3] == 255) {
-                let result = subject_cutout::cutout(paths, &DynamicImage::ImageRgba8(decoded), &[subject_cutout::BIREFNET_MODEL_ID.into()])?;
+                let result = subject_cutout::cutout(&DynamicImage::ImageRgba8(decoded), &[subject_cutout::BIREFNET_MODEL_ID.into()])?;
                 decoded = result.cutout.into_rgba8();
                 let mut png = Cursor::new(Vec::new());
                 DynamicImage::ImageRgba8(decoded.clone()).write_to(&mut png, ImageFormat::Png).map_err(|error| error.to_string())?;

@@ -136,13 +136,11 @@ pub(crate) async fn publish_image(
     }
     validate_image(&bytes, output_format, index)?;
     let subject_cutout = if transparent_background {
-        let cutout_paths = paths.clone();
         let cutout_source = std::mem::take(&mut bytes);
         let cutout_format = output_format.to_string();
         let model_priority = subject_cutout_model_priority.to_vec();
         let transparent = tauri::async_runtime::spawn_blocking(move || {
             subject_cutout::cutout_encoded(
-                &cutout_paths,
                 &cutout_source,
                 &cutout_format,
                 &model_priority,

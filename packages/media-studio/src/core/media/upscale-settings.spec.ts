@@ -94,7 +94,16 @@ describe("upscale sizing", () => {
         createdAt: "2026-10-15T00:00:00Z",
         settings,
       });
-      expect(flow.nodes[1]!.config).toMatchObject(settings);
+      const { frameRate, creativity, ...shared } = settings;
+      expect(flow.nodes[1]!.config).toMatchObject(
+        kind === "video" ? { ...shared, frameRate } : { ...shared, creativity },
+      );
+      expect(flow.nodes[1]!.config.frameRate).toBe(
+        kind === "video" ? frameRate : undefined,
+      );
+      expect(flow.nodes[1]!.config.creativity).toBe(
+        kind === "video" ? undefined : creativity,
+      );
       expect(
         compileMediaFlow({ flow, models: [], compiledAt: flow.createdAt })
           .status,

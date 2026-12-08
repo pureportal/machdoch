@@ -5,7 +5,10 @@ import type {SpeechRequestPricing,SpeechVoiceWorkflowInput,SpeechVoiceWorkflowRe
 import type {SpeechDiagnostics} from "./diagnostics.ts";
 import type {SpeechArchiveReferences,SpeechArchiveReferencePermission} from "./archive-permissions.ts";
 import type {PlaybackMetricSample} from "./playback-metrics.ts";
-export type SpeechBackend = "drama3" | "fish-cloud" | "sglang" | "openai" | "google";
+export type SpeechBackend = "drama3" | "qwen3-tts" | "fish-cloud" | "sglang" | "openai" | "google";
+export const runsOnDevice = (backend: SpeechBackend): boolean => backend === "drama3" || backend === "qwen3-tts";
+export const needsCloudConsent = (backend: SpeechBackend): boolean => backend !== "sglang" && !runsOnDevice(backend);
+export const QWEN3_TTS_VOICES = ["Ryan", "Aiden", "Vivian", "Serena", "Dylan", "Eric", "Uncle_Fu", "Ono_Anna", "Sohee"] as const;
 export interface SpeechChapter { id: string; title: string }
 export interface SpeechCastMember { id: string; name: string; voiceId?: string; voiceObservation?:SpeechVoiceObservation; referenceAssetIds: string[]; direction: string; rightsEvidence?: string; sceneOverrides?:SpeechSceneOverride[] }
 export interface SpeechProfile {
@@ -227,5 +230,10 @@ export interface SpeechReferenceImport {
 }
 export type SpeechInvoke = <T>(command: string, args: Record<string, unknown>) => Promise<T>;
 export function createSpeechRuntime(invoke: SpeechInvoke): SpeechRuntime {
-  return { transport: "native", execute: (operation, input) => invoke("speech_execute", { request: { operation, input } }) };
+  return {
+    transport: "native",
+    execute: (operation, input) => invoke<never>("speech_execute", { request: { operation, input } }).catch((error: unknown) => {
+      throw error instanceof Error ? error : new Error(typeof error === "string" && error.trim() ? error : "Speech failed. Check Text to Speech settings.");
+    }),
+  };
 }

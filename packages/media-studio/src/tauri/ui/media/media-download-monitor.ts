@@ -1,5 +1,5 @@
-import type { MediaModelInstallJob } from "../../../core/media/contracts.js";
-import { listMediaModelInstallJobs } from "./media-runtime";
+import type { MediaModelDownload } from "../../../core/media/contracts.js";
+import { listMediaModelInstalls } from "./media-runtime";
 import {
   EMPTY_MEDIA_RUNTIME_SETUP,
   getMediaRuntimeSetup,
@@ -10,10 +10,10 @@ import {
 const ACTIVE_POLL_MS = 1_000;
 const IDLE_POLL_MS = 10_000;
 const SPEED_SMOOTHING = 0.3;
-const ACTIVE_INSTALL_STATES = ["queued", "downloading", "verifying", "activating", "canceling"];
+const ACTIVE_INSTALL_STATES = ["queued", "downloading", "verifying", "preparing"];
 
 export interface MediaDownloadMonitorSnapshot {
-  installJobs: readonly MediaModelInstallJob[];
+  installJobs: readonly MediaModelDownload[];
   runtimeSetup: MediaRuntimeSetupStatus;
   bytesPerSecond: Readonly<Record<string, number>>;
   error: string | null;
@@ -28,8 +28,8 @@ export const mediaDownloadSourceLabel = (url: string): string => {
   }
 };
 
-export const isMediaModelInstallJobActive = (job: MediaModelInstallJob): boolean =>
-  ACTIVE_INSTALL_STATES.includes(job.status);
+export const isMediaModelInstallJobActive = (job: MediaModelDownload): boolean =>
+  ACTIVE_INSTALL_STATES.includes(job.state);
 
 class MediaDownloadMonitor {
   private snapshot: MediaDownloadMonitorSnapshot = {
@@ -73,7 +73,7 @@ class MediaDownloadMonitor {
     this.timer = null;
     try {
       const [installJobs, runtimeSetup] = await Promise.all([
-        listMediaModelInstallJobs(),
+        listMediaModelInstalls(),
         getMediaRuntimeSetup(),
       ]);
       this.snapshot = {
@@ -102,22 +102,22 @@ class MediaDownloadMonitor {
     this.timer = setTimeout(() => void this.poll(), active ? ACTIVE_POLL_MS : IDLE_POLL_MS);
   }
 
-  private measure(jobs: readonly MediaModelInstallJob[]): Record<string, number> {
+  private measure(jobs: readonly MediaModelDownload[]): Record<string, number> {
     const now = Date.now();
     const speeds: Record<string, number> = {};
     for (const job of jobs) {
-      const previous = this.samples.get(job.id);
-      this.samples.set(job.id, { bytes: job.bytesDownloaded, time: now });
-      if (job.status !== "downloading" || !previous || now <= previous.time) continue;
-      const current = ((job.bytesDownloaded - previous.bytes) * 1000) / (now - previous.time);
-      const prior = this.snapshot.bytesPerSecond[job.id];
-      speeds[job.id] = Math.max(
+      const previous = this.samples.get(job.modelId);
+      this.samples.set(job.modelId, { bytes: job.bytesReceived, time: now });
+      if (job.state !== "downloading" || !previous || now <= previous.time) continue;
+      const current = ((job.bytesReceived - previous.bytes) * 1000) / (now - previous.time);
+      const prior = this.snapshot.bytesPerSecond[job.modelId];
+      speeds[job.modelId] = Math.max(
         0,
         prior === undefined ? current : prior + SPEED_SMOOTHING * (current - prior),
       );
     }
     for (const id of this.samples.keys())
-      if (!jobs.some((job) => job.id === id)) this.samples.delete(id);
+      if (!jobs.some((job) => job.modelId === id)) this.samples.delete(id);
     return speeds;
   }
 }

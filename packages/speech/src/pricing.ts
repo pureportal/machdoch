@@ -1,4 +1,4 @@
-import type {SpeechPreferences, SpeechProfile} from "./runtime.ts";
+import {runsOnDevice, type SpeechPreferences, type SpeechProfile} from "./runtime.ts";
 
 export interface SpeechRenderEstimate {
   characters:number;
@@ -18,7 +18,7 @@ export function estimateSpeechRender(texts:readonly string[],profile:SpeechProfi
     utf8Bytes+=encoder.encode(text).length;
   }
   characters*=takes;utf8Bytes*=takes;
-  if(profile.backend==="drama3")return {characters,utf8Bytes,amount:0,currency:null};
+  if(runsOnDevice(profile.backend))return {characters,utf8Bytes,amount:0,currency:null};
   if(pricing===null||profile.backend!=="fish-cloud")return {characters,utf8Bytes,amount:null,currency:null};
   if(!["characters","utf8Bytes"].includes(pricing.unit)||!Number.isFinite(pricing.perMillion)||pricing.perMillion<0||!/^[A-Z]{3}$/u.test(pricing.currency)||!pricing.source.trim()||pricing.source.length>4096||/\p{Cc}/u.test(pricing.source))throw new Error("Verify the account rate, billing unit, currency and source before estimating.");
   for(const value of [pricing.effectiveFrom,pricing.effectiveTo,at]){

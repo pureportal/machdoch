@@ -6,13 +6,10 @@ use std::{
 };
 
 use image::{imageops, DynamicImage, GrayImage, Luma, Rgba, RgbaImage};
-use ort::{
-    session::{builder::GraphOptimizationLevel, Session},
-    value::Tensor,
-};
+use ort::{session::Session, value::Tensor};
 
-use super::{model_install, transform, MediaImageTransformOperation, MediaImageTransformRequest};
-use super::{MediaResult, MediaRuntimePaths};
+use super::{managed_models, transform, MediaImageTransformOperation, MediaImageTransformRequest};
+use super::MediaResult;
 
 pub(crate) const BIREFNET_MODEL_ID: &str = "local:birefnet-matting";
 pub(crate) const BIREFNET_MODEL_REVISION: &str = "a0cf9925880620000aa2d1948d61bf659ddfdfaa";
@@ -120,23 +117,7 @@ pub(crate) struct EncodedSubjectCutout {
 }
 
 fn create_session(model_path: &Path) -> MediaResult<Session> {
-    Session::builder()
-        .map_err(|error| format!("failed to initialize ONNX Runtime: {error}"))?
-        .with_optimization_level(GraphOptimizationLevel::Level3)
-        .map_err(|error| format!("failed to configure ONNX graph optimization: {error}"))?
-        .with_intra_threads(
-            std::thread::available_parallelism()
-                .map(usize::from)
-                .unwrap_or(1)
-                .min(8),
-        )
-        .map_err(|error| format!("failed to configure ONNX worker threads: {error}"))?
-        .with_intra_op_spinning(false)
-        .map_err(|error| format!("failed to configure ONNX worker waiting: {error}"))?
-        .with_inter_op_spinning(false)
-        .map_err(|error| format!("failed to configure ONNX executor waiting: {error}"))?
-        .commit_from_file(model_path)
-        .map_err(|error| format!("failed to load the installed BiRefNet model: {error}"))
+    crate::inference::runtime::current()?.session_from_file(model_path)
 }
 
 fn infer_logits(model_path: &Path, input: Vec<f32>) -> MediaResult<Vec<f32>> {
@@ -269,17 +250,14 @@ fn apply_matte(
     }
 }
 
-fn birefnet_cutout(
-    paths: &MediaRuntimePaths,
-    source: &DynamicImage,
-) -> MediaResult<SubjectCutoutResult> {
+fn birefnet_cutout(source: &DynamicImage) -> MediaResult<SubjectCutoutResult> {
     let pixel_count = u64::from(source.width()) * u64::from(source.height());
     if pixel_count == 0 || pixel_count > MAX_PIXELS {
         return Err(format!(
             "BiRefNet subject cutout supports between 1 and {MAX_PIXELS} decoded pixels"
         ));
     }
-    let model_path = model_install::installed_builtin_file(paths, BIREFNET_MODEL_ID, MODEL_FILE)
+    let model_path = managed_models::installed_file(BIREFNET_MODEL_ID, MODEL_FILE)
         .map_err(|error| format!("BiRefNet Matting is not ready: {error}"))?;
     let logits = infer_logits(&model_path, normalized_input(source))?;
     let inference_matte = GrayImage::from_fn(INPUT_SIZE, INPUT_SIZE, |x, y| {
@@ -488,14 +466,13 @@ fn border_matte(source: &DynamicImage) -> MediaResult<SubjectCutoutResult> {
 }
 
 pub(crate) fn cutout(
-    paths: &MediaRuntimePaths,
     source: &DynamicImage,
     model_priority: &[String],
 ) -> MediaResult<SubjectCutoutResult> {
     let mut failures = Vec::new();
     for (index, model_id) in model_priority.iter().enumerate() {
         let result = match model_id.as_str() {
-            BIREFNET_MODEL_ID => birefnet_cutout(paths, source),
+            BIREFNET_MODEL_ID => birefnet_cutout(source),
             BORDER_MATTE_MODEL_ID => border_matte(source),
             _ => Err(format!("subject-cutout model {model_id} is not supported")),
         };
@@ -515,7 +492,6 @@ pub(crate) fn cutout(
 }
 
 pub(crate) fn cutout_encoded(
-    paths: &MediaRuntimePaths,
     source_bytes: &[u8],
     output_format: &str,
     model_priority: &[String],
@@ -527,7 +503,7 @@ pub(crate) fn cutout_encoded(
         );
     }
     let source = transform::decode_image_bytes(source_bytes)?;
-    let result = cutout(paths, &source, model_priority)?;
+    let result = cutout(&source, model_priority)?;
     let request = MediaImageTransformRequest {
         source_asset_id: "subject-cutout-input".to_string(),
         operation: MediaImageTransformOperation::Convert,
@@ -553,22 +529,6 @@ pub(crate) fn cutout_encoded(
 mod tests {
     use super::*;
 
-    fn test_paths(label: &str) -> MediaRuntimePaths {
-        let root = std::env::temp_dir().join(format!(
-            "machdoch-subject-cutout-{label}-{}-{}",
-            std::process::id(),
-            std::time::SystemTime::now()
-                .duration_since(std::time::UNIX_EPOCH)
-                .unwrap()
-                .as_nanos()
-        ));
-        MediaRuntimePaths {
-            _storage_lease: None,
-            database: root.join("runtime").join("media.sqlite3"),
-            blobs: root.join("runtime").join("blobs"),
-        }
-    }
-
     #[test]
     fn sigmoid_conversion_is_stable_and_preserves_soft_alpha() {
         assert_eq!(probability_to_alpha(-100.0), 0);
@@ -586,7 +546,7 @@ mod tests {
             }
         }));
         let priority = vec![BORDER_MATTE_MODEL_ID.to_string()];
-        let result = cutout(&test_paths("border"), &source, &priority).unwrap();
+        let result = cutout(&source, &priority).unwrap();
         let output = result.cutout.to_rgba8();
 
         assert_eq!(output.get_pixel(0, 0)[3], 0);
@@ -598,7 +558,6 @@ mod tests {
 
     #[test]
     fn unavailable_primary_falls_back_in_declared_order() {
-        let paths = test_paths("fallback");
         let source = DynamicImage::ImageRgba8(RgbaImage::from_fn(5, 5, |x, y| {
             if x == 2 && y == 2 {
                 Rgba([10, 20, 220, 255])
@@ -610,13 +569,10 @@ mod tests {
             BIREFNET_MODEL_ID.to_string(),
             BORDER_MATTE_MODEL_ID.to_string(),
         ];
-        let result = cutout(&paths, &source, &priority).unwrap();
+        let result = cutout(&source, &priority).unwrap();
 
         assert_eq!(result.summary.model_id, BORDER_MATTE_MODEL_ID);
         assert_eq!(result.summary.attempted_model_ids, priority);
         assert!(result.summary.fallback_used);
-        if let Some(root) = paths.database.parent().and_then(Path::parent) {
-            let _ = std::fs::remove_dir_all(root);
-        }
     }
 }

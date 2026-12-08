@@ -37,7 +37,7 @@ pub(crate) fn validate_node(node: &MediaFlowNode) -> MediaResult<()> {
             "grow",
             "feather",
         ],
-        "operation.upscale" | "operation.upscale-video" => &[
+        "operation.upscale" => &[
             "modelPath",
             "sizeMode",
             "scale",
@@ -48,6 +48,20 @@ pub(crate) fn validate_node(node: &MediaFlowNode) -> MediaResult<()> {
             "tileMode",
             "tileSize",
             "tileFactor",
+            "creativity",
+        ],
+        "operation.upscale-video" => &[
+            "modelPath",
+            "sizeMode",
+            "scale",
+            "minWidth",
+            "minHeight",
+            "minLongEdge",
+            "minShortEdge",
+            "tileMode",
+            "tileSize",
+            "tileFactor",
+            "frameRate",
         ],
         "task.generate-prompt" => &["instructions", "modelPath", "maxTokens"],
         "control.repeat" => &[
@@ -130,6 +144,8 @@ pub(crate) fn validate_node(node: &MediaFlowNode) -> MediaResult<()> {
                 .as_str()
                 .is_some_and(|v| ["automatic", "manual", "factor", "full"].contains(&v)),
             "tileFactor" => in_range(value, 2.0, 16.0, true),
+            "frameRate" => in_range(value, 1.0, 2.0, true),
+            "creativity" => in_range(value, 0.0, 8.0, true),
             "region" => value
                 .as_str()
                 .is_some_and(|v| ["selection", "surroundings", "boundary"].contains(&v)),

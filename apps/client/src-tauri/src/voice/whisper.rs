@@ -4,7 +4,6 @@ use std::{
     time::{Duration, Instant},
 };
 
-use tauri::{path::BaseDirectory, Manager};
 use tokio::sync::{Mutex, OwnedMutexGuard};
 use tokio_util::sync::CancellationToken;
 use whisper_rs::{
@@ -14,8 +13,6 @@ use whisper_rs::{
 use super::{local_audio, TranscribedSpeechText};
 
 pub(super) const WHISPER_MAX_AUDIO_BYTES: usize = 64 * 1024 * 1024;
-const BASE_MODEL_RESOURCE_PATH: &str = "whisper/ggml-base-q5_1.bin";
-const TINY_MODEL_RESOURCE_PATH: &str = "whisper/ggml-tiny-q5_1.bin";
 
 static WHISPER_STATE: OnceLock<Arc<Mutex<Option<WhisperEngine>>>> = OnceLock::new();
 
@@ -48,7 +45,6 @@ unsafe extern "C" fn abort_inference(user_data: *mut std::ffi::c_void) -> bool {
 }
 
 pub(super) async fn transcribe_whisper(
-    app: tauri::AppHandle,
     provider: &str,
     audio_bytes: Vec<u8>,
     mime_type: &str,
@@ -60,15 +56,16 @@ pub(super) async fn transcribe_whisper(
     if mime_type != "audio/wav" && mime_type != "audio/x-wav" {
         return Err("Whisper needs a WAV recording.".to_string());
     }
-    let model_resource = match provider {
-        "whisper" => BASE_MODEL_RESOURCE_PATH,
-        "whisper-tiny" => TINY_MODEL_RESOURCE_PATH,
+    let model_file = match provider {
+        "whisper" => "whisper/ggml-base-q5_1.bin",
+        "whisper-tiny" => "whisper/ggml-tiny-q5_1.bin",
         _ => return Err("Choose a Whisper model.".to_string()),
     };
-    let model_path = app
-        .path()
-        .resolve(model_resource, BaseDirectory::Resource)
-        .map_err(|error| format!("Could not locate the bundled Whisper model: {error}"))?;
+    let model_path = super::speech_components::speech_root(provider)?.join(model_file);
+    #[cfg(windows)]
+    load_vulkan_loader(&crate::install::require(
+        super::speech_components::VULKAN_LOADER,
+    )?)?;
     let prompt = key_terms.join(", ").replace('\0', "");
     let language = normalize_whisper_language(language_code)?;
     transcribe_with_model(
@@ -80,6 +77,18 @@ pub(super) async fn transcribe_whisper(
         cancellation,
     )
     .await
+}
+
+#[cfg(windows)]
+fn load_vulkan_loader(components: &std::path::Path) -> Result<(), String> {
+    use std::os::windows::ffi::OsStrExt;
+    let path = components.join("runtimes/vulkan/vulkan-1.dll");
+    let wide: Vec<u16> = path.as_os_str().encode_wide().chain(Some(0)).collect();
+    unsafe {
+        windows::Win32::System::LibraryLoader::LoadLibraryW(windows::core::PCWSTR(wide.as_ptr()))
+    }
+    .map(|_| ())
+    .map_err(|error| format!("Could not load the Vulkan runtime: {error}"))
 }
 
 async fn transcribe_with_model(
@@ -152,7 +161,7 @@ fn transcribe_whisper_blocking(
         });
     }
     if !model_path.is_file() {
-        return Err("The bundled Whisper model is missing. Reinstall Machdoch.".to_string());
+        return Err("The Whisper model is missing. Install it under Settings > Components.".to_string());
     }
 
     if cached_state
@@ -163,7 +172,7 @@ fn transcribe_whisper_blocking(
         let mut context_params = WhisperContextParameters::default();
         context_params.flash_attn(true);
         let context = WhisperContext::new_with_params(&model_path, context_params)
-            .map_err(|error| format!("Could not load the bundled Whisper model: {error}"))?;
+            .map_err(|error| format!("Could not load the Whisper model: {error}"))?;
         *cached_state = Some(WhisperEngine {
             model_path: model_path.clone(),
             state: context
@@ -312,8 +321,10 @@ mod tests {
     #[tokio::test]
     #[ignore = "requires the downloaded Whisper model"]
     async fn bundled_model_transcribes_wav() {
-        let model_path =
-            PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("resources/whisper/ggml-base-q5_1.bin");
+        let components = PathBuf::from(std::env::var("MACHDOCH_COMPONENTS_DIR").unwrap());
+        #[cfg(windows)]
+        load_vulkan_loader(&components).unwrap();
+        let model_path = components.join("speech/whisper/ggml-base-q5_1.bin");
         let mut bytes = Cursor::new(Vec::new());
         let spec = hound::WavSpec {
             channels: 1,
@@ -398,9 +409,12 @@ mod tests {
     }
 
     #[tokio::test]
-    #[ignore = "requires the bundled model and MACHDOCH_WHISPER_TEST_AUDIO WAV fixture"]
+    #[ignore = "requires the downloaded models and MACHDOCH_WHISPER_TEST_AUDIO WAV fixture"]
     async fn bundled_model_transcribes_real_speech_and_reuses_state() {
         let audio = std::fs::read(std::env::var("MACHDOCH_WHISPER_TEST_AUDIO").unwrap()).unwrap();
+        #[cfg(windows)]
+        load_vulkan_loader(&PathBuf::from(std::env::var("MACHDOCH_COMPONENTS_DIR").unwrap()))
+            .unwrap();
         for (iteration, (filename, provider)) in [
             ("ggml-base-q5_1.bin", "whisper"),
             ("ggml-tiny-q5_1.bin", "whisper-tiny"),
@@ -409,8 +423,8 @@ mod tests {
         .into_iter()
         .enumerate()
         {
-            let model_path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-                .join("resources/whisper")
+            let model_path = PathBuf::from(std::env::var("MACHDOCH_COMPONENTS_DIR").unwrap())
+                .join("speech/whisper")
                 .join(filename);
             if iteration == 1 {
                 let cancellation = CancellationToken::new();

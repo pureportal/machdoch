@@ -2,8 +2,8 @@ import { cloneElement, useId, type ReactElement } from "react";
 import type { SpeechBackend, SpeechExportInput } from "@machdoch/speech";
 export type Run = (task: () => Promise<unknown>) => Promise<void>;
 export const OWNER = "text-to-speech";
-export const BACKENDS: SpeechBackend[] = ["drama3", "fish-cloud", "sglang", "openai", "google"];
-export const BACKEND_LABELS: Record<SpeechBackend, string> = { drama3: "Drama 3 · Local", "fish-cloud": "Fish Audio", sglang: "Self-hosted", openai: "OpenAI", google: "Google" };
+export const BACKENDS: SpeechBackend[] = ["drama3", "qwen3-tts", "fish-cloud", "sglang", "openai", "google"];
+export const BACKEND_LABELS: Record<SpeechBackend, string> = { drama3: "Drama 3 · Local", "qwen3-tts": "Qwen3-TTS · Local", "fish-cloud": "Fish Audio", sglang: "Self-hosted", openai: "OpenAI", google: "Google" };
 export const FORMATS: SpeechExportInput["format"][] = ["wav", "mp3", "opus", "flac", "m4b", "srt", "vtt", "txt", "json", "archive"];
 export function errorText(error: unknown): string {
   return error instanceof Error ? error.message : String(error);

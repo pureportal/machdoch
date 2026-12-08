@@ -12,13 +12,23 @@ pub(super) fn upscale(
     let WorkflowValue::Video(source) = input(flow, values, node, "video")? else {
         return Err("Connect a video to Upscale video".into());
     };
-    let (details, asset) = provider_local_diffusers::upscale_video(
-        app,
-        paths,
-        &request.run_id,
-        source,
-        Value::Object(node.config.clone()),
-    )?;
+    let (details, asset) = if native_upscale::is_native(&node.config) {
+        native_upscale::upscale_video(
+            paths,
+            &request.run_id,
+            source,
+            &node.config,
+            config_number(node, "seed", 0.0) as u64,
+        )?
+    } else {
+        provider_local_diffusers::upscale_video(
+            app,
+            paths,
+            &request.run_id,
+            source,
+            Value::Object(node.config.clone()),
+        )?
+    };
     database::workflow::publish(
         paths,
         &request.run_id,
@@ -224,7 +234,12 @@ pub(super) fn generate_splat(
         iteration,
         SPLAT_FORMAT,
         (&splat.digest, &splat.relative_path, splat.byte_size),
-        (&splat.preview_digest, &splat.preview_relative_path, splat.preview_byte_size, splat.preview_edge),
+        (
+            &splat.preview_digest,
+            &splat.preview_relative_path,
+            splat.preview_byte_size,
+            splat.preview_edge,
+        ),
         &[source_asset_id],
         splat.provenance,
     )
@@ -241,7 +256,12 @@ pub(super) fn generate_mesh(
     seed: u64,
     iteration: u32,
 ) -> MediaResult<String> {
-    let flag = |key: &str, default: bool| node.config.get(key).and_then(Value::as_bool).unwrap_or(default);
+    let flag = |key: &str, default: bool| {
+        node.config
+            .get(key)
+            .and_then(Value::as_bool)
+            .unwrap_or(default)
+    };
     let mut generation = super::super::mesh::GenerateMediaMeshRequest {
         schema_version: 1,
         run_id: request.run_id.clone(),
@@ -289,7 +309,12 @@ pub(super) fn generate_mesh(
         iteration,
         MESH_FORMAT,
         (&mesh.digest, &mesh.relative_path, mesh.byte_size),
-        (&mesh.preview_digest, &mesh.preview_relative_path, mesh.preview_byte_size, mesh.preview_edge),
+        (
+            &mesh.preview_digest,
+            &mesh.preview_relative_path,
+            mesh.preview_byte_size,
+            mesh.preview_edge,
+        ),
         &sources,
         mesh.provenance,
     )
@@ -363,7 +388,12 @@ fn save_3d_asset(
         iteration,
         format,
         (&blob.digest, &blob.relative_path, blob.byte_size),
-        (&preview.digest, &preview.relative_path, preview.byte_size, edge),
+        (
+            &preview.digest,
+            &preview.relative_path,
+            preview.byte_size,
+            edge,
+        ),
         &[source.to_string()],
         json!({"finalOutput":true}),
     )

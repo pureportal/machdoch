@@ -68,7 +68,7 @@ export function createSpeechVoiceAudition(
     throw new Error("Choose one existing take with its saved request.");
   }
   const { take, request } = matches[0]!;
-  if (!["drama3", "fish-cloud", "sglang", "openai", "google"].includes(take.backend)
+  if (!["drama3", "qwen3-tts", "fish-cloud", "sglang", "openai", "google"].includes(take.backend)
     || !take.model || take.model.trim() !== take.model
     || request.connection.backend !== take.backend || request.connection.model !== take.model
     || request.profile.backend !== take.backend || request.profile.model !== take.model

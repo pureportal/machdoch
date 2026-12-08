@@ -19,6 +19,14 @@ fn retries_preserve_the_original_cache_choice_and_never_convert_live_input(){
 }
 
 #[test]
+fn a_reviewed_profile_matches_when_javascript_sends_whole_numbers_as_integers(){
+    let directory=TestStore::new();let mut store=directory.open();
+    let mut saved=profile();saved["temperature"]=json!(1.0);saved["topP"]=json!(1.0);store.execute("saveProfile",&json!({"profile":saved})).unwrap();
+    let mut request=input("batch","Hello.");request["expectedProfile"]=saved.clone();request["expectedProfile"]["temperature"]=json!(1);request["expectedProfile"]["topP"]=json!(1);
+    admit_now(&mut store,request,settings(),"integers").unwrap();
+}
+
+#[test]
 fn a_reviewed_profile_change_rejects_admission_without_a_job_snapshot_or_reservation(){
     let directory=TestStore::new();let mut store=directory.open();let mut request=input("batch","Hello 世界.");request["expectedProfile"]=profile();
     let mut changed=profile();changed["temperature"]=json!(0.1);store.execute("saveProfile",&json!({"profile":changed})).unwrap();

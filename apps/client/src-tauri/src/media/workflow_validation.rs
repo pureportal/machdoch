@@ -249,11 +249,13 @@ pub(super) fn preflight(
                 return Err("Use one raster image per generation step".into());
             }
         }
-        if matches!(
+        let upscales = matches!(
             node.r#type.as_str(),
             "operation.upscale" | "operation.upscale-video"
-        ) && !std::path::Path::new(config_text(node, "modelPath")).is_file()
-        {
+        );
+        if upscales && native_upscale::is_native(&node.config) {
+            native_upscale::require(&node.config)?;
+        } else if upscales && !std::path::Path::new(config_text(node, "modelPath")).is_file() {
             return Err("The upscaler model is not installed. Choose an existing model file or download a model.".into());
         }
         if matches!(
