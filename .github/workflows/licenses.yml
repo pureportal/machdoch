@@ -35,6 +35,9 @@ jobs:
         working-directory: app
       - run: pnpm run licenses:check
         working-directory: app
+      - run: git config --global url."https://x-access-token:${PUREPORTAL_KIT_TOKEN}@github.com/pureportal/".insteadOf "https://github.com/pureportal/"
+        env:
+          PUREPORTAL_KIT_TOKEN: ${{ secrets.PUREPORTAL_KIT_TOKEN }}
       - run: cargo deny --manifest-path apps/client/src-tauri/Cargo.toml check licenses
         working-directory: app
       - run: cargo deny --manifest-path apps/cloud-runner/native/Cargo.toml check licenses

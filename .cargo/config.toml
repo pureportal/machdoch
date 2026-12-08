@@ -1,2 +1,5 @@
 [env]
 GGML_NATIVE = "OFF"
+
+[net]
+git-fetch-with-cli = true

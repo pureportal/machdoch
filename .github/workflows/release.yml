@@ -385,6 +385,12 @@ jobs:
         shell: bash
         run: pnpm install --frozen-lockfile
 
+      - name: Authorize PurePortal kit
+        shell: bash
+        env:
+          PUREPORTAL_KIT_TOKEN: ${{ secrets.PUREPORTAL_KIT_TOKEN }}
+        run: git config --global url."https://x-access-token:${PUREPORTAL_KIT_TOKEN}@github.com/pureportal/".insteadOf "https://github.com/pureportal/"
+
       - name: Install Linux Vulkan headers
         if: startsWith(matrix.release_target, 'linux-')
         shell: bash
