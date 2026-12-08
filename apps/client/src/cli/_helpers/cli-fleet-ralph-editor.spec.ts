@@ -9,7 +9,10 @@ import { createFleetOperationTransport } from "@machdoch/product-ui/fleet-operat
 import { FleetRalphEditor } from "./cli-fleet-ralph-editor.js";
 
 const mocks = vi.hoisted(() => ({ spawn: vi.fn() }));
-vi.mock("node:child_process", () => ({ spawn: mocks.spawn }));
+vi.mock("node:child_process", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("node:child_process")>()),
+  spawn: mocks.spawn,
+}));
 
 let workspace: string;
 let editor: FleetRalphEditor;
