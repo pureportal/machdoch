@@ -104,6 +104,7 @@ import { useChatViewControl } from "./app-shell/use-chat-view-control";
 import { AppControlViewMarker } from "./app-shell/app-control-view-marker";
 import { QuickChatButton } from "./quick-chat/quick-chat-button";
 import { QuickChatPanel } from "./quick-chat/quick-chat-panel";
+import { InstallStep } from "./install/install-step";
 
 const SettingsDialog = lazy(async () => {
   const module = await import("./chat-session/components/settings-dialog");
@@ -1223,6 +1224,8 @@ export const ChatSession = (): JSX.Element => {
                 active={controller.fileDrop.isActive}
                 label="Attach to task"
               />
+
+              <InstallStep blocked={onboardingOpen || controller.catalogOpen} />
 
               {onboardingOpen && !controller.catalogOpen ? (
                 <Suspense

@@ -31,7 +31,6 @@ import {
   type CommandDefinition,
   type CommandPageItem,
 } from "@machdoch/media-studio/tauri/ui/commands/command-types.js";
-import { getProviderLabel } from "@machdoch/client-ui/provider-labels";
 import {
   getUserApiKeyProviderLabel,
   USER_API_KEY_PROVIDER_ORDER,
@@ -47,6 +46,7 @@ import {
   type SettingsSection,
 } from "../_helpers/session-shell";
 import { AssetStorageSettingsPanel } from "./settings-dialog-panels/asset-storage-settings-panel";
+import { ComponentsPanel } from "../../install/components-panel";
 import { AgentLimitsSettingsPanel } from "./settings-dialog-panels/agent-limits-settings-panel";
 import { AppearanceSettingsPanel } from "./settings-dialog-panels/appearance-settings-panel";
 import type { ChatZoomController } from "../_helpers/use-chat-zoom";
@@ -77,7 +77,10 @@ import type {
   WebSearchSetupControls,
   WorkspaceRunSettingsControls,
 } from "./settings-dialog-panels/types";
-import { VoiceSettingsPanel } from "./settings-dialog-panels/voice-settings-panel";
+import {
+  getVoiceAiProviderLabel,
+  VoiceSettingsPanel,
+} from "./settings-dialog-panels/voice-settings-panel";
 import { WebSearchSettingsPanel } from "./settings-dialog-panels/web-search-settings-panel";
 import { WorkspaceRunSettingsPanel } from "./settings-dialog-panels/workspace-run-settings-panel";
 
@@ -176,6 +179,14 @@ const renderSettingsPanel = ({
         <SettingsCard title="Asset storage">
           <div className="py-5">
             <AssetStorageSettingsPanel />
+          </div>
+        </SettingsCard>
+      );
+    case "components":
+      return (
+        <SettingsCard title="Components">
+          <div className="py-5">
+            <ComponentsPanel />
           </div>
         </SettingsCard>
       );
@@ -1169,17 +1180,13 @@ export const SettingsDialog = (props: SettingsDialogProps): JSX.Element => {
                 (provider, index) => {
                   const configured =
                     provider === "none" ||
+                    provider === "qwen3-tts" ||
                     state().props.voiceSetup.aiProviderAvailability.some(
                       (item) => item.provider === provider && item.configured,
                     );
                   return {
                     id: provider,
-                    title:
-                      provider === "none"
-                        ? "System voices only"
-                        : provider === "fish"
-                          ? "Fish Audio · Drama 3"
-                          : getProviderLabel(provider),
+                    title: getVoiceAiProviderLabel(provider),
                     current: state().props.voiceSetup.aiProvider === provider,
                     numericKey: numericKey(index),
                     availability: configured

@@ -51,6 +51,7 @@ export type SettingsSection =
   | "answer-language"
   | "session-defaults"
   | "asset-storage"
+  | "components"
   | "civitai"
   | "providers"
   | "web-search"
@@ -181,6 +182,24 @@ export const SETTINGS_SECTIONS: ReadonlyArray<{
       "disk",
       "downloads",
       "move",
+    ],
+  },
+  {
+    id: "components",
+    label: "Components",
+    group: "Setup",
+    description: "",
+    keywords: [
+      "install",
+      "download",
+      "models",
+      "speech",
+      "runtime",
+      "whisper",
+      "onnx",
+      "directml",
+      "cuda",
+      "translation",
     ],
   },
   {

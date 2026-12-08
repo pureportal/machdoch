@@ -90,6 +90,7 @@
     "./tauri/ui/components/ui/dialog.js": "./src/tauri/ui/components/ui/dialog.tsx",
     "./tauri/ui/components/ui/empty-state.js": "./src/tauri/ui/components/ui/empty-state.tsx",
     "./tauri/ui/components/ui/input.js": "./src/tauri/ui/components/ui/input.tsx",
+    "./tauri/ui/components/ui/progress-bar.js": "./src/tauri/ui/components/ui/progress-bar.tsx",
     "./tauri/ui/components/ui/notification-lifecycle.js": "./src/tauri/ui/components/ui/notification-lifecycle.ts",
     "./tauri/ui/components/ui/notification.js": "./src/tauri/ui/components/ui/notification.tsx",
     "./tauri/ui/components/ui/popover.js": "./src/tauri/ui/components/ui/popover.tsx",
