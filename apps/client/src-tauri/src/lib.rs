@@ -4,6 +4,7 @@ mod agent_cli;
 mod app_control;
 mod app_update;
 mod atomic_file;
+mod billing;
 mod cli_settings_bridge;
 mod cloud_runners;
 mod cloud_workspaces;
@@ -141,6 +142,15 @@ pub fn run() {
             .build(),
     );
 
+    #[cfg(feature = "steam")]
+    let builder = match billing::steam_plugin() {
+        Ok(plugin) => builder.plugin(plugin),
+        Err(error) => {
+            eprintln!("{error}");
+            builder
+        }
+    };
+
     let mut context = tauri::generate_context!();
 
     {
@@ -205,6 +215,7 @@ pub fn run() {
             fleet_operations::initialize(app.handle());
             settings_transfer::initialize(app.handle()).map_err(std::io::Error::other)?;
             desktop_task::cleanup_stale_task_context_files();
+            billing::start(app.handle());
 
             if let Err(error) = desktop_shell::create_tray(app.handle()) {
                 eprintln!("Failed to create tray icon: {error}");
@@ -267,7 +278,11 @@ pub fn run() {
         .plugin(tauri_plugin_store::Builder::default().build())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_process::init())
-        .invoke_handler(tauri::generate_handler![
+        .invoke_handler(billing::gate_commands(tauri::generate_handler![
+            billing::commands::billing_plan,
+            billing::commands::billing_restore,
+            billing::commands::billing_snapshot,
+            billing::commands::billing_upgrade,
             cloud_workspaces::cloud_workspace_request,
             cloud_runners::cloud_runner_list,
             cloud_runners::cloud_runner_start,
@@ -571,7 +586,7 @@ pub fn run() {
             voice::transcribe_user_speech_audio,
             voice::begin_user_speech_transcription,
             voice::cancel_user_speech_transcription,
-        ])
+        ]))
         .build(context)
         .expect("error while building machdoch desktop shell")
         .run(|app, event| {

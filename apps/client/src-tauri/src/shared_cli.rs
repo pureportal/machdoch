@@ -40,16 +40,15 @@ pub(crate) struct SharedCliCommand {
 
 pub(crate) fn create_shared_cli_command(args: &[String]) -> Result<SharedCliCommand, String> {
     #[cfg(machdoch_embedded_runtime)]
-    {
-        create_embedded_cli_command(args)
-    }
+    let mut cli = create_embedded_cli_command(args)?;
 
     #[cfg(not(machdoch_embedded_runtime))]
-    {
-        create_source_cli_command(args).ok_or_else(|| {
-            "The shared CLI bundle is unavailable. Build it with pnpm build:cli-bundle before starting the development desktop.".to_string()
-        })
-    }
+    let mut cli = create_source_cli_command(args).ok_or_else(|| {
+        "The shared CLI bundle is unavailable. Build it with pnpm build:cli-bundle before starting the development desktop.".to_string()
+    })?;
+
+    crate::billing::export_entitlements(&mut cli.command);
+    Ok(cli)
 }
 
 fn read_bounded_cli_stream(mut stream: impl Read, stream_name: &str) -> Result<Vec<u8>, String> {
