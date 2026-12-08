@@ -12,15 +12,14 @@ const developmentSocialImageUrl =
   "https://raw.githubusercontent.com/pureportal/machdoch/main/apps/landing/public/machdoch-app-social.jpg";
 
 const locales = {
-  en: { messages: en, pagePath: "", ogLocale: "en_US", legalPrefix: "" },
-  de: { messages: de, pagePath: "de/", ogLocale: "de_DE", legalPrefix: "/de" },
+  en: { messages: en, pagePath: "", ogLocale: "en_US" },
+  de: { messages: de, pagePath: "de/", ogLocale: "de_DE" },
 } satisfies Record<
   string,
   {
     messages: Messages;
     pagePath: string;
     ogLocale: string;
-    legalPrefix: string;
   }
 >;
 
@@ -67,7 +66,7 @@ function localizePage(
   locale: Locale,
   landingUrl: URL | undefined,
 ): string {
-  const { messages, ogLocale, legalPrefix } = locales[locale];
+  const { messages, ogLocale } = locales[locale];
   const alternateLocale: Locale = locale === "en" ? "de" : "en";
   const relativeRoot = locale === "en" ? "./" : "../";
   const pageUrl = (target: Locale): string =>
@@ -91,9 +90,9 @@ function localizePage(
     socialImageUrl: landingUrl
       ? new URL("machdoch-app-social.jpg", landingUrl).href
       : developmentSocialImageUrl,
-    imprintUrl: `https://pureportal.io${legalPrefix}/imprint`,
-    privacyUrl: `https://pureportal.io${legalPrefix}/privacy`,
-    termsUrl: `https://pureportal.io${legalPrefix}/terms`,
+    imprintUrl: `https://account.pureportal.io/legal/imprint?lang=${locale}`,
+    privacyUrl: `https://account.pureportal.io/legal/privacy?lang=${locale}`,
+    termsUrl: `https://account.pureportal.io/legal/terms?lang=${locale}`,
   };
 
   return html.replaceAll(/\{\{(\w+)\}\}/g, (_token, key: string) => {

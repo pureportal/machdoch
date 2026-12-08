@@ -1,5 +1,6 @@
 export const ANALYTICS_ENDPOINT = "https://swetrix.pureportal.io/backend/log";
-export const PRIVACY_URL = "https://pureportal.io/privacy";
+export const PRIVACY_URL =
+  "https://account.pureportal.io/legal/privacy/machdoch";
 export const NOTICE_REVISION = "machdoch-analytics-2026-10-10";
 export const PROJECTS = {
   landing: "kUVZeJbmLZnJ",

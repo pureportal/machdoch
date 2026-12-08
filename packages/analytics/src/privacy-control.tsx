@@ -60,8 +60,8 @@ export function AnalyticsPrivacyControl({
       {state.error ? <p role="alert">{state.error}</p> : null}
       {linkError ? (
         <p role="alert">
-          The privacy policy could not be opened. Open pureportal.io/privacy in
-          your browser.
+          The privacy policy could not be opened. Open
+          account.pureportal.io/legal/privacy/machdoch in your browser.
         </p>
       ) : null}
     </div>

@@ -37,7 +37,7 @@ Collection is bounded to 16 concurrent requests, 240 requests per minute, 10 dis
 
 ## CLI choice
 
-After reading https://pureportal.io/privacy and the Machdoch notice, a user can explicitly enable CLI usage and diagnostics:
+After reading https://account.pureportal.io/legal/privacy/machdoch and the Machdoch notice, a user can explicitly enable CLI usage and diagnostics:
 
 ```powershell
 $env:MACHDOCH_ANALYTICS_CONSENT = 'machdoch-analytics-2026-10-10'
@@ -76,7 +76,7 @@ Keep the production integration opt-in, verify the published notice and retentio
 
 ## Sources
 
-- [PurePortal privacy policy](https://pureportal.io/privacy)
+- [PurePortal privacy policy](https://account.pureportal.io/legal/privacy/machdoch)
 - [Swetrix documentation](https://swetrix.com/docs/)
 - [Events API](https://swetrix.com/docs/events-api)
 - [Admin API](https://swetrix.com/docs/admin-api)

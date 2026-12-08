@@ -1,10 +1,10 @@
 # Machdoch analytics notice — publication draft
 
-This draft is for extending https://pureportal.io/privacy. It is not published or linked as an effective policy. Confirm the actual hosting, Cloudflare processing arrangements, international transfers, security-log retention, and backup deletion periods. Replace the unresolved retention paragraph with the verified period before publication. Do not publish the planned 90-day period until deletion is enforced.
+This draft is for extending https://account.pureportal.io/legal/privacy/machdoch. It is not published or linked as an effective policy. Confirm the actual hosting, Cloudflare processing arrangements, international transfers, security-log retention, and backup deletion periods. Replace the unresolved retention paragraph with the verified period before publication. Do not publish the planned 90-day period until deletion is enforced.
 
 ## Optional analytics in Machdoch
 
-PurePortal is responsible for analytics on the Machdoch landing page, machdoch.cloud, desktop application, and command-line application. The controller and contact details are listed in our [privacy policy](https://pureportal.io/privacy).
+PurePortal is responsible for analytics on the Machdoch landing page, machdoch.cloud, desktop application, and command-line application. The controller and contact details are listed in our [privacy policy](https://account.pureportal.io/legal/privacy/machdoch).
 
 If you choose **Share usage and diagnostics**, we use our own Swetrix service at `swetrix.pureportal.io` to understand which features people use, improve performance, and investigate application errors. The legal basis is your consent under GDPR Article 6(1)(a). Where access to information on your device requires consent, the basis is TDDDG §25(1). Analytics are optional and do not affect your access to Machdoch.
 
