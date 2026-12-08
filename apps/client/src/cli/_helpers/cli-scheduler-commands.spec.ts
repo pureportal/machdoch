@@ -34,6 +34,7 @@ vi.mock("../../core/ralph.js", () => ({
 
 import {
   createSchedulerExecutor,
+  printSchedulerSummary,
   readSchedulerPromptFile,
 } from "./cli-scheduler-commands.ts";
 
@@ -56,6 +57,20 @@ const createWorkspaceFixture = async (): Promise<{
 
   return { root, workspaceRoot };
 };
+
+describe("printSchedulerSummary", () => {
+  it("runs scheduled work only on the paid plan", async () => {
+    vi.stubEnv("MACHDOCH_ENTITLEMENTS", "");
+    const args = {
+      workspaceRoot: tmpdir(),
+      scheduler: { action: "trigger" },
+    } as unknown as Parameters<typeof printSchedulerSummary>[0];
+
+    await expect(printSchedulerSummary(args)).rejects.toThrow(
+      "Upgrade to use this feature.",
+    );
+  });
+});
 
 describe("readSchedulerPromptFile", () => {
   it("reads prompt files inside the workspace", async () => {

@@ -50,6 +50,7 @@ import {
 import { maybeExecuteExternalAgentProviderTask } from "./_helpers/external-agent-provider.js";
 import { hasAlignedProviderSession } from "./_helpers/provider-session-store.js";
 import { createParallelAgentSessionTool } from "./_helpers/parallel-agent-sessions.js";
+import { hasEntitlement } from "./plan-entitlements.js";
 import { resolveParallelAgentMode } from "./parallel-agent-capabilities.js";
 import { finalizePoseSceneResult } from "./_helpers/pose-scene-result.js";
 import { resolveAdaptiveExecutionPlan } from "./adaptive-controller.js";
@@ -2569,6 +2570,7 @@ export const maybeExecuteModelDrivenTask = async (
 
     const parallelTool =
       (parallelMode === "read-only" || parallelMode === "machdoch") &&
+      hasEntitlement("agents.concurrent") &&
       !executionConfig.offline &&
       executionConfig.providerAvailability.some(
         (entry) =>

@@ -51,6 +51,7 @@ import {
   type ScheduledTriggerEventInput,
 } from "../../core/scheduler.js";
 import type { TaskExecutionResult } from "../../core/types.js";
+import { requireEntitlement } from "../../core/plan-entitlements.js";
 import type { ParsedCliArgs, SchedulerCliOptions } from "./cli-args.js";
 import {
   applyContextPathsToTask,
@@ -1609,12 +1610,29 @@ const printEnqueueResult = (
   writeStdoutLine(`deduplicated: ${result.deduplicated ? "true" : "false"}`);
 };
 
+const SCHEDULER_RUN_ACTIONS: ReadonlySet<SchedulerCliOptions["action"]> =
+  new Set([
+    "create",
+    "resume",
+    "event",
+    "run-due",
+    "run-all-due",
+    "poll-all",
+    "service",
+    "service-all",
+    "trigger",
+    "retry",
+  ]);
+
 export const printSchedulerSummary = async (
   args: ParsedCliArgs,
   writeJson: (value: unknown) => void = printJson,
   signal?: AbortSignal,
 ): Promise<void> => {
   const options = args.scheduler ?? fail("No scheduler action was provided.");
+  if (SCHEDULER_RUN_ACTIONS.has(options.action)) {
+    requireEntitlement("scheduler");
+  }
   const scheduler = createScheduler(args.workspaceRoot, {
     executor:
       options.action === "run-due" ||

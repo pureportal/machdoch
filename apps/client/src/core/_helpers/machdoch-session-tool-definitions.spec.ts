@@ -111,6 +111,16 @@ describe("Machdoch agent session tools", () => {
       expect(unavailable).not.toContain(name);
   });
 
+  it("offers delegation only with unlimited agent sessions", () => {
+    vi.stubEnv("MACHDOCH_ENTITLEMENTS", "");
+    const names = setup().definitions.map((tool) => tool.spec.name);
+    expect(names).not.toContain("start_agent_session");
+    expect(names).not.toContain("send_chat_message");
+    expect(names).toEqual(
+      expect.arrayContaining(["cancel_agent_task", "wait_for_chat_session"]),
+    );
+  });
+
   it("starts a background chat in this workspace that references the current chat", async () => {
     respond = () => ({
       ok: true,

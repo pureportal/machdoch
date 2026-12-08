@@ -51,6 +51,25 @@ afterEach(async () => {
 });
 
 describe("createSchedulerToolDefinitions", () => {
+  it("keeps scheduled runs on the paid plan and existing jobs readable", () => {
+    vi.stubEnv("MACHDOCH_ENTITLEMENTS", "");
+    const names = createSchedulerToolDefinitions().map(
+      (definition) => definition.spec.name,
+    );
+    for (const name of [
+      "create_scheduled_job",
+      "update_scheduled_job",
+      "resume_scheduled_job",
+      "trigger_scheduled_job",
+      "emit_scheduler_event",
+    ]) {
+      expect(names).not.toContain(name);
+    }
+    expect(names).toEqual(
+      expect.arrayContaining(["list_scheduled_jobs", "delete_scheduled_job"]),
+    );
+  });
+
   it("creates a full-capability unattended RALPH job without four permission toggles", async () => {
     const workspaceRoot = await createWorkspace();
     const context = createContext(workspaceRoot);

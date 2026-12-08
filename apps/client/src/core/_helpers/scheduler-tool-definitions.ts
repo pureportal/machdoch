@@ -28,6 +28,15 @@ import {
   type AgentToolExecutionResult,
 } from "./agent-tools-shared.js";
 import { limitText } from "./runtime-text.js";
+import { hasEntitlement } from "../plan-entitlements.js";
+
+const SCHEDULER_RUN_TOOLS = new Set([
+  "trigger_scheduled_job",
+  "emit_scheduler_event",
+  "create_scheduled_job",
+  "update_scheduled_job",
+  "resume_scheduled_job",
+]);
 
 const MAX_SCHEDULER_JOBS = 100;
 const MAX_SCHEDULER_RUNS = 100;
@@ -2180,39 +2189,45 @@ export const createSchedulerToolDefinitions = (): AgentToolDefinition[] => {
       },
     },
   ];
-  return definitions.map((definition) => ({
-    ...definition,
-    execute: async (args, context) => {
-      const permissions =
-        isRecord(args.ralphFlow) && isRecord(args.ralphFlow.permissions)
-          ? args.ralphFlow.permissions
-          : {};
-      const paths = [
-        getWorkspaceSchedulerStatePath(context.workspaceRoot),
-        ...(coerceStringArray(args, "contextPaths") ?? []),
-        ...(coerceStringArray(args, "imagePaths") ?? []),
-        ...(Array.isArray(args.contextPacks)
-          ? args.contextPacks.flatMap((pack) =>
-              isRecord(pack)
-                ? (coerceStringArray(pack, "contextPaths") ?? [])
-                : [],
-            )
-          : []),
-        ...(coerceStringArray(permissions, "allowedRoots") ?? []),
-      ];
-      for (const path of paths) {
-        if (
-          !(await resolveWorkspaceTarget(context.workspaceRoot, path))
-            .insideWorkspace
-        ) {
-          return createToolErrorResult(
-            "",
-            definition.spec.name,
-            "Scheduled jobs must stay inside the active workspace.",
-          );
+  const scheduling = hasEntitlement("scheduler");
+  return definitions
+    .filter(
+      (definition) =>
+        scheduling || !SCHEDULER_RUN_TOOLS.has(definition.spec.name),
+    )
+    .map((definition) => ({
+      ...definition,
+      execute: async (args, context) => {
+        const permissions =
+          isRecord(args.ralphFlow) && isRecord(args.ralphFlow.permissions)
+            ? args.ralphFlow.permissions
+            : {};
+        const paths = [
+          getWorkspaceSchedulerStatePath(context.workspaceRoot),
+          ...(coerceStringArray(args, "contextPaths") ?? []),
+          ...(coerceStringArray(args, "imagePaths") ?? []),
+          ...(Array.isArray(args.contextPacks)
+            ? args.contextPacks.flatMap((pack) =>
+                isRecord(pack)
+                  ? (coerceStringArray(pack, "contextPaths") ?? [])
+                  : [],
+              )
+            : []),
+          ...(coerceStringArray(permissions, "allowedRoots") ?? []),
+        ];
+        for (const path of paths) {
+          if (
+            !(await resolveWorkspaceTarget(context.workspaceRoot, path))
+              .insideWorkspace
+          ) {
+            return createToolErrorResult(
+              "",
+              definition.spec.name,
+              "Scheduled jobs must stay inside the active workspace.",
+            );
+          }
         }
-      }
-      return definition.execute(args, context);
-    },
-  }));
+        return definition.execute(args, context);
+      },
+    }));
 };

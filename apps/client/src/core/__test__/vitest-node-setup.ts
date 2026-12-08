@@ -7,6 +7,8 @@ const testUserConfigRoot = mkdtempSync(
 );
 
 process.env.MACHDOCH_USER_CONFIG_DIR = testUserConfigRoot;
+process.env.MACHDOCH_ENTITLEMENTS =
+  "scheduler,remote.cloud,media.studio,voice,agents.concurrent";
 
 process.once("exit", () => {
   const absoluteRoot = resolve(testUserConfigRoot);
