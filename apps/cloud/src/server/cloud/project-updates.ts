@@ -16,7 +16,7 @@ import type { CloudDatabase, CloudSql } from "./database";
 import { notifyProjectLead } from "./notifications";
 import { readProject } from "./projects";
 
-const updateColumns = `u.id,u.project_id AS "projectId",u.health,u.summary,u.body,u.generated,u.author_id AS "authorId",a.name AS author,
+const updateColumns = `u.id,u.project_id AS "projectId",u.health,u.summary,u.body,u.generated,u.author_id AS "authorId",a.display_name AS author,
   to_char(u.created_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS "createdAt"`;
 
 async function readDraft(
@@ -45,7 +45,7 @@ export class CloudProjectUpdates {
       await readProject(sql, actor, projectId, false);
       return (
         await sql.query<CloudProjectUpdate & Record<string, unknown>>(
-          `SELECT ${updateColumns} FROM cloud_project_updates u JOIN cloud_users a ON a.id=u.author_id
+          `SELECT ${updateColumns} FROM cloud_project_updates u JOIN users a ON a.id=u.author_id
           WHERE u.organization_id=$1 AND u.project_id=$2 AND NOT u.draft ORDER BY u.created_at DESC,u.id DESC LIMIT 50`,
           [actor.organizationId, projectId],
         )
@@ -59,10 +59,10 @@ export class CloudProjectUpdates {
       return (
         await sql.query<CloudProjectUpdate & Record<string, unknown>>(
           `SELECT DISTINCT ON (u.project_id) ${updateColumns} FROM cloud_project_updates u
-          JOIN cloud_users a ON a.id=u.author_id
+          JOIN users a ON a.id=u.author_id
           JOIN cloud_projects p ON p.organization_id=u.organization_id AND p.id=u.project_id
           JOIN cloud_teams t ON t.organization_id=p.organization_id AND t.id=p.team_id
-          JOIN cloud_memberships m ON m.organization_id=p.organization_id AND m.user_id=$2
+          JOIN organization_members m ON m.organization_id=p.organization_id AND m.user_id=$2
           WHERE u.organization_id=$1 AND NOT u.draft AND ${teamVisibility}
           ORDER BY u.project_id,u.created_at DESC,u.id DESC`,
           [actor.organizationId, actor.userId],
@@ -77,10 +77,10 @@ export class CloudProjectUpdates {
       return (
         await sql.query<CloudProjectUpdateEntry & Record<string, unknown>>(
           `SELECT ${updateColumns},p.name AS "projectName",p.team_id AS "teamId" FROM cloud_project_updates u
-          JOIN cloud_users a ON a.id=u.author_id
+          JOIN users a ON a.id=u.author_id
           JOIN cloud_projects p ON p.organization_id=u.organization_id AND p.id=u.project_id
           JOIN cloud_teams t ON t.organization_id=p.organization_id AND t.id=p.team_id
-          JOIN cloud_memberships m ON m.organization_id=p.organization_id AND m.user_id=$2
+          JOIN organization_members m ON m.organization_id=p.organization_id AND m.user_id=$2
           WHERE u.organization_id=$1 AND NOT u.draft AND ${teamVisibility}
           ORDER BY u.created_at DESC,u.id DESC LIMIT $3`,
           [actor.organizationId, actor.userId, limit],
@@ -94,7 +94,7 @@ export class CloudProjectUpdates {
       await readProject(sql, actor, projectId, true);
       return (
         await sql.query<CloudProjectUpdate & Record<string, unknown>>(
-          `SELECT ${updateColumns} FROM cloud_project_updates u JOIN cloud_users a ON a.id=u.author_id
+          `SELECT ${updateColumns} FROM cloud_project_updates u JOIN users a ON a.id=u.author_id
           WHERE u.organization_id=$1 AND u.project_id=$2 AND u.draft ORDER BY u.created_at DESC,u.id DESC`,
           [actor.organizationId, projectId],
         )

@@ -77,7 +77,11 @@ export function CloudAuthorizationForm({ consent }: { consent: CloudConsent }) {
         )}
         {signIn && (
           <Button asChild>
-            <a href={`/cloud/login?authorize=${consent.id}`}>Sign in</a>
+            <a
+              href={`/cloud/sign-in?returnTo=${encodeURIComponent(`/cloud/authorize?requestId=${consent.id}`)}`}
+            >
+              Sign in
+            </a>
           </Button>
         )}
         <div className="cloud-editor-actions">

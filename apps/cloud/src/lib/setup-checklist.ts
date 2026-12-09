@@ -80,7 +80,7 @@ const setupSteps: readonly SetupStepDefinition[] = [
     id: "members",
     label: "Invite your team",
     action: "Invite",
-    href: "/cloud/settings/invitations",
+    href: "/cloud/settings/sso",
     permission: "members.manage",
     visible: always,
     done: (facts) => facts.members > 1 || facts.invitations > 0,

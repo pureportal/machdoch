@@ -69,13 +69,11 @@ afterAll(async () => {
   await database.close();
 });
 beforeEach(async () => {
-  await database.engine.exec(
-    "TRUNCATE cloud_organizations,cloud_users CASCADE",
-  );
+  await database.engine.exec("TRUNCATE organizations,users CASCADE");
   actor = { organizationId: randomUUID(), userId: randomUUID() };
   member = { organizationId: actor.organizationId, userId: randomUUID() };
   await database.engine.query(
-    "INSERT INTO cloud_organizations(id,name) VALUES ($1,'Organization')",
+    "INSERT INTO organizations (id,name,slug) VALUES ($1,'Organization',gen_random_uuid()::text)",
     [actor.organizationId],
   );
   for (const [person, role] of [
@@ -83,11 +81,11 @@ beforeEach(async () => {
     [member, "member"],
   ] as const) {
     await database.engine.query(
-      "INSERT INTO cloud_users(id,email,name,password_hash) VALUES ($1,$2,$3,'test')",
+      "INSERT INTO users (id,email,display_name) VALUES ($1,$2,$3)",
       [person.userId, `${role}@example.test`, role],
     );
     await database.engine.query(
-      "INSERT INTO cloud_memberships(organization_id,user_id,role) VALUES ($1,$2,$3)",
+      "INSERT INTO organization_members(organization_id,user_id,role) VALUES ($1,$2,$3)",
       [person.organizationId, person.userId, role],
     );
   }
@@ -601,7 +599,7 @@ it("rechecks membership between download pages", async () => {
   const first = await reader.read();
   let received = first.value!.byteLength;
   await database.engine.query(
-    "UPDATE cloud_memberships SET active=false WHERE user_id=$1",
+    "UPDATE organization_members SET active=false WHERE user_id=$1",
     [actor.userId],
   );
   await expect(

@@ -120,7 +120,7 @@ export class CloudGitHubApps {
       if (!stored || stored.app_id) return null;
       const organization = (
         await sql.query<{ name: string }>(
-          "SELECT name FROM cloud_organizations WHERE id=$1",
+          "SELECT name FROM organizations WHERE id=$1",
           [stored.organization_id],
         )
       ).rows[0]!.name;

@@ -11,8 +11,7 @@ import type { CloudOAuthScope } from "../../../lib/cloud-oauth-contract";
 import { hashSecret } from "../../crypto";
 import { handleCloudApi } from "../api";
 import { createCloudRuntime, type CloudRuntime } from "../runtime";
-import { issueCloudSession } from "../session-issuance";
-import { createTestCloudDatabase, verifyTestSession } from "../test-database";
+import { createTestCloudDatabase, createTestSession } from "../test-database";
 import { nativeCloudClient } from "../oauth/validation";
 
 const origin = "https://cloud.example.test";
@@ -42,14 +41,14 @@ afterEach(async () => {
 });
 beforeEach(async () => {
   await database.engine.exec(
-    "TRUNCATE cloud_organizations,cloud_users CASCADE; TRUNCATE cloud_login_limits",
+    "TRUNCATE organizations,users CASCADE; TRUNCATE cloud_login_limits",
   );
   const organizationId = randomUUID();
   owner = { organizationId, userId: randomUUID() };
   member = { organizationId, userId: randomUUID() };
   outsider = { organizationId, userId: randomUUID() };
   await database.engine.query(
-    "INSERT INTO cloud_organizations (id,name) VALUES ($1,'Remote')",
+    "INSERT INTO organizations (id,name,slug) VALUES ($1,'Remote',gen_random_uuid()::text)",
     [organizationId],
   );
   for (const [actor, role, email] of [
@@ -58,11 +57,11 @@ beforeEach(async () => {
     [outsider, "member", "outsider@example.test"],
   ] as const) {
     await database.engine.query(
-      "INSERT INTO cloud_users(id,email,name,password_hash) VALUES($1,$2,$2,'unused')",
+      "INSERT INTO users (id,email,display_name) VALUES ($1,$2,$2)",
       [actor.userId, email],
     );
     await database.engine.query(
-      "INSERT INTO cloud_memberships(organization_id,user_id,role) VALUES($1,$2,$3)",
+      "INSERT INTO organization_members(organization_id,user_id,role) VALUES($1,$2,$3)",
       [organizationId, actor.userId, role],
     );
   }
@@ -86,17 +85,14 @@ async function accessToken(
     }),
   );
   await runtime.authorization.consent(actor, requestId);
-  const { sessionToken } = await database.transaction((sql) =>
-    issueCloudSession(sql, actor.userId, "password", actor.organizationId),
-  );
-  await verifyTestSession(database, sessionToken);
+  const { sessionHash } = await createTestSession(database, actor.userId);
   const redirect = new URL(
     await runtime.authorization.decide(
       actor,
       requestId,
       true,
       scopes,
-      sessionToken,
+      sessionHash,
     ),
   );
   return (
@@ -409,7 +405,7 @@ it("stops remote changes when the member loses the team and revokes the connecti
     [member.organizationId, team.id, member.userId],
   );
   await database.engine.query(
-    "UPDATE cloud_memberships SET role='viewer' WHERE organization_id=$1 AND user_id=$2",
+    "UPDATE organization_members SET role='viewer' WHERE organization_id=$1 AND user_id=$2",
     [member.organizationId, member.userId],
   );
   await expect(
@@ -434,7 +430,7 @@ it("limits remote tools to what the member's role allows", async () => {
     permissions: ["comments.write", "apps.connect"],
   });
   await database.engine.query(
-    "UPDATE cloud_memberships SET role=$2 WHERE user_id=$1",
+    "UPDATE organization_members SET role=$2 WHERE user_id=$1",
     [member.userId, key],
   );
   await expect(accessToken(member)).rejects.toMatchObject({

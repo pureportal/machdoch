@@ -33,19 +33,19 @@ afterEach(async () => {
 });
 beforeEach(async () => {
   await database.engine.exec(
-    "TRUNCATE cloud_organizations,cloud_users CASCADE; TRUNCATE cloud_credential_key_checks",
+    "TRUNCATE organizations,users CASCADE; TRUNCATE cloud_credential_key_checks",
   );
   owner = { userId: randomUUID(), organizationId: randomUUID() };
   await database.engine.query(
-    "INSERT INTO cloud_organizations (id,name) VALUES ($1,'Organization')",
+    "INSERT INTO organizations (id,name,slug) VALUES ($1,'Organization',gen_random_uuid()::text)",
     [owner.organizationId],
   );
   await database.engine.query(
-    "INSERT INTO cloud_users (id,email,name,password_hash) VALUES ($1,'owner@example.test','Olga Owner','test')",
+    "INSERT INTO users (id,email,display_name) VALUES ($1,'owner@example.test','Olga Owner')",
     [owner.userId],
   );
   await database.engine.query(
-    "INSERT INTO cloud_memberships (organization_id,user_id,role) VALUES ($1,$2,'owner')",
+    "INSERT INTO organization_members (organization_id,user_id,role) VALUES ($1,$2,'owner')",
     [owner.organizationId, owner.userId],
   );
   turns = [];

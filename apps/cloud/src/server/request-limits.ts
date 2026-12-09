@@ -9,7 +9,6 @@ import type { CloudServerConfig } from "./config";
 import { maximumGitWebhookBytes } from "../lib/cloud-git-contract";
 import { maximumTaskInferenceRequestBytes } from "@machdoch/fleet-protocol/cloud-inference";
 
-const maximumAuthenticationBodyBytes = 16 * 1024;
 const maximumSettingsSyncReportBodyBytes = 16 * 1024;
 const maximumSmallApiBodyBytes = 64 * 1024;
 export const maximumMediaRequestBodyBytes = 2_250_000;
@@ -23,13 +22,6 @@ export function maximumRequestBodyBytes(
     return maximumTaskInferenceRequestBytes;
   if (pathname === "/api/fleet/sessions")
     return maximumFleetSessionRequestBodyBytes;
-  if (
-    pathname === "/api/v1/auth/login" ||
-    pathname === "/api/v1/auth/setup" ||
-    pathname === "/api/v1/account/credentials"
-  ) {
-    return maximumAuthenticationBodyBytes;
-  }
   if (/^\/api\/client\/settings\/[^/]+\/sync-status$/u.test(pathname)) {
     return maximumSettingsSyncReportBodyBytes;
   }

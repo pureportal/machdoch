@@ -6,16 +6,10 @@ import {
   defaultEstimateScale,
   type CloudActor,
 } from "../../lib/cloud-contract";
-import { hashOwnerPasswordAsync } from "../crypto";
 import { handleCloudApi } from "./api";
 import { cloudMigrationSql, cloudMigrations } from "./database";
-import {
-  cloudCsrfCookie,
-  cloudCsrfHeader,
-  cloudSessionCookie,
-} from "./identity";
 import { createCloudRuntime, type CloudRuntime } from "./runtime";
-import { createTestCloudDatabase, verifyTestSession } from "./test-database";
+import { createTestCloudDatabase, createTestSession } from "./test-database";
 
 let database: Awaited<ReturnType<typeof createTestCloudDatabase>>;
 let runtime: CloudRuntime;
@@ -31,23 +25,21 @@ afterAll(async () => {
   await database?.close();
 });
 beforeEach(async () => {
-  await database.engine.exec(
-    "TRUNCATE cloud_organizations,cloud_users CASCADE",
-  );
+  await database.engine.exec("TRUNCATE organizations,users CASCADE");
   const organizationId = randomUUID();
   await database.engine.query(
-    "INSERT INTO cloud_organizations (id,name) VALUES ($1,'Organization')",
+    "INSERT INTO organizations (id,name,slug) VALUES ($1,'Organization',gen_random_uuid()::text)",
     [organizationId],
   );
   const actors: CloudActor[] = [];
   for (const role of ["owner", "member", "viewer"]) {
     const userId = randomUUID();
     await database.engine.query(
-      "INSERT INTO cloud_users (id,email,name,password_hash) VALUES ($1,$2,$3,'test')",
+      "INSERT INTO users (id,email,display_name) VALUES ($1,$2,$3)",
       [userId, `${role}@example.test`, role],
     );
     await database.engine.query(
-      "INSERT INTO cloud_memberships (organization_id,user_id,role) VALUES ($1,$2,$3)",
+      "INSERT INTO organization_members (organization_id,user_id,role) VALUES ($1,$2,$3)",
       [organizationId, userId, role],
     );
     actors.push({ organizationId, userId });
@@ -165,24 +157,14 @@ describe("settings scopes", () => {
   });
 
   it("writes settings through the HTTP API", async () => {
-    const password = "cloud-settings-password-31";
-    await database.engine.query(
-      "UPDATE cloud_users SET password_hash=$2 WHERE id=$1",
-      [owner.userId, await hashOwnerPasswordAsync(password)],
-    );
-    const session = await runtime.identity.login(
-      "owner@example.test",
-      password,
-    );
-    await verifyTestSession(database, session.sessionToken);
+    const { cookie } = await createTestSession(database, owner.userId);
     const response = await handleCloudApi(
       new Request("https://cloud.example.test/api/v1/settings", {
         method: "PUT",
         headers: {
-          cookie: `${cloudSessionCookie}=${session.sessionToken}; ${cloudCsrfCookie}=${session.csrfToken}`,
+          cookie,
           origin: "https://cloud.example.test",
           "content-type": "application/json",
-          [cloudCsrfHeader]: session.csrfToken,
           "idempotency-key": randomUUID(),
         },
         body: JSON.stringify({

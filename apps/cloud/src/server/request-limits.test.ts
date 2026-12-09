@@ -31,13 +31,7 @@ describe("machdoch.cloud request limits", () => {
       maximumRequestBodyBytes("/api/instances/host/product/snapshot", config),
     ).toBe(64 * 1024);
   });
-  it("keeps authentication payloads small", () => {
-    expect(maximumRequestBodyBytes("/api/v1/auth/login", config)).toBe(
-      16 * 1024,
-    );
-    expect(maximumRequestBodyBytes("/api/v1/auth/setup", config)).toBe(
-      16 * 1024,
-    );
+  it("keeps settings sync reports small", () => {
     expect(
       maximumRequestBodyBytes(
         "/api/client/settings/instance_one/sync-status",

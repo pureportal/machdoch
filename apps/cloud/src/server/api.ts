@@ -89,7 +89,13 @@ import {
 } from "./crypto";
 import { nowSeconds } from "./database";
 import { errorResponse, HttpError } from "./errors";
-import { FleetStoreError, type EnrollmentGrant } from "./fleet-store";
+import {
+  FleetStoreError,
+  type EnrollmentGrant,
+  type EnrollmentInput,
+  type FleetInstance,
+} from "./fleet-store";
+import { getCloudRuntime } from "./cloud/runtime";
 import {
   bearerToken,
   cookieValue,
@@ -168,7 +174,6 @@ const productOperationCapabilities: Partial<
 };
 const maximumSettingsSyncReportBodyBytes = 16 * 1024;
 const enrollmentSchema = z.strictObject({
-  codeVerifier: z.string().optional(),
   displayName: z.string(),
   instanceSecret: z.string(),
   productVersion: z.string(),
@@ -765,20 +770,10 @@ async function enroll(
   runtime: FleetRuntime,
   request: Request,
 ): Promise<Response> {
-  const enrollmentKey = bearerToken(request);
+  const credential = bearerToken(request);
   const input = await parseJson(request, enrollmentSchema);
-  if (
-    input.codeVerifier !== undefined &&
-    !/^[A-Za-z0-9._~-]{43,128}$/.test(input.codeVerifier)
-  )
+  if (!credential || !validateSecret(input.instanceSecret, "mch_instance"))
     throw new HttpError(401, "Enrollment credentials are invalid.");
-  if (
-    !enrollmentKey ||
-    !validateSecret(enrollmentKey, "mch_enroll") ||
-    !validateSecret(input.instanceSecret, "mch_instance")
-  ) {
-    throw new HttpError(401, "Enrollment credentials are invalid.");
-  }
   const displayName = input.displayName.trim();
   if (
     !displayName ||
@@ -801,38 +796,62 @@ async function enroll(
       "Gateway protocol version is incompatible. Update Machdoch and machdoch.cloud to matching versions, then enroll again.",
     );
   }
-  let instanceId: string;
-  try {
-    instanceId = (
-      await runtime.fleetStore.enrollInstance(
-        {
-          enrollmentKey,
-          codeVerifier: input.codeVerifier,
-          instanceSecret: input.instanceSecret,
-          displayName,
-          productVersion,
-          protocolVersion: input.protocolVersion,
-        },
+  const enrollment = {
+    instanceSecret: input.instanceSecret,
+    displayName,
+    productVersion,
+    protocolVersion: input.protocolVersion,
+  };
+  const instance = validateSecret(credential, "mch_enroll")
+    ? await enrollWithKey(runtime, credential, enrollment)
+    : await runtime.fleetStore.enrollOwnedInstance(
+        enrollment,
+        await desktopOwner(credential),
         nowSeconds(),
-      )
-    ).instanceId;
+      );
+  return Response.json({
+    managerId: await runtime.database.managerId(),
+    managerUrl: runtime.config.externalBaseUrl,
+    instanceId: instance.instanceId,
+  });
+}
+
+async function enrollWithKey(
+  runtime: FleetRuntime,
+  enrollmentKey: string,
+  enrollment: Omit<EnrollmentInput, "enrollmentKey">,
+): Promise<FleetInstance> {
+  try {
+    return await runtime.fleetStore.enrollInstance(
+      { ...enrollment, enrollmentKey },
+      nowSeconds(),
+    );
   } catch (error) {
     if (
       error instanceof FleetStoreError &&
       error.code === "invalid-enrollment-grant"
-    ) {
+    )
       throw new HttpError(
         401,
-        "Sign-in expired or the enrollment key was already used. Try again.",
+        "The enrollment key expired or was already used. Create a new key.",
       );
-    }
     throw error;
   }
-  return Response.json({
-    managerId: await runtime.database.managerId(),
-    managerUrl: runtime.config.externalBaseUrl,
-    instanceId,
-  });
+}
+
+async function desktopOwner(accessToken: string): Promise<string> {
+  const cloud = await getCloudRuntime();
+  const principal = await cloud.identity.oauth.verifyToken(accessToken);
+  if (
+    principal?.kind !== "oauth" ||
+    !principal.scopes.includes("mcp:write") ||
+    !(await cloud.identity.installationMember(
+      principal.userId,
+      principal.tenantId,
+    ))
+  )
+    throw new HttpError(401, "Sign in to machdoch.cloud again.");
+  return principal.userId;
 }
 
 async function listInstances(

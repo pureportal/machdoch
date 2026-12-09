@@ -16,7 +16,7 @@ export async function readSignInBrand(
     async (sql) =>
       (
         await sql.query<SignInBrand & Record<string, unknown>>(
-          `SELECT o.name,o.brand,o.logo_dark AS "logoDark",o.logo_light AS "logoLight" FROM cloud_installation i JOIN cloud_organizations o ON o.id=i.organization_id
+          `SELECT o.name,o.brand,o.logo_dark AS "logoDark",o.logo_light AS "logoLight" FROM cloud_installation i JOIN organizations o ON o.id=i.organization_id
         WHERE i.id=1 AND (o.brand->>'signIn')::boolean`,
         )
       ).rows[0] ?? null,

@@ -167,10 +167,10 @@ export class CloudSocial {
       await requireMembership(sql, actor, "releases.view");
       return (
         await sql.query<SocialAccount & Record<string, unknown>>(
-          `SELECT a.id,a.network,a.name,a.external_id AS "externalId",u.name AS "connectedBy",
+          `SELECT a.id,a.network,a.name,a.external_id AS "externalId",u.display_name AS "connectedBy",
           to_char(a.expires_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS "expiresAt",a.error,
           to_char(a.created_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS "createdAt"
-          FROM cloud_social_accounts a JOIN cloud_users u ON u.id=a.connected_by WHERE a.organization_id=$1 ORDER BY a.network,lower(a.name)`,
+          FROM cloud_social_accounts a JOIN users u ON u.id=a.connected_by WHERE a.organization_id=$1 ORDER BY a.network,lower(a.name)`,
           [actor.organizationId],
         )
       ).rows;

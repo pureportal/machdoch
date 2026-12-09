@@ -1,37 +1,18 @@
-import { cookies } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { canUseClient } from "../lib/client-access";
-import {
-  authenticateRequest,
-  sessionCookieName,
-  type AuthenticatedSession,
-} from "./request-auth";
+import { authenticateRequest, type AuthenticatedSession } from "./request-auth";
 import type { FleetInstance } from "./fleet-store";
 import { getRuntime } from "./runtime";
-import { getCloudRuntime } from "./cloud/runtime";
+import { pageRequest, requireCloudPageSession } from "./cloud/page-auth";
 
 export async function pageSession(): Promise<AuthenticatedSession | null> {
-  const token = (await cookies()).get(sessionCookieName)?.value;
-  if (!token) return null;
-  return authenticateRequest(
-    getRuntime(),
-    new Request("https://cloud.invalid", {
-      headers: { Cookie: `${sessionCookieName}=${token}` },
-    }),
-  );
+  return authenticateRequest(getRuntime(), await pageRequest());
 }
 
 export async function requirePageSession(): Promise<AuthenticatedSession> {
+  await requireCloudPageSession();
   const session = await pageSession();
-  if (!session) {
-    const token = (await cookies()).get(sessionCookieName)?.value ?? "";
-    const cloud = await getCloudRuntime();
-    redirect(
-      (await cloud.authentication.twoFactor.challenge(token))
-        ? "/cloud/two-factor"
-        : "/cloud/login",
-    );
-  }
+  if (!session) redirect("/cloud/sign-in");
   return session;
 }
 

@@ -17,7 +17,7 @@ import type { CloudDatabase, CloudSql } from "./database";
 
 const visibleProjects = `SELECT p.id FROM cloud_projects p
   JOIN cloud_teams t ON t.organization_id=p.organization_id AND t.id=p.team_id
-  JOIN cloud_memberships m ON m.organization_id=p.organization_id AND m.user_id=$2
+  JOIN organization_members m ON m.organization_id=p.organization_id AND m.user_id=$2
   WHERE p.organization_id=$1 AND ${teamVisibility}`;
 
 const initiativeColumns = `n.id,n.name,n.description,n.status,n.owner_id AS "ownerId",to_char(n.target_on,'YYYY-MM-DD') AS "targetOn",n.revision,
@@ -57,7 +57,7 @@ async function validateInitiative(
 ): Promise<void> {
   if (input.ownerId) {
     const owner = await sql.query(
-      "SELECT 1 FROM cloud_memberships m JOIN cloud_users u ON u.id=m.user_id WHERE m.organization_id=$1 AND m.user_id=$2 AND m.active AND NOT u.disabled",
+      "SELECT 1 FROM organization_members m JOIN users u ON u.id=m.user_id WHERE m.organization_id=$1 AND m.user_id=$2 AND m.active AND u.status='active'",
       [actor.organizationId, input.ownerId],
     );
     if (!owner.rows.length)

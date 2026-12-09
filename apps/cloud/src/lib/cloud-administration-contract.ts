@@ -92,22 +92,12 @@ export interface CloudOrganization {
 export interface ManagedMember extends CloudMember {
   email: string | null;
   active: boolean;
-  twoFactor: boolean;
   revision: number;
   teamIds: string[];
-}
-export interface CloudInvitation {
-  id: string;
-  email: string;
-  role: string;
-  roleName: string;
-  teamIds: string[];
-  expiresAt: string;
 }
 export interface CloudAdministration {
   organization: CloudOrganization;
   members: ManagedMember[];
-  invitations: CloudInvitation[];
   roles: CloudRoleRecord[];
   teams: { id: string; key: string; name: string }[];
 }

@@ -126,7 +126,7 @@ export class CloudReleasePublisher {
         ? (
             await sql.query<PublishRights>(
               `SELECT cloud_member_can($1,$2,'releases.manage') AS manage,cloud_member_can($1,$2,'releases.edit') AS edit
-              FROM cloud_users u WHERE u.id=$2 AND NOT u.disabled`,
+              FROM users u WHERE u.id=$2 AND u.status='active'`,
               [organizationId, post.publisherId],
             )
           ).rows[0]

@@ -26,8 +26,8 @@ export class CloudSetupStatus {
             WHERE a.organization_id=$1 AND a.user_id=$2) AS personal_git_account,
           (SELECT count(*)::int FROM cloud_ai_providers WHERE organization_id=$1 AND enabled) AS ai_providers,
           (SELECT count(*)::int FROM cloud_execution_profiles WHERE organization_id=$1 AND enabled) AS execution_profiles,
-          (SELECT count(*)::int FROM cloud_memberships WHERE organization_id=$1 AND active) AS members,
-          (SELECT count(*)::int FROM cloud_invitations WHERE organization_id=$1 AND revoked_at IS NULL) AS invitations`,
+          (SELECT count(*)::int FROM organization_members WHERE organization_id=$1 AND active) AS members,
+          (SELECT count(*)::int FROM organization_invitations WHERE organization_id=$1 AND accepted_at IS NULL AND expires_at>now()) AS invitations`,
           [actor.organizationId, actor.userId],
         )
       ).rows[0]!;

@@ -21,7 +21,7 @@ export async function readLoopSettings(
         COALESCE(s.revision,1) AS revision,
         (SELECT jsonb_build_object('runs',count(*) FILTER (WHERE r.state<>'skipped'),'tokens',COALESCE(sum(r.tokens),0),'costCents',COALESCE(sum(r.cost_cents),0))
           FROM cloud_automation_runs r WHERE r.organization_id=o.id AND NOT r.dry_run AND r.created_at>=date_trunc('month',clock_timestamp())) AS usage
-      FROM cloud_organizations o LEFT JOIN cloud_loop_settings s ON s.organization_id=o.id WHERE o.id=$1`,
+      FROM organizations o LEFT JOIN cloud_loop_settings s ON s.organization_id=o.id WHERE o.id=$1`,
       [organizationId],
     )
   ).rows[0]!;

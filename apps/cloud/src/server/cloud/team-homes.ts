@@ -20,7 +20,7 @@ export class CloudTeamHomes {
       const [members, resources] = await Promise.all([
         sql.query<{ user_id: string }>(
           `SELECT tm.user_id FROM cloud_team_memberships tm
-          JOIN cloud_memberships m ON m.organization_id=tm.organization_id AND m.user_id=tm.user_id AND m.active
+          JOIN organization_members m ON m.organization_id=tm.organization_id AND m.user_id=tm.user_id AND m.active
           WHERE tm.organization_id=$1 AND tm.team_id=$2`,
           [actor.organizationId, teamId],
         ),

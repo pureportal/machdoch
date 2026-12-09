@@ -8,9 +8,8 @@ import {
   issueInputSchema,
 } from "../../../lib/cloud-contract";
 import type { CloudOAuthScope } from "../../../lib/cloud-oauth-contract";
-import { createTestCloudDatabase, verifyTestSession } from "../test-database";
+import { createTestCloudDatabase, createTestSession } from "../test-database";
 import { createCloudRuntime, type CloudRuntime } from "../runtime";
-import { issueCloudSession } from "../session-issuance";
 import { handleCloudApi } from "../api";
 import { nativeCloudClient } from "./validation";
 
@@ -36,13 +35,13 @@ afterAll(async () => {
 });
 beforeEach(async () => {
   await database.engine.exec(
-    "TRUNCATE cloud_organizations,cloud_users CASCADE; TRUNCATE cloud_login_limits",
+    "TRUNCATE organizations,users CASCADE; TRUNCATE cloud_login_limits",
   );
   const organizationId = randomUUID();
   owner = { organizationId, userId: randomUUID() };
   member = { organizationId, userId: randomUUID() };
   await database.engine.query(
-    "INSERT INTO cloud_organizations (id,name) VALUES ($1,'Cloud test')",
+    "INSERT INTO organizations (id,name,slug) VALUES ($1,'Cloud test',gen_random_uuid()::text)",
     [organizationId],
   );
   for (const [actor, role] of [
@@ -50,11 +49,11 @@ beforeEach(async () => {
     [member, "member"],
   ] as const) {
     await database.engine.query(
-      "INSERT INTO cloud_users(id,email,name,password_hash) VALUES($1,$2,'Test','unused')",
+      "INSERT INTO users (id,email,display_name) VALUES ($1,$2,'Test')",
       [actor.userId, `${role}@example.test`],
     );
     await database.engine.query(
-      "INSERT INTO cloud_memberships(organization_id,user_id,role) VALUES($1,$2,$3)",
+      "INSERT INTO organization_members(organization_id,user_id,role) VALUES($1,$2,$3)",
       [organizationId, actor.userId, role],
     );
   }
@@ -74,11 +73,7 @@ function parameters(selected: CloudOAuthScope[] = scopes) {
   });
 }
 async function session(actor: CloudActor) {
-  const { sessionToken } = await database.transaction((sql) =>
-    issueCloudSession(sql, actor.userId, "password", actor.organizationId),
-  );
-  await verifyTestSession(database, sessionToken);
-  return sessionToken;
+  return (await createTestSession(database, actor.userId)).sessionHash;
 }
 async function authorize(actor = member, selected: CloudOAuthScope[] = scopes) {
   const id = await runtime.authorization.begin(parameters(selected));
@@ -110,11 +105,11 @@ async function token(selected: CloudOAuthScope[] = scopes) {
 }
 it("keeps separately consented app access when another browser session is signed out", async () => {
   const tokens = await token();
-  const current = await session(member);
-  await runtime.authentication.sessions.revoke(member, randomUUID(), current, {
-    scope: "other_sessions",
-    account: member,
-  });
+  await session(member);
+  await database.engine.query(
+    "UPDATE auth_sessions SET revoked_at=now() WHERE user_id=$1",
+    [member.userId],
+  );
   expect(
     await runtime.oauthTokens.authenticate(tokens.access_token),
   ).not.toBeNull();
@@ -253,7 +248,7 @@ it("enforces grant, code, request, and token expiration independently", async ()
 });
 it("never lets viewers consent to writes or execution", async () => {
   await database.engine.query(
-    "UPDATE cloud_memberships SET role='viewer' WHERE user_id=$1",
+    "UPDATE organization_members SET role='viewer' WHERE user_id=$1",
     [member.userId],
   );
   const id = await runtime.authorization.begin(parameters());
@@ -283,7 +278,7 @@ it("limits active connections without consuming the pending consent on failure",
   await runtime.authorization.consent(member, id);
   await database.engine.query(
     `INSERT INTO cloud_oauth_grants(id,client_id,organization_id,user_id,resource,scopes,authentication_epoch,membership_epoch)
-    SELECT gen_random_uuid(),'machdoch-client',$1,$2,$3,ARRAY['cloud:read'],u.authentication_epoch,m.authentication_epoch FROM generate_series(1,20),cloud_users u JOIN cloud_memberships m ON m.user_id=u.id WHERE u.id=$2 AND m.organization_id=$1`,
+    SELECT gen_random_uuid(),'machdoch-client',$1,$2,$3,ARRAY['cloud:read'],u.authentication_epoch,m.authentication_epoch FROM generate_series(1,20),users u JOIN organization_members m ON m.user_id=u.id WHERE u.id=$2 AND m.organization_id=$1`,
     [member.organizationId, member.userId, resource],
   );
   await expect(
@@ -316,7 +311,7 @@ it("invalidates old app authority after credential changes and allows a fresh co
     await runtime.oauthTokens.authenticate(old.access_token),
   ).not.toBeNull();
   await database.engine.query(
-    "UPDATE cloud_users SET password_hash='changed' WHERE id=$1",
+    "UPDATE users SET authentication_epoch=nextval('cloud_authentication_generation') WHERE id=$1",
     [member.userId],
   );
   expect(await runtime.oauthTokens.authenticate(old.access_token)).toBeNull();
@@ -331,7 +326,7 @@ it("invalidates old app authority after credential changes and allows a fresh co
   ).not.toBeNull();
 });
 
-it("requires browser CSRF protection for consent and rejects cross-origin MCP requests", async () => {
+it("requires a browser session for consent and rejects cross-origin MCP requests", async () => {
   const id = await runtime.authorization.begin(parameters());
   await runtime.authorization.consent(member, id);
   const response = await handleCloudApi(
@@ -343,7 +338,7 @@ it("requires browser CSRF protection for consent and rejects cross-origin MCP re
     "test",
     runtime,
   );
-  expect(response.status).toBe(403);
+  expect(response.status).toBe(401);
   const issued = await token();
   const crossOrigin = await handleCloudApi(
     new Request(resource, {

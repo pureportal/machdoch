@@ -142,7 +142,7 @@ export class CloudWorkers {
         FROM cloud_execution_workers w
         JOIN cloud_execution_profiles p ON p.organization_id=w.organization_id AND p.id=w.profile_id
         JOIN cloud_teams t ON t.organization_id=p.organization_id AND t.id=p.team_id
-        JOIN cloud_memberships m ON m.organization_id=w.organization_id AND m.user_id=$2
+        JOIN organization_members m ON m.organization_id=w.organization_id AND m.user_id=$2
         WHERE w.organization_id=$1 AND ${teamVisibility} AND p.project_id=$3 AND p.enabled AND p.definition->>'target'<>'cloud'
         AND w.enabled AND w.profile_revision=p.revision AND w.expires_at>clock_timestamp()
         ORDER BY w.name,w.id LIMIT 50`,

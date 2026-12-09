@@ -5,7 +5,7 @@ import {
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
   createRemoteTestRuntime,
-  verifyRemoteTestLogin,
+  createRemoteTestSession,
 } from "../test/remote-fixture";
 import { handleApiRequest } from "./api";
 import { createSecret } from "./crypto";
@@ -851,24 +851,10 @@ describe("layered managed settings", () => {
 
 interface Owner {
   cookie: string;
-  csrf: string;
 }
 
 async function login(): Promise<Owner> {
-  const response = await apiRequest("/api/v1/auth/login", "POST", {
-    email: "owner",
-    password: "a secure test password",
-  });
-  const cookies = response.headers.getSetCookie();
-  await verifyRemoteTestLogin(cookies);
-  const csrf = /^__Host-machdoch_cloud_csrf=([^;]+)/mu.exec(
-    cookies.join("\n"),
-  )?.[1];
-  if (!csrf) throw new Error("Missing test CSRF cookie.");
-  return {
-    cookie: cookies.map((value) => value.split(";", 1)[0]).join("; "),
-    csrf,
-  };
+  return { cookie: await createRemoteTestSession() };
 }
 
 async function enroll(displayName = "Test") {
@@ -1036,10 +1022,7 @@ function apiRequest(
 ) {
   const headers = new Headers({ Origin: origin });
   if (body !== undefined) headers.set("Content-Type", "application/json");
-  if (owner) {
-    headers.set("Cookie", owner.cookie);
-    headers.set("X-Machdoch-Cloud-CSRF", owner.csrf);
-  }
+  if (owner) headers.set("Cookie", owner.cookie);
   return handleApiRequest(
     new Request(`${origin}${path}`, {
       method,

@@ -14,7 +14,6 @@ import { finishImportCleanup } from "./legacy-cleanup";
 
 export interface ImportResult {
   organizationId: string;
-  userId: string;
   counts: Record<string, number>;
   cleaned: boolean;
 }
@@ -32,7 +31,6 @@ export async function importLegacySource(
         await sql.query<{
           source_digest: string;
           organization_id: string;
-          user_id: string;
           row_counts: Record<string, number>;
         }>("SELECT * FROM cloud_imports WHERE source_id=$1 FOR UPDATE", [
           source.sourceId,
@@ -45,7 +43,6 @@ export async function importLegacySource(
           );
         return {
           organizationId: previous.organization_id,
-          userId: previous.user_id,
           counts: previous.row_counts,
         };
       }
@@ -58,37 +55,12 @@ export async function importLegacySource(
           );
       }
       const ownerName = String(source.owner.username);
-      const collision = (
-        await sql.query(
-          "SELECT id FROM cloud_users WHERE lower(coalesce(login_name,email))=lower($1)",
-          [ownerName],
-        )
-      ).rows[0];
-      if (collision)
-        throw new Error(
-          "An account with the imported owner's login already exists. Resolve the account conflict before importing.",
-        );
       const organizationId = installation.organization_id ?? randomUUID();
-      const userId = randomUUID();
       if (!installation.organization_id)
         await sql.query(
-          "INSERT INTO cloud_organizations (id,name) VALUES ($1,$2)",
+          "INSERT INTO organizations (id,name,slug) VALUES ($1,$2,gen_random_uuid()::text)",
           [organizationId, ownerName],
         );
-      await sql.query(
-        "INSERT INTO cloud_users (id,email,login_name,name,password_hash,created_at) VALUES ($1,$2,$3,$3,$4,to_timestamp($5))",
-        [
-          userId,
-          null,
-          ownerName,
-          source.owner.password_hash,
-          source.owner.created_at,
-        ],
-      );
-      await sql.query(
-        "INSERT INTO cloud_memberships (organization_id,user_id,role) VALUES ($1,$2,'owner')",
-        [organizationId, userId],
-      );
       const {
         database: _database,
         sessionPolicy: _sessionPolicy,
@@ -156,19 +128,18 @@ export async function importLegacySource(
         "SELECT setval(pg_get_serial_sequence('remote.audit_log','id'),COALESCE((SELECT MAX(id) FROM remote.audit_log),0)+1,false)",
       );
       await sql.query(
-        "INSERT INTO cloud_imports (source_id,source_digest,organization_id,user_id,row_counts,source_path,config_path,cleanup_files) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)",
+        "INSERT INTO cloud_imports (source_id,source_digest,organization_id,row_counts,source_path,config_path,cleanup_files) VALUES ($1,$2,$3,$4,$5,$6,$7)",
         [
           source.sourceId,
           source.digest,
           organizationId,
-          userId,
           counts,
           source.path,
           source.configPath,
           JSON.stringify(source.cleanupFiles),
         ],
       );
-      return { organizationId, userId, counts };
+      return { organizationId, counts };
     });
     committed = true;
     await database.transaction(async (sql) => {
@@ -182,12 +153,7 @@ export async function importLegacySource(
         throw new Error(
           "The committed import could not be verified. The source has been retained.",
         );
-      await verifyImportedIdentity(
-        sql,
-        source,
-        result.userId,
-        result.organizationId,
-      );
+      await verifyImportedOrganization(sql, result.organizationId);
     });
     source.connection.exec("COMMIT");
     const checkpoint = source.connection
@@ -272,29 +238,19 @@ function migratedRows(
   });
 }
 
-async function verifyImportedIdentity(
+async function verifyImportedOrganization(
   sql: CloudSql,
-  source: LegacySource,
-  userId: string,
   organizationId: string,
 ): Promise<void> {
-  const user = (
-    await sql.query("SELECT password_hash FROM cloud_users WHERE id=$1", [
-      userId,
-    ])
-  ).rows[0];
-  const membership = (
+  const installation = (
     await sql.query(
-      "SELECT role FROM cloud_memberships WHERE user_id=$1 AND organization_id=$2",
-      [userId, organizationId],
+      "SELECT 1 FROM cloud_installation i JOIN organizations o ON o.id=i.organization_id WHERE i.id=1 AND o.id=$1",
+      [organizationId],
     )
   ).rows[0];
-  if (
-    user?.password_hash !== source.owner.password_hash ||
-    membership?.role !== "owner"
-  )
+  if (!installation)
     throw new Error(
-      "Imported account verification failed. The source has been retained.",
+      "Imported organization verification failed. The source has been retained.",
     );
 }
 

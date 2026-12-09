@@ -1,270 +1,351 @@
-import { randomUUID } from "node:crypto";
+import { createPrivateKey, randomUUID } from "node:crypto";
+import {
+  createAuth,
+  pwnedPasswordsCheck,
+  type Auth,
+  type AuthUser,
+  type ClientAssertionKey,
+  type ClientInfo,
+  type FederationOptions,
+  type Mailer,
+} from "@pureportal/auth";
+import {
+  createAuthorizationServer,
+  type AuthorizationServer,
+} from "@pureportal/oauth";
+import { createPgOAuthStore } from "@pureportal/oauth/pg";
 import type { CloudActor } from "../../lib/cloud-contract";
 import {
-  hashOwnerPasswordAsync,
-  hashSecret,
-  validateSecret,
-  verifyOwnerPassword,
-  verifySecret,
-} from "../crypto";
-import { CloudError } from "./access";
-import { countAttempts } from "./attempt-limits";
+  cloudAdminRoles,
+  cloudOrganizationRoles,
+  cloudOwnerRole,
+} from "../../lib/cloud-organization-roles";
+import type { SettingsCipher } from "../settings-crypto";
 import type { CloudDatabase } from "./database";
-import { issueCloudSession, lockUserSessions } from "./session-issuance";
-import type { CloudSessionContext } from "./auth/session-context";
+import { smtpConnection } from "./email/email-settings";
+import { sendMail } from "./email/smtp";
 
-export const cloudSessionCookie = "__Host-machdoch_cloud_session";
-export const cloudCsrfCookie = "__Host-machdoch_cloud_csrf";
-export const cloudCsrfHeader = "x-machdoch-cloud-csrf";
-const dummyHash =
-  "scrypt$16384$8$1$AAAAAAAAAAAAAAAAAAAAAA$AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA";
+export const cloudAuthSlug = "machdoch-cloud";
+export const cloudSessionCookie = `__Host-${cloudAuthSlug}_session`;
+export const cloudActionPagePath = "/cloud/sign-in/action";
+export const cloudConsentPath = "/cloud/connect";
+export const cloudEnrollmentResource = "/api/enroll";
+const legalVersions = { terms: "2026-12", privacy: "2026-12" };
+const grantEndingReasons = new Set([
+  "password_changed",
+  "factors_reset",
+  "recovery",
+  "organization_removed",
+  "email_change_undone",
+]);
+
+export const installationSessionSql = `SELECT s.id_hash FROM auth_sessions s
+  JOIN users u ON u.id=s.user_id
+  JOIN cloud_installation i ON i.id=1
+  JOIN organization_members m ON m.organization_id=i.organization_id AND m.user_id=s.user_id
+  WHERE s.id_hash=$1 AND s.revoked_at IS NULL AND NOT s.pending_mfa
+  AND s.expires_at>now() AND s.idle_expires_at>now() AND m.active AND u.status='active'`;
+
+export interface CloudSession {
+  actor: CloudActor;
+  user: AuthUser;
+  sessionHash: string;
+  role: string;
+  mfaRequired: boolean;
+}
+
+function requiredSecret(name: string): string {
+  const value = process.env[name]?.trim();
+  if (!value || Buffer.byteLength(value) < 32)
+    throw new Error(`${name} must hold at least 32 bytes.`);
+  return value;
+}
+
+function pureportalFederation(): Pick<
+  FederationOptions,
+  "pureportal" | "clientAssertionKey"
+> {
+  const clientId = process.env.PUREPORTAL_ID_CLIENT_ID?.trim();
+  const pem = process.env.PUREPORTAL_ACCOUNT_CLIENT_KEY?.trim();
+  const kid = process.env.PUREPORTAL_ACCOUNT_CLIENT_KEY_ID?.trim();
+  if (!clientId && !pem && !kid) return {};
+  if (!clientId || !pem || !kid)
+    throw new Error(
+      "PUREPORTAL_ID_CLIENT_ID, PUREPORTAL_ACCOUNT_CLIENT_KEY and PUREPORTAL_ACCOUNT_CLIENT_KEY_ID must be set together.",
+    );
+  const issuer = process.env.PUREPORTAL_ACCOUNT_URL?.trim();
+  const clientAssertionKey: ClientAssertionKey = {
+    privateJwk: createPrivateKey(pem.replaceAll("\\n", "\n")).export({
+      format: "jwk",
+    }),
+    kid,
+    alg: "EdDSA",
+  };
+  return {
+    clientAssertionKey,
+    pureportal: { clientId, ...(issuer ? { issuer } : {}) },
+  };
+}
 
 export class CloudIdentity {
-  constructor(private readonly database: CloudDatabase) {}
+  private instances?: { email: Auth; noEmail: Auth };
+  private server?: AuthorizationServer;
 
-  async bootstrap(input: {
-    organization: string;
-    email: string;
-    name: string;
-    password: string;
-    origin?: string;
-  }): Promise<CloudActor> {
-    const passwordHash = await hashOwnerPasswordAsync(input.password);
-    return this.database.transaction(async (sql) => {
-      await sql.query("SELECT pg_advisory_xact_lock(1940327612)");
-      if (
-        (await sql.query("SELECT id FROM cloud_organizations LIMIT 1")).rows
-          .length
+  constructor(
+    private readonly database: CloudDatabase,
+    private readonly origin: string,
+    private readonly cipher: SettingsCipher | null,
+  ) {}
+
+  async auth(): Promise<Auth> {
+    this.instances ??= {
+      email: this.createAuth(this.mailer()),
+      noEmail: this.createAuth(null),
+    };
+    return (await this.emailEnabled())
+      ? this.instances.email
+      : this.instances.noEmail;
+  }
+
+  get oauth(): AuthorizationServer {
+    this.server ??= createAuthorizationServer({
+      issuer: this.origin,
+      resourcePath: cloudEnrollmentResource,
+      resourceName: "machdoch.cloud",
+      tokenPrefix: "mchc",
+      secret: requiredSecret("AUTH_SECRET"),
+      store: createPgOAuthStore(this.database.pool),
+      consentPath: cloudConsentPath,
+      tenantAllowed: (userId, organizationId) =>
+        this.activeMember(userId, organizationId),
+    });
+    return this.server;
+  }
+
+  async session(
+    request: Request,
+    client: ClientInfo,
+  ): Promise<CloudSession | null> {
+    const signedIn = await (await this.auth()).signedIn(request, client);
+    if (!signedIn) return null;
+    const membership = (
+      await this.database.pool.query<{
+        organization_id: string;
+        role: string;
+        require_mfa: boolean | null;
+      }>(
+        `SELECT m.organization_id,m.role,p.require_mfa FROM organization_members m
+         JOIN users u ON u.id=m.user_id
+         LEFT JOIN auth_sso_policies p ON p.organization_id=m.organization_id
+         WHERE m.user_id=$1 AND m.active AND u.status='active'
+         ORDER BY m.organization_id=(SELECT organization_id FROM cloud_installation WHERE id=1) DESC NULLS LAST,m.created_at
+         LIMIT 1`,
+        [signedIn.user.id],
       )
-        throw new CloudError(
-          409,
-          "already_initialized",
-          "Cloud is already initialized.",
-        );
-      const userId = randomUUID();
-      const organizationId = randomUUID();
-      await sql.query(
-        "INSERT INTO cloud_users (id,email,name,password_hash) VALUES ($1,$2,$3,$4)",
-        [userId, input.email, input.name, passwordHash],
-      );
-      await sql.query(
-        "INSERT INTO cloud_organizations (id,name) VALUES ($1,$2)",
-        [organizationId, input.organization],
-      );
-      await sql.query(
-        "INSERT INTO cloud_memberships (organization_id,user_id,role) VALUES ($1,$2,'owner')",
-        [organizationId, userId],
-      );
-      await sql.query(
-        "UPDATE cloud_installation SET organization_id=$1,origin=COALESCE($2,origin) WHERE id=1",
-        [organizationId, input.origin ?? null],
-      );
-      return { organizationId, userId };
-    });
+    ).rows[0];
+    if (!membership) return null;
+    const admin = cloudAdminRoles.includes(membership.role);
+    return {
+      actor: {
+        userId: signedIn.user.id,
+        organizationId: membership.organization_id,
+      },
+      user: signedIn.user,
+      sessionHash: signedIn.session.idHash,
+      role: membership.role,
+      mfaRequired: (admin || Boolean(membership.require_mfa)) && !signedIn.mfa,
+    };
   }
 
-  async limitLogin(address: string, email: string): Promise<void> {
-    return this.limitAttempts("credentials", address, email, [20, 8, 100]);
+  async handle(request: Request, client: ClientInfo): Promise<Response | null> {
+    const path = new URL(request.url).pathname;
+    if (path.startsWith("/auth/"))
+      return (await this.auth()).handle(request, client);
+    if (path.startsWith("/oauth/"))
+      return this.oauth.handle(request, { clientAddress: client.ip ?? "" });
+    return null;
   }
 
-  async limitMagicProof(address: string, identity: string): Promise<void> {
-    return this.limitAttempts("magic-proof", address, identity, [120, 12, 600]);
+  async issueSetupToken(): Promise<string | null> {
+    return (await this.auth()).issueSetupToken();
   }
 
-  async limitSecondFactor(address: string, userId: string): Promise<void> {
-    return this.limitAttempts("second-factor", address, userId, [30, 5, 300]);
+  async maintain(): Promise<void> {
+    await (await this.auth()).maintain();
+    await this.oauth.cleanup();
   }
 
-  private async limitAttempts(
-    bucket: string,
-    address: string,
-    identity: string,
-    limits: readonly [number, number, number],
-  ): Promise<void> {
-    const allowed = await this.database.transaction(async (sql) => {
-      await sql.query(
-        "DELETE FROM cloud_login_limits WHERE expires_at < now() - interval '1 hour'",
-      );
-      for (const [key, limit] of [
-        [`${bucket}:global`, limits[2]],
-        [`${bucket}:address:${address}`, limits[0]],
-        [`${bucket}:identity:${identity}`, limits[1]],
-      ] as const) {
-        if ((await countAttempts(sql, key)) > limit) return false;
-      }
-      return true;
-    });
-    if (!allowed)
-      throw new CloudError(
-        429,
-        "rate_limited",
-        "Too many sign-in attempts. Try again in a minute.",
-      );
-  }
-
-  async login(
-    email: string,
-    password: string,
-    organizationId?: string,
-    previousToken?: string,
-    context?: CloudSessionContext,
-  ): Promise<{ sessionToken: string; csrfToken: string }> {
-    const user = await this.database.transaction(
-      async (sql) =>
-        (
-          await sql.query<{ id: string; password_hash: string | null }>(
-            "SELECT id,password_hash FROM cloud_users WHERE lower(coalesce(login_name,email))=lower($1) AND NOT disabled",
-            [email],
-          )
-        ).rows[0],
+  async installationMember(
+    userId: string,
+    organizationId: string | null,
+  ): Promise<boolean> {
+    const found = await this.database.pool.query(
+      `SELECT 1 FROM cloud_installation i
+       JOIN organization_members m ON m.organization_id=i.organization_id
+       JOIN users u ON u.id=m.user_id
+       WHERE i.id=1 AND i.organization_id::text=$2 AND m.user_id::text=$1 AND m.active AND u.status='active'`,
+      [userId, organizationId],
     );
-    const passwordValid = await verifyOwnerPassword(
-      password,
-      user?.password_hash ?? dummyHash,
+    return found.rows.length > 0;
+  }
+
+  private async activeMember(
+    userId: string,
+    organizationId: string,
+  ): Promise<boolean> {
+    const found = await this.database.pool.query(
+      `SELECT 1 FROM organization_members m JOIN users u ON u.id=m.user_id
+       WHERE m.user_id::text=$1 AND m.organization_id::text=$2 AND m.active AND u.status='active'`,
+      [userId, organizationId],
     );
-    if (!user || !passwordValid)
-      throw new CloudError(
-        401,
-        "invalid_credentials",
-        "Login or password is incorrect.",
-      );
-    return this.database.transaction(async (sql) => {
-      const current = await sql.query(
-        "SELECT id FROM cloud_users WHERE id=$1 AND password_hash=$2 AND NOT disabled FOR SHARE",
-        [user.id, user.password_hash],
-      );
-      if (!current.rows.length)
-        throw new CloudError(
-          401,
-          "invalid_credentials",
-          "Login or password is incorrect.",
+    return found.rows.length > 0;
+  }
+
+  private async emailEnabled(): Promise<boolean> {
+    const settings = await this.database.pool.query<{ enabled: boolean }>(
+      `SELECT e.enabled FROM cloud_email_settings e
+       JOIN cloud_installation i ON i.id=1 AND i.organization_id=e.organization_id`,
+    );
+    return settings.rows[0]?.enabled === true;
+  }
+
+  private mailer(): Mailer {
+    return {
+      send: async (message) => {
+        const { connection, organization } = await this.database.transaction(
+          async (sql) => {
+            const installation = (
+              await sql.query<{ id: string; name: string }>(
+                "SELECT o.id,o.name FROM cloud_installation i JOIN organizations o ON o.id=i.organization_id WHERE i.id=1",
+              )
+            ).rows[0];
+            if (!installation)
+              throw new Error("The installation has no organization.");
+            return {
+              connection: await smtpConnection(
+                sql,
+                this.cipher,
+                installation.id,
+              ),
+              organization: installation.name,
+            };
+          },
         );
-      return issueCloudSession(
-        sql,
-        user.id,
-        "password",
-        organizationId,
-        previousToken,
-        undefined,
-        context,
-      );
+        await sendMail(
+          {
+            connection,
+            senderName: organization,
+            recipient: message.to,
+            messageId: `<${randomUUID()}@${new URL(this.origin).hostname}>`,
+            subject: message.subject,
+            text: message.text,
+            html: message.html,
+          },
+          AbortSignal.timeout(20_000),
+        );
+      },
+    };
+  }
+
+  private createAuth(mailer: Mailer | null): Auth {
+    const origin = new URL(this.origin);
+    const previousSecret = process.env.AUTH_SECRET_PREVIOUS?.trim();
+    return createAuth({
+      appName: "machdoch.cloud",
+      slug: cloudAuthSlug,
+      publicOrigin: origin.origin,
+      pool: this.database.pool,
+      secret: requiredSecret("AUTH_SECRET"),
+      ...(previousSecret ? { previousSecret } : {}),
+      kind: "business",
+      methods: {
+        passkey:
+          origin.protocol === "https:" || origin.hostname === "localhost",
+        email: mailer !== null,
+        password: true,
+      },
+      registration: "closed",
+      mailer,
+      breachCheck:
+        process.env.PASSWORD_BREACH_CHECK?.trim() === "off"
+          ? null
+          : pwnedPasswordsCheck(),
+      legalVersions,
+      theme: {
+        logoUrl: `${origin.origin}/icon.svg`,
+        accent: "#7bc8ef",
+        foreground: "#0f172a",
+        background: "#ffffff",
+        radius: "10px",
+        fontFamily: "system-ui, sans-serif",
+      },
+      actionPagePath: cloudActionPagePath,
+      federation: {
+        ...pureportalFederation(),
+        organizations: {
+          roles: cloudOrganizationRoles,
+          adminRoles: cloudAdminRoles,
+          ownerRoles: [cloudOwnerRole],
+        },
+      },
+      hooks: {
+        ownerCreated: (user) => this.createInstallationOrganization(user),
+        userCreated: (user) => this.nameUser(user),
+        sessionsRevoked: async ({ userId, reason }) => {
+          if (!grantEndingReasons.has(reason)) return;
+          await this.oauth.revokeUser(userId);
+          await this.database.pool.query(
+            "UPDATE users SET authentication_epoch=nextval('cloud_authentication_generation') WHERE id=$1",
+            [userId],
+          );
+        },
+        memberChanged: async ({ organizationId, userId }) => {
+          await this.database.pool.query(
+            "UPDATE cloud_oauth_grants SET revoked_at=now() WHERE organization_id=$1 AND user_id=$2 AND revoked_at IS NULL",
+            [organizationId, userId],
+          );
+        },
+        userDeleting: async (user) => {
+          const membership = await this.database.pool.query(
+            "SELECT 1 FROM organization_members WHERE user_id=$1 LIMIT 1",
+            [user.id],
+          );
+          return membership.rows.length
+            ? { blockedBy: "organization_member" }
+            : undefined;
+        },
+        anomalyDetected: async (signal) => {
+          console.warn("Cloud sign-in anomaly", signal);
+        },
+      },
     });
   }
 
-  authenticate(token: string, csrf?: string): Promise<CloudActor | null> {
-    if (!validateSecret(token, "mch_cloud_session"))
-      return Promise.resolve(null);
-    return this.database.transaction(async (sql) => {
-      const row = (
-        await sql.query<{
-          userId: string;
-          organizationId: string;
-          csrf_hash: string;
-        }>(
-          `SELECT s.user_id AS "userId",s.organization_id AS "organizationId",s.csrf_hash FROM cloud_sessions s
-        WHERE s.token_hash=$1 AND cloud_session_active(s) FOR UPDATE OF s`,
-          [hashSecret(token)],
-        )
-      ).rows[0];
-      if (!row) return null;
-      if (
-        csrf !== undefined &&
-        (!validateSecret(csrf, "mch_cloud_csrf") ||
-          !verifySecret(csrf, row.csrf_hash))
-      )
-        throw new CloudError(
-          403,
-          "invalid_csrf",
-          "Your request token expired. Reload the page and try again.",
-        );
-      await sql.query(
-        "UPDATE cloud_sessions SET touched_at=now() WHERE token_hash=$1",
-        [hashSecret(token)],
-      );
-      return { userId: row.userId, organizationId: row.organizationId };
-    });
+  private async nameUser(user: AuthUser): Promise<void> {
+    if (user.displayName) return;
+    await this.database.pool.query(
+      "UPDATE users SET display_name=COALESCE(display_name,split_part(email,'@',1),'Member') WHERE id=$1",
+      [user.id],
+    );
   }
 
-  async logout(
-    token: string,
-    confirmationNonce?: string,
-    ssoBrowser?: string,
-    invitationBrowser?: string,
-    rememberToken?: string,
-  ): Promise<void> {
-    const validToken = validateSecret(token, "mch_cloud_session");
-    const validRemember =
-      rememberToken && validateSecret(rememberToken, "mch_cloud_remember");
-    const validNonce =
-      confirmationNonce &&
-      validateSecret(confirmationNonce, "mch_cloud_confirmation");
-    const validSso = ssoBrowser && validateSecret(ssoBrowser, "mch_cloud_sso");
-    const validInvitation =
-      invitationBrowser &&
-      validateSecret(invitationBrowser, "mch_cloud_invitation");
-    if (
-      !validToken &&
-      !validNonce &&
-      !validSso &&
-      !validInvitation &&
-      !validRemember
-    )
-      return;
-    await this.database.transaction(async (sql) => {
-      const hashes = validToken ? [hashSecret(token)] : [];
-      if (validRemember) {
-        const remembered = await sql.query<{ token_hash: string }>(
-          "SELECT token_hash FROM cloud_sessions WHERE remember_hash=$1 OR remember_previous_hash=$1",
-          [hashSecret(rememberToken!)],
-        );
-        hashes.push(...remembered.rows.map((row) => row.token_hash));
-      }
-      if (validInvitation) {
-        const confirmations = await sql.query<{ session_hash: string | null }>(
-          "DELETE FROM cloud_invitation_confirmations WHERE id IN (SELECT id FROM cloud_invitation_confirmations WHERE browser_hash=$1 ORDER BY id FOR UPDATE) RETURNING session_hash",
-          [hashSecret(invitationBrowser!)],
-        );
-        hashes.push(
-          ...confirmations.rows.flatMap((row) =>
-            row.session_hash ? [row.session_hash] : [],
-          ),
-        );
-      }
-      if (validSso) {
-        const flows = await sql.query<{ session_hash: string | null }>(
-          "DELETE FROM cloud_sso_flows WHERE id IN (SELECT id FROM cloud_sso_flows WHERE browser_hash=$1 ORDER BY id FOR UPDATE) RETURNING session_hash",
-          [hashSecret(ssoBrowser!)],
-        );
-        hashes.push(
-          ...flows.rows.flatMap((row) =>
-            row.session_hash ? [row.session_hash] : [],
-          ),
-        );
-      }
-      if (validNonce) {
-        const removed = await sql.query<{ session_hash: string | null }>(
-          "DELETE FROM cloud_magic_confirmations WHERE id IN (SELECT id FROM cloud_magic_confirmations WHERE nonce_hash=$1 ORDER BY id FOR UPDATE) RETURNING session_hash",
-          [hashSecret(confirmationNonce!)],
-        );
-        hashes.push(
-          ...removed.rows.flatMap((row) =>
-            row.session_hash ? [row.session_hash] : [],
-          ),
-        );
-      }
-      if (!hashes.length) return;
-      const owners = await sql.query<{ user_id: string }>(
-        "SELECT DISTINCT user_id FROM cloud_sessions WHERE token_hash=ANY($1::text[])",
-        [hashes],
-      );
-      await lockUserSessions(
-        sql,
-        owners.rows.map((row) => row.user_id),
-      );
-      await sql.query(
-        "DELETE FROM cloud_sessions WHERE token_hash=ANY($1::text[])",
-        [hashes],
-      );
+  private async createInstallationOrganization(user: AuthUser): Promise<void> {
+    const joined = await this.database.pool.query(
+      `INSERT INTO organization_members (organization_id,user_id,role)
+       SELECT organization_id,$1,$2 FROM cloud_installation WHERE id=1 AND organization_id IS NOT NULL`,
+      [user.id, cloudOwnerRole],
+    );
+    if (joined.rowCount) return;
+    const auth = await this.auth();
+    const organizationId = await auth.createOrganization({
+      name: new URL(this.origin).hostname,
+      slug: cloudAuthSlug,
+      ownerId: user.id,
+      ownerRole: cloudOwnerRole,
     });
+    await this.database.pool.query(
+      "UPDATE cloud_installation SET organization_id=$1 WHERE id=1",
+      [organizationId],
+    );
   }
 }

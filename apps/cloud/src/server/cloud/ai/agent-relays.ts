@@ -73,7 +73,7 @@ export class CloudAgentRelays {
     return this.database.transaction(async (sql) => {
       const comment = (
         await sql.query<{ issueId: string; body: string; author: string }>(
-          `SELECT c.issue_id AS "issueId",c.body,u.name AS author FROM cloud_comments c JOIN cloud_users u ON u.id=c.author_id
+          `SELECT c.issue_id AS "issueId",c.body,u.display_name AS author FROM cloud_comments c JOIN users u ON u.id=c.author_id
           WHERE c.organization_id=$1 AND c.id=$2 AND c.author_id=$3 AND NOT c.deleted`,
           [actor.organizationId, commentId, actor.userId],
         )

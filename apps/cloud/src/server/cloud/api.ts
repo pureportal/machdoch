@@ -1,5 +1,4 @@
 import { readBody } from "./request-body";
-import { credentialsInputSchema } from "../../lib/cloud-credentials-contract";
 import {
   workflowDefinitionSchema,
   workflowUpdateSchema,
@@ -8,13 +7,9 @@ import {
   relationInputSchema,
   childIssueInputSchema,
 } from "../../lib/cloud-relation-contract";
-import {
-  clearCloudCredentials,
-  requireCloudOrigin,
-  setCloudCredentials,
-} from "./browser-auth";
-import { rememberedSessionCookie } from "./auth/remembered-sessions";
-import { handleMagicLinkApi, handleEmailSettingsApi } from "./auth/api";
+import { requireCloudOrigin } from "./browser-auth";
+import { handleEmailSettingsApi } from "./email/api";
+import { handleClientConsentApi } from "./oauth/client-consent-api";
 import { handleAiActivityApi } from "./activity/api";
 import {
   handleGitApi,
@@ -22,18 +17,6 @@ import {
   handleGitOAuthCallback,
   handleGitWebhook,
 } from "./git/api";
-import {
-  magicConfirmationCookie,
-  ssoBrowserCookie,
-  invitationCookie,
-  clearProofCookies,
-} from "./auth/proof-cookies";
-import { handleInvitationAccess } from "./auth/invitations-api";
-import {
-  handleAccountTwoFactorApi,
-  handleTwoFactorChallengeApi,
-} from "./auth/two-factor-api";
-import { invitationInputSchema } from "../../lib/cloud-invitation-contract";
 import { recurrencePreviewSchema } from "../../lib/cloud-recurrence-contract";
 import { handleScheduleApi } from "./automation/api";
 import { handlePulseApi } from "./pulse/api";
@@ -57,17 +40,10 @@ import {
   handleAutomationWebhook,
 } from "./automation/automation-api";
 import { handleLoopApi, handleLoopSourceEvent } from "./loops/loop-api";
-import { browserSessionContext } from "./auth/session-context";
-import {
-  sessionAccountSchema,
-  sessionRevocationSchema,
-} from "../../lib/cloud-session-contract";
-import { handleSsoApi, handleSsoSettingsApi } from "./auth/sso-api";
 import { handleOAuthApi } from "./oauth/api";
 import { handleCloudMcp } from "./mcp/server";
 import { handlePurePortal } from "../pureportal/handler";
 import { cloudConsentSchema } from "../../lib/cloud-oauth-contract";
-import { clientSignInDecisionSchema } from "../../lib/client-sign-in-contract";
 import { handleExecutionApi, handleRunnerApi } from "./execution/api";
 import { handleAiProviderApi } from "./ai/api";
 import { handleAgentPersonalizationApi } from "./ai/personalization-api";
@@ -127,37 +103,14 @@ import {
   projectUpdateSchema,
   scaleUpdateSchema,
   teamInputSchema,
-  type CloudActor,
 } from "../../lib/cloud-contract";
 import { issueFiltersFromParameters } from "../../lib/issue-scopes";
 import { CredentialValidationError } from "../crypto";
-import { cookieValue } from "../request-auth";
 import { CloudError, isCloudError } from "./access";
 import { relayedPrompt } from "../../lib/agent-relay";
-import {
-  cloudCsrfCookie,
-  cloudCsrfHeader,
-  cloudSessionCookie,
-} from "./identity";
-import {
-  getCloudRuntime,
-  refreshCloudOrigin,
-  type CloudRuntime,
-} from "./runtime";
-import {
-  initializeInstallation,
-  validateInstallationOrigin,
-} from "./installation-storage";
+import type { CloudSession } from "./identity";
+import { getCloudRuntime, type CloudRuntime } from "./runtime";
 
-const emailSchema = z
-  .email()
-  .max(254)
-  .transform((value) => value.toLowerCase());
-const loginSchema = z.strictObject({
-  email: z.string().trim().min(1).max(254),
-  password: z.string().min(1).max(1024),
-  organizationId: cloudId.optional(),
-});
 const querySchema = z.strictObject({
   teamId: cloudId.optional(),
   projectId: cloudId.optional(),
@@ -240,31 +193,27 @@ export async function handleCloudApi(
   return response;
 }
 
-async function actorForRequest(
+async function sessionForRequest(
   runtime: CloudRuntime,
   request: Request,
-): Promise<CloudActor> {
-  const token = cookieValue(request, cloudSessionCookie) ?? "";
-  const mutation = !["GET", "HEAD"].includes(request.method);
-  let csrf: string | undefined;
-  if (mutation) {
+  address: string,
+): Promise<CloudSession> {
+  if (!["GET", "HEAD"].includes(request.method))
     requireCloudOrigin(runtime, request);
-    csrf = request.headers.get(cloudCsrfHeader) ?? "";
-    if (!csrf || csrf !== cookieValue(request, cloudCsrfCookie))
-      throw new CloudError(
-        403,
-        "invalid_csrf",
-        "Reload the page and try again.",
-      );
-  }
-  const actor = await runtime.identity.authenticate(token, csrf);
-  if (!actor)
+  const session = await runtime.identity.session(request, { ip: address });
+  if (!session)
     throw new CloudError(
       401,
       "authentication_required",
       "Sign in to continue.",
     );
-  return actor;
+  if (session.mfaRequired)
+    throw new CloudError(
+      403,
+      "mfa_required",
+      "Set up two-step verification to continue.",
+    );
+  return session;
 }
 
 async function route(
@@ -284,77 +233,6 @@ async function route(
   const path = url.pathname.slice("/api/v1/".length).split("/");
   const method = request.method;
   const routeKey = `${method} ${path.join("/")}`;
-  if (routeKey === "GET auth/setup") {
-    const initialized = await runtime.database.transaction(async (sql) =>
-      Boolean(
-        (await sql.query("SELECT id FROM cloud_organizations LIMIT 1")).rows
-          .length,
-      ),
-    );
-    return Response.json({ initialized });
-  }
-  if (routeKey === "POST auth/setup") {
-    const origin = validateInstallationOrigin(
-      url.origin,
-      process.env.NODE_ENV !== "production",
-    );
-    requireCloudOrigin({ ...runtime, origin }, request);
-    await runtime.identity.limitLogin(address, "setup");
-    const input = await readBody(
-      request,
-      z.strictObject({
-        organization: z.string().trim().min(1).max(120),
-        name: z.string().trim().min(1).max(120),
-        email: emailSchema,
-        password: z.string().min(1).max(1024),
-      }),
-    );
-    await initializeInstallation(runtime.database);
-    await runtime.identity.bootstrap({ ...input, origin });
-    await refreshCloudOrigin(runtime);
-    const credentials = await runtime.identity.login(
-      input.email,
-      input.password,
-    );
-    const response = Response.json({ ok: true }, { status: 201 });
-    setCloudCredentials(
-      response,
-      credentials.sessionToken,
-      credentials.csrfToken,
-      12 * 60 * 60,
-    );
-    return response;
-  }
-  if (path[0] === "auth" && path[1] === "sso")
-    return handleSsoApi(runtime, request, address);
-  if (path[0] === "auth" && (path[1] === "magic" || path[1] === "methods"))
-    return handleMagicLinkApi(runtime, request, address);
-  if (path[0] === "auth" && path[1] === "two-factor")
-    return handleTwoFactorChallengeApi(runtime, request, address);
-  if (
-    path[0] === "invitations" &&
-    path.length === 2 &&
-    ["prepare", "preview", "accept", "sso"].includes(path[1] ?? "")
-  )
-    return handleInvitationAccess(runtime, request, address);
-  if (routeKey === "POST auth/login") {
-    requireCloudOrigin(runtime, request);
-    const input = await readBody(request, loginSchema);
-    await runtime.identity.limitLogin(address, input.email.toLowerCase());
-    const credentials = await runtime.identity.login(
-      input.email,
-      input.password,
-      input.organizationId,
-      cookieValue(request, cloudSessionCookie) ?? undefined,
-      browserSessionContext(request, address),
-    );
-    return setCloudCredentials(
-      Response.json({ ok: true }),
-      credentials.sessionToken,
-      credentials.csrfToken,
-      12 * 60 * 60,
-    );
-  }
   if (path[0] === "runner") return handleRunnerApi(runtime, request);
   if (path[0] === "integrations" && path[2] === "webhooks" && path.length === 4)
     return handleGitWebhook(runtime, request, path[1] ?? "", path[3] ?? "");
@@ -383,44 +261,8 @@ async function route(
     return handlePublicReleaseApi(runtime, request, path);
   if (isPublicAttachmentRoute(path))
     return handlePublicAttachmentApi(runtime, request, path);
-  if (routeKey === "POST auth/logout") {
-    requireCloudOrigin(runtime, request);
-    if (
-      cookieValue(request, cloudSessionCookie) &&
-      (!request.headers.get(cloudCsrfHeader) ||
-        request.headers.get(cloudCsrfHeader) !==
-          cookieValue(request, cloudCsrfCookie))
-    )
-      throw new CloudError(
-        403,
-        "invalid_csrf",
-        "Sign in again to renew your request token.",
-      );
-    await runtime.identity.logout(
-      cookieValue(request, cloudSessionCookie) ?? "",
-      cookieValue(request, magicConfirmationCookie) ?? undefined,
-      cookieValue(request, ssoBrowserCookie) ?? undefined,
-      cookieValue(request, invitationCookie) ?? undefined,
-      cookieValue(request, rememberedSessionCookie) ?? undefined,
-    );
-    return clearProofCookies(
-      clearCloudCredentials(Response.json({ ok: true })),
-    );
-  }
-  const actor = await actorForRequest(runtime, request);
-  if (routeKey === "PUT account/credentials") {
-    await runtime.identity.limitLogin(address, actor.userId);
-    await runtime.authentication.credentials.change(
-      actor,
-      cookieValue(request, cloudSessionCookie) ?? "",
-      await readBody(request, credentialsInputSchema),
-    );
-    return clearProofCookies(
-      clearCloudCredentials(Response.json({ ok: true })),
-    );
-  }
-  if (path[0] === "account" && path[1] === "two-factor")
-    return handleAccountTwoFactorApi(runtime, request, actor, address);
+  const session = await sessionForRequest(runtime, request, address);
+  const actor = session.actor;
   if (path[0] === "schedules")
     return handleScheduleApi(runtime, request, actor);
   if (path[0] === "automations")
@@ -446,32 +288,10 @@ async function route(
         request.signal,
       ),
     );
-  if (routeKey === "GET invitations/options")
-    return Response.json(
-      await runtime.authentication.invitations.options(actor),
-    );
-  if (routeKey === "GET account/sessions")
-    return Response.json(
-      await runtime.authentication.sessions.list(
-        actor,
-        cookieValue(request, cloudSessionCookie) ?? "",
-        sessionAccountSchema.parse(Object.fromEntries(url.searchParams)),
-      ),
-    );
-  if (routeKey === "POST account/sessions/revoke") {
-    const result = await runtime.authentication.sessions.revoke(
-      actor,
-      cloudId.parse(request.headers.get("idempotency-key")),
-      cookieValue(request, cloudSessionCookie) ?? "",
-      await readBody(request, sessionRevocationSchema),
-    );
-    const response = Response.json(result);
-    return result.signedOut ? clearCloudCredentials(response) : response;
-  }
-  if (["sso-providers", "sso-policy", "sso-link"].includes(path[0] ?? ""))
-    return handleSsoSettingsApi(runtime, request, actor);
   if (path[0] === "email-settings")
     return handleEmailSettingsApi(runtime, request, actor);
+  if (path[0] === "client-consents")
+    return handleClientConsentApi(runtime, request, actor, path);
   if (path[0] === "ai-activity" || path[0] === "mimorii")
     return handleAiActivityApi(runtime, request, actor);
   if (
@@ -495,17 +315,6 @@ async function route(
     await runtime.authorization.disconnect(actor, cloudId.parse(path[1]));
     return Response.json({ ok: true });
   }
-  if (method === "POST" && path[0] === "client-sign-ins" && path.length === 2) {
-    const input = await readBody(request, clientSignInDecisionSchema);
-    return Response.json({
-      redirect: await runtime.clientSignIn.decide(
-        actor,
-        cloudId.parse(path[1]),
-        input.approve,
-        input.shared,
-      ),
-    });
-  }
   if (method === "POST" && path[0] === "authorizations" && path.length === 2) {
     const input = await readBody(request, cloudConsentSchema);
     return Response.json({
@@ -514,7 +323,7 @@ async function route(
         cloudId.parse(path[1]),
         input.approve,
         input.scopes,
-        cookieValue(request, cloudSessionCookie) ?? "",
+        session.sessionHash,
       ),
     });
   }
@@ -714,21 +523,6 @@ async function route(
         cloudId.parse(path[1]),
       ),
     });
-  if (routeKey === "POST invitations") {
-    const input = await readBody(request, invitationInputSchema);
-    const invitation = await runtime.authentication.invitations.create(
-      actor,
-      cloudId.parse(request.headers.get("idempotency-key")),
-      input,
-    );
-    return Response.json(
-      {
-        id: invitation.id,
-        url: `${runtime.origin}/cloud/join#${invitation.token}`,
-      },
-      { status: 201 },
-    );
-  }
   if (routeKey === "GET issues")
     return Response.json({
       issues: await runtime.planning.listIssues(
@@ -956,20 +750,6 @@ async function route(
           await readBody(request, organizationUpdateSchema),
         ),
       );
-    if (
-      method === "POST" &&
-      path[0] === "members" &&
-      path.length === 4 &&
-      path[2] === "two-factor" &&
-      path[3] === "reset"
-    )
-      return Response.json(
-        await runtime.authentication.twoFactor.resetMember(
-          actor,
-          key.data,
-          cloudId.parse(path[1]),
-        ),
-      );
     if (method === "PATCH" && path[0] === "members" && path.length === 2)
       return Response.json(
         await runtime.administration.updateMember(
@@ -986,19 +766,6 @@ async function route(
           key.data,
           cloudId.parse(path[1]),
           await readBody(request, teamUpdateSchema),
-        ),
-      );
-    if (
-      method === "POST" &&
-      path[0] === "invitations" &&
-      path.length === 3 &&
-      path[2] === "revoke"
-    )
-      return Response.json(
-        await runtime.administration.revokeInvitation(
-          actor,
-          key.data,
-          cloudId.parse(path[1]),
         ),
       );
     if (routeKey === "POST teams")

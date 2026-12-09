@@ -14,7 +14,7 @@ import {
 import type { CloudSql } from "../database";
 
 const documentFrom = `cloud_documents d JOIN cloud_teams t ON t.organization_id=d.organization_id AND t.id=d.team_id
-  JOIN cloud_memberships m ON m.organization_id=d.organization_id AND m.user_id=$2`;
+  JOIN organization_members m ON m.organization_id=d.organization_id AND m.user_id=$2`;
 
 export async function readDocuments(
   sql: CloudSql,

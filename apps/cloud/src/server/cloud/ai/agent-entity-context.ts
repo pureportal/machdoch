@@ -45,7 +45,7 @@ async function linkedIssues(
       JOIN cloud_issues i ON i.organization_id=x.organization_id AND i.id=x.issue_id
       JOIN cloud_workflow_statuses s ON s.organization_id=i.organization_id AND s.id=i.status_id
       JOIN cloud_teams t ON t.organization_id=i.organization_id AND t.id=i.team_id
-      JOIN cloud_memberships m ON m.organization_id=i.organization_id AND m.user_id=$2
+      JOIN organization_members m ON m.organization_id=i.organization_id AND m.user_id=$2
       WHERE x.organization_id=$1 AND ${condition} AND NOT i.archived AND ${teamVisibility}
       ORDER BY i.identifier LIMIT 40`,
       [actor.organizationId, actor.userId, id],
@@ -145,7 +145,7 @@ const viewSection: SectionBuilder = async (sql, actor, id) => {
       FROM cloud_issues i
       JOIN cloud_workflow_statuses s ON s.organization_id=i.organization_id AND s.id=i.status_id
       JOIN cloud_teams t ON t.organization_id=i.organization_id AND t.id=i.team_id
-      JOIN cloud_memberships m ON m.organization_id=i.organization_id AND m.user_id=$2
+      JOIN organization_members m ON m.organization_id=i.organization_id AND m.user_id=$2
       WHERE ${where} AND ${teamVisibility} ORDER BY i.updated_at DESC,i.id LIMIT 30`,
       parameters,
     )

@@ -58,9 +58,18 @@ export async function createPersistentCloudRuntime(): Promise<CloudRuntime> {
           "The configured SQLite database is missing and has no completed import. Restore the source before retrying.",
         );
     }
-    const runtime = createCloudRuntime(database, installation.origin ?? "", {
+    if (!installation.origin)
+      throw new Error(
+        "Set MACHDOCH_CLOUD_ORIGIN to the public HTTPS address of this installation.",
+      );
+    const runtime = createCloudRuntime(database, installation.origin, {
       credentialsCipher: cloudCredentialsCipher(installation.credentials_key),
     });
+    const setupToken = await runtime.identity.issueSetupToken();
+    if (setupToken)
+      process.stdout.write(
+        `Create the owner account: ${installation.origin}/cloud/setup#token=${setupToken}\n`,
+      );
     return runtime;
   } catch (error) {
     await database.close();

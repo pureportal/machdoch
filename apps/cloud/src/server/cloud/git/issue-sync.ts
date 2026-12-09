@@ -226,7 +226,7 @@ export class CloudGitIssueSync {
         authorId: string;
         author: string;
       }>(
-        `SELECT c.id,c.body,c.author_id AS "authorId",u.name AS author FROM cloud_comments c JOIN cloud_users u ON u.id=c.author_id
+        `SELECT c.id,c.body,c.author_id AS "authorId",u.display_name AS author FROM cloud_comments c JOIN users u ON u.id=c.author_id
         JOIN cloud_git_synced_issues s ON s.organization_id=c.organization_id AND s.issue_id=c.issue_id
         WHERE c.organization_id=$1 AND c.issue_id=$2 AND NOT c.deleted AND c.created_at>s.linked_at
         AND NOT EXISTS (SELECT 1 FROM cloud_git_synced_comments m WHERE m.organization_id=c.organization_id AND m.comment_id=c.id)

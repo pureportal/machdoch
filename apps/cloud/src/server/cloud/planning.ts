@@ -189,18 +189,18 @@ export class CloudPlanning {
       const access = await requireMembership(sql, actor);
       const organization = (
         await sql.query<CloudOrganization & Record<string, unknown>>(
-          `SELECT ${organizationColumns} FROM cloud_organizations WHERE id=$1`,
+          `SELECT ${organizationColumns} FROM organizations WHERE id=$1`,
           [actor.organizationId],
         )
       ).rows[0]!;
       const members = (
         await sql.query<CloudMember & Record<string, unknown>>(
-          `SELECT u.id, u.name, m.role, r.name AS "roleName" FROM cloud_memberships m JOIN cloud_users u ON u.id=m.user_id
+          `SELECT u.id, u.display_name AS name, m.role, r.name AS "roleName" FROM organization_members m JOIN users u ON u.id=m.user_id
           JOIN cloud_roles r ON r.organization_id=m.organization_id AND r.key=m.role
-          WHERE m.organization_id=$1 AND m.active AND NOT u.disabled AND ($3 OR m.user_id=$2 OR EXISTS (
+          WHERE m.organization_id=$1 AND m.active AND u.status='active' AND ($3 OR m.user_id=$2 OR EXISTS (
             SELECT 1 FROM cloud_team_memberships mine JOIN cloud_team_memberships theirs ON theirs.organization_id=mine.organization_id AND theirs.team_id=mine.team_id
             WHERE mine.organization_id=m.organization_id AND mine.user_id=$2 AND theirs.user_id=m.user_id))
-          ORDER BY u.name, u.id`,
+          ORDER BY u.display_name, u.id`,
           [
             actor.organizationId,
             actor.userId,
@@ -211,7 +211,7 @@ export class CloudPlanning {
       const teams = (
         await sql.query<CloudTeam & Record<string, unknown>>(
           `SELECT t.id,t.name,t.key,t.visibility,t.estimate_scale AS "estimateScale",t.scale_revision AS "scaleRevision",t.revision,t.parent_team_id AS "parentId"
-        FROM cloud_teams t JOIN cloud_memberships m ON m.organization_id=t.organization_id AND m.user_id=$2 WHERE t.organization_id=$1 AND ${teamVisibility} ORDER BY t.name,t.id FOR SHARE OF t`,
+        FROM cloud_teams t JOIN organization_members m ON m.organization_id=t.organization_id AND m.user_id=$2 WHERE t.organization_id=$1 AND ${teamVisibility} ORDER BY t.name,t.id FOR SHARE OF t`,
           [actor.organizationId, actor.userId],
         )
       ).rows;
@@ -380,7 +380,7 @@ export class CloudPlanning {
         await sql.query<CloudIssue & Record<string, unknown>>(
           `SELECT ${issueColumns} FROM cloud_issues i
         JOIN cloud_teams t ON t.organization_id=i.organization_id AND t.id=i.team_id
-        JOIN cloud_memberships m ON m.organization_id=i.organization_id AND m.user_id=$2
+        JOIN organization_members m ON m.organization_id=i.organization_id AND m.user_id=$2
         WHERE ${where} AND ${teamVisibility}
         ORDER BY i.updated_at DESC,i.id LIMIT 100 OFFSET $${parameters.length + 1}`,
           [...parameters, filters.offset ?? 0],
@@ -402,7 +402,7 @@ export class CloudPlanning {
           `SELECT ${issueSummaryColumns} FROM cloud_issues i
         JOIN cloud_workflow_statuses s ON s.organization_id=i.organization_id AND s.id=i.status_id
         JOIN cloud_teams t ON t.organization_id=i.organization_id AND t.id=i.team_id
-        JOIN cloud_memberships m ON m.organization_id=i.organization_id AND m.user_id=$2
+        JOIN organization_members m ON m.organization_id=i.organization_id AND m.user_id=$2
         WHERE ${where} AND ${teamVisibility}
         ORDER BY ${issueSummaryOrderBy(filters.sort ?? "updated", filters.reversed ?? false)} LIMIT $${parameters.length + 1} OFFSET $${parameters.length + 2}`,
           [...parameters, limit, filters.offset ?? 0],
@@ -421,7 +421,7 @@ export class CloudPlanning {
       const match = (
         await sql.query<{ id: string }>(
           `SELECT i.id FROM cloud_issues i JOIN cloud_teams t ON t.organization_id=i.organization_id AND t.id=i.team_id
-          JOIN cloud_memberships m ON m.organization_id=i.organization_id AND m.user_id=$2
+          JOIN organization_members m ON m.organization_id=i.organization_id AND m.user_id=$2
           WHERE i.organization_id=$1 AND i.identifier=$3 AND ${teamVisibility}`,
           [actor.organizationId, actor.userId, identifier.trim().toUpperCase()],
         )
@@ -546,8 +546,8 @@ export class CloudPlanning {
           statusName: string;
           createdAt: string;
         }>(
-          `SELECT h.revision,COALESCE(h.automation,u.name) AS actor,h.automation IS NOT NULL AS automated,h.snapshot,h.status_name AS "statusName",to_char(h.created_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS "createdAt"
-        FROM cloud_issue_history h JOIN cloud_users u ON u.id=h.actor_id WHERE h.organization_id=$1 AND h.issue_id=$2 ORDER BY h.revision DESC LIMIT 100`,
+          `SELECT h.revision,COALESCE(h.automation,u.display_name) AS actor,h.automation IS NOT NULL AS automated,h.snapshot,h.status_name AS "statusName",to_char(h.created_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS "createdAt"
+        FROM cloud_issue_history h JOIN users u ON u.id=h.actor_id WHERE h.organization_id=$1 AND h.issue_id=$2 ORDER BY h.revision DESC LIMIT 100`,
           [actor.organizationId, id],
         )
       ).rows;
@@ -623,7 +623,7 @@ export async function validateIssueLinks(
     );
   if (input.assigneeId) {
     const member = await sql.query(
-      `SELECT m.user_id FROM cloud_memberships m JOIN cloud_users u ON u.id=m.user_id WHERE m.organization_id=$1 AND m.user_id=$2 AND m.active AND NOT u.disabled
+      `SELECT m.user_id FROM organization_members m JOIN users u ON u.id=m.user_id WHERE m.organization_id=$1 AND m.user_id=$2 AND m.active AND u.status='active'
       AND cloud_team_visible(m.organization_id,$4,$3,m.user_id)`,
       [actor.organizationId, input.assigneeId, team.visibility, team.id],
     );

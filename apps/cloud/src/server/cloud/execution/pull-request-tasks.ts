@@ -15,7 +15,7 @@ export async function pullRequestProfileId(
       await sql.query<{ id: string }>(
         `SELECT p.id FROM cloud_execution_profiles p
         JOIN cloud_teams t ON t.organization_id=p.organization_id AND t.id=p.team_id
-        JOIN cloud_memberships m ON m.organization_id=p.organization_id AND m.user_id=$2
+        JOIN organization_members m ON m.organization_id=p.organization_id AND m.user_id=$2
         JOIN cloud_git_pull_requests pr ON pr.organization_id=p.organization_id AND pr.id=$3
         JOIN cloud_git_repositories r ON r.organization_id=pr.organization_id AND r.id=pr.repository_id
         WHERE p.organization_id=$1 AND p.enabled AND ${teamVisibility}

@@ -92,12 +92,12 @@ export class CloudTriage {
       return (
         await sql.query<TriageIssue & Record<string, unknown>>(
           `SELECT ${issueSummaryColumns},i.description,
-          (SELECT u.name FROM cloud_issue_history h JOIN cloud_users u ON u.id=h.actor_id
+          (SELECT u.display_name FROM cloud_issue_history h JOIN users u ON u.id=h.actor_id
             WHERE h.organization_id=i.organization_id AND h.issue_id=i.id ORDER BY h.revision LIMIT 1) AS creator
         FROM cloud_issues i
         JOIN cloud_workflow_statuses s ON s.organization_id=i.organization_id AND s.id=i.status_id
         JOIN cloud_teams t ON t.organization_id=i.organization_id AND t.id=i.team_id
-        JOIN cloud_memberships m ON m.organization_id=i.organization_id AND m.user_id=$2
+        JOIN organization_members m ON m.organization_id=i.organization_id AND m.user_id=$2
         WHERE i.organization_id=$1 AND i.state='triage' AND NOT i.archived AND ($3::uuid IS NULL OR i.team_id=$3) AND ${teamVisibility}
         ORDER BY i.created_at DESC,i.id LIMIT 200`,
           [actor.organizationId, actor.userId, teamId],
@@ -113,7 +113,7 @@ export class CloudTriage {
         await sql.query<{ teamId: string; count: number }>(
           `SELECT i.team_id AS "teamId",count(*)::int AS count FROM cloud_issues i
           JOIN cloud_teams t ON t.organization_id=i.organization_id AND t.id=i.team_id
-          JOIN cloud_memberships m ON m.organization_id=i.organization_id AND m.user_id=$2
+          JOIN organization_members m ON m.organization_id=i.organization_id AND m.user_id=$2
           WHERE i.organization_id=$1 AND i.state='triage' AND NOT i.archived AND ${teamVisibility}
           GROUP BY i.team_id`,
           [actor.organizationId, actor.userId],

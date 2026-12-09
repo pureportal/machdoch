@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   createRemoteTestRuntime,
   revokeRemoteTestSessions,
-  verifyRemoteTestLogin,
+  createRemoteTestSession,
 } from "../test/remote-fixture";
 import { handleApiRequest } from "./api";
 import { createSecret } from "./crypto";
@@ -28,9 +28,11 @@ afterEach(async () => {
   runtime = null;
 });
 
+const origin = "https://fleet.example.test";
+
 describe("machdoch.cloud API", () => {
   it("rejects a settings write if the Cloud session is revoked before its transaction begins", async () => {
-    const { cookie, csrf } = await authenticateTestOwner();
+    const { cookie, origin } = await authenticateTestOwner();
     const createProfile = runtime!.settingsStore.createProfile.bind(
       runtime!.settingsStore,
     );
@@ -45,7 +47,7 @@ describe("machdoch.cloud API", () => {
       "POST",
       { name: "Denied profile" },
       cookie,
-      csrf,
+      origin,
     );
     expect(response.status).toBe(401);
     expect(await runtime!.settingsStore.listProfiles()).toEqual([]);
@@ -107,7 +109,7 @@ describe("machdoch.cloud API", () => {
       403,
     );
     expect(
-      (await apiRequest(path, "POST", request, first.cookie, first.csrf))
+      (await apiRequest(path, "POST", request, first.cookie, first.origin))
         .status,
     ).toBe(200);
     const invocation = relay.mock.calls.at(-1)![1];
@@ -125,26 +127,17 @@ describe("machdoch.cloud API", () => {
           "POST",
           { kind: "read", id: request.id, offset: 0 },
           first.cookie,
-          first.csrf,
+          first.origin,
         )
       ).status,
     ).toBe(200);
     const receipt = relay.mock.calls.at(-1)![1];
     if (receipt.type !== "speech") throw new Error("Expected speech receipt");
     expect(receipt.request.id).toBe(invocation.request.id);
-    const login = await apiRequest("/api/v1/auth/login", "POST", {
-      email: "owner",
-      password: "a secure test password",
-    });
-    const cookies = login.headers.getSetCookie();
-    await verifyRemoteTestLogin(cookies);
-    const cookie = cookies.map((value) => value.split(";", 1)[0]).join("; ");
-    const csrf = /^__Host-machdoch_cloud_csrf=([^;]+)/mu.exec(
-      cookies.join("\n"),
-    )?.[1];
-    expect((await apiRequest(path, "POST", request, cookie, csrf)).status).toBe(
-      200,
-    );
+    const cookie = await createRemoteTestSession();
+    expect(
+      (await apiRequest(path, "POST", request, cookie, origin)).status,
+    ).toBe(200);
     const other = relay.mock.calls.at(-1)![1];
     if (other.type !== "speech" || other.request.kind !== "invoke")
       throw new Error("Expected speech invocation");
@@ -175,11 +168,11 @@ describe("machdoch.cloud API", () => {
       arguments: ["profiles", "list", "--include-content"],
     },
   ] as const)(
-    "relays $domain operations after authentication, CSRF and host capability checks",
+    "relays $domain operations after authentication, same-origin and host capability checks",
     async ({ domain, command, arguments: argumentsList }) => {
       runtime = await testRuntime();
       setRuntimeForTests(runtime);
-      const { cookie, csrf } = await authenticateTestOwner();
+      const { cookie, origin } = await authenticateTestOwner();
       const instance = await enrollTestInstance(runtime);
       const path = `/api/instances/${instance.instanceId}/product/${domain}`;
       const request = {
@@ -212,17 +205,17 @@ describe("machdoch.cloud API", () => {
             "POST",
             { ...request, command: "execute_shell" },
             cookie,
-            csrf,
+            origin,
           )
         ).status,
       ).toBe(400);
       expect(
-        (await apiRequest(path, "POST", request, cookie, csrf)).status,
+        (await apiRequest(path, "POST", request, cookie, origin)).status,
       ).toBe(409);
       expect(relay).not.toHaveBeenCalled();
       vi.spyOn(runtime.gateways, "supportsCapability").mockReturnValue(true);
       expect(
-        (await apiRequest(path, "POST", request, cookie, csrf)).status,
+        (await apiRequest(path, "POST", request, cookie, origin)).status,
       ).toBe(200);
       expect(relay).toHaveBeenCalledWith(
         instance.instanceId,
@@ -232,10 +225,10 @@ describe("machdoch.cloud API", () => {
     },
   );
 
-  it("protects RALPH editing with authentication, CSRF, capability checks, and closed arguments", async () => {
+  it("protects RALPH editing with authentication, same-origin, capability checks, and closed arguments", async () => {
     runtime = await testRuntime();
     setRuntimeForTests(runtime);
-    const { cookie, csrf } = await authenticateTestOwner();
+    const { cookie, origin } = await authenticateTestOwner();
     const instance = await enrollTestInstance(runtime);
     const path = `/api/instances/${instance.instanceId}/product/ralph`;
     const request = {
@@ -258,18 +251,18 @@ describe("machdoch.cloud API", () => {
           "POST",
           { ...request, command: "execute_shell" },
           cookie,
-          csrf,
+          origin,
         )
       ).status,
     ).toBe(400);
-    expect((await apiRequest(path, "POST", request, cookie, csrf)).status).toBe(
-      409,
-    );
+    expect(
+      (await apiRequest(path, "POST", request, cookie, origin)).status,
+    ).toBe(409);
     expect(relay).not.toHaveBeenCalled();
     vi.spyOn(runtime.gateways, "supportsCapability").mockReturnValue(true);
-    expect((await apiRequest(path, "POST", request, cookie, csrf)).status).toBe(
-      200,
-    );
+    expect(
+      (await apiRequest(path, "POST", request, cookie, origin)).status,
+    ).toBe(200);
     expect(relay).toHaveBeenCalledWith(
       instance.instanceId,
       { type: "ralph", request },
@@ -291,7 +284,7 @@ describe("machdoch.cloud API", () => {
     async (domain, revocation) => {
       runtime = await testRuntime();
       setRuntimeForTests(runtime);
-      const { cookie, csrf } = await authenticateTestOwner();
+      const { cookie, origin } = await authenticateTestOwner();
       const instance = await enrollTestInstance(runtime);
       vi.spyOn(runtime.gateways, "supportsCapability").mockReturnValue(true);
       vi.spyOn(runtime.gateways, "relay").mockImplementation(async () => {
@@ -311,26 +304,26 @@ describe("machdoch.cloud API", () => {
         "POST",
         { kind: "read", id: crypto.randomUUID(), offset: 0 },
         cookie,
-        csrf,
+        origin,
       );
       expect(response.status).toBe(revocation === "owner" ? 401 : 404);
       expect(await response.text()).not.toContain("private-result");
     },
   );
 
-  it("protects fleet session routing with authentication, CSRF, and payload validation", async () => {
+  it("protects fleet session routing with authentication, same-origin, and payload validation", async () => {
     runtime = await testRuntime();
     setRuntimeForTests(runtime);
     const relay = vi.spyOn(runtime.gateways, "relay");
     expect((await apiRequest("/api/fleet/sessions", "POST", {})).status).toBe(
       401,
     );
-    const { cookie, csrf } = await authenticateTestOwner();
+    const { cookie, origin } = await authenticateTestOwner();
     expect(
       (await apiRequest("/api/fleet/sessions", "POST", {}, cookie)).status,
     ).toBe(403);
     expect(
-      (await apiRequest("/api/fleet/sessions", "POST", {}, cookie, csrf))
+      (await apiRequest("/api/fleet/sessions", "POST", {}, cookie, origin))
         .status,
     ).toBe(400);
     expect(relay).not.toHaveBeenCalled();
@@ -339,7 +332,7 @@ describe("machdoch.cloud API", () => {
   it("does not disclose a command receipt after owner revocation during dispatch", async () => {
     runtime = await testRuntime();
     setRuntimeForTests(runtime);
-    const { cookie, csrf } = await authenticateTestOwner();
+    const { cookie, origin } = await authenticateTestOwner();
     const instance = await enrollTestInstance(runtime);
     vi.spyOn(runtime.gateways, "relay").mockImplementation(async () => {
       await revokeRemoteTestSessions();
@@ -353,7 +346,7 @@ describe("machdoch.cloud API", () => {
       "POST",
       { kind: "cancel", taskId: "task-1", commandId: "command-1" },
       cookie,
-      csrf,
+      origin,
     );
     expect(response.status).toBe(401);
     expect(await response.text()).not.toContain("command-1");
@@ -512,7 +505,7 @@ describe("machdoch.cloud API", () => {
   it("rejects settings writes when the owner session is revoked while reading the body", async () => {
     runtime = await testRuntime();
     setRuntimeForTests(runtime);
-    const { cookie, csrf } = await authenticateTestOwner();
+    const { cookie } = await authenticateTestOwner();
     const request = new Request(
       "https://fleet.example.test/api/settings/profiles",
       {
@@ -520,7 +513,6 @@ describe("machdoch.cloud API", () => {
         headers: {
           Origin: "https://fleet.example.test",
           Cookie: cookie,
-          "X-Machdoch-Cloud-CSRF": csrf,
           "Content-Type": "application/json",
         },
         body: JSON.stringify({ name: "Engineering" }),
@@ -712,10 +704,10 @@ describe("machdoch.cloud API", () => {
     expect((await requestSettings(instance.instanceSecret)).status).toBe(401);
   });
 
-  it("protects media operations with owner authentication, CSRF, and the media allowlist", async () => {
+  it("protects media operations with owner authentication, same-origin, and the media allowlist", async () => {
     runtime = await testRuntime();
     setRuntimeForTests(runtime);
-    const { cookie, csrf } = await authenticateTestOwner();
+    const { cookie, origin } = await authenticateTestOwner();
     const instance = await enrollTestInstance(runtime);
     const path = `/api/instances/${instance.instanceId}/product/media`;
     const request = {
@@ -733,14 +725,14 @@ describe("machdoch.cloud API", () => {
           "POST",
           { ...request, command: "execute_shell" },
           cookie,
-          csrf,
+          origin,
         )
       ).status,
     ).toBe(400);
     const relay = vi
       .spyOn(runtime.gateways, "relay")
       .mockResolvedValue({ type: "media", response: { state: "pending" } });
-    const response = await apiRequest(path, "POST", request, cookie, csrf);
+    const response = await apiRequest(path, "POST", request, cookie, origin);
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({ state: "pending" });
     expect(relay).toHaveBeenCalledWith(
@@ -754,9 +746,9 @@ describe("machdoch.cloud API", () => {
       command: "media_write_transfer",
       args: { id: crypto.randomUUID(), offset: 0, data: "A".repeat(524288) },
     };
-    expect((await apiRequest(path, "POST", upload, cookie, csrf)).status).toBe(
-      200,
-    );
+    expect(
+      (await apiRequest(path, "POST", upload, cookie, origin)).status,
+    ).toBe(200);
     const assistant = {
       kind: "invoke",
       id: crypto.randomUUID(),
@@ -773,7 +765,7 @@ describe("machdoch.cloud API", () => {
       },
     };
     expect(
-      (await apiRequest(path, "POST", assistant, cookie, csrf)).status,
+      (await apiRequest(path, "POST", assistant, cookie, origin)).status,
     ).toBe(200);
     const oversized = {
       ...upload,
@@ -781,14 +773,14 @@ describe("machdoch.cloud API", () => {
     };
     const calls = relay.mock.calls.length;
     expect(
-      (await apiRequest(path, "POST", oversized, cookie, csrf)).status,
+      (await apiRequest(path, "POST", oversized, cookie, origin)).status,
     ).toBe(413);
     expect(relay.mock.calls).toHaveLength(calls);
   });
-  it("requires owner CSRF for service mutations and preview grants and gates unsupported hosts", async () => {
+  it("requires same-origin owners for service mutations and preview grants and gates unsupported hosts", async () => {
     runtime = await testRuntime();
     setRuntimeForTests(runtime);
-    const { cookie, csrf } = await authenticateTestOwner();
+    const { cookie, origin } = await authenticateTestOwner();
     const instance = await enrollTestInstance(runtime);
     const base = `/api/instances/${instance.instanceId}`;
     expect(
@@ -816,14 +808,21 @@ describe("machdoch.cloud API", () => {
       ).status,
     ).toBe(503);
     expect(
-      (await apiRequest(`${base}/previews`, "DELETE", undefined, cookie, csrf))
-        .status,
+      (
+        await apiRequest(
+          `${base}/previews`,
+          "DELETE",
+          undefined,
+          cookie,
+          origin,
+        )
+      ).status,
     ).toBe(200);
   });
   it("starts remote updates only for authenticated owners and update-capable devices", async () => {
     runtime = await testRuntime();
     setRuntimeForTests(runtime);
-    const { cookie, csrf } = await authenticateTestOwner();
+    const { cookie, origin } = await authenticateTestOwner();
     const instance = await enrollTestInstance(runtime);
     const path = `/api/instances/${instance.instanceId}/update`;
     const relay = vi.spyOn(runtime.gateways, "relay").mockResolvedValue({
@@ -842,7 +841,7 @@ describe("machdoch.cloud API", () => {
           "POST",
           undefined,
           cookie,
-          csrf,
+          origin,
         )
       ).status,
     ).toBe(404);
@@ -851,11 +850,11 @@ describe("machdoch.cloud API", () => {
       .spyOn(runtime.gateways, "supportsCapability")
       .mockReturnValue(false);
     expect(
-      (await apiRequest(path, "POST", undefined, cookie, csrf)).status,
+      (await apiRequest(path, "POST", undefined, cookie, origin)).status,
     ).toBe(409);
     expect(relay).not.toHaveBeenCalled();
     supportsCapability.mockReturnValue(true);
-    const started = await apiRequest(path, "POST", undefined, cookie, csrf);
+    const started = await apiRequest(path, "POST", undefined, cookie, origin);
     expect(started.status).toBe(202);
     await expect(started.json()).resolves.toEqual({
       status: "installing",
@@ -871,7 +870,7 @@ describe("machdoch.cloud API", () => {
       status: "current",
       version: "42.2.0",
     });
-    const current = await apiRequest(path, "POST", undefined, cookie, csrf);
+    const current = await apiRequest(path, "POST", undefined, cookie, origin);
     expect(current.status).toBe(200);
     await expect(current.json()).resolves.toEqual({
       status: "current",
@@ -883,20 +882,20 @@ describe("machdoch.cloud API", () => {
       message: "An update is already in progress.",
     });
     expect(
-      (await apiRequest(path, "POST", undefined, cookie, csrf)).status,
+      (await apiRequest(path, "POST", undefined, cookie, origin)).status,
     ).toBe(409);
   });
 
-  it("protects enrollment-key inventory and revocation with owner authentication and CSRF", async () => {
+  it("protects enrollment-key inventory and revocation with owner authentication and same-origin", async () => {
     runtime = await testRuntime();
     setRuntimeForTests(runtime);
-    const { cookie, csrf } = await authenticateTestOwner();
+    const { cookie, origin } = await authenticateTestOwner();
     const created = await apiRequest(
       "/api/enrollment-keys",
       "POST",
       undefined,
       cookie,
-      csrf,
+      origin,
     );
     const grant = (await created.json()) as {
       grantId: string;
@@ -929,7 +928,6 @@ describe("machdoch.cloud API", () => {
         headers: {
           Cookie: cookie,
           Origin: "https://attacker.example",
-          "X-Machdoch-Cloud-CSRF": csrf,
         },
       }),
       { clientAddress: "198.51.100.10" },
@@ -939,10 +937,10 @@ describe("machdoch.cloud API", () => {
       await runtime.fleetStore.listEnrollmentGrants(nowSeconds()),
     ).toHaveLength(1);
     expect(
-      (await apiRequest(path, "DELETE", undefined, cookie, csrf)).status,
+      (await apiRequest(path, "DELETE", undefined, cookie, origin)).status,
     ).toBe(200);
     expect(
-      (await apiRequest(path, "DELETE", undefined, cookie, csrf)).status,
+      (await apiRequest(path, "DELETE", undefined, cookie, origin)).status,
     ).toBe(404);
     expect(await runtime.fleetStore.listEnrollmentGrants(nowSeconds())).toEqual(
       [],
@@ -997,7 +995,7 @@ describe("machdoch.cloud API", () => {
   it("does not dispatch a command after the session is revoked while its body is being read", async () => {
     runtime = await testRuntime();
     setRuntimeForTests(runtime);
-    const { cookie, csrf } = await authenticateTestOwner();
+    const { cookie } = await authenticateTestOwner();
     const instance = await enrollTestInstance(runtime);
     const relay = vi.spyOn(runtime.gateways, "relay");
     const request = new Request(
@@ -1007,7 +1005,6 @@ describe("machdoch.cloud API", () => {
         headers: {
           Origin: "https://fleet.example.test",
           Cookie: cookie,
-          "X-Machdoch-Cloud-CSRF": csrf,
           "Content-Type": "application/json",
         },
         body: "{}",
@@ -1027,7 +1024,7 @@ describe("machdoch.cloud API", () => {
   it("assigns missing command IDs and refuses a receipt for a different command", async () => {
     runtime = await testRuntime();
     setRuntimeForTests(runtime);
-    const { cookie, csrf } = await authenticateTestOwner();
+    const { cookie, origin } = await authenticateTestOwner();
     const instance = await enrollTestInstance(runtime);
     const relayed = vi
       .spyOn(runtime.gateways, "relay")
@@ -1048,7 +1045,7 @@ describe("machdoch.cloud API", () => {
           "POST",
           { kind: "cancel", taskId: "task-1" },
           cookie,
-          csrf,
+          origin,
         )
       ).status,
     ).toBe(202);
@@ -1063,35 +1060,22 @@ describe("machdoch.cloud API", () => {
           "POST",
           { kind: "cancel", taskId: "task-1", commandId: "command-1" },
           cookie,
-          csrf,
+          origin,
         )
       ).status,
     ).toBe(502);
   });
-  it("covers login, enrollment, registry, settings, assignment, and delivery", async () => {
+  it("covers enrollment, registry, settings, assignment, and delivery", async () => {
     runtime = await testRuntime();
     setRuntimeForTests(runtime);
-    const login = await apiRequest("/api/v1/auth/login", "POST", {
-      email: "owner",
-      password: "a secure test password",
-    });
-    expect(login.status).toBe(200);
-    const cookies = login.headers.getSetCookie();
-    await verifyRemoteTestLogin(cookies);
-    const cookieHeader = cookies
-      .map((cookie) => cookie.split(";", 1)[0])
-      .join("; ");
-    const csrf = /^__Host-machdoch_cloud_csrf=([^;]+)/m.exec(
-      cookies.join("\n"),
-    )?.[1];
-    expect(csrf).toBeTruthy();
+    const cookieHeader = await createRemoteTestSession();
 
     const grantResponse = await apiRequest(
       "/api/enrollment-keys",
       "POST",
       undefined,
       cookieHeader,
-      csrf,
+      origin,
     );
     const grant = (await grantResponse.json()) as { enrollmentKey: string };
     const instanceSecret = createSecret("mch_instance");
@@ -1119,7 +1103,7 @@ describe("machdoch.cloud API", () => {
       "POST",
       { name: "Engineering", description: "" },
       cookieHeader,
-      csrf,
+      origin,
     );
     const created = (await createProfile.json()) as {
       profile: SettingsProfileResponse;
@@ -1144,7 +1128,7 @@ describe("machdoch.cloud API", () => {
         changeSummary: "Added standards",
       },
       cookieHeader,
-      csrf,
+      origin,
     );
     const updated = (await updateProfile.json()) as {
       profile: SettingsProfileResponse;
@@ -1162,7 +1146,7 @@ describe("machdoch.cloud API", () => {
         changeSummary: "Stale update",
       },
       cookieHeader,
-      csrf,
+      origin,
     );
     expect(staleUpdate.status).toBe(409);
 
@@ -1171,7 +1155,7 @@ describe("machdoch.cloud API", () => {
       "PUT",
       { expectedRevision: updated.profile.revision, value: "sk-test-secret" },
       cookieHeader,
-      csrf,
+      origin,
     );
     const secretProfile = (await secretResponse.json()) as {
       profile: SettingsProfileResponse;
@@ -1186,7 +1170,7 @@ describe("machdoch.cloud API", () => {
       "PUT",
       { profileId: updated.profile.profileId },
       cookieHeader,
-      csrf,
+      origin,
     );
     expect(assignment.status).toBe(200);
 
@@ -1505,20 +1489,9 @@ interface SettingsProfileResponse {
 
 async function authenticateTestOwner(): Promise<{
   cookie: string;
-  csrf: string;
+  origin: string;
 }> {
-  const response = await apiRequest("/api/v1/auth/login", "POST", {
-    email: "owner",
-    password: "a secure test password",
-  });
-  const cookies = response.headers.getSetCookie();
-  await verifyRemoteTestLogin(cookies);
-  const cookie = cookies.map((value) => value.split(";", 1)[0]).join("; ");
-  const csrf = /^__Host-machdoch_cloud_csrf=([^;]+)/mu.exec(
-    cookies.join("\n"),
-  )?.[1];
-  if (!csrf) throw new Error("Missing test CSRF cookie.");
-  return { cookie, csrf };
+  return { cookie: await createRemoteTestSession(), origin };
 }
 
 async function enrollTestInstance(runtime: FleetRuntime) {
@@ -1552,12 +1525,12 @@ async function apiRequest(
   method: string,
   body?: unknown,
   cookie?: string,
-  csrf?: string,
+  requestOrigin?: string,
 ): Promise<Response> {
-  const headers = new Headers({ Origin: "https://fleet.example.test" });
+  const headers = new Headers();
+  if (requestOrigin) headers.set("Origin", requestOrigin);
   if (body !== undefined) headers.set("Content-Type", "application/json");
   if (cookie) headers.set("Cookie", cookie);
-  if (csrf) headers.set("X-Machdoch-Cloud-CSRF", csrf);
   return handleApiRequest(
     new Request(`https://fleet.example.test${path}`, {
       method,

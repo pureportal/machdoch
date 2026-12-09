@@ -16,11 +16,11 @@ import type { CloudDatabase, CloudSql } from "./database";
 import { issueSubscribedClause } from "./subscription-records";
 
 const maximumDetailLength = 240;
-const issueAudience = `SELECT u.id,u.name,${issueSubscribedClause} AS subscribed
+const issueAudience = `SELECT u.id,u.display_name AS name,${issueSubscribedClause} AS subscribed
   FROM cloud_issues i
   JOIN cloud_teams t ON t.organization_id=i.organization_id AND t.id=i.team_id
-  JOIN cloud_memberships m ON m.organization_id=i.organization_id AND m.active
-  JOIN cloud_users u ON u.id=m.user_id AND NOT u.disabled
+  JOIN organization_members m ON m.organization_id=i.organization_id AND m.active
+  JOIN users u ON u.id=m.user_id AND u.status='active'
   WHERE i.organization_id=$1 AND i.id=$2 AND u.id<>$3
   AND cloud_team_visible(t.organization_id,t.id,t.visibility,m.user_id)`;
 const pageSize = 100;
@@ -331,18 +331,18 @@ export async function notifyRunFinished(
 
 export const inboxEntryColumns = `n.id,n.kind,n.detail,n.read_at IS NOT NULL AS read,
              to_char(n.created_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS "createdAt",
-             COALESCE(n.automation,author.name) AS actor,n.issue_id AS "issueId",i.identifier AS "issueIdentifier",i.title AS "issueTitle",i.state AS "issueState",
+             COALESCE(n.automation,author.display_name) AS actor,n.issue_id AS "issueId",i.identifier AS "issueIdentifier",i.title AS "issueTitle",i.state AS "issueState",
              n.run_id AS "runId",r.title AS "runTitle",r.state AS "runState",
              n.automation_run_id AS "automationRunId",ar.automation_id AS "loopId",
              n.project_id AS "projectId",p.name AS "projectName"`;
 export const inboxEntrySource = `FROM cloud_notifications n
            JOIN cloud_teams t ON t.organization_id=n.organization_id AND t.id=n.team_id
-           JOIN cloud_memberships m ON m.organization_id=n.organization_id AND m.user_id=n.user_id
+           JOIN organization_members m ON m.organization_id=n.organization_id AND m.user_id=n.user_id
            LEFT JOIN cloud_issues i ON i.organization_id=n.organization_id AND i.id=n.issue_id
            LEFT JOIN cloud_runs r ON r.organization_id=n.organization_id AND r.id=n.run_id
            LEFT JOIN cloud_automation_runs ar ON ar.organization_id=n.organization_id AND ar.id=n.automation_run_id
            LEFT JOIN cloud_projects p ON p.organization_id=n.organization_id AND p.id=n.project_id
-           LEFT JOIN cloud_users author ON author.id=n.actor_id`;
+           LEFT JOIN users author ON author.id=n.actor_id`;
 
 export class CloudInbox {
   constructor(private readonly database: CloudDatabase) {}
@@ -367,7 +367,7 @@ export class CloudInbox {
       const result = await sql.query<{ count: number }>(
         `SELECT count(*)::integer AS count FROM cloud_notifications n
          JOIN cloud_teams t ON t.organization_id=n.organization_id AND t.id=n.team_id
-         JOIN cloud_memberships m ON m.organization_id=n.organization_id AND m.user_id=n.user_id
+         JOIN organization_members m ON m.organization_id=n.organization_id AND m.user_id=n.user_id
          WHERE n.organization_id=$1 AND n.user_id=$2 AND n.inbox AND n.read_at IS NULL AND n.dismissed_at IS NULL AND ${teamVisibility}`,
         [actor.organizationId, actor.userId],
       );

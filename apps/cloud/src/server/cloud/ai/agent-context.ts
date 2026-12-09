@@ -65,10 +65,10 @@ async function issueSection(
       cycle: string | null;
       labels: string[];
     }>(
-      `SELECT u.name AS assignee,p.name AS project,c.name AS cycle,
+      `SELECT u.display_name AS assignee,p.name AS project,c.name AS cycle,
         COALESCE((SELECT array_agg(l.name ORDER BY lower(l.name)) FROM cloud_issue_labels a JOIN cloud_labels l ON l.organization_id=a.organization_id AND l.id=a.label_id
           WHERE a.organization_id=i.organization_id AND a.issue_id=i.id),'{}') AS labels
-      FROM cloud_issues i LEFT JOIN cloud_users u ON u.id=i.assignee_id
+      FROM cloud_issues i LEFT JOIN users u ON u.id=i.assignee_id
       LEFT JOIN cloud_projects p ON p.organization_id=i.organization_id AND p.id=i.project_id
       LEFT JOIN cloud_cycles c ON c.organization_id=i.organization_id AND c.id=i.cycle_id
       WHERE i.organization_id=$1 AND i.id=$2`,
@@ -88,7 +88,7 @@ async function issueSection(
       JOIN cloud_issues o ON o.organization_id=r.organization_id AND o.id=CASE WHEN r.source_id=$3 THEN r.target_id ELSE r.source_id END
       JOIN cloud_workflow_statuses s ON s.organization_id=o.organization_id AND s.id=o.status_id
       JOIN cloud_teams t ON t.organization_id=o.organization_id AND t.id=o.team_id
-      JOIN cloud_memberships m ON m.organization_id=o.organization_id AND m.user_id=$2
+      JOIN organization_members m ON m.organization_id=o.organization_id AND m.user_id=$2
       WHERE r.organization_id=$1 AND (r.source_id=$3 OR r.target_id=$3) AND r.removed_at IS NULL AND ${teamVisibility}
       ORDER BY relation,o.identifier LIMIT 40`,
       [actor.organizationId, actor.userId, id],
@@ -96,7 +96,7 @@ async function issueSection(
   ).rows;
   const comments = (
     await sql.query<{ author: string; body: string; created: string }>(
-      `SELECT u.name AS author,c.body,to_char(c.created_at AT TIME ZONE 'UTC','YYYY-MM-DD') AS created FROM cloud_comments c JOIN cloud_users u ON u.id=c.author_id
+      `SELECT u.display_name AS author,c.body,to_char(c.created_at AT TIME ZONE 'UTC','YYYY-MM-DD') AS created FROM cloud_comments c JOIN users u ON u.id=c.author_id
       WHERE c.organization_id=$1 AND c.issue_id=$2 AND NOT c.deleted ORDER BY c.created_at DESC,c.id DESC LIMIT 8`,
       [actor.organizationId, id],
     )
@@ -137,14 +137,14 @@ async function projectSection(
       health: string | null;
       update: string | null;
     }>(
-      `SELECT p.name,p.description,p.status,u.name AS lead,to_char(p.starts_on,'YYYY-MM-DD') AS "startsOn",to_char(p.target_on,'YYYY-MM-DD') AS "targetOn",
+      `SELECT p.name,p.description,p.status,u.display_name AS lead,to_char(p.starts_on,'YYYY-MM-DD') AS "startsOn",to_char(p.target_on,'YYYY-MM-DD') AS "targetOn",
         (SELECT count(*)::integer FROM cloud_issues i WHERE i.organization_id=p.organization_id AND i.project_id=p.id AND NOT i.archived AND i.state<>'canceled') AS total,
         (SELECT count(*)::integer FROM cloud_issues i WHERE i.organization_id=p.organization_id AND i.project_id=p.id AND NOT i.archived AND i.state='complete') AS completed,
         (SELECT health FROM cloud_project_updates x WHERE x.organization_id=p.organization_id AND x.project_id=p.id AND NOT x.draft ORDER BY x.created_at DESC,x.id DESC LIMIT 1) AS health,
         (SELECT body FROM cloud_project_updates x WHERE x.organization_id=p.organization_id AND x.project_id=p.id AND NOT x.draft ORDER BY x.created_at DESC,x.id DESC LIMIT 1) AS update
       FROM cloud_projects p JOIN cloud_teams t ON t.organization_id=p.organization_id AND t.id=p.team_id
-      JOIN cloud_memberships m ON m.organization_id=p.organization_id AND m.user_id=$2
-      LEFT JOIN cloud_users u ON u.id=p.lead_id
+      JOIN organization_members m ON m.organization_id=p.organization_id AND m.user_id=$2
+      LEFT JOIN users u ON u.id=p.lead_id
       WHERE p.organization_id=$1 AND p.id=$3 AND ${teamVisibility}`,
       [actor.organizationId, actor.userId, id],
     )
@@ -182,7 +182,7 @@ async function cycleSection(
         count(i.id)::integer AS total,count(i.id) FILTER (WHERE i.state='complete')::integer AS done,
         COALESCE(sum(i.estimate_points),0)::double precision AS points,COALESCE(sum(i.estimate_points) FILTER (WHERE i.state='complete'),0)::double precision AS "donePoints"
       FROM cloud_cycles c JOIN cloud_teams t ON t.organization_id=c.organization_id AND t.id=c.team_id
-      JOIN cloud_memberships m ON m.organization_id=c.organization_id AND m.user_id=$2
+      JOIN organization_members m ON m.organization_id=c.organization_id AND m.user_id=$2
       LEFT JOIN cloud_issues i ON i.organization_id=c.organization_id AND i.cycle_id=c.id AND NOT i.archived
       WHERE c.organization_id=$1 AND c.id=$3 AND ${teamVisibility}
       GROUP BY c.name,t.key,c.status,c.starts_on,c.ends_on,c.capacity`,
@@ -208,7 +208,7 @@ async function teamSection(
       `SELECT t.name,t.key,
         (SELECT array_agg(s.name ORDER BY s.position) FROM cloud_workflow_statuses s WHERE s.organization_id=t.organization_id AND s.team_id=t.id AND NOT s.archived) AS statuses,
         (SELECT count(*)::integer FROM cloud_issues i WHERE i.organization_id=t.organization_id AND i.team_id=t.id AND NOT i.archived AND i.state NOT IN ('complete','canceled')) AS open
-      FROM cloud_teams t JOIN cloud_memberships m ON m.organization_id=t.organization_id AND m.user_id=$2
+      FROM cloud_teams t JOIN organization_members m ON m.organization_id=t.organization_id AND m.user_id=$2
       WHERE t.organization_id=$1 AND t.id=$3 AND ${teamVisibility}`,
       [actor.organizationId, actor.userId, id],
     )
@@ -240,7 +240,7 @@ export async function agentContext(
       permissions: string[];
       today: string;
     }>(
-      "SELECT o.name AS organization,u.name AS person,r.name AS role,r.key='owner' AS owner,r.permissions,to_char(clock_timestamp() AT TIME ZONE 'UTC','YYYY-MM-DD') AS today FROM cloud_organizations o JOIN cloud_memberships m ON m.organization_id=o.id AND m.user_id=$2 JOIN cloud_users u ON u.id=m.user_id JOIN cloud_roles r ON r.organization_id=m.organization_id AND r.key=m.role WHERE o.id=$1",
+      "SELECT o.name AS organization,u.display_name AS person,r.name AS role,r.key='owner' AS owner,r.permissions,to_char(clock_timestamp() AT TIME ZONE 'UTC','YYYY-MM-DD') AS today FROM organizations o JOIN organization_members m ON m.organization_id=o.id AND m.user_id=$2 JOIN users u ON u.id=m.user_id JOIN cloud_roles r ON r.organization_id=m.organization_id AND r.key=m.role WHERE o.id=$1",
       scope,
     )
   ).rows[0]!;
@@ -258,7 +258,7 @@ export async function agentContext(
         (SELECT string_agg(s.name||' ('||s.category||')',', ' ORDER BY s.position) FROM cloud_workflow_statuses s WHERE s.organization_id=t.organization_id AND s.team_id=t.id AND NOT s.archived) AS statuses,
         (SELECT string_agg(card.value->>'label',', ' ORDER BY card.position) FROM jsonb_array_elements(t.estimate_scale) WITH ORDINALITY AS card(value,position)) AS scale,
         (SELECT string_agg(l.name,', ' ORDER BY lower(l.name)) FROM (SELECT x.name FROM cloud_labels x WHERE x.organization_id=t.organization_id AND x.team_id=t.id AND NOT x.archived ORDER BY lower(x.name) LIMIT 30) l) AS labels
-      FROM cloud_teams t JOIN cloud_memberships m ON m.organization_id=t.organization_id AND m.user_id=$2
+      FROM cloud_teams t JOIN organization_members m ON m.organization_id=t.organization_id AND m.user_id=$2
       WHERE t.organization_id=$1 AND ${teamVisibility} ORDER BY t.name LIMIT 30`,
       scope,
     )
@@ -275,7 +275,7 @@ export async function agentContext(
       `SELECT i.identifier,i.title,s.name AS status,i.priority,i.estimate,count(*) OVER ()::integer AS total
       FROM cloud_issues i JOIN cloud_workflow_statuses s ON s.organization_id=i.organization_id AND s.id=i.status_id
       JOIN cloud_teams t ON t.organization_id=i.organization_id AND t.id=i.team_id
-      JOIN cloud_memberships m ON m.organization_id=i.organization_id AND m.user_id=$2
+      JOIN organization_members m ON m.organization_id=i.organization_id AND m.user_id=$2
       WHERE i.organization_id=$1 AND i.assignee_id=$2 AND NOT i.archived AND i.state NOT IN ('complete','canceled') AND ${teamVisibility}
       ORDER BY CASE i.priority WHEN 'urgent' THEN 0 WHEN 'high' THEN 1 WHEN 'normal' THEN 2 WHEN 'low' THEN 3 ELSE 4 END,i.updated_at DESC,i.id LIMIT 10`,
       scope,
@@ -291,7 +291,7 @@ export async function agentContext(
     }>(
       `SELECT p.id,p.name,t.key AS team,p.status,to_char(p.target_on,'YYYY-MM-DD') AS "targetOn"
       FROM cloud_projects p JOIN cloud_teams t ON t.organization_id=p.organization_id AND t.id=p.team_id
-      JOIN cloud_memberships m ON m.organization_id=p.organization_id AND m.user_id=$2
+      JOIN organization_members m ON m.organization_id=p.organization_id AND m.user_id=$2
       WHERE p.organization_id=$1 AND ${teamVisibility} AND p.status NOT IN ('completed','canceled') ORDER BY p.name LIMIT 30`,
       scope,
     )
@@ -307,7 +307,7 @@ export async function agentContext(
     }>(
       `SELECT c.id,c.name,t.key AS team,c.status,to_char(c.starts_on,'YYYY-MM-DD') AS "startsOn",to_char(c.ends_on,'YYYY-MM-DD') AS "endsOn"
       FROM cloud_cycles c JOIN cloud_teams t ON t.organization_id=c.organization_id AND t.id=c.team_id
-      JOIN cloud_memberships m ON m.organization_id=c.organization_id AND m.user_id=$2
+      JOIN organization_members m ON m.organization_id=c.organization_id AND m.user_id=$2
       WHERE c.organization_id=$1 AND ${teamVisibility} AND c.status<>'closed' ORDER BY c.starts_on LIMIT 8`,
       scope,
     )

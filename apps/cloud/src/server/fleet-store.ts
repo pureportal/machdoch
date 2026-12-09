@@ -1,4 +1,3 @@
-import { createHash } from "node:crypto";
 import type { AgentAccess, AgentAccessInput } from "../lib/client-access";
 import type { CloudServerConfig } from "./config";
 import { createId, hashSecret, verifySecret } from "./crypto";
@@ -26,7 +25,6 @@ export interface FleetInstance {
 
 export interface EnrollmentInput {
   enrollmentKey: string;
-  codeVerifier?: string;
   instanceSecret: string;
   displayName: string;
   productVersion: string;
@@ -39,11 +37,10 @@ export interface EnrollmentGrant {
   expiresAt: number;
 }
 
-const signInGrantLifetimeSeconds = 300;
 const instanceColumns = `i.instance_id, i.display_name, i.product_version, i.protocol_version,
   i.enrolled_at, i.last_seen_at, i.revoked_at, i.owner_user_id::text AS owner_user_id,
-  u.name AS owner_name, i.agent_access, i.agent_users::text[] AS agent_users
-  FROM instances i LEFT JOIN public.cloud_users u ON u.id = i.owner_user_id`;
+  u.display_name AS owner_name, i.agent_access, i.agent_users::text[] AS agent_users
+  FROM instances i LEFT JOIN public.users u ON u.id = i.owner_user_id`;
 
 export class FleetStoreError extends Error {
   constructor(readonly code: "enrollment-limit" | "invalid-enrollment-grant") {
@@ -67,7 +64,7 @@ export class FleetStore {
       );
       const outstanding = requiredNumber(
         await this.database.get(
-          "SELECT COUNT(*)::integer AS count FROM enrollment_grants WHERE used_at IS NULL AND expires_at > $1 AND challenge IS NULL",
+          "SELECT COUNT(*)::integer AS count FROM enrollment_grants WHERE used_at IS NULL AND expires_at > $1",
           now,
         ),
         "count",
@@ -94,32 +91,11 @@ export class FleetStore {
     });
   }
 
-  async createSignInGrant(
-    enrollmentKey: string,
-    challenge: string,
-    ownerUserId: string | null,
-    now: number,
-  ): Promise<void> {
-    await this.database.transaction(async () => {
-      const grantId = createId("grant");
-      await this.database.run(
-        "INSERT INTO enrollment_grants (id, key_hash, created_at, expires_at, challenge, owner_user_id) VALUES ($1, $2, $3, $4, $5, $6)",
-        grantId,
-        hashSecret(enrollmentKey),
-        now,
-        now + signInGrantLifetimeSeconds,
-        challenge,
-        ownerUserId,
-      );
-      await this.database.audit(now, "sign_in.approved", grantId, "success");
-    });
-  }
-
   async listEnrollmentGrants(now: number): Promise<EnrollmentGrant[]> {
     // Return metadata only. Enrollment secrets are never recoverable from this inventory.
     return (
       await this.database.all(
-        "SELECT id, created_at, expires_at FROM enrollment_grants\n       WHERE used_at IS NULL AND expires_at > $1 AND challenge IS NULL ORDER BY created_at DESC, id",
+        "SELECT id, created_at, expires_at FROM enrollment_grants\n       WHERE used_at IS NULL AND expires_at > $1 ORDER BY created_at DESC, id",
         now,
       )
     ).map((row) => ({
@@ -156,14 +132,13 @@ export class FleetStore {
     return await this.database.transaction(async () => {
       const keyHash = hashSecret(input.enrollmentKey);
       const grant = await this.database.get(
-        "SELECT id, expires_at, used_at, challenge, owner_user_id::text AS owner_user_id FROM enrollment_grants WHERE key_hash = $1",
+        "SELECT id, expires_at, used_at FROM enrollment_grants WHERE key_hash = $1",
         keyHash,
       );
       if (
         !grant ||
         grant.used_at !== null ||
-        requiredNumber(grant, "expires_at") <= now ||
-        !verifierMatches(grant.challenge, input.codeVerifier)
+        requiredNumber(grant, "expires_at") <= now
       ) {
         throw new FleetStoreError("invalid-enrollment-grant");
       }
@@ -177,27 +152,40 @@ export class FleetStore {
       ) {
         throw new FleetStoreError("invalid-enrollment-grant");
       }
-      const instanceId = createId("instance");
-      await this.database.run(
-        "INSERT INTO instances\n         (instance_id, display_name, secret_hash, product_version, protocol_version, enrolled_at, owner_user_id)\n         VALUES ($1, $2, $3, $4, $5, $6, $7)",
-        instanceId,
-        input.displayName,
-        hashSecret(input.instanceSecret),
-        input.productVersion,
-        input.protocolVersion,
-        now,
-        optionalString(grant, "owner_user_id"),
-      );
-      await this.database.audit(
-        now,
-        "instance.enrolled",
-        instanceId,
-        "success",
-      );
-      const instance = await this.getInstance(instanceId);
-      if (!instance) throw new Error("Enrolled instance could not be read.");
-      return instance;
+      return this.insertInstance(input, null, now);
     });
+  }
+
+  async enrollOwnedInstance(
+    input: Omit<EnrollmentInput, "enrollmentKey">,
+    ownerUserId: string,
+    now: number,
+  ): Promise<FleetInstance> {
+    return await this.database.transaction(() =>
+      this.insertInstance(input, ownerUserId, now),
+    );
+  }
+
+  private async insertInstance(
+    input: Omit<EnrollmentInput, "enrollmentKey">,
+    ownerUserId: string | null,
+    now: number,
+  ): Promise<FleetInstance> {
+    const instanceId = createId("instance");
+    await this.database.run(
+      "INSERT INTO instances (instance_id, display_name, secret_hash, product_version, protocol_version, enrolled_at, owner_user_id) VALUES ($1, $2, $3, $4, $5, $6, $7)",
+      instanceId,
+      input.displayName,
+      hashSecret(input.instanceSecret),
+      input.productVersion,
+      input.protocolVersion,
+      now,
+      ownerUserId,
+    );
+    await this.database.audit(now, "instance.enrolled", instanceId, "success");
+    const instance = await this.getInstance(instanceId);
+    if (!instance) throw new Error("Enrolled instance could not be read.");
+    return instance;
   }
 
   async listInstances(): Promise<FleetInstance[]> {
@@ -294,18 +282,6 @@ function instanceFromRow(row: DatabaseRow): FleetInstance {
     agentAccess: requiredString(row, "agent_access") as AgentAccess,
     agentUsers: row.agent_users as string[],
   };
-}
-
-function verifierMatches(
-  challenge: unknown,
-  verifier: string | undefined,
-): boolean {
-  if (challenge === null) return verifier === undefined;
-  return (
-    typeof challenge === "string" &&
-    verifier !== undefined &&
-    createHash("sha256").update(verifier).digest("base64url") === challenge
-  );
 }
 
 function optionalString(row: DatabaseRow, key: string): string | null {

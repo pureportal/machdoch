@@ -62,7 +62,7 @@ export class CloudSchedules {
       await requireMembership(sql, actor);
       const rows = (
         await sql.query<CloudSchedule & Record<string, unknown>>(
-          `SELECT ${scheduleColumns} FROM cloud_schedules s JOIN cloud_users u ON u.id=s.owner_id JOIN cloud_teams t ON t.id=s.team_id AND t.organization_id=s.organization_id JOIN cloud_memberships m ON m.organization_id=s.organization_id AND m.user_id=$2 WHERE s.organization_id=$1 AND ${teamVisibility} AND ($3::uuid IS NULL OR s.team_id=$3) AND s.archived=$5 ORDER BY s.created_at DESC,s.id LIMIT 200 OFFSET $4 FOR SHARE OF t`,
+          `SELECT ${scheduleColumns} FROM cloud_schedules s JOIN users u ON u.id=s.owner_id JOIN cloud_teams t ON t.id=s.team_id AND t.organization_id=s.organization_id JOIN organization_members m ON m.organization_id=s.organization_id AND m.user_id=$2 WHERE s.organization_id=$1 AND ${teamVisibility} AND ($3::uuid IS NULL OR s.team_id=$3) AND s.archived=$5 ORDER BY s.created_at DESC,s.id LIMIT 200 OFFSET $4 FOR SHARE OF t`,
           [
             actor.organizationId,
             actor.userId,
@@ -175,7 +175,7 @@ export class CloudSchedules {
           );
           const id = randomUUID();
           await sql.query(
-            `INSERT INTO cloud_schedules(organization_id,id,team_id,owner_id,owner_epoch,user_epoch,team_epoch,name,action,recurrence,missed,catch_up_limit,lookback_hours,next_at,definition_key,provider_revision) VALUES($1,$2,$3,$4,$5,(SELECT authentication_epoch FROM cloud_users WHERE id=$4),(SELECT access_epoch FROM cloud_teams WHERE organization_id=$1 AND id=$3),$6,$7,$8,$9,$10,$11,$12,$13,$14)`,
+            `INSERT INTO cloud_schedules(organization_id,id,team_id,owner_id,owner_epoch,user_epoch,team_epoch,name,action,recurrence,missed,catch_up_limit,lookback_hours,next_at,definition_key,provider_revision) VALUES($1,$2,$3,$4,$5,(SELECT authentication_epoch FROM users WHERE id=$4),(SELECT access_epoch FROM cloud_teams WHERE organization_id=$1 AND id=$3),$6,$7,$8,$9,$10,$11,$12,$13,$14)`,
             [
               actor.organizationId,
               id,
@@ -366,7 +366,7 @@ export class CloudSchedules {
               );
           }
           await sql.query(
-            "UPDATE cloud_schedules s SET enabled=$3,next_at=$4,owner_epoch=$5,user_epoch=(SELECT authentication_epoch FROM cloud_users WHERE id=s.owner_id),team_epoch=(SELECT access_epoch FROM cloud_teams WHERE organization_id=s.organization_id AND id=s.team_id),definition_key=$6,provider_revision=$7,waiting_run_id=$8,maintenance_at=clock_timestamp(),error=NULL,revision=revision+1 WHERE organization_id=$1 AND id=$2",
+            "UPDATE cloud_schedules s SET enabled=$3,next_at=$4,owner_epoch=$5,user_epoch=(SELECT authentication_epoch FROM users WHERE id=s.owner_id),team_epoch=(SELECT access_epoch FROM cloud_teams WHERE organization_id=s.organization_id AND id=s.team_id),definition_key=$6,provider_revision=$7,waiting_run_id=$8,maintenance_at=clock_timestamp(),error=NULL,revision=revision+1 WHERE organization_id=$1 AND id=$2",
             [
               actor.organizationId,
               id,

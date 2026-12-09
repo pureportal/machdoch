@@ -126,8 +126,8 @@ export async function hasRunAuthority(
 ): Promise<boolean> {
   const grant = await sql.query<{ provider_id: string | null }>(
     `SELECT p.provider_id FROM cloud_execution_profiles p JOIN cloud_teams t ON t.organization_id=p.organization_id AND t.id=p.team_id
-    JOIN cloud_memberships m ON m.organization_id=p.organization_id AND m.user_id=$3 JOIN cloud_users u ON u.id=m.user_id
-    WHERE p.organization_id=$1 AND p.id=$2 AND p.enabled AND p.revision=$4 AND m.active AND cloud_member_can(m.organization_id,m.user_id,'ai.tasks') AND NOT u.disabled
+    JOIN organization_members m ON m.organization_id=p.organization_id AND m.user_id=$3 JOIN users u ON u.id=m.user_id
+    WHERE p.organization_id=$1 AND p.id=$2 AND p.enabled AND p.revision=$4 AND m.active AND cloud_member_can(m.organization_id,m.user_id,'ai.tasks') AND u.status='active'
     AND ($5::timestamptz IS NULL OR (clock_timestamp()<$5::timestamptz AND m.authentication_epoch=$6::bigint AND u.authentication_epoch=$7::bigint AND t.access_epoch=$8::bigint))
     AND cloud_team_visible(t.organization_id,t.id,t.visibility,m.user_id)
     FOR SHARE OF p,t,m,u`,

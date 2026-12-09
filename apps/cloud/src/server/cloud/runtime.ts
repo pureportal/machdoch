@@ -1,16 +1,8 @@
 import { CloudAuthorization } from "./oauth/authorization";
-import { CloudClientSignIn } from "./oauth/client-sign-in";
 import { CloudOAuthTokens } from "./oauth/tokens";
 import type { CloudDatabase } from "./database";
 import { CloudIdentity } from "./identity";
-import { CloudSsoProviders } from "./auth/sso-providers";
-import { CloudSsoFlows } from "./auth/sso-flows";
-import { CloudOidcExchange } from "./auth/oidc-exchange";
-import { CloudSigninPolicy } from "./auth/signin-policy";
-import { CloudSessions } from "./auth/sessions";
-import { CloudRememberedSessions } from "./auth/remembered-sessions";
-import { CloudCredentials } from "./auth/credentials";
-import { CloudTwoFactor } from "./auth/two-factor";
+import { CloudEmailSettingsService } from "./email/email-settings";
 import { CloudRecurrencePreview } from "./automation/recurrence";
 import { CloudSchedules } from "./automation/schedules";
 import { CloudScheduleDispatcher } from "./automation/schedule-dispatcher";
@@ -37,13 +29,6 @@ import { CloudAiActivity } from "./activity/feed";
 import { CloudMimoriiConnections } from "./activity/mimorii-connections";
 import { CloudMimoriiExporter } from "./activity/mimorii-export";
 import { mimoriiBatchSize } from "./activity/mimorii-protocol";
-import { CloudInvitations } from "./auth/invitations";
-import { CloudInvitationAcceptance } from "./auth/invitation-acceptance";
-import { CloudEmailSettingsService } from "./auth/email-settings";
-import { CloudMagicLinks } from "./auth/magic-links";
-import { CloudMailStore } from "./auth/mail-store";
-import { CloudMailDispatcher } from "./auth/mail-dispatcher";
-import type { MailSender } from "./auth/smtp";
 import { CloudPlanning } from "./planning";
 import { CloudProjects } from "./projects";
 import { CloudProjectMilestones } from "./project-milestones";
@@ -96,8 +81,6 @@ import type { GitProvider } from "../../lib/git-providers";
 import { CloudArtifactUploads } from "./execution/artifact-uploads";
 import { CloudArtifacts } from "./execution/artifacts";
 import { CloudAiProviders } from "./ai/providers";
-import { cloudCredentialsCipher } from "./credential-storage";
-import { initializeInstallation } from "./installation-storage";
 import type { SettingsCipher } from "../settings-crypto";
 import { CloudChatStore } from "./ai/chat-store";
 import { CloudAgentTools } from "./ai/agent-tools";
@@ -179,24 +162,8 @@ export interface CloudRuntime {
     mimorii: CloudMimoriiConnections;
     exportLoop: CloudPeriodicLoop;
   };
-  authentication: {
-    credentials: CloudCredentials;
-    twoFactor: CloudTwoFactor;
-    ssoProviders: CloudSsoProviders;
-    ssoFlows: CloudSsoFlows;
-    oidcExchange: CloudOidcExchange;
-    signinPolicy: CloudSigninPolicy;
-    sessions: CloudSessions;
-    rememberedSessions: CloudRememberedSessions;
-    invitations: CloudInvitations;
-    invitationAcceptance: CloudInvitationAcceptance;
-    emailSettings: CloudEmailSettingsService;
-    magicLinks: CloudMagicLinks;
-    mailStore: CloudMailStore;
-    mailWorker: CloudMailDispatcher;
-  };
+  emailSettings: CloudEmailSettingsService;
   authorization: CloudAuthorization;
-  clientSignIn: CloudClientSignIn;
   oauthTokens: CloudOAuthTokens;
   planning: CloudPlanning;
   issueChanges: CloudIssueChanges;
@@ -314,7 +281,6 @@ export function createCloudRuntime(
     automationFetch?: typeof fetch;
     socialFetch?: typeof fetch;
     videoComposer?: CloudVideoComposer;
-    mailSender?: MailSender;
     gitCacheDirectory?: string;
     candidatePush?: typeof pushCandidate;
     sandboxLocation?: () => Promise<HostSandboxLocation>;
@@ -335,11 +301,6 @@ export function createCloudRuntime(
     options.mcpConnect ?? connectMcp,
   );
   const inference = new CloudInferenceStore(database);
-  const mailStore = new CloudMailStore(
-    database,
-    options.credentialsCipher ?? null,
-    origin,
-  );
   const recurrence = new CloudRecurrencePreview(database);
   const planning = new CloudPlanning(database);
   const projects = new CloudProjects(database);
@@ -601,7 +562,13 @@ export function createCloudRuntime(
     },
     agentPersonalization,
   );
+  const identity = new CloudIdentity(
+    database,
+    origin,
+    options.credentialsCipher ?? null,
+  );
   return {
+    identity,
     releases: {
       products,
       social,
@@ -617,7 +584,6 @@ export function createCloudRuntime(
     database,
     origin,
     attachments,
-    identity: new CloudIdentity(database),
     recurrence,
     schedules: new CloudSchedules(database, recurrence),
     scheduleDispatcher,
@@ -655,52 +621,11 @@ export function createCloudRuntime(
         mimoriiBatchSize,
       ),
     },
-    authentication: {
-      credentials: new CloudCredentials(database),
-      twoFactor: new CloudTwoFactor(
-        database,
-        options.credentialsCipher ?? null,
-      ),
-      ssoProviders: new CloudSsoProviders(
-        database,
-        options.credentialsCipher ?? null,
-        origin,
-      ),
-      ssoFlows: new CloudSsoFlows(
-        database,
-        options.credentialsCipher ?? null,
-        origin,
-      ),
-      oidcExchange: new CloudOidcExchange(
-        database,
-        options.credentialsCipher ?? null,
-        origin,
-      ),
-      signinPolicy: new CloudSigninPolicy(database),
-      sessions: new CloudSessions(database),
-      rememberedSessions: new CloudRememberedSessions(database),
-      invitations: new CloudInvitations(
-        database,
-        options.credentialsCipher ?? null,
-        origin,
-      ),
-      invitationAcceptance: new CloudInvitationAcceptance(
-        database,
-        options.credentialsCipher ?? null,
-      ),
-      emailSettings: new CloudEmailSettingsService(
-        database,
-        options.credentialsCipher ?? null,
-      ),
-      magicLinks: new CloudMagicLinks(
-        database,
-        options.credentialsCipher ?? null,
-      ),
-      mailStore,
-      mailWorker: new CloudMailDispatcher(mailStore, options.mailSender),
-    },
+    emailSettings: new CloudEmailSettingsService(
+      database,
+      options.credentialsCipher ?? null,
+    ),
     authorization: new CloudAuthorization(database, origin),
-    clientSignIn: new CloudClientSignIn(database, origin),
     oauthTokens: new CloudOAuthTokens(database, origin),
     planning,
     issueChanges,
@@ -842,53 +767,6 @@ export function createCloudRuntime(
   };
 }
 
-export async function refreshCloudOrigin(runtime: CloudRuntime): Promise<void> {
-  const installation = await initializeInstallation(runtime.database);
-  const origin = installation.origin ?? "";
-  if (runtime.origin === origin) return;
-  const hostedOrigin = runtime.execution.hostedRunners.localOrigin;
-  await runtime.execution.hostedRunners.close();
-  runtime.cliLogins.close();
-  await runtime.git.gitHubSignIn.close();
-  await runtime.scheduleLoop.close();
-  await runtime.automations.loop.close();
-  await runtime.autopilot.loop.close();
-  await runtime.releases.loop.close();
-  await runtime.pulse.loop.close();
-  await runtime.slas.loop.close();
-  await runtime.projectUpdateReminders.close();
-  await runtime.notifications.loop.close();
-  await runtime.activity.exportLoop.close();
-  await runtime.git.syncLoop.close();
-  await runtime.git.issueSyncLoop.close();
-  await runtime.git.backlinkLoop.close();
-  await runtime.git.reviewGuideLoop.close();
-  await runtime.authentication.mailWorker.close();
-  await runtime.inference.worker.close();
-  Object.assign(
-    runtime,
-    createCloudRuntime(runtime.database, origin, {
-      credentialsCipher: cloudCredentialsCipher(installation.credentials_key),
-    }),
-  );
-  runtime.inference.worker.start();
-  runtime.authentication.mailWorker.start();
-  runtime.scheduleLoop.start();
-  runtime.automations.loop.start();
-  runtime.autopilot.loop.start();
-  runtime.releases.loop.start();
-  runtime.pulse.loop.start();
-  runtime.slas.loop.start();
-  runtime.projectUpdateReminders.start();
-  runtime.notifications.loop.start();
-  runtime.activity.exportLoop.start();
-  runtime.git.syncLoop.start();
-  runtime.git.issueSyncLoop.start();
-  runtime.git.backlinkLoop.start();
-  runtime.git.reviewGuideLoop.start();
-  if (hostedOrigin) runtime.execution.hostedRunners.start(hostedOrigin);
-}
-
 export function setCloudRuntimeForTests(
   runtime: CloudRuntime | undefined,
 ): void {
@@ -918,7 +796,6 @@ export async function closeCloudRuntime(): Promise<void> {
     await current.git.issueSyncLoop.close();
     await current.git.backlinkLoop.close();
     await current.git.reviewGuideLoop.close();
-    await current.authentication.mailWorker.close();
     await current.inference.worker.close();
     await current.database.close();
   }

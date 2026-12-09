@@ -10,10 +10,9 @@ import { type FleetSessionRequest } from "../lib/fleet-session-routing";
 import { productFixture } from "../test/product-fixture";
 import {
   createRemoteTestRuntime,
+  createRemoteTestSession,
   revokeRemoteTestSessions,
 } from "../test/remote-fixture";
-import { getCloudRuntime } from "./cloud/runtime";
-import { verifyTestSession } from "./cloud/test-database";
 import { createSecret } from "./crypto";
 import { nowSeconds } from "./database";
 import { openFleetSession } from "./fleet-sessions";
@@ -33,19 +32,11 @@ beforeEach(async () => {
     relay: vi.fn(),
     close: vi.fn(),
   } as unknown as FleetRuntime["gateways"];
-  const credentials = await (
-    await getCloudRuntime()
-  ).identity.login("owner", "a secure test password");
-  await verifyTestSession(
-    (await getCloudRuntime()).database,
-    credentials.sessionToken,
-  );
   request = new Request("https://fleet.example.test/api/fleet/sessions", {
     method: "POST",
     headers: {
       Origin: "https://fleet.example.test",
-      Cookie: `__Host-machdoch_cloud_session=${credentials.sessionToken}; __Host-machdoch_cloud_csrf=${credentials.csrfToken}`,
-      "X-Machdoch-Cloud-CSRF": credentials.csrfToken,
+      Cookie: await createRemoteTestSession(),
     },
   });
   snapshots = new Map();
@@ -368,7 +359,7 @@ describe("durable fleet session routing", () => {
     },
   );
 
-  it("requires owner authentication, same-origin CSRF, and an active request", async () => {
+  it("requires owner authentication, same origin, and an active request", async () => {
     const instanceId = await enrollDevice();
     const input = sessionRequest([instanceId]);
     await expect(

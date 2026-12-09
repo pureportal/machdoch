@@ -48,20 +48,18 @@ beforeEach(async () => {
       return Response.json({ login: "octocat" });
     }) as typeof fetch,
   });
-  await database.engine.exec(
-    "TRUNCATE cloud_organizations,cloud_users CASCADE",
-  );
+  await database.engine.exec("TRUNCATE organizations,users CASCADE");
   owner = { organizationId: randomUUID(), userId: randomUUID() };
   await database.engine.query(
-    "INSERT INTO cloud_organizations (id,name) VALUES ($1,'Organization')",
+    "INSERT INTO organizations (id,name,slug) VALUES ($1,'Organization',gen_random_uuid()::text)",
     [owner.organizationId],
   );
   await database.engine.query(
-    "INSERT INTO cloud_users (id,email,name,password_hash) VALUES ($1,'owner@example.test','Owner','test')",
+    "INSERT INTO users (id,email,display_name) VALUES ($1,'owner@example.test','Owner')",
     [owner.userId],
   );
   await database.engine.query(
-    "INSERT INTO cloud_memberships (organization_id,user_id,role) VALUES ($1,$2,'owner')",
+    "INSERT INTO organization_members (organization_id,user_id,role) VALUES ($1,$2,'owner')",
     [owner.organizationId, owner.userId],
   );
 });

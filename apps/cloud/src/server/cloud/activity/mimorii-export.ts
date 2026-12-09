@@ -68,10 +68,10 @@ export class CloudMimoriiExporter {
             await sql.query<ExportedActivity & Record<string, unknown>>(
               `SELECT a.id,a.organization_id AS "organizationId",a.kind,a.status,a.title,a.detail,
               to_char(a.occurred_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS "occurredAt",
-              COALESCE(u.name,a.instance_name,'Unknown member') AS "actorName",a.model,a.provider,a.tokens,a.duration_ms AS "durationMs",
+              COALESCE(u.display_name,a.instance_name,'Unknown member') AS "actorName",a.model,a.provider,a.tokens,a.duration_ms AS "durationMs",
               a.run_id AS "runId",r.title AS "runTitle",i.identifier AS "issueIdentifier",a.chat_id AS "chatId",a.instance_id AS "instanceId",a.instance_name AS "instanceName"
               FROM cloud_ai_activity a JOIN cloud_mimorii_connections c ON c.organization_id=a.organization_id
-              LEFT JOIN cloud_users u ON u.id=a.actor_id
+              LEFT JOIN users u ON u.id=a.actor_id
               LEFT JOIN cloud_runs r ON r.organization_id=a.organization_id AND r.id=a.run_id
               LEFT JOIN cloud_issues i ON i.organization_id=r.organization_id AND i.id=r.issue_id
               WHERE a.organization_id=$1 AND a.exported_at IS NULL AND a.occurred_at>=c.connected_at

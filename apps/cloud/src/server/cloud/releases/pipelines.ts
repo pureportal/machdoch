@@ -23,12 +23,12 @@ export const pipelineTimestamp = (column: string) =>
   `to_char(${column} AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')`;
 
 export const visiblePipeline = `EXISTS (SELECT 1 FROM cloud_release_pipeline_teams pt JOIN cloud_teams t ON t.organization_id=pt.organization_id AND t.id=pt.team_id
-  JOIN cloud_memberships m ON m.organization_id=t.organization_id AND m.user_id=$2
+  JOIN organization_members m ON m.organization_id=t.organization_id AND m.user_id=$2
   WHERE pt.organization_id=p.organization_id AND pt.pipeline_id=p.id AND ${teamVisibility})`;
 
 const summaryColumns = `p.id,p.name,p.type,p.source,p.archived,r.full_name AS repository,
   COALESCE((SELECT jsonb_agg(jsonb_build_object('id',t.id,'name',t.name,'key',t.key) ORDER BY t.name) FROM cloud_release_pipeline_teams pt
-    JOIN cloud_teams t ON t.organization_id=pt.organization_id AND t.id=pt.team_id JOIN cloud_memberships m ON m.organization_id=t.organization_id AND m.user_id=$2
+    JOIN cloud_teams t ON t.organization_id=pt.organization_id AND t.id=pt.team_id JOIN organization_members m ON m.organization_id=t.organization_id AND m.user_id=$2
     WHERE pt.organization_id=p.organization_id AND pt.pipeline_id=p.id AND ${teamVisibility}),'[]'::jsonb) AS teams,
   COALESCE((SELECT array_agg(e.name ORDER BY e.position) FROM cloud_release_pipeline_environments e WHERE e.organization_id=p.organization_id AND e.pipeline_id=p.id),'{}') AS environments,
   (SELECT count(*)::integer FROM cloud_pipeline_releases x WHERE x.organization_id=p.organization_id AND x.pipeline_id=p.id) AS "releaseCount",
@@ -44,7 +44,7 @@ async function requireDefinitionTargets(
   const teamIds = [...new Set(input.teamIds)];
   const visible = (
     await sql.query<{ count: number }>(
-      `SELECT count(*)::integer AS count FROM cloud_teams t JOIN cloud_memberships m ON m.organization_id=t.organization_id AND m.user_id=$2
+      `SELECT count(*)::integer AS count FROM cloud_teams t JOIN organization_members m ON m.organization_id=t.organization_id AND m.user_id=$2
       WHERE t.organization_id=$1 AND t.id=ANY($3::uuid[]) AND ${teamVisibility}`,
       [actor.organizationId, actor.userId, teamIds],
     )

@@ -86,7 +86,7 @@ async function visibleIssues(
       `SELECT i.identifier||' · '||s.name||' · '||i.title AS line FROM cloud_issues i
       JOIN cloud_workflow_statuses s ON s.organization_id=i.organization_id AND s.id=i.status_id
       JOIN cloud_teams t ON t.organization_id=i.organization_id AND t.id=i.team_id
-      JOIN cloud_memberships m ON m.organization_id=i.organization_id AND m.user_id=$2
+      JOIN organization_members m ON m.organization_id=i.organization_id AND m.user_id=$2
       WHERE ${where} AND ${teamVisibility} ORDER BY i.updated_at DESC,i.id LIMIT ${maximumItems}`,
       parameters,
     )
@@ -135,7 +135,7 @@ async function resolveSource(
       const projects = (
         await sql.query<{ team: string; line: string }>(
           `SELECT t.name AS team,p.name||' · '||p.status||CASE WHEN p.description<>'' THEN ' · '||left(p.description,500) ELSE '' END AS line
-          FROM cloud_teams t JOIN cloud_memberships m ON m.organization_id=t.organization_id AND m.user_id=$2
+          FROM cloud_teams t JOIN organization_members m ON m.organization_id=t.organization_id AND m.user_id=$2
           LEFT JOIN cloud_projects p ON p.organization_id=t.organization_id AND p.team_id=t.id AND p.status IN ('planned','active')
           WHERE t.organization_id=$1 AND t.id=$3 AND ${teamVisibility} ORDER BY lower(p.name),p.id LIMIT ${maximumItems}`,
           [owner.organizationId, owner.userId, source.teamId],
@@ -155,7 +155,7 @@ async function resolveSource(
         await sql.query<{ title: string; section: string | null }>(
           `SELECT d.title,ds.heading||E'\\n'||ds.body AS section FROM cloud_documents d
           JOIN cloud_teams t ON t.organization_id=d.organization_id AND t.id=d.team_id
-          JOIN cloud_memberships m ON m.organization_id=d.organization_id AND m.user_id=$2
+          JOIN organization_members m ON m.organization_id=d.organization_id AND m.user_id=$2
           LEFT JOIN cloud_document_sections ds ON ds.organization_id=d.organization_id AND ds.document_id=d.id
           WHERE d.organization_id=$1 AND d.id=$3 AND ${teamVisibility} ORDER BY ds.position DESC LIMIT 10`,
           [owner.organizationId, owner.userId, source.documentId],

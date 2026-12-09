@@ -24,20 +24,18 @@ afterAll(async () => {
   await database?.close();
 });
 beforeEach(async () => {
-  await database.engine.exec(
-    "TRUNCATE cloud_organizations,cloud_users CASCADE",
-  );
+  await database.engine.exec("TRUNCATE organizations,users CASCADE");
   actor = { userId: randomUUID(), organizationId: randomUUID() };
   await database.engine.query(
-    "INSERT INTO cloud_users (id,email,name,password_hash) VALUES ($1,'owner@example.test','Owner','test')",
+    "INSERT INTO users (id,email,display_name) VALUES ($1,'owner@example.test','Owner')",
     [actor.userId],
   );
   await database.engine.query(
-    "INSERT INTO cloud_organizations (id,name) VALUES ($1,'Organization')",
+    "INSERT INTO organizations (id,name,slug) VALUES ($1,'Organization',gen_random_uuid()::text)",
     [actor.organizationId],
   );
   await database.engine.query(
-    "INSERT INTO cloud_memberships (organization_id,user_id,role) VALUES ($1,$2,'owner')",
+    "INSERT INTO organization_members (organization_id,user_id,role) VALUES ($1,$2,'owner')",
     [actor.organizationId, actor.userId],
   );
   teamId = (
@@ -251,7 +249,7 @@ it("rejects stale transitions, parallel active cycles, invalid carryover and una
     runtime.cycles.get({ ...actor, organizationId: randomUUID() }, cycleId),
   ).rejects.toMatchObject({ status: 404 });
   await database.engine.query(
-    "UPDATE cloud_memberships SET role='viewer' WHERE user_id=$1",
+    "UPDATE organization_members SET role='viewer' WHERE user_id=$1",
     [actor.userId],
   );
   await expect(

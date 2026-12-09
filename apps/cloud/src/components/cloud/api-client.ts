@@ -8,15 +8,6 @@ export class CloudRequestError extends Error {
   }
 }
 
-export function csrfToken(): string {
-  return (
-    document.cookie
-      .split("; ")
-      .find((cookie) => cookie.startsWith("__Host-machdoch_cloud_csrf="))
-      ?.split("=")[1] ?? ""
-  );
-}
-
 export async function cloudRequest<T>(
   path: string,
   options: {
@@ -29,10 +20,7 @@ export async function cloudRequest<T>(
   const method = options.method ?? "GET";
   const headers: Record<string, string> = {};
   if (options.body !== undefined) headers["Content-Type"] = "application/json";
-  if (method !== "GET") {
-    headers["x-machdoch-cloud-csrf"] = csrfToken();
-    if (options.key) headers["Idempotency-Key"] = options.key;
-  }
+  if (method !== "GET" && options.key) headers["Idempotency-Key"] = options.key;
   const body =
     options.body === undefined ? undefined : JSON.stringify(options.body);
   const deadline = new AbortController();
@@ -106,10 +94,12 @@ export function cloudUpload<T>(
       "Content-Type",
       file.type || "application/octet-stream",
     );
-    request.setRequestHeader("x-machdoch-cloud-csrf", csrfToken());
     if (onProgress)
       request.upload.onprogress = (event) =>
-        onProgress(event.loaded, event.lengthComputable ? event.total : file.size);
+        onProgress(
+          event.loaded,
+          event.lengthComputable ? event.total : file.size,
+        );
     request.onload = () => {
       const value = request.response as
         | (T & { error?: string; code?: string })

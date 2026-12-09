@@ -5,8 +5,6 @@ CREATE TABLE IF NOT EXISTS remote.enrollment_grants (
   expires_at double precision NOT NULL, used_at double precision
 );
 CREATE INDEX IF NOT EXISTS enrollment_grants_available ON remote.enrollment_grants (used_at,expires_at);
-ALTER TABLE remote.enrollment_grants ADD COLUMN IF NOT EXISTS challenge text;
-ALTER TABLE remote.enrollment_grants ADD COLUMN IF NOT EXISTS owner_user_id uuid;
 CREATE TABLE IF NOT EXISTS remote.instances (
   instance_id text PRIMARY KEY, display_name text NOT NULL, secret_hash text NOT NULL,
   product_version text NOT NULL, protocol_version integer NOT NULL,

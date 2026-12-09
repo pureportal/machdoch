@@ -16,25 +16,25 @@ import { admitAutomationRun, cancelActiveRuns } from "../loops/loop-admission";
 const timestamp = (column: string) =>
   `to_char(${column} AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')`;
 
-export const automationColumns = `a.id,a.name,a.team_id AS "teamId",a.owner_id AS "ownerId",u.name AS "ownerName",a.trigger,a.conditions,a.actions,
+export const automationColumns = `a.id,a.name,a.team_id AS "teamId",a.owner_id AS "ownerId",u.display_name AS "ownerName",a.trigger,a.conditions,a.actions,
   a.daily_limit AS "dailyLimit",a.enabled,a.revision,a.error,${timestamp("a.next_run_at")} AS "nextRunAt",
   (SELECT ${timestamp("max(r.created_at)")} FROM cloud_automation_runs r WHERE r.organization_id=a.organization_id AND r.automation_id=a.id) AS "lastRunAt",
   (SELECT count(*)::integer FROM cloud_automation_runs r WHERE r.organization_id=a.organization_id AND r.automation_id=a.id AND r.state<>'skipped' AND NOT r.dry_run AND r.created_at>clock_timestamp()-interval '1 day') AS "runsToday",
   a.webhook_hash IS NOT NULL AS "webhookConfigured",${timestamp("a.created_at")} AS "createdAt"`;
 
-export const automationFrom = `cloud_automations a JOIN cloud_users u ON u.id=a.owner_id
+export const automationFrom = `cloud_automations a JOIN users u ON u.id=a.owner_id
   JOIN cloud_teams t ON t.organization_id=a.organization_id AND t.id=a.team_id
-  JOIN cloud_memberships m ON m.organization_id=a.organization_id AND m.user_id=$2`;
+  JOIN organization_members m ON m.organization_id=a.organization_id AND m.user_id=$2`;
 
 export const runColumns = `r.id,r.automation_id AS "automationId",a.name AS "automationName",r.trigger,r.state,r.issue_id AS "issueId",i.identifier AS "issueIdentifier",
-  p.name AS "actorName",r.steps,r.chat_id AS "chatId",r.error,r.loop_revision AS "loopRevision",r.tokens::integer AS tokens,r.cost_cents AS "costCents",
+  p.display_name AS "actorName",r.steps,r.chat_id AS "chatId",r.error,r.loop_revision AS "loopRevision",r.tokens::integer AS tokens,r.cost_cents AS "costCents",
   r.dry_run AS "dryRun",r.trial_id IS NOT NULL AS trial,r.replay_of AS "replayOf",r.parent_run_id AS "parentRunId",${timestamp("r.created_at")} AS "createdAt",${timestamp("r.finished_at")} AS "finishedAt"`;
 
 export const runFrom = `cloud_automation_runs r JOIN cloud_automations a ON a.organization_id=r.organization_id AND a.id=r.automation_id
   JOIN cloud_teams t ON t.organization_id=a.organization_id AND t.id=a.team_id
-  JOIN cloud_memberships m ON m.organization_id=a.organization_id AND m.user_id=$2
+  JOIN organization_members m ON m.organization_id=a.organization_id AND m.user_id=$2
   LEFT JOIN cloud_issues i ON i.organization_id=r.organization_id AND i.id=r.issue_id
-  LEFT JOIN cloud_users p ON p.id=r.actor_id`;
+  LEFT JOIN users p ON p.id=r.actor_id`;
 
 export async function readAutomation(
   sql: CloudSql,
@@ -68,7 +68,7 @@ export interface StoredAutomation {
 export const storedAutomationColumns = `id,name,team_id AS "teamId",owner_id AS "ownerId",trigger,conditions,actions,daily_limit AS "dailyLimit",enabled`;
 
 const activeOwner =
-  "EXISTS (SELECT 1 FROM cloud_memberships om WHERE om.organization_id=$1 AND om.user_id=$2 AND om.active)";
+  "EXISTS (SELECT 1 FROM organization_members om WHERE om.organization_id=$1 AND om.user_id=$2 AND om.active)";
 
 export async function issueMatchesConditions(
   sql: CloudSql,

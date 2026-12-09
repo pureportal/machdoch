@@ -34,7 +34,7 @@ export interface CloudAccessSummary {
 }
 
 const roleColumns = `r.key,r.name,r.description,r.scope,r.permissions,r.builtin,r.revision,
-  (SELECT count(*)::integer FROM cloud_memberships m WHERE m.organization_id=r.organization_id AND m.role=r.key AND m.active) AS "memberCount"`;
+  (SELECT count(*)::integer FROM organization_members m WHERE m.organization_id=r.organization_id AND m.role=r.key AND m.active) AS "memberCount"`;
 
 export async function readRoles(
   sql: CloudSql,
@@ -132,7 +132,7 @@ export class CloudRoles {
       const member = actorMember({ id: actor.userId, name: "" }, access);
       const teams = (
         await sql.query<{ id: string; key: string; name: string }>(
-          `SELECT t.id,t.key,t.name FROM cloud_teams t JOIN cloud_memberships m ON m.organization_id=t.organization_id AND m.user_id=$2
+          `SELECT t.id,t.key,t.name FROM cloud_teams t JOIN organization_members m ON m.organization_id=t.organization_id AND m.user_id=$2
           WHERE t.organization_id=$1 AND ${teamVisibility} ORDER BY t.name,t.id`,
           [actor.organizationId, actor.userId],
         )
@@ -239,8 +239,8 @@ export class CloudRoles {
         );
       requireEditable(access, current);
       const used = await sql.query(
-        `SELECT 1 FROM cloud_memberships WHERE organization_id=$1 AND role=$2
-        UNION ALL SELECT 1 FROM cloud_invitations i WHERE i.organization_id=$1 AND i.role=$2 AND cloud_invitation_pending(i) LIMIT 1`,
+        `SELECT 1 FROM organization_members WHERE organization_id=$1 AND role=$2
+        UNION ALL SELECT 1 FROM organization_invitations i WHERE i.organization_id=$1 AND i.role=$2 AND i.accepted_at IS NULL AND i.expires_at>now() LIMIT 1`,
         [actor.organizationId, key],
       );
       if (used.rows.length)

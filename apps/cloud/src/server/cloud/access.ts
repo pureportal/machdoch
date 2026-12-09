@@ -82,9 +82,9 @@ export async function requireMembership(
     scope: RoleScope;
     permissions: string[];
   }>(
-    `SELECT m.role, r.name, r.scope, r.permissions FROM cloud_memberships m JOIN cloud_users u ON u.id = m.user_id
+    `SELECT m.role, r.name, r.scope, r.permissions FROM organization_members m JOIN users u ON u.id = m.user_id
      JOIN cloud_roles r ON r.organization_id = m.organization_id AND r.key = m.role
-     WHERE m.organization_id = $1 AND m.user_id = $2 AND m.active AND NOT u.disabled FOR SHARE OF m, u`,
+     WHERE m.organization_id = $1 AND m.user_id = $2 AND m.active AND u.status='active' FOR SHARE OF m, u`,
     [actor.organizationId, actor.userId],
   );
   const row = result.rows[0];
@@ -106,9 +106,8 @@ export async function requireMembership(
       `SELECT g.id FROM cloud_oauth_tokens t JOIN cloud_oauth_grants g ON g.id=t.grant_id
        WHERE t.hash=$1 AND t.kind='access' AND t.expires_at>clock_timestamp() AND g.expires_at>clock_timestamp()
        AND g.revoked_at IS NULL AND g.organization_id=$2 AND g.user_id=$3 AND $4=ANY(g.scopes)
-       AND g.authentication_epoch=(SELECT authentication_epoch FROM cloud_users WHERE id=$3)
-       AND g.membership_epoch=(SELECT authentication_epoch FROM cloud_memberships WHERE organization_id=$2 AND user_id=$3)
-       AND cloud_login_authority_valid(g.organization_id,g.authentication_method,g.policy_epoch,g.provider_id,g.provider_epoch) FOR SHARE OF g`,
+       AND g.authentication_epoch=(SELECT authentication_epoch FROM users WHERE id=$3)
+       AND g.membership_epoch=(SELECT authentication_epoch FROM organization_members WHERE organization_id=$2 AND user_id=$3) FOR SHARE OF g`,
       [
         actor.delegation.tokenHash,
         actor.organizationId,
@@ -186,7 +185,7 @@ export async function requireTeam(
   await requireMembership(sql, actor, permission);
   const result = await sql.query<CloudTeam & Record<string, unknown>>(
     `SELECT t.id, t.name, t.key, t.visibility, t.estimate_scale AS "estimateScale", t.scale_revision AS "scaleRevision", t.revision, t.parent_team_id AS "parentId"
-     FROM cloud_teams t JOIN cloud_memberships m ON m.organization_id = t.organization_id AND m.user_id = $2
+     FROM cloud_teams t JOIN organization_members m ON m.organization_id = t.organization_id AND m.user_id = $2
      WHERE t.organization_id = $1 AND t.id = $3 AND ${teamVisibility} FOR ${permission ? "UPDATE" : "SHARE"} OF t`,
     [actor.organizationId, actor.userId, teamId],
   );

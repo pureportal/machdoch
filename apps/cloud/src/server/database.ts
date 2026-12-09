@@ -3,6 +3,7 @@ import { readFile } from "node:fs/promises";
 import { createId } from "./crypto";
 import type { CloudDatabase, CloudSql } from "./cloud/database";
 import { HttpError } from "./errors";
+import { installationSessionSql } from "./cloud/identity";
 
 export type DatabaseRow = Record<string, unknown>;
 export type DatabaseValue =
@@ -110,13 +111,7 @@ export class FleetDatabase {
       const sessionHash = this.session.getStore();
       if (sessionHash) {
         const authorized = await sql.query(
-          `SELECT s.token_hash FROM cloud_sessions s
-          JOIN cloud_memberships m ON m.organization_id=s.organization_id AND m.user_id=s.user_id
-          JOIN cloud_users u ON u.id=s.user_id
-          JOIN cloud_installation i ON i.id=1 AND i.organization_id=s.organization_id
-          WHERE s.token_hash=$1 AND s.authentication_epoch=u.authentication_epoch AND s.membership_epoch=m.authentication_epoch
-          AND cloud_session_active(s) AND m.active AND NOT u.disabled
-          FOR SHARE OF s,m,u`,
+          `${installationSessionSql} FOR SHARE OF s,m,u`,
           [sessionHash],
         );
         if (!authorized.rows.length)

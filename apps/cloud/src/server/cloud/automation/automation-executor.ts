@@ -192,7 +192,8 @@ export class CloudAutomationExecutor {
       await this.finish(run, "skipped", "The trial ended.");
       return;
     }
-    const automation = stored && trial ? { ...stored, actions: trial.actions } : stored;
+    const automation =
+      stored && trial ? { ...stored, actions: trial.actions } : stored;
     if (!automation?.enabled && !run.dryRun) {
       await this.finish(run, "skipped", "The automation was paused.");
       return;
@@ -305,7 +306,7 @@ export class CloudAutomationExecutor {
           async (sql) =>
             (
               await sql.query<{ name: string }>(
-                "SELECT name FROM cloud_users WHERE id=$1",
+                "SELECT display_name AS name FROM users WHERE id=$1",
                 [run.actorId],
               )
             ).rows[0] ?? null,
@@ -535,39 +536,35 @@ export class CloudAutomationExecutor {
             return skipped(
               `${maximumAutomatedPullRequestTasks} ${action.task} tasks already ran on #${current.number}.`,
             );
-          const created = await this.services.runs.create(
-            owner,
-            key("task"),
-            {
-              profileId,
-              subject: {
-                kind: "pull_request",
-                purpose: action.task,
-                id: current.id,
-                headSha,
-                ...(action.task === "resolve"
-                  ? {
-                      base: await this.services.pullRequests.mergeBase(
-                        owner,
-                        current.id,
-                      ),
-                    }
-                  : {}),
-                objective:
-                  renderAutomationText(
-                    action.instructions,
-                    variables,
-                    20_000,
-                  ).trim() || defaults.objective,
-                acceptanceCriteria:
-                  renderAutomationText(
-                    action.acceptanceCriteria,
-                    variables,
-                    20_000,
-                  ).trim() || defaults.acceptanceCriteria,
-              },
+          const created = await this.services.runs.create(owner, key("task"), {
+            profileId,
+            subject: {
+              kind: "pull_request",
+              purpose: action.task,
+              id: current.id,
+              headSha,
+              ...(action.task === "resolve"
+                ? {
+                    base: await this.services.pullRequests.mergeBase(
+                      owner,
+                      current.id,
+                    ),
+                  }
+                : {}),
+              objective:
+                renderAutomationText(
+                  action.instructions,
+                  variables,
+                  20_000,
+                ).trim() || defaults.objective,
+              acceptanceCriteria:
+                renderAutomationText(
+                  action.acceptanceCriteria,
+                  variables,
+                  20_000,
+                ).trim() || defaults.acceptanceCriteria,
             },
-          );
+          });
           if (action.task === "check")
             await this.services.pullRequests.commitStatus(
               owner,
@@ -771,7 +768,10 @@ export class CloudAutomationExecutor {
         variables,
         key,
       );
-    const pullRequest = variables.pullRequest as { id?: unknown } | null | undefined;
+    const pullRequest = variables.pullRequest as
+      | { id?: unknown }
+      | null
+      | undefined;
     const pullRequestTask =
       typeof pullRequest?.id === "string" &&
       (pullRequestTriggers.has(run.trigger) || !run.issueId);

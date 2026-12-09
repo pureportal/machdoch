@@ -1,3 +1,4 @@
+import "@pureportal/auth-react/styles.css";
 import "./cloud.css";
 import type { Metadata } from "next";
 import { cache } from "react";

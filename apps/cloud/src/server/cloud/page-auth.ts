@@ -1,20 +1,33 @@
-import { cookies } from "next/headers";
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { cache } from "react";
-import { cloudSessionCookie } from "./identity";
 import { getCloudRuntime } from "./runtime";
 
-export const requireCloudPageSession = cache(async () => {
+export async function pageRequest(): Promise<Request> {
+  const incoming = await headers();
+  const forwarded = new Headers();
+  for (const name of ["cookie", "user-agent"]) {
+    const value = incoming.get(name);
+    if (value) forwarded.set(name, value);
+  }
   const runtime = await getCloudRuntime();
-  const token = (await cookies()).get(cloudSessionCookie)?.value ?? "";
-  const actor = await runtime.identity.authenticate(token);
-  if (!actor)
-    redirect(
-      (await runtime.authentication.twoFactor.challenge(token))
-        ? "/cloud/two-factor"
-        : "/cloud/login",
-    );
-  return { runtime, actor };
+  return new Request(`${runtime.origin}/cloud`, { headers: forwarded });
+}
+
+export const requireCloudSignIn = cache(async (returnTo = "/cloud") => {
+  const runtime = await getCloudRuntime();
+  const session = await runtime.identity.session(await pageRequest(), {
+    ip: null,
+  });
+  if (!session)
+    redirect(`/cloud/sign-in?returnTo=${encodeURIComponent(returnTo)}`);
+  return { runtime, session };
+});
+
+export const requireCloudPageSession = cache(async (returnTo = "/cloud") => {
+  const { runtime, session } = await requireCloudSignIn(returnTo);
+  if (session.mfaRequired) redirect("/cloud/security");
+  return { runtime, actor: session.actor };
 });
 
 export const requireCloudWorkspace = cache(async () => {

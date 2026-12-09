@@ -32,7 +32,7 @@ async function readInstructions(
 ): Promise<PulseInstructions> {
   const stored = (
     await sql.query<{ pulse_instructions: string | null }>(
-      "SELECT pulse_instructions FROM cloud_organizations WHERE id=$1",
+      "SELECT pulse_instructions FROM organizations WHERE id=$1",
       [organizationId],
     )
   ).rows[0]?.pulse_instructions;
@@ -113,7 +113,7 @@ export class CloudPulse {
       await requireMembership(sql, actor, "ai.manage");
       const custom = instructions && instructions !== defaultPulseInstructions;
       await sql.query(
-        "UPDATE cloud_organizations SET pulse_instructions=$2 WHERE id=$1",
+        "UPDATE organizations SET pulse_instructions=$2 WHERE id=$1",
         [actor.organizationId, custom ? instructions : null],
       );
       return readInstructions(sql, actor.organizationId);

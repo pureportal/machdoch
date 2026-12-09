@@ -74,7 +74,7 @@ afterAll(async () => {
 });
 beforeEach(async () => {
   await database.engine.exec(
-    "TRUNCATE cloud_organizations,cloud_users CASCADE; TRUNCATE cloud_credential_key_checks",
+    "TRUNCATE organizations,users CASCADE; TRUNCATE cloud_credential_key_checks",
   );
   server = new FakeGitServer();
   server.logins.set(appToken, "acme-app-bot");
@@ -84,7 +84,7 @@ beforeEach(async () => {
   owner = { userId: randomUUID(), organizationId };
   admin = { userId: randomUUID(), organizationId };
   await database.engine.query(
-    "INSERT INTO cloud_organizations (id,name) VALUES ($1,'Organization')",
+    "INSERT INTO organizations (id,name,slug) VALUES ($1,'Organization',gen_random_uuid()::text)",
     [organizationId],
   );
   for (const [actor, role, name] of [
@@ -92,11 +92,11 @@ beforeEach(async () => {
     [admin, "admin", "Adam"],
   ] as const) {
     await database.engine.query(
-      "INSERT INTO cloud_users (id,email,name,password_hash) VALUES ($1,$2,$3,'test')",
+      "INSERT INTO users (id,email,display_name) VALUES ($1,$2,$3)",
       [actor.userId, `${role}@example.test`, name],
     );
     await database.engine.query(
-      "INSERT INTO cloud_memberships (organization_id,user_id,role) VALUES ($1,$2,$3)",
+      "INSERT INTO organization_members (organization_id,user_id,role) VALUES ($1,$2,$3)",
       [organizationId, actor.userId, role],
     );
   }

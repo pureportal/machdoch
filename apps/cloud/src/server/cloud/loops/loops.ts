@@ -50,11 +50,7 @@ import {
   saveLoopLesson,
 } from "./loop-lessons";
 import { readLoopRevisions, recordLoopChange } from "./loop-revisions";
-import {
-  decideLoopTrial,
-  readLoopTrials,
-  startLoopTrial,
-} from "./loop-trials";
+import { decideLoopTrial, readLoopTrials, startLoopTrial } from "./loop-trials";
 import { readLoopSettings, writeLoopSettings } from "./loop-settings";
 
 interface StoredRun extends Record<string, unknown> {
@@ -83,7 +79,7 @@ async function readStoredRun(
         r.payload,r.trigger_variables AS "triggerVariables",r.variables,r.approved_by AS "approvedBy"
       FROM cloud_automation_runs r JOIN cloud_automations a ON a.organization_id=r.organization_id AND a.id=r.automation_id
       JOIN cloud_teams t ON t.organization_id=a.organization_id AND t.id=a.team_id
-      JOIN cloud_memberships m ON m.organization_id=a.organization_id AND m.user_id=$2
+      JOIN organization_members m ON m.organization_id=a.organization_id AND m.user_id=$2
       WHERE r.organization_id=$1 AND r.id=$3 AND ${teamVisibility} FOR ${write ? "UPDATE" : "SHARE"} OF r`,
       [actor.organizationId, actor.userId, runId],
     )
@@ -246,7 +242,13 @@ export class CloudLoops {
         key,
         { kind: "loop.lesson.retire", id, lessonId, input },
         async () => {
-          await retireLoopLesson(sql, actor.organizationId, id, lessonId, input);
+          await retireLoopLesson(
+            sql,
+            actor.organizationId,
+            id,
+            lessonId,
+            input,
+          );
           return {};
         },
       );
@@ -264,8 +266,12 @@ export class CloudLoops {
       const loop = await readLoopIdentity(sql, actor, id, true);
       requireLoopOwner(loop, actor);
       requireAutomationLoop(loop);
-      return command(sql, actor, key, { kind: "loop.trial.start", id, input }, () =>
-        startLoopTrial(sql, actor, id, input),
+      return command(
+        sql,
+        actor,
+        key,
+        { kind: "loop.trial.start", id, input },
+        () => startLoopTrial(sql, actor, id, input),
       );
     });
     this.wake();
@@ -591,8 +597,8 @@ export class CloudLoops {
           > &
             Record<string, unknown>
         >(
-          `SELECT ${runColumns},r.payload,r.resolved_context AS "resolvedContext",ap.name AS "approvedByName"
-          FROM ${runFrom} LEFT JOIN cloud_users ap ON ap.id=r.approved_by
+          `SELECT ${runColumns},r.payload,r.resolved_context AS "resolvedContext",ap.display_name AS "approvedByName"
+          FROM ${runFrom} LEFT JOIN users ap ON ap.id=r.approved_by
           WHERE r.organization_id=$1 AND r.id=$3`,
           [actor.organizationId, actor.userId, runId],
         )

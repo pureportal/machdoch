@@ -1,0 +1,143 @@
+"use client";
+
+import {
+  AuthActionPage,
+  AuthThemeProvider,
+  ConsentScreen,
+  OrganizationSsoSettings,
+  SecuritySettings,
+  SetupScreen,
+  SignInScreen,
+  type AuthTokens,
+  type LegalLinks,
+} from "@pureportal/auth-react";
+import { useEffect, useState } from "react";
+import type { ClientConsent } from "@/lib/client-consent-contract";
+import { cloudOrganizationRoles } from "@/lib/cloud-organization-roles";
+import { cloudRequest } from "./api-client";
+
+const legal: LegalLinks = {
+  terms: "https://account.pureportal.io/legal/terms",
+  privacy: "https://account.pureportal.io/legal/privacy",
+  imprint: "https://account.pureportal.io/legal/imprint",
+};
+const tokens: AuthTokens = {
+  accent: "var(--primary)",
+  foreground: "var(--foreground)",
+  background: "var(--card)",
+  radius: "10px",
+  fontFamily: "inherit",
+};
+const enterCloud = () => location.assign("/cloud");
+
+function CloudAuth({ children }: { children: React.ReactNode }) {
+  return (
+    <AuthThemeProvider light={tokens} dark={tokens}>
+      {children}
+    </AuthThemeProvider>
+  );
+}
+
+export function CloudSignIn({ returnTo }: { returnTo: string }) {
+  return (
+    <CloudAuth>
+      <SignInScreen
+        legal={legal}
+        returnTo={returnTo}
+        onSignedIn={() => location.assign(returnTo)}
+      />
+    </CloudAuth>
+  );
+}
+
+export function CloudSignInAction() {
+  return (
+    <CloudAuth>
+      <AuthActionPage
+        signInUrl="/cloud/sign-in"
+        securityUrl="/cloud/security"
+        legal={legal}
+        onSignedIn={enterCloud}
+      />
+    </CloudAuth>
+  );
+}
+
+export function CloudSetup() {
+  return (
+    <CloudAuth>
+      <SetupScreen onSignedIn={enterCloud} />
+    </CloudAuth>
+  );
+}
+
+export function CloudSecurity() {
+  return (
+    <CloudAuth>
+      <SecuritySettings
+        onSignedOut={() => location.assign("/cloud/sign-in")}
+        deletionBlocked={() =>
+          "An administrator must remove you from the organization first."
+        }
+      />
+    </CloudAuth>
+  );
+}
+
+export function CloudOrganizationAccess({
+  organizationId,
+}: {
+  organizationId: string;
+}) {
+  return (
+    <CloudAuth>
+      <OrganizationSsoSettings
+        organizationId={organizationId}
+        roles={[...cloudOrganizationRoles]}
+        securityUrl="/cloud/settings/security"
+      />
+    </CloudAuth>
+  );
+}
+
+export function CloudClientConsent({ requestId }: { requestId: string }) {
+  const [consent, setConsent] = useState<ClientConsent | null>(null);
+  const [error, setError] = useState("");
+  useEffect(() => {
+    const controller = new AbortController();
+    void cloudRequest<ClientConsent>(
+      `client-consents/${encodeURIComponent(requestId)}`,
+      { signal: controller.signal },
+    )
+      .then((value) => {
+        if (value.status === "redirect") location.assign(value.location);
+        else setConsent(value);
+      })
+      .catch((reason: Error) => {
+        if (!controller.signal.aborted) setError(reason.message);
+      });
+    return () => controller.abort();
+  }, [requestId]);
+  if (error || consent?.status === "invalid")
+    return (
+      <p role="alert" className="cloud-error">
+        {error || (consent?.status === "invalid" ? consent.message : "")}
+      </p>
+    );
+  if (consent?.status !== "ready") return null;
+  return (
+    <CloudAuth>
+      <ConsentScreen
+        client={consent.client}
+        scopes={consent.scopes}
+        onDecision={async (approve) => {
+          const { redirect } = await cloudRequest<{ redirect: string }>(
+            `client-consents/${encodeURIComponent(requestId)}`,
+            { method: "POST", body: { approve } },
+          );
+          location.assign(redirect);
+        }}
+      />
+    </CloudAuth>
+  );
+}

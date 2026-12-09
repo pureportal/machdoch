@@ -7,10 +7,7 @@ import {
 import { createPgOAuthStore } from "@pureportal/oauth/pg";
 import { cloudDocument } from "../../contract";
 import { SLUG, TITLE } from "../../contract/shared";
-import { isCloudError } from "../cloud/access";
-import { cloudCsrfHeader, cloudSessionCookie } from "../cloud/identity";
 import type { CloudRuntime } from "../cloud/runtime";
-import { cookieValue } from "../request-auth";
 import { labelsRouter } from "../routers/labels";
 
 export interface CloudPurePortal {
@@ -67,20 +64,13 @@ async function createCloudPurePortal(
     document,
     authorizationServer,
     sessionUser: async (request) => {
-      const token = cookieValue(request, cloudSessionCookie);
-      if (!token) return null;
-      const csrf = ["GET", "HEAD"].includes(request.method)
-        ? undefined
-        : (request.headers.get(cloudCsrfHeader) ?? "");
-      try {
-        const actor = await runtime.identity.authenticate(token, csrf);
-        return actor
-          ? { userId: actor.userId, tenantId: actor.organizationId }
-          : null;
-      } catch (error) {
-        if (isCloudError(error)) return null;
-        throw error;
-      }
+      const session = await runtime.identity.session(request, { ip: null });
+      return session && !session.mfaRequired
+        ? {
+            userId: session.actor.userId,
+            tenantId: session.actor.organizationId,
+          }
+        : null;
     },
     idempotency: createPgIdempotencyStore(runtime.database.pool),
   });

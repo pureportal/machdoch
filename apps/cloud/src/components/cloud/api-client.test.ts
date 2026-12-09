@@ -3,7 +3,6 @@ import { cloudRequest, cloudUpload, createCommandSender } from "./api-client";
 
 beforeEach(() => {
   vi.useFakeTimers();
-  vi.stubGlobal("document", { cookie: "__Host-machdoch_cloud_csrf=test-csrf" });
 });
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -104,7 +103,6 @@ it("retains the command identity after an uncertain response and creates a new i
   expect(
     new Headers(transport.mock.calls[3]![1]!.headers).get("Idempotency-Key"),
   ).not.toBe(requests[2]!.get("Idempotency-Key"));
-  expect(requests[0]!.get("x-machdoch-cloud-csrf")).toBe("test-csrf");
   expect(vi.getTimerCount()).toBe(0);
 });
 
@@ -160,7 +158,6 @@ it("reports upload progress and returns the stored file", async () => {
   const progress = vi.fn();
   const result = cloudUpload("attachments", new Blob(["hello"]), progress);
   const request = FakeUpload.last;
-  expect(request.headers["x-machdoch-cloud-csrf"]).toBe("test-csrf");
   request.upload.onprogress?.({
     loaded: 2,
     total: 5,

@@ -40,10 +40,9 @@ export class CloudGitReviewSettings {
   ): Promise<GitReviewSettings> {
     return this.database.transaction(async (sql) => {
       await requireMembership(sql, actor, "git.manage");
-      await sql.query(
-        "SELECT 1 FROM cloud_organizations WHERE id=$1 FOR UPDATE",
-        [actor.organizationId],
-      );
+      await sql.query("SELECT 1 FROM organizations WHERE id=$1 FOR UPDATE", [
+        actor.organizationId,
+      ]);
       const current = await gitReviewSettings(sql, actor.organizationId);
       checkRevision(current.revision, input.revision);
       await sql.query(

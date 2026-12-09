@@ -19,7 +19,7 @@ import {
   visualTemplates,
   type VisualInput,
 } from "@/lib/cloud-release-media-contract";
-import { cloudRequest, csrfToken } from "./api-client";
+import { cloudRequest } from "./api-client";
 import { mediaUrl } from "./release-display";
 import type { StudioContext } from "./release-studio";
 import { useToast } from "./toast";
@@ -85,10 +85,7 @@ export function ReleaseVisualDialog({
       setRendering(true);
       fetch(`/api/v1/releases/${release.id}/visuals/preview`, {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "x-machdoch-cloud-csrf": csrfToken(),
-        },
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           ...input,
           items:

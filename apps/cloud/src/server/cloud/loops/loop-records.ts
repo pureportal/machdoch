@@ -25,15 +25,15 @@ const executorColumn = `jsonb_build_object('placement',l.placement,'targetId',l.
 
 const finishedRunStates = "('succeeded','failed','canceled','timed_out')";
 
-const automationLoops = `SELECT l.id,'automation' AS kind,a.name,l.description,a.team_id AS "teamId",a.owner_id AS "ownerId",u.name AS "ownerName",
+const automationLoops = `SELECT l.id,'automation' AS kind,a.name,l.description,a.team_id AS "teamId",a.owner_id AS "ownerId",u.display_name AS "ownerName",
     a.enabled,l.killed_at IS NOT NULL AS killed,a.trigger->>'kind' AS trigger,${executorColumn},
     st.runs,st.succeeded AS "succeededRuns",st.finished AS "finishedRuns",st.cost AS "costCents",
     (SELECT ${timestamp("max(r.created_at)")} FROM cloud_automation_runs r WHERE r.organization_id=l.organization_id AND r.automation_id=a.id AND NOT r.dry_run) AS "lastRunAt",
     CASE WHEN a.enabled THEN ${timestamp("a.next_run_at")} END AS "nextRunAt",a.created_at
   FROM cloud_loops l JOIN cloud_automations a ON a.organization_id=l.organization_id AND a.id=l.automation_id
-  JOIN cloud_users u ON u.id=a.owner_id
+  JOIN users u ON u.id=a.owner_id
   JOIN cloud_teams t ON t.organization_id=a.organization_id AND t.id=a.team_id
-  JOIN cloud_memberships m ON m.organization_id=a.organization_id AND m.user_id=$2
+  JOIN organization_members m ON m.organization_id=a.organization_id AND m.user_id=$2
   CROSS JOIN LATERAL (SELECT count(*) FILTER (WHERE r.state<>'skipped')::integer AS runs,
     count(*) FILTER (WHERE r.state='succeeded')::integer AS succeeded,
     count(*) FILTER (WHERE r.state IN ('succeeded','failed'))::integer AS finished,
@@ -42,16 +42,16 @@ const automationLoops = `SELECT l.id,'automation' AS kind,a.name,l.description,a
     AND r.created_at>clock_timestamp()-interval '30 days') st
   WHERE l.organization_id=$1 AND ${teamVisibility}`;
 
-const scheduleLoops = `SELECT l.id,'schedule' AS kind,s.name,l.description,s.team_id AS "teamId",s.owner_id AS "ownerId",u.name AS "ownerName",
+const scheduleLoops = `SELECT l.id,'schedule' AS kind,s.name,l.description,s.team_id AS "teamId",s.owner_id AS "ownerId",u.display_name AS "ownerName",
     s.enabled,l.killed_at IS NOT NULL AS killed,'schedule' AS trigger,${executorColumn},
     st.runs,st.succeeded AS "succeededRuns",st.finished AS "finishedRuns",0 AS "costCents",
     (SELECT ${timestamp("to_timestamp(max(o.nominal_at)/1000.0)")} FROM cloud_schedule_occurrences o
       WHERE o.organization_id=l.organization_id AND o.schedule_id=s.id AND o.outcome IN ('created','admitted')) AS "lastRunAt",
     CASE WHEN s.enabled AND s.next_at IS NOT NULL THEN ${timestamp("to_timestamp(s.next_at/1000.0)")} END AS "nextRunAt",s.created_at
   FROM cloud_loops l JOIN cloud_schedules s ON s.organization_id=l.organization_id AND s.id=l.schedule_id
-  JOIN cloud_users u ON u.id=s.owner_id
+  JOIN users u ON u.id=s.owner_id
   JOIN cloud_teams t ON t.organization_id=s.organization_id AND t.id=s.team_id
-  JOIN cloud_memberships m ON m.organization_id=s.organization_id AND m.user_id=$2
+  JOIN organization_members m ON m.organization_id=s.organization_id AND m.user_id=$2
   CROSS JOIN LATERAL (SELECT count(*) FILTER (WHERE o.outcome IN ('created','admitted'))::integer AS runs,
     count(*) FILTER (WHERE o.outcome='created' OR (o.outcome='admitted' AND cr.state='succeeded'))::integer AS succeeded,
     count(*) FILTER (WHERE o.outcome='created' OR (o.outcome='admitted' AND cr.state IN ${finishedRunStates}))::integer AS finished
@@ -100,7 +100,7 @@ export async function readLoopIdentity(
       FROM cloud_loops l LEFT JOIN cloud_automations a ON a.organization_id=l.organization_id AND a.id=l.automation_id
       LEFT JOIN cloud_schedules s ON s.organization_id=l.organization_id AND s.id=l.schedule_id
       JOIN cloud_teams t ON t.organization_id=l.organization_id AND t.id=COALESCE(a.team_id,s.team_id)
-      JOIN cloud_memberships m ON m.organization_id=l.organization_id AND m.user_id=$2
+      JOIN organization_members m ON m.organization_id=l.organization_id AND m.user_id=$2
       WHERE l.organization_id=$1 AND l.id=$3 AND ${teamVisibility} AND (s.id IS NULL OR NOT s.archived)
       FOR ${write ? "UPDATE" : "SHARE"} OF l`,
       [actor.organizationId, actor.userId, id],
@@ -167,7 +167,7 @@ async function requireContextSource(
     }
     case "team_projects": {
       const found = await sql.query(
-        `SELECT 1 FROM cloud_teams t JOIN cloud_memberships m ON m.organization_id=t.organization_id AND m.user_id=$2
+        `SELECT 1 FROM cloud_teams t JOIN organization_members m ON m.organization_id=t.organization_id AND m.user_id=$2
         WHERE t.organization_id=$1 AND t.id=$3 AND ${teamVisibility}`,
         [actor.organizationId, actor.userId, source.teamId],
       );

@@ -1,5 +1,6 @@
 "use client";
 
+import { createAuthClient } from "@pureportal/auth-react";
 import { holderCan } from "@/lib/cloud-permissions";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
@@ -257,8 +258,9 @@ export function CloudShell({
           disabled={signingOut}
           onClick={() => {
             setSigningOut(true);
-            void cloudRequest("auth/logout", { method: "POST" })
-              .then(() => location.assign("/cloud/login"))
+            void createAuthClient()
+              .signOut()
+              .then(() => location.assign("/cloud/sign-in"))
               .catch((reason: Error) => {
                 setError(reason.message);
                 setSigningOut(false);

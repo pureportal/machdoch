@@ -7,17 +7,11 @@ import {
   type CloudRole,
 } from "../../lib/cloud-contract";
 import { defaultOrganizationBrand } from "../../lib/organization-brand";
-import { hashOwnerPasswordAsync } from "../crypto";
 import { SettingsCipher } from "../settings-crypto";
 import { handleCloudApi } from "./api";
-import {
-  cloudCsrfCookie,
-  cloudCsrfHeader,
-  cloudSessionCookie,
-} from "./identity";
 import { readSignInBrand } from "./branding";
 import { createCloudRuntime, type CloudRuntime } from "./runtime";
-import { createTestCloudDatabase, verifyTestSession } from "./test-database";
+import { createTestCloudDatabase, createTestSession } from "./test-database";
 
 let database: Awaited<ReturnType<typeof createTestCloudDatabase>>;
 let runtime: CloudRuntime;
@@ -26,8 +20,6 @@ let admin: CloudActor;
 let member: CloudActor;
 let viewer: CloudActor;
 let outsider: CloudActor;
-let passwordHash: string;
-const password = "cloud-verification-password-47";
 const origin = "https://cloud.example.test";
 
 async function addMember(
@@ -36,47 +28,14 @@ async function addMember(
 ): Promise<CloudActor> {
   const userId = randomUUID();
   await database.engine.query(
-    "INSERT INTO cloud_users (id,email,name,password_hash) VALUES ($1,$2,$3,$4)",
-    [userId, `${userId}@example.test`, role, passwordHash],
+    "INSERT INTO users (id,email,display_name) VALUES ($1,$2,$3)",
+    [userId, `${userId}@example.test`, role],
   );
   await database.engine.query(
-    "INSERT INTO cloud_memberships (organization_id,user_id,role) VALUES ($1,$2,$3)",
+    "INSERT INTO organization_members (organization_id,user_id,role) VALUES ($1,$2,$3)",
     [organizationId, userId, role],
   );
   return { organizationId, userId };
-}
-
-async function invite(
-  actor: CloudActor,
-  email: string,
-  role: "admin" | "member" | "viewer",
-) {
-  return runtime.authentication.invitations.create(actor, randomUUID(), {
-    organizationId: actor.organizationId,
-    email,
-    role,
-    teamIds: [],
-    authentication: { kind: "password" },
-  });
-}
-async function acceptInvitation(token: string, name: string, password: string) {
-  const prepared = await runtime.authentication.invitations.prepare(
-    token,
-    "",
-    "",
-    "",
-  );
-  return runtime.authentication.invitationAcceptance.accept(
-    {
-      confirmationId: prepared.preview.confirmationId,
-      sessionId: null,
-      name,
-      password,
-    },
-    prepared.nonce,
-    "",
-    "",
-  );
 }
 
 beforeAll(async () => {
@@ -84,19 +43,16 @@ beforeAll(async () => {
   runtime = createCloudRuntime(database, origin, {
     credentialsCipher: new SettingsCipher(Buffer.alloc(32, 17)),
   });
-  passwordHash = await hashOwnerPasswordAsync(password);
 }, 120_000);
 afterAll(async () => {
   await database?.close();
 });
 beforeEach(async () => {
-  await database.engine.exec(
-    "TRUNCATE cloud_organizations,cloud_users CASCADE",
-  );
+  await database.engine.exec("TRUNCATE organizations,users CASCADE");
   const organizationId = randomUUID();
   const otherOrganizationId = randomUUID();
   await database.engine.query(
-    "INSERT INTO cloud_organizations (id,name) VALUES ($1,'Organization'),($2,'Other')",
+    "INSERT INTO organizations (id,name,slug) VALUES ($1,'Organization',gen_random_uuid()::text),($2,'Other',gen_random_uuid()::text)",
     [organizationId, otherOrganizationId],
   );
   owner = await addMember(organizationId, "owner");
@@ -249,17 +205,13 @@ describe("cloud administration", () => {
     ).toBe("owner");
   });
 
-  it("revokes sessions and invitations immediately without losing issue or poker history", async () => {
-    const session = await runtime.identity.login(
-      `${member.userId}@example.test`,
-      password,
-    );
-    await verifyTestSession(database, session.sessionToken);
-    const adminInvitation = await invite(
-      admin,
-      "pending@example.test",
-      "member",
-    );
+  it("ends sessions of suspended members without losing issue or poker history", async () => {
+    const { cookie } = await createTestSession(database, member.userId);
+    const signedIn = () =>
+      runtime.identity.session(new Request(origin, { headers: { cookie } }), {
+        ip: null,
+      });
+    expect((await signedIn())?.actor).toEqual(member);
     const team = await runtime.planning.createTeam(owner, randomUUID(), {
       name: "Team",
       key: "TM",
@@ -283,12 +235,7 @@ describe("cloud administration", () => {
       member.userId,
       { revision: 1, role: "member", active: false },
     );
-    expect(
-      await runtime.identity.authenticate(session.sessionToken),
-    ).toBeNull();
-    await expect(
-      runtime.identity.login(`${member.userId}@example.test`, password),
-    ).rejects.toMatchObject({ code: "membership_required" });
+    expect(await signedIn()).toBeNull();
     await expect(
       runtime.planning.getIssue(member, issue.id),
     ).rejects.toMatchObject({ status: 403 });
@@ -312,29 +259,19 @@ describe("cloud administration", () => {
     await runtime.administration.updateMember(
       owner,
       randomUUID(),
-      admin.userId,
-      { revision: 1, role: "member", active: true },
-    );
-    await expect(
-      acceptInvitation(adminInvitation.token, "Pending", password),
-    ).rejects.toMatchObject({ code: "invitation_unavailable" });
-    await runtime.administration.updateMember(
-      owner,
-      randomUUID(),
       member.userId,
       { revision: 2, role: "member", active: true },
     );
-    const fresh = await runtime.identity.login(
-      `${member.userId}@example.test`,
-      password,
-    );
-    await verifyTestSession(database, fresh.sessionToken);
-    expect(await runtime.identity.authenticate(fresh.sessionToken)).toEqual(
-      member,
-    );
+    expect(await signedIn()).toBeNull();
+    const fresh = await createTestSession(database, member.userId);
     expect(
-      await runtime.identity.authenticate(session.sessionToken),
-    ).toBeNull();
+      (
+        await runtime.identity.session(
+          new Request(origin, { headers: { cookie: fresh.cookie } }),
+          { ip: null },
+        )
+      )?.actor,
+    ).toEqual(member);
   });
 
   it("applies team membership and visibility atomically and rejects stale or foreign members", async () => {
@@ -387,57 +324,8 @@ describe("cloud administration", () => {
     ).rejects.toMatchObject({ status: 404 });
   });
 
-  it("protects invitation revocation, re-invites suspended members, and consumes invitations once", async () => {
-    const invitation = await invite(owner, "new@example.test", "admin");
-    await expect(
-      runtime.administration.revokeInvitation(
-        admin,
-        randomUUID(),
-        invitation.id,
-      ),
-    ).rejects.toMatchObject({ status: 403 });
-    await expect(
-      runtime.administration.revokeInvitation(
-        outsider,
-        randomUUID(),
-        invitation.id,
-      ),
-    ).rejects.toMatchObject({ status: 404 });
-    await runtime.administration.revokeInvitation(
-      owner,
-      randomUUID(),
-      invitation.id,
-    );
-    await expect(
-      acceptInvitation(invitation.token, "New", password),
-    ).rejects.toMatchObject({ code: "invitation_unavailable" });
-    await runtime.administration.updateMember(
-      owner,
-      randomUUID(),
-      member.userId,
-      { revision: 1, role: "member", active: false },
-    );
-    const rejoin = await invite(
-      owner,
-      `${member.userId}@example.test`,
-      "viewer",
-    );
-    await acceptInvitation(rejoin.token, "Existing", password);
-    await expect(
-      acceptInvitation(rejoin.token, "Existing", password),
-    ).rejects.toMatchObject({ code: "invitation_unavailable" });
-    expect((await runtime.planning.workspace(member)).actor.role).toBe(
-      "viewer",
-    );
-  });
-
-  it("enforces origin, session, CSRF and command keys at the HTTP boundary", async () => {
-    const session = await runtime.identity.login(
-      `${owner.userId}@example.test`,
-      password,
-    );
-    await verifyTestSession(database, session.sessionToken);
-    const cookie = `${cloudSessionCookie}=${session.sessionToken}; ${cloudCsrfCookie}=${session.csrfToken}`;
+  it("enforces origin, session and command keys at the HTTP boundary", async () => {
+    const { cookie } = await createTestSession(database, owner.userId);
     const body = JSON.stringify({
       revision: 1,
       name: "HTTP update",
@@ -463,15 +351,11 @@ describe("cloud administration", () => {
       cookie,
       origin,
       "content-type": "application/json",
-      [cloudCsrfHeader]: session.csrfToken,
       "idempotency-key": randomUUID(),
     };
     expect((await send({}, "administration", "GET")).status).toBe(401);
     expect(
       (await send({ ...headers, origin: "https://evil.example.test" })).status,
-    ).toBe(403);
-    expect(
-      (await send({ ...headers, [cloudCsrfHeader]: "wrong" })).status,
     ).toBe(403);
     expect(
       (await send({ ...headers, "idempotency-key": "wrong" })).status,

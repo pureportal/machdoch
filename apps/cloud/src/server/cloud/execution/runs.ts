@@ -80,7 +80,7 @@ export class CloudRuns {
       return (
         await sql.query<CloudRun & Record<string, unknown>>(
           `SELECT ${runColumns} FROM cloud_runs r
-        JOIN cloud_teams t ON t.organization_id=r.organization_id AND t.id=r.team_id JOIN cloud_memberships m ON m.organization_id=r.organization_id AND m.user_id=$2
+        JOIN cloud_teams t ON t.organization_id=r.organization_id AND t.id=r.team_id JOIN organization_members m ON m.organization_id=r.organization_id AND m.user_id=$2
         WHERE r.organization_id=$1 AND ${teamVisibility} AND ($3::uuid IS NULL OR r.issue_id=$3) ORDER BY r.created_at DESC,r.id DESC LIMIT 100`,
           [actor.organizationId, actor.userId, issueId ?? null],
         )
@@ -105,7 +105,7 @@ export class CloudRuns {
       return (
         await sql.query<CloudRun & Record<string, unknown>>(
           `SELECT ${runColumns} FROM cloud_runs r
-        JOIN cloud_teams t ON t.organization_id=r.organization_id AND t.id=r.team_id JOIN cloud_memberships m ON m.organization_id=r.organization_id AND m.user_id=$2
+        JOIN cloud_teams t ON t.organization_id=r.organization_id AND t.id=r.team_id JOIN organization_members m ON m.organization_id=r.organization_id AND m.user_id=$2
         WHERE r.organization_id=$1 AND ${teamVisibility} AND r.project_id=$3 ORDER BY r.created_at DESC,r.id DESC LIMIT 20`,
           [actor.organizationId, actor.userId, projectId],
         )

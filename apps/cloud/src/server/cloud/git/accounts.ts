@@ -190,7 +190,7 @@ export async function usersForLogins(
   const rows = (
     await sql.query<{ login: string; user_id: string }>(
       `SELECT lower(a.login) AS login,a.user_id FROM cloud_git_accounts a
-      JOIN cloud_memberships m ON m.organization_id=a.organization_id AND m.user_id=a.user_id AND m.active
+      JOIN organization_members m ON m.organization_id=a.organization_id AND m.user_id=a.user_id AND m.active
       WHERE a.organization_id=$1 AND a.provider=$2 AND a.api_url=$3 AND lower(a.login)=ANY($4::text[])`,
       [
         organizationId,

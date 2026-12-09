@@ -85,10 +85,10 @@ export class CloudComments {
       await readIssue(sql, actor, issueId);
       return (
         await sql.query<CloudComment & Record<string, unknown>>(
-          `SELECT c.id,c.issue_id AS "issueId",c.author_id AS "authorId",u.name AS author,CASE WHEN c.deleted THEN '' ELSE c.body END AS body,c.revision,c.deleted,
+          `SELECT c.id,c.issue_id AS "issueId",c.author_id AS "authorId",u.display_name AS author,CASE WHEN c.deleted THEN '' ELSE c.body END AS body,c.revision,c.deleted,
         to_char(c.created_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS "createdAt",
         to_char(c.updated_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS "updatedAt"
-        FROM cloud_comments c JOIN cloud_users u ON u.id=c.author_id WHERE c.organization_id=$1 AND c.issue_id=$2
+        FROM cloud_comments c JOIN users u ON u.id=c.author_id WHERE c.organization_id=$1 AND c.issue_id=$2
         AND ($3::uuid IS NULL OR (c.created_at,c.id)<(SELECT created_at,id FROM cloud_comments WHERE organization_id=$1 AND issue_id=$2 AND id=$3))
         ORDER BY c.created_at DESC,c.id DESC LIMIT 50`,
           [actor.organizationId, issueId, before],

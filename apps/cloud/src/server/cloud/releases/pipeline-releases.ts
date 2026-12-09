@@ -19,7 +19,7 @@ type ReleaseHeader = Omit<PipelineReleaseDetail, "issues" | "notes">;
 
 const visibleIssue = `JOIN cloud_issues i ON i.organization_id=ri.organization_id AND i.id=ri.issue_id
   JOIN cloud_teams t ON t.organization_id=i.organization_id AND t.id=i.team_id
-  JOIN cloud_memberships m ON m.organization_id=i.organization_id AND m.user_id=$2`;
+  JOIN organization_members m ON m.organization_id=i.organization_id AND m.user_id=$2`;
 
 async function readHeader(
   sql: CloudSql,
@@ -68,7 +68,7 @@ async function requireVisibleIssue(
 ): Promise<void> {
   const issue = await sql.query(
     `SELECT 1 FROM cloud_issues i JOIN cloud_teams t ON t.organization_id=i.organization_id AND t.id=i.team_id
-    JOIN cloud_memberships m ON m.organization_id=i.organization_id AND m.user_id=$2
+    JOIN organization_members m ON m.organization_id=i.organization_id AND m.user_id=$2
     WHERE i.organization_id=$1 AND i.id=$3 AND ${teamVisibility}`,
     [actor.organizationId, actor.userId, issueId],
   );

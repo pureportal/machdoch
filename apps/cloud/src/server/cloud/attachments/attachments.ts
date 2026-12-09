@@ -29,8 +29,8 @@ const uploadLinkLimit = 50;
 const pendingRetentionHours = 24;
 
 const columns = `a.id,a.issue_id AS "issueId",a.chat_id AS "chatId",a.turn_id AS "turnId",a.name,a.mime,a.kind,a.byte_length AS "byteLength",a.width,a.height,a.source,
-  a.created_by AS "createdById",u.name AS "createdByName",to_char(a.created_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS "createdAt"`;
-const from = `cloud_attachments a LEFT JOIN cloud_users u ON u.id=a.created_by`;
+  a.created_by AS "createdById",u.display_name AS "createdByName",to_char(a.created_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS "createdAt"`;
+const from = `cloud_attachments a LEFT JOIN users u ON u.id=a.created_by`;
 
 interface AttachmentRow extends Record<string, unknown> {
   id: string;

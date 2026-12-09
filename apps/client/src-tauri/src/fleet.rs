@@ -4,6 +4,7 @@ use serde::Serialize;
 use tauri::Manager;
 use tokio_util::sync::CancellationToken;
 
+mod cloud_oauth;
 mod config;
 mod gateway;
 mod http;
@@ -334,7 +335,14 @@ pub async fn enroll_cloud_server(
         return Err("Enrollment key is invalid.".to_string());
     }
     let display_name = validate_display_name(&display_name)?;
-    enroll(&app_handle, &state, &manager_url, enrollment_key, None, display_name).await
+    enroll(
+        &app_handle,
+        &state,
+        &manager_url,
+        enrollment_key,
+        display_name,
+    )
+    .await
 }
 
 #[tauri::command]
@@ -357,15 +365,10 @@ pub async fn sign_in_cloud_server(
         .local_addr()
         .map_err(|error| format!("Sign-in could not start: {error}"))?
         .port();
-    let mut start = manager_url
-        .join("/api/v1/oauth/client-sign-in")
-        .map_err(|error| format!("machdoch.cloud sign-in URL is invalid: {error}"))?;
-    start
-        .query_pairs_mut()
-        .append_pair("redirect_uri", &format!("http://127.0.0.1:{port}/callback"))
-        .append_pair("state", &secrets.state)
-        .append_pair("code_challenge", &secrets.challenge)
-        .append_pair("name", &display_name);
+    let redirect_uri = cloud_oauth::loopback_redirect_uri(port);
+    let client = cloud_client(&app_handle)?;
+    let client_id = cloud_oauth::register_client(&client, &manager_url, &redirect_uri).await?;
+    let start = cloud_oauth::authorize_url(&manager_url, &client_id, &redirect_uri, &secrets)?;
     static SIGN_IN_ATTEMPTS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
     let attempt = SIGN_IN_ATTEMPTS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
     let cancel = CancellationToken::new();
@@ -397,19 +400,27 @@ pub async fn sign_in_cloud_server(
             sign_in::redirect_browser(stream, &landing("canceled")).await;
             return Err("Sign-in was canceled.".to_string());
         };
-        let enrolled = if valid_prefixed_secret(&code, "mch_enroll") {
+        let enrolled = async {
+            let tokens = cloud_oauth::exchange_code(
+                &client,
+                &manager_url,
+                &client_id,
+                &redirect_uri,
+                &code,
+                &secrets,
+            )
+            .await?;
+            cloud_oauth::store_credential(&manager_url, &client_id, &tokens)?;
             enroll(
                 &app_handle,
                 &state,
                 &manager_url,
-                &code,
-                Some(&secrets.verifier),
+                &tokens.access_token,
                 display_name,
             )
             .await
-        } else {
-            Err("machdoch.cloud returned an invalid sign-in response.".to_string())
-        };
+        }
+        .await;
         sign_in::redirect_browser(
             stream,
             &landing(if enrolled.is_ok() { "signed-in" } else { "failed" }),
@@ -454,36 +465,36 @@ fn requested_manager_url(manager_url: &str) -> Result<url::Url, String> {
     validate_cloud_server_url(manager_url)
 }
 
-async fn enroll(
-    app_handle: &tauri::AppHandle,
-    state: &FleetConnectionState,
-    manager_url: &url::Url,
-    enrollment_key: &str,
-    code_verifier: Option<&str>,
-    display_name: String,
-) -> Result<FleetConnectionStatus, String> {
-    let instance_secret = create_secret("mch_instance")?;
-    let client = reqwest::Client::builder()
+fn cloud_client(app_handle: &tauri::AppHandle) -> Result<reqwest::Client, String> {
+    reqwest::Client::builder()
         .redirect(reqwest::redirect::Policy::none())
         .timeout(std::time::Duration::from_secs(30))
         .user_agent(format!("Machdoch/{}", app_handle.package_info().version))
         .build()
-        .map_err(|error| format!("Unable to configure machdoch.cloud client: {error}"))?;
+        .map_err(|error| format!("Unable to configure machdoch.cloud client: {error}"))
+}
+
+async fn enroll(
+    app_handle: &tauri::AppHandle,
+    state: &FleetConnectionState,
+    manager_url: &url::Url,
+    credential: &str,
+    display_name: String,
+) -> Result<FleetConnectionStatus, String> {
+    let instance_secret = create_secret("mch_instance")?;
+    let client = cloud_client(app_handle)?;
     let endpoint = manager_url
         .join("/api/enroll")
         .map_err(|error| format!("machdoch.cloud enrollment URL is invalid: {error}"))?;
-    let mut body = serde_json::json!({
+    let body = serde_json::json!({
         "displayName": display_name,
         "instanceSecret": instance_secret,
         "productVersion": app_handle.package_info().version.to_string(),
         "protocolVersion": machdoch_fleet_protocol::GATEWAY_PROTOCOL_VERSION,
     });
-    if let Some(code_verifier) = code_verifier {
-        body["codeVerifier"] = serde_json::Value::String(code_verifier.to_string());
-    }
     let response = client
         .post(endpoint)
-        .bearer_auth(enrollment_key)
+        .bearer_auth(credential)
         .json(&body)
         .send()
         .await
@@ -571,6 +582,16 @@ pub async fn reconnect_cloud_server(
 pub async fn reset_cloud_server_connection(
     state: tauri::State<'_, FleetConnectionState>,
 ) -> Result<FleetConnectionStatus, String> {
+    let manager_url = state
+        .inner
+        .lock()
+        .map_err(|_| "Fleet connection state is unavailable.".to_string())?
+        .config
+        .as_ref()
+        .and_then(|config| url::Url::parse(&config.manager_url).ok());
+    if let Some(manager_url) = manager_url {
+        cloud_oauth::delete_credential(&manager_url)?;
+    }
     delete_fleet_connection_config()?;
     {
         let mut inner = state

@@ -54,15 +54,7 @@ describe("settings navigation", () => {
       ["Workspace", ["Customer feedback", "Releases", "Pulse", "Integrations"]],
       [
         "Administration",
-        [
-          "Members",
-          "Roles",
-          "Invitations",
-          "SSO",
-          "Email",
-          "Branding",
-          "Mimorii",
-        ],
+        ["Members", "Roles", "Access", "Email", "Branding", "Mimorii"],
       ],
     ]);
   });
@@ -78,7 +70,7 @@ describe("settings navigation", () => {
     );
     expect(found).toEqual(["security"]);
     expect(
-      settingsNavigation(holder("owner"), "saml").flatMap((group) =>
+      settingsNavigation(holder("owner"), "single sign-on").flatMap((group) =>
         group.entries.map((entry) => entry.id),
       ),
     ).toEqual(["sso"]);
@@ -105,7 +97,7 @@ describe("settings navigation", () => {
     const viewerIds = settingsNavigation(viewer).flatMap((group) =>
       group.entries.map((entry) => entry.id),
     );
-    expect(viewerIds).not.toContain("invitations");
+    expect(viewerIds).not.toContain("sso");
     expect(viewerIds).toContain("automations");
     expect(
       settingsNavigation(viewer)

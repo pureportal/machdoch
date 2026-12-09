@@ -8,11 +8,11 @@ export function FleetAnalytics({ version }: { version: string }): null {
   const pathname = usePathname();
   const authenticationPage = [
     "/cloud/setup",
-    "/cloud/login",
-    "/cloud/join",
     "/cloud/sign-in",
+    "/cloud/sign-in/action",
+    "/cloud/security",
     "/cloud/authorize",
-    "/cloud/sso",
+    "/cloud/connect",
   ].includes(pathname);
   useEffect(() => {
     if (authenticationPage) return;

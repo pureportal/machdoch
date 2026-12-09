@@ -4,18 +4,22 @@ Self-hosted planning, AI tasks and chat, team administration, and remote access 
 
 ## Install
 
-The Linux image is `ghcr.io/pureportal/machdoch-cloud:latest`. The only required application environment variable is:
+The Linux image is `ghcr.io/pureportal/machdoch-cloud:latest`. It requires PostgreSQL 18 and these environment variables:
 
 ```text
 MACHDOCH_CLOUD_DATABASE_URL=postgresql://user:password@postgres:5432/machdoch
+MACHDOCH_CLOUD_ORIGIN=https://cloud.example.com
+AUTH_SECRET=<at least 32 random bytes>
 ```
 
-Start the container behind an HTTPS reverse proxy, expose port 43188, and open its public address. Create the organization and owner in the setup form. Cloud stores the public origin and generates its credential encryption key in PostgreSQL. No seed command, origin variable, encryption-key variable, SQLite volume, or Redis service is required for the application.
+Start the container behind an HTTPS reverse proxy and expose port 43188. On first start, Cloud prints a one-time setup link; open it to create the owner account. Cloud generates its credential encryption key in PostgreSQL. When rotating `AUTH_SECRET`, keep the old value in `AUTH_SECRET_PREVIOUS` until existing sessions expire.
+
+Sign-in with PurePortal ID is optional. Set `PUREPORTAL_ID_CLIENT_ID`, `PUREPORTAL_ACCOUNT_CLIENT_KEY` (PEM private key) and `PUREPORTAL_ACCOUNT_CLIENT_KEY_ID` together; `PUREPORTAL_ACCOUNT_URL` overrides the account server. `PASSWORD_BREACH_CHECK=off` disables the breached-password lookup for installations without internet access.
 
 ```bash
 docker run --detach --name machdoch-cloud --restart unless-stopped \
   --publish 127.0.0.1:43188:43188 \
-  --env MACHDOCH_CLOUD_DATABASE_URL \
+  --env MACHDOCH_CLOUD_DATABASE_URL --env MACHDOCH_CLOUD_ORIGIN --env AUTH_SECRET \
   --volume machdoch-cloud-home:/home/node/.machdoch-cloud \
   --device /dev/kvm --group-add "$(getent group kvm | cut -d: -f3)" \
   --security-opt writable-cgroups=true \
@@ -31,22 +35,20 @@ Back up PostgreSQL, including the installation key. Optional AI execution worker
 1. Stop the old application and take a verified backup of its database, configuration and settings key.
 2. Provision PostgreSQL and set `MACHDOCH_CLOUD_DATABASE_URL` on the new image.
 3. For the first start, retain the existing `/config` mounts and the settings encryption key source. The importer discovers `/config/fleet-manager.json`; a source installation elsewhere can use `serve --import-config /absolute/path/to/config.json`.
-4. Start the new image on the same public address. Startup imports the owner, device credentials and revocations, enrollment grants, audit history, profile revisions, assignments, captured device settings and session routes in one PostgreSQL transaction. Secrets are decrypted with the source key and encrypted with the installation key. Existing Cloud data is never overwritten.
-5. The importer compares the imported rows, verifies the committed owner, and then deletes the SQLite database and its journal files. It also removes unchanged, writable configuration and key files within the source configuration directory. Read-only mounts, symlinks, external key files and files changed during import are retained. Failed imports retain the source. A committed import whose cleanup was interrupted resumes without duplicating data, including after SQLite was deleted. Check the startup migration result before removing the old mounts and any explicit migration argument or environment variable.
+4. Start the new image on the same public address. Startup imports the organization, device credentials and revocations, enrollment grants, audit history, profile revisions, assignments, captured device settings and session routes in one PostgreSQL transaction. Secrets are decrypted with the source key and encrypted with the installation key. Existing Cloud data is never overwritten.
+5. The importer compares the imported rows, verifies the committed organization, and then deletes the SQLite database and its journal files. It also removes unchanged, writable configuration and key files within the source configuration directory. Read-only mounts, symlinks, external key files and files changed during import are retained. Failed imports retain the source. A committed import whose cleanup was interrupted resumes without duplicating data, including after SQLite was deleted. Check the startup migration result before removing the old mounts and any explicit migration argument or environment variable.
 
-Existing usernames and passwords continue to work. Sign in again in the browser; device credentials and installation identity are retained, so linked clients reconnect without reenrollment. Remote controls are available to the installation organization's owners and administrators. Other organization roles cannot control its clients.
+The imported organization keeps its data; the owner account is created again from the setup link printed on first start. Device credentials and installation identity are retained, so linked clients reconnect without reenrollment. Remote controls are available to the installation organization's owners and administrators. Other organization roles cannot control its clients.
 
-Source account conflicts, unsupported source tables, unavailable encryption keys or a populated remote-device destination stop migration without removing source data. Stop all old application processes before upgrading. Do not run the old and new applications against the same installation concurrently.
+Unsupported source tables, unavailable encryption keys or a populated remote-device destination stop migration without removing source data. Stop all old application processes before upgrading. Do not run the old and new applications against the same installation concurrently.
 
-When upgrading an installation that already used Cloud credentials, supply its existing `MACHDOCH_CLOUD_ENCRYPTION_KEY` for the first start. It is verified and persisted; it is no longer required on subsequent starts. An existing `MACHDOCH_CLOUD_ORIGIN` is likewise adopted on first initialization.
+When upgrading an installation that already used Cloud credentials, supply its existing `MACHDOCH_CLOUD_ENCRYPTION_KEY` for the first start. It is verified and persisted; it is no longer required on subsequent starts.
 
-## Two-factor authentication
+## Accounts and sign-in
 
-Every account needs an authenticator app (TOTP). After password, email-link or SSO sign-in, accounts without one set it up before they can continue and receive ten single-use recovery codes. Account → Security replaces the authenticator or the recovery codes. Owners and administrators can reset a member's two-factor authentication under Settings → Members. If no owner can sign in, run `pnpm --filter @machdoch/cloud cloud:recover-signin` with `MACHDOCH_CLOUD_DATABASE_URL`, `MACHDOCH_CLOUD_RECOVERY_ORGANIZATION_ID`, `MACHDOCH_CLOUD_RECOVERY_LOGIN` and `MACHDOCH_CLOUD_OWNER_PASSWORD`; it also resets that owner's two-factor authentication.
+People sign in with a password, a passkey, an email link once email delivery is configured, their organization's SSO, or PurePortal ID. Owners and administrators must use two-step verification; Account → Security sets up an authenticator app or passkey and manages sessions. Settings → Access invites people and configures SSO and the organization's sign-in policy. The Machdoch desktop app signs in through the system browser and keeps its credential in the operating system's credential store.
 
-**Roles** decide what each person can do. Settings → Roles lists the built-in Owner, Administrator, Member, Viewer and Guest roles and lets you create your own from individual permissions, such as editing issues, commenting, starting AI tasks, merging pull requests or managing Git connections. A role reaches either all teams or only the teams a person is assigned to; Guest and other assigned-team roles suit external collaborators, who see only those teams and the people in them. Invitations and Settings → Members set a person's role and teams. Nobody can grant a permission they lack, and only owners grant roles that manage people or roles. Connected apps and MCP clients need the **Connect apps and MCP clients** permission; they never receive administration permissions, list only the tools the role allows, and the MCP tool `get_my_access` returns the current role, permissions and teams. The API exposes `GET /api/v1/me/access` and `GET`, `POST`, `PATCH` and `DELETE /api/v1/roles`.
-
-The upgrade that introduces two-factor authentication signs out all browser sessions and disconnects connected apps. Reconnect them after setting up two-factor authentication.
+**Roles** decide what each person can do. Settings → Roles lists the built-in Owner, Administrator, Member, Viewer and Guest roles and lets you create your own from individual permissions, such as editing issues, commenting, starting AI tasks, merging pull requests or managing Git connections. A role reaches either all teams or only the teams a person is assigned to; Guest and other assigned-team roles suit external collaborators, who see only those teams and the people in them. Settings → Access invites people with a role; Settings → Members sets a person's role and teams. Nobody can grant a permission they lack, and only owners grant roles that manage people or roles. Connected apps and MCP clients need the **Connect apps and MCP clients** permission; they never receive administration permissions, list only the tools the role allows, and the MCP tool `get_my_access` returns the current role, permissions and teams. The API exposes `GET /api/v1/me/access` and `GET`, `POST`, `PATCH` and `DELETE /api/v1/roles`.
 
 ## Clients
 
@@ -132,6 +134,6 @@ pnpm build:cloud
 pnpm start:cloud
 ```
 
-Use the same PostgreSQL environment variable. The application performs schema migrations before listening. The Cloud migration tests exercise password/device preservation, encrypted data, rollback, conflicting destinations and interrupted cleanup; remote API and gateway tests cover authentication, revocation and reconnect behavior.
+Use the same PostgreSQL environment variable. The application performs schema migrations before listening. The Cloud migration tests exercise organization/device preservation, encrypted data, rollback, conflicting destinations and interrupted cleanup; remote API and gateway tests cover authentication, revocation and reconnect behavior.
 
 After building, `pnpm --filter @machdoch/cloud verify:cloud:cutover` checks browser setup and client controls. `pnpm --filter @machdoch/cloud verify:cloud:migration` rehearses a SQLite upgrade against PostgreSQL. These checks create and remove their own databases on the configured test server and require Chrome, OpenSSL, and permission to create databases.

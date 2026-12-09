@@ -32,11 +32,11 @@ async function addMember(
 ): Promise<CloudActor> {
   const userId = randomUUID();
   await database.engine.query(
-    "INSERT INTO cloud_users (id,email,name,password_hash) VALUES ($1,$2,'User','unused-test-hash')",
+    "INSERT INTO users (id,email,display_name) VALUES ($1,$2,'User')",
     [userId, `${userId}@example.test`],
   );
   await database.engine.query(
-    "INSERT INTO cloud_memberships (organization_id,user_id,role) VALUES ($1,$2,$3)",
+    "INSERT INTO organization_members (organization_id,user_id,role) VALUES ($1,$2,$3)",
     [organizationId, userId, role],
   );
   return { organizationId, userId };
@@ -66,12 +66,10 @@ afterAll(async () => {
   await database?.close();
 });
 beforeEach(async () => {
-  await database.engine.exec(
-    "TRUNCATE cloud_organizations,cloud_users CASCADE",
-  );
+  await database.engine.exec("TRUNCATE organizations,users CASCADE");
   const organizationId = randomUUID();
   await database.engine.query(
-    "INSERT INTO cloud_organizations (id,name) VALUES ($1,'Org')",
+    "INSERT INTO organizations (id,name,slug) VALUES ($1,'Org',gen_random_uuid()::text)",
     [organizationId],
   );
   owner = await addMember(organizationId, "owner");
@@ -200,7 +198,7 @@ it("migrates shared views to workspace scope and personal views to personal scop
       [organizationId],
     );
     await engine.query(
-      "INSERT INTO cloud_users (id,email,name,password_hash) VALUES ($1,'u@example.test','User','hash')",
+      "INSERT INTO cloud_users (id,email,name,password_hash) VALUES ($1,'u@example.test','User','test')",
       [userId],
     );
     await engine.query(

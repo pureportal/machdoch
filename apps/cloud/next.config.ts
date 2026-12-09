@@ -1,5 +1,7 @@
+import path from "node:path";
 import type { NextConfig } from "next";
 
+const pureportalWorkspaceRoot = path.resolve(import.meta.dirname, "../../..");
 const scriptSources = ["'self'", "'unsafe-inline'"];
 if (process.env.NODE_ENV === "development") scriptSources.push("'unsafe-eval'");
 
@@ -21,17 +23,19 @@ const nextConfig: NextConfig = {
     workerThreads: true,
   },
   poweredByHeader: false,
+  outputFileTracingRoot: pureportalWorkspaceRoot,
+  turbopack: { root: pureportalWorkspaceRoot },
+  serverExternalPackages: ["@pureportal/auth", "@pureportal/oauth"],
   async headers() {
     return [
       { source: "/:path*", headers: securityHeaders },
       ...[
         "setup",
-        "login",
-        "join",
         "sign-in",
+        "sign-in/action",
+        "security",
         "authorize",
-        "sso",
-        "two-factor",
+        "connect",
       ].map((page) => ({
         source: `/cloud/${page}`,
         headers: [

@@ -80,7 +80,7 @@ async function requireLead(
 ): Promise<void> {
   if (!leadId) return;
   const lead = await sql.query(
-    "SELECT user_id FROM cloud_memberships WHERE organization_id=$1 AND user_id=$2 AND active",
+    "SELECT user_id FROM organization_members WHERE organization_id=$1 AND user_id=$2 AND active",
     [actor.organizationId, leadId],
   );
   if (!lead.rows.length)
@@ -111,7 +111,7 @@ export class CloudProjects {
             COALESCE(sum(i.estimate_points) FILTER (WHERE i.state<>'canceled'),0)::double precision AS points,
             COALESCE(sum(i.estimate_points) FILTER (WHERE i.state='complete'),0)::double precision AS "completedPoints"
           FROM cloud_projects p JOIN cloud_teams t ON t.organization_id=p.organization_id AND t.id=p.team_id
-          JOIN cloud_memberships m ON m.organization_id=p.organization_id AND m.user_id=$2
+          JOIN organization_members m ON m.organization_id=p.organization_id AND m.user_id=$2
           LEFT JOIN cloud_issues i ON i.organization_id=p.organization_id AND i.project_id=p.id AND NOT i.archived
           WHERE p.organization_id=$1 AND ${teamVisibility} GROUP BY p.id`,
           [actor.organizationId, actor.userId],

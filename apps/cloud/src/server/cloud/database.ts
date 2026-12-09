@@ -1,5 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { idempotencyMigrations } from "@pureportal/api/pg";
+import { authMigrations, organizationMigrations } from "@pureportal/auth";
 import { oauthMigrations } from "@pureportal/oauth/pg";
 import { serverMigrations } from "@pureportal/server/pg";
 import { webhookMigrations } from "@pureportal/webhooks/pg";
@@ -7,6 +8,8 @@ import { Pool } from "pg";
 
 const kitMigrations = new Map(
   [
+    ...authMigrations,
+    ...organizationMigrations,
     ...oauthMigrations,
     ...idempotencyMigrations,
     ...serverMigrations,
@@ -107,6 +110,7 @@ export const cloudMigrations = [
   "091-execution-profile-revisions.sql",
   "092-loop-trials.sql",
   ...kitMigrations.keys(),
+  "093-identity.sql",
   "100-label-timestamps.sql",
 ];
 

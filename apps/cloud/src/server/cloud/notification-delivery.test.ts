@@ -8,7 +8,7 @@ import {
   type CloudActor,
 } from "../../lib/cloud-contract";
 import { SettingsCipher } from "../settings-crypto";
-import type { OutgoingMail } from "./auth/smtp";
+import type { OutgoingMail } from "./email/smtp";
 import { cloudMigrationSql, cloudMigrations } from "./database";
 import {
   CloudNotificationDelivery,
@@ -70,22 +70,22 @@ beforeEach(async () => {
   pushResult = "delivered";
   chatFailure = null;
   await database.engine.exec(
-    "TRUNCATE cloud_organizations,cloud_users,cloud_push_keys CASCADE",
+    "TRUNCATE organizations,users,cloud_push_keys CASCADE",
   );
   const organizationId = randomUUID();
   await database.engine.query(
-    "INSERT INTO cloud_organizations (id,name) VALUES ($1,'Acme')",
+    "INSERT INTO organizations (id,name,slug) VALUES ($1,'Acme',gen_random_uuid()::text)",
     [organizationId],
   );
   const actors: CloudActor[] = [];
   for (const role of ["owner", "member"]) {
     const userId = randomUUID();
     await database.engine.query(
-      "INSERT INTO cloud_users (id,email,name,password_hash) VALUES ($1,$2,$3,'test')",
+      "INSERT INTO users (id,email,display_name) VALUES ($1,$2,$3)",
       [userId, `${role}@example.test`, role],
     );
     await database.engine.query(
-      "INSERT INTO cloud_memberships (organization_id,user_id,role) VALUES ($1,$2,$3)",
+      "INSERT INTO organization_members (organization_id,user_id,role) VALUES ($1,$2,$3)",
       [organizationId, userId, role],
     );
     actors.push({ organizationId, userId });
@@ -297,7 +297,7 @@ describe("notification preferences and delivery", () => {
     );
     await assign("Deactivated");
     await database.engine.query(
-      "UPDATE cloud_memberships SET active=false WHERE user_id=$1",
+      "UPDATE organization_members SET active=false WHERE user_id=$1",
       [member.userId],
     );
     await delivery.deliverDue(20);
@@ -306,7 +306,7 @@ describe("notification preferences and delivery", () => {
       "forbidden",
     ]);
     await database.engine.query(
-      "UPDATE cloud_memberships SET active=true WHERE user_id=$1",
+      "UPDATE organization_members SET active=true WHERE user_id=$1",
       [member.userId],
     );
 
@@ -433,15 +433,15 @@ it("adds constrained notification preference tables", async () => {
     const organizationId = randomUUID();
     const userId = randomUUID();
     await engine.query(
-      "INSERT INTO cloud_organizations (id,name) VALUES ($1,'Acme')",
+      "INSERT INTO organizations (id,name,slug) VALUES ($1,'Acme',gen_random_uuid()::text)",
       [organizationId],
     );
     await engine.query(
-      "INSERT INTO cloud_users (id,email,name,password_hash) VALUES ($1,'a@example.test','A','test')",
+      "INSERT INTO users (id,email,display_name) VALUES ($1,'a@example.test','A')",
       [userId],
     );
     await engine.query(
-      "INSERT INTO cloud_memberships (organization_id,user_id,role) VALUES ($1,$2,'member')",
+      "INSERT INTO organization_members (organization_id,user_id,role) VALUES ($1,$2,'member')",
       [organizationId, userId],
     );
     await expect(

@@ -1,6 +1,8 @@
+import type { CloudActor } from "../lib/cloud-contract";
 import {
   createTestCloudDatabase,
-  verifyTestSession,
+  createTestOwner,
+  createTestSession,
 } from "../server/cloud/test-database";
 import { initializeInstallation } from "../server/cloud/installation-storage";
 import { cloudCredentialsCipher } from "../server/cloud/credential-storage";
@@ -16,6 +18,8 @@ import { SettingsStore } from "../server/settings-store";
 import { verifySettingsCipher } from "../server/settings-crypto";
 import { GatewayHub } from "../server/gateway";
 import type { FleetRuntime } from "../server/runtime";
+
+let owner: CloudActor | null = null;
 
 export async function createRemoteTestDatabase(): Promise<FleetDatabase> {
   const cloud = await createTestCloudDatabase();
@@ -34,19 +38,7 @@ export async function createRemoteTestRuntime(): Promise<FleetRuntime> {
   const cloud = createCloudRuntime(cloudDatabase, origin, {
     credentialsCipher: cipher,
   });
-  const actor = await cloud.identity.bootstrap({
-    organization: "Test",
-    name: "owner",
-    email: "owner@example.test",
-    password: "a secure test password",
-    origin,
-  });
-  await cloudDatabase.transaction(async (sql) => {
-    await sql.query(
-      "UPDATE cloud_users SET email=NULL,login_name='owner' WHERE id=$1",
-      [actor.userId],
-    );
-  });
+  owner = await createTestOwner(cloudDatabase);
   setCloudRuntimeForTests(cloud);
   const config = runtimeConfig(origin);
   const fleetStore = new FleetStore(database);
@@ -64,16 +56,15 @@ export async function createRemoteTestRuntime(): Promise<FleetRuntime> {
 export async function revokeRemoteTestSessions(): Promise<void> {
   const cloud = await getCloudRuntime();
   await cloud.database.transaction(async (sql) => {
-    await sql.query("DELETE FROM cloud_sessions");
+    await sql.query(
+      "UPDATE auth_sessions SET revoked_at=now() WHERE revoked_at IS NULL",
+    );
   });
 }
 
-export async function verifyRemoteTestLogin(
-  setCookies: string[],
-): Promise<void> {
-  const token = /^__Host-machdoch_cloud_session=([^;]+)/mu.exec(
-    setCookies.join("\n"),
-  )?.[1];
-  if (!token) throw new Error("Missing test session cookie.");
-  await verifyTestSession((await getCloudRuntime()).database, token);
+export async function createRemoteTestSession(): Promise<string> {
+  if (!owner) throw new Error("Create the remote test runtime first.");
+  return (
+    await createTestSession((await getCloudRuntime()).database, owner.userId)
+  ).cookie;
 }

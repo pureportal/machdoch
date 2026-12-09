@@ -24,12 +24,11 @@ import {
 import { hashOwnerPassword, hashSecret } from "../crypto";
 import { SettingsCipher } from "../settings-crypto";
 import { FleetDatabase } from "../database";
-import { createTestCloudDatabase, verifyTestSession } from "./test-database";
+import { createTestCloudDatabase } from "./test-database";
 import { initializeInstallation } from "./installation-storage";
 import { findLegacyConfiguration, openLegacySource } from "./legacy-source";
 import { importLegacySource } from "./legacy-import";
 import { resumeImportCleanup } from "./legacy-cleanup";
-import { CloudIdentity } from "./identity";
 import { emptySettingsDocument } from "../settings";
 import { SettingsStore } from "../settings-store";
 
@@ -128,7 +127,7 @@ describe("installation cutover", () => {
     expect(findLegacyConfiguration("")).toBeUndefined();
     expect(findLegacyConfiguration(configPath)).toBe(resolve(configPath));
   });
-  it("preserves password login, device credentials and decrypted settings before deleting SQLite", async () => {
+  it("adopts the organization, device credentials and decrypted settings before deleting SQLite", async () => {
     const installation = await initializeInstallation(database);
     const result = await importLegacySource(
       database,
@@ -140,13 +139,9 @@ describe("installation cutover", () => {
       "https://cloud.example.test",
     );
     expect(existsSync(path)).toBe(false);
-    const identity = new CloudIdentity(database);
-    const login = await identity.login("original-owner", password);
-    await verifyTestSession(database, login.sessionToken);
-    expect(await identity.authenticate(login.sessionToken)).toEqual({
-      organizationId: result.organizationId,
-      userId: result.userId,
-    });
+    expect((await initializeInstallation(database)).organization_id).toBe(
+      result.organizationId,
+    );
     await database.transaction(async (sql) => {
       expect(
         (await sql.query("SELECT secret_hash FROM remote.instances")).rows[0]!
@@ -194,9 +189,7 @@ describe("installation cutover", () => {
     ).rejects.toThrow();
     expect(existsSync(path)).toBe(true);
     await database.transaction(async (sql) => {
-      expect((await sql.query("SELECT id FROM cloud_users")).rows).toHaveLength(
-        0,
-      );
+      expect((await sql.query("SELECT id FROM users")).rows).toHaveLength(0);
       expect(
         (await sql.query("SELECT instance_id FROM remote.instances")).rows,
       ).toHaveLength(0);
@@ -332,44 +325,6 @@ describe("installation cutover", () => {
     ).toBe("original-provider-secret");
   });
 
-  it("preserves an email-shaped username without inventing an email address", async () => {
-    const installation = await initializeInstallation(database);
-    const source = new DatabaseSync(path);
-    source.exec("UPDATE owner SET username='owner@example.test'");
-    source.close();
-    const imported = await importLegacySource(
-      database,
-      openLegacySource(configPath, "production")!,
-      installation,
-    );
-    const user = await database.transaction(
-      async (sql) =>
-        (
-          await sql.query(
-            "SELECT email,login_name FROM cloud_users WHERE id=$1",
-            [imported.userId],
-          )
-        ).rows[0],
-    );
-    expect(user).toEqual({ email: null, login_name: "owner@example.test" });
-    const login = await new CloudIdentity(database).login(
-      "owner@example.test",
-      password,
-    );
-    await verifyTestSession(database, login.sessionToken);
-    expect(
-      await new CloudIdentity(database).authenticate(login.sessionToken),
-    ).not.toBeNull();
-    await expect(
-      database.transaction(async (sql) => {
-        await sql.query(
-          "INSERT INTO cloud_users(id,email,name,password_hash) VALUES ($1,'owner@example.test','Collision','unused')",
-          [crypto.randomUUID()],
-        );
-      }),
-    ).rejects.toMatchObject({ code: "23505" });
-  });
-
   it("imports committed WAL records before removing the database and journals", async () => {
     const installation = await initializeInstallation(database);
     const recoveredPath = join(directory, "wal-source.sqlite");
@@ -452,12 +407,12 @@ describe("installation cutover", () => {
     expect(existsSync(path)).toBe(true);
     expect(
       await database.transaction(
-        async (sql) => (await sql.query("SELECT id FROM cloud_users")).rows,
+        async (sql) => (await sql.query("SELECT id FROM users")).rows,
       ),
     ).toHaveLength(0);
   });
 
-  it("resumes cleanup after a committed import without duplicating accounts or devices", async () => {
+  it("resumes cleanup after a committed import without duplicating organizations or devices", async () => {
     const installation = await initializeInstallation(database);
     let transactions = 0;
     const interrupted = {
@@ -487,9 +442,9 @@ describe("installation cutover", () => {
       ).cleaned,
     ).toBe(true);
     await database.transaction(async (sql) => {
-      expect((await sql.query("SELECT id FROM cloud_users")).rows).toHaveLength(
-        1,
-      );
+      expect(
+        (await sql.query("SELECT id FROM organizations")).rows,
+      ).toHaveLength(1);
       expect(
         (await sql.query("SELECT instance_id FROM remote.instances")).rows,
       ).toHaveLength(1);

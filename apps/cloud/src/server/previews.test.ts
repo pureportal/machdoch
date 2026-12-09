@@ -119,7 +119,7 @@ async function fixture() {
         "Set-Cookie": [
           "__Host-machdoch_preview=attacker; Path=/; Secure",
           "app=value; Domain=example.test; Path=/",
-          "__Host-machdoch_cloud_session=evil; Path=/; Secure",
+          "__Host-machdoch-cloud_session=evil; Path=/; Secure",
         ],
         Connection: "close, x-hop",
         "X-Hop": "secret",
@@ -351,7 +351,7 @@ describe("private preview relay", () => {
     expect(replay.status).toBe(403);
     const res = await http(f.managerPort, f.host, "/cookies", {
       headers: {
-        cookie: `${f.cookie}; app=hello; __Host-machdoch_cloud_session=private`,
+        cookie: `${f.cookie}; app=hello; __Host-machdoch-cloud_session=private`,
         "x-forwarded-for": "forged",
       },
     });

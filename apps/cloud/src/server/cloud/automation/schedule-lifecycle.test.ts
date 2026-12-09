@@ -507,11 +507,11 @@ it("checks ownership and current access for archive, restore and history", async
   );
   const other = { ...actor, userId: randomUUID() };
   await database.engine.query(
-    "INSERT INTO cloud_users(id,email,name,password_hash) VALUES($1,'other@example.test','Other','fixture')",
+    "INSERT INTO users (id,email,display_name) VALUES ($1,'other@example.test','Other')",
     [other.userId],
   );
   await database.engine.query(
-    "INSERT INTO cloud_memberships(organization_id,user_id,role) VALUES($1,$2,'member')",
+    "INSERT INTO organization_members(organization_id,user_id,role) VALUES($1,$2,'member')",
     [actor.organizationId, other.userId],
   );
   await expect(runtime.schedules.history(other, id)).rejects.toHaveProperty(
@@ -529,7 +529,7 @@ it("checks ownership and current access for archive, restore and history", async
     }),
   ).rejects.toHaveProperty("code", "permission_denied");
   await database.engine.query(
-    "UPDATE cloud_memberships SET role='admin' WHERE user_id=$1",
+    "UPDATE organization_members SET role='admin' WHERE user_id=$1",
     [other.userId],
   );
   await runtime.schedules.archive(other, randomUUID(), id, {

@@ -234,11 +234,11 @@ it("fences an admitted grant after revocation and restoration even when the sche
   });
   expect(await allowed()).toBe(true);
   await database.engine.query(
-    "UPDATE cloud_memberships SET active=false WHERE user_id=$1",
+    "UPDATE organization_members SET active=false WHERE user_id=$1",
     [actor.userId],
   );
   await database.engine.query(
-    "UPDATE cloud_memberships SET active=true WHERE user_id=$1",
+    "UPDATE organization_members SET active=true WHERE user_id=$1",
     [actor.userId],
   );
   await runtime.schedules.setEnabled(actor, randomUUID(), id, {

@@ -58,7 +58,7 @@ export class CloudIssueDelivery {
         r.manifest->'subject'->>'id' AS "subjectId",to_char(r.created_at AT TIME ZONE 'UTC',${timestamp}) AS at
         FROM cloud_runs r
         JOIN cloud_teams t ON t.organization_id=r.organization_id AND t.id=r.team_id
-        JOIN cloud_memberships m ON m.organization_id=r.organization_id AND m.user_id=$2
+        JOIN organization_members m ON m.organization_id=r.organization_id AND m.user_id=$2
         WHERE r.organization_id=$1 AND ${teamVisibility}
         AND (r.issue_id=$3 OR (r.manifest->'subject'->>'kind'='pull_request' AND r.manifest->'subject'->>'id'=ANY($4::text[])))
         ORDER BY r.created_at LIMIT 100`,
@@ -79,7 +79,7 @@ export class CloudIssueDelivery {
         FROM cloud_automation_runs ar
         JOIN cloud_automations a ON a.organization_id=ar.organization_id AND a.id=ar.automation_id
         JOIN cloud_teams t ON t.organization_id=a.organization_id AND t.id=a.team_id
-        JOIN cloud_memberships m ON m.organization_id=a.organization_id AND m.user_id=$2
+        JOIN organization_members m ON m.organization_id=a.organization_id AND m.user_id=$2
         WHERE ar.organization_id=$1 AND ${teamVisibility}
         AND (ar.issue_id=$3 OR ar.variables->'pullRequest'->>'id'=ANY($4::text[]))
         ORDER BY ar.created_at LIMIT 100`,

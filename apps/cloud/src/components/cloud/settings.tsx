@@ -2,8 +2,7 @@
 
 import { EmailSettings } from "./email-settings";
 import { MimoriiSettings } from "./mimorii-settings";
-import { SsoSettings } from "./sso-settings";
-import { InvitationEditor } from "./invitation-editor";
+import { CloudOrganizationAccess } from "./cloud-auth";
 import { OrganizationBranding } from "./organization-branding";
 import { RoleSettings } from "./role-settings";
 
@@ -18,16 +17,13 @@ import { canGrantRole } from "@/lib/cloud-permissions";
 import { Field } from "@/components/field";
 import { FormDialog } from "@/components/form-dialog";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { PersonAvatar } from "./person-avatar";
 import { createCommandSender, formText } from "./api-client";
-import { useToast } from "./toast";
 
 export type AdministrationSection =
   | "branding"
   | "members"
-  | "invitations"
   | "roles"
   | "sso"
   | "email"
@@ -44,13 +40,8 @@ export function CloudSettings({
 }) {
   const grantableRoles = data.roles.filter((role) => canGrantRole(actor, role));
   const router = useRouter();
-  const toast = useToast();
   const sender = useRef(createCommandSender());
-  const [inviting, setInviting] = useState(false);
   const [member, setMember] = useState<ManagedMember | null>(null);
-  const [revoking, setRevoking] = useState<string | null>(null);
-  const [resetting, setResetting] = useState<ManagedMember | null>(null);
-  const [invitationUrl, setInvitationUrl] = useState("");
   const editable = (person: ManagedMember) =>
     grantableRoles.some((role) => role.key === person.role);
   function resetSender() {
@@ -78,20 +69,6 @@ export function CloudSettings({
                   <span>{person.email}</span>
                 </div>
                 <span>{person.active ? person.roleName : "Suspended"}</span>
-                {editable(person) &&
-                  person.twoFactor &&
-                  person.id !== actor.id && (
-                    <Button
-                      variant="outline"
-                      aria-label={`Reset two-factor for ${person.name}`}
-                      onClick={() => {
-                        resetSender();
-                        setResetting(person);
-                      }}
-                    >
-                      Reset two-factor
-                    </Button>
-                  )}
                 {editable(person) && (
                   <Button
                     variant="outline"
@@ -109,90 +86,12 @@ export function CloudSettings({
           </ul>
         </section>
       )}
-      {section === "invitations" && (
-        <>
-          <section
-            className="cloud-settings-section"
-            aria-labelledby="invitations-heading"
-          >
-            <header>
-              <h2 id="invitations-heading">Pending invitations</h2>
-              <Button
-                onClick={() => {
-                  setInvitationUrl("");
-                  setInviting(true);
-                }}
-              >
-                Invite member
-              </Button>
-            </header>
-            <ul className="cloud-member-list">
-              {data.invitations.map((invitation) => (
-                <li key={invitation.id}>
-                  <div>
-                    <strong>{invitation.email}</strong>
-                    <span>
-                      Expires{" "}
-                      {new Date(invitation.expiresAt)
-                        .toISOString()
-                        .slice(0, 10)}
-                    </span>
-                  </div>
-                  <span>{invitation.roleName}</span>
-                  {grantableRoles.some(
-                    (role) => role.key === invitation.role,
-                  ) && (
-                    <Button
-                      variant="outline"
-                      aria-label={`Revoke invitation for ${invitation.email}`}
-                      onClick={() => {
-                        resetSender();
-                        setRevoking(invitation.id);
-                      }}
-                    >
-                      Revoke
-                    </Button>
-                  )}
-                </li>
-              ))}
-            </ul>
-          </section>
-          {invitationUrl && (
-            <section className="cloud-settings-section">
-              <Field label="Invitation link" htmlFor="invitation-link">
-                <Input
-                  id="invitation-link"
-                  readOnly
-                  value={invitationUrl}
-                  onFocus={(event) => event.currentTarget.select()}
-                />
-              </Field>
-            </section>
-          )}
-        </>
-      )}
       {section === "roles" && <RoleSettings roles={data.roles} actor={actor} />}
       {section === "sso" && (
-        <SsoSettings
-          members={data.members}
-          owner={actor.owner}
-          grantableRoles={grantableRoles}
-        />
+        <CloudOrganizationAccess organizationId={data.organization.id} />
       )}
       {section === "email" && <EmailSettings owner={actor.owner} />}
       {section === "mimorii" && <MimoriiSettings />}
-            {inviting && (
-        <InvitationEditor
-          organizationId={data.organization.id}
-          roles={grantableRoles}
-          teams={data.teams}
-          onClose={() => setInviting(false)}
-          onCreated={(url) => {
-            setInvitationUrl(url);
-            router.refresh();
-          }}
-        />
-      )}
       <FormDialog
         open={member !== null}
         onOpenChange={(open) => {
@@ -212,8 +111,7 @@ export function CloudSettings({
             },
             "PATCH",
           );
-          if (member.id === actor.id) location.assign("/cloud/login");
-          else router.refresh();
+          router.refresh();
         }}
       >
         <Field label="Role" htmlFor="member-role">
@@ -251,48 +149,6 @@ export function CloudSettings({
             <option value="suspended">Suspended</option>
           </Select>
         </Field>
-        <p>
-          Saving ends this member’s current sessions. Suspended members cannot
-          sign in.
-        </p>
-      </FormDialog>
-      <FormDialog
-        open={resetting !== null}
-        onOpenChange={(open) => {
-          if (!open) setResetting(null);
-        }}
-        title={
-          resetting
-            ? `Reset two-factor for ${resetting.name}`
-            : "Reset two-factor"
-        }
-        submitLabel="Reset two-factor"
-        onSubmit={async () => {
-          if (!resetting) return;
-          await sender.current(`members/${resetting.id}/two-factor/reset`, {});
-          toast(`Two-factor reset for ${resetting.name}.`);
-          router.refresh();
-        }}
-      >
-        <p>
-          {resetting?.name} sets up two-factor authentication again at the next
-          sign-in. Their sessions and connected apps end now.
-        </p>
-      </FormDialog>
-      <FormDialog
-        open={revoking !== null}
-        onOpenChange={(open) => {
-          if (!open) setRevoking(null);
-        }}
-        title="Revoke invitation"
-        submitLabel="Revoke invitation"
-        onSubmit={async () => {
-          await sender.current(`invitations/${revoking}/revoke`, {});
-          setInvitationUrl("");
-          router.refresh();
-        }}
-      >
-        <p>The invitation link will stop working.</p>
       </FormDialog>
     </div>
   );

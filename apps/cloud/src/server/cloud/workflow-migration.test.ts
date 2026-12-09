@@ -3,8 +3,8 @@ import { readFile } from "node:fs/promises";
 import { PGlite } from "@electric-sql/pglite";
 import { expect, it } from "vitest";
 import { cloudMigrationSql, cloudMigrations, type CloudSql } from "./database";
-import { testPool } from "./test-database";
 import { createCloudRuntime } from "./runtime";
+import { testPool } from "./test-database";
 
 it("preserves historical issue, cycle and schedule snapshots while mapping current records to team statuses", async () => {
   const engine = new PGlite();
@@ -28,11 +28,11 @@ it("preserves historical issue, cycle and schedule snapshots while mapping curre
       cycleId = randomUUID(),
       scheduleId = randomUUID();
     await engine.query(
-      "INSERT INTO cloud_organizations(id,name) VALUES($1,'Migration')",
+      "INSERT INTO cloud_organizations (id,name) VALUES ($1,'Migration')",
       [actor.organizationId],
     );
     await engine.query(
-      "INSERT INTO cloud_users(id,email,name,password_hash) VALUES($1,'workflow@example.test','Owner','fixture')",
+      "INSERT INTO cloud_users (id,email,name,password_hash) VALUES ($1,'workflow@example.test','Owner','test')",
       [actor.userId],
     );
     await engine.query(

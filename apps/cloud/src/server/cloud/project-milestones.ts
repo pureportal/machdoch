@@ -68,7 +68,7 @@ export class CloudProjectMilestones {
           `SELECT ${columns} FROM cloud_project_milestones x
            JOIN cloud_projects p ON p.organization_id=x.organization_id AND p.id=x.project_id
            JOIN cloud_teams t ON t.organization_id=p.organization_id AND t.id=p.team_id
-           JOIN cloud_memberships m ON m.organization_id=p.organization_id AND m.user_id=$2
+           JOIN organization_members m ON m.organization_id=p.organization_id AND m.user_id=$2
            WHERE x.organization_id=$1 AND ($3::uuid IS NULL OR x.project_id=$3) AND ${teamVisibility}
            ORDER BY x.target_on NULLS LAST,x.created_at,x.id`,
           [actor.organizationId, actor.userId, projectId ?? null],

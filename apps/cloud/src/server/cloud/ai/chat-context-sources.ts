@@ -17,7 +17,7 @@ function teamEntity(
 ): string {
   return `SELECT ${label} AS label,${title} AS title FROM ${table} e
     JOIN cloud_teams t ON t.organization_id=e.organization_id AND t.id=${teamColumn}
-    JOIN cloud_memberships m ON m.organization_id=e.organization_id AND m.user_id=${scope.user}
+    JOIN organization_members m ON m.organization_id=e.organization_id AND m.user_id=${scope.user}
     WHERE e.organization_id=${scope.organization} AND e.id=${scope.id} AND ${teamVisibility}`;
 }
 
@@ -45,7 +45,7 @@ const contextSources: Record<ChatContextKind, (scope: ContextScope) => string> =
     LEFT JOIN cloud_automations a ON a.organization_id=l.organization_id AND a.id=l.automation_id
     LEFT JOIN cloud_schedules s ON s.organization_id=l.organization_id AND s.id=l.schedule_id
     JOIN cloud_teams t ON t.organization_id=l.organization_id AND t.id=COALESCE(a.team_id,s.team_id)
-    JOIN cloud_memberships m ON m.organization_id=l.organization_id AND m.user_id=${scope.user}
+    JOIN organization_members m ON m.organization_id=l.organization_id AND m.user_id=${scope.user}
     WHERE l.organization_id=${scope.organization} AND l.id=${scope.id} AND ${teamVisibility} AND (s.id IS NULL OR NOT s.archived)`,
     view: (
       scope,

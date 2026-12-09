@@ -11,8 +11,8 @@ import {
 } from "../../lib/notification-preferences";
 import type { SettingsCipher } from "../settings-crypto";
 import { CloudError, teamVisibility } from "./access";
-import { sendMail, type OutgoingMail } from "./auth/smtp";
-import { smtpConnection } from "./auth/email-settings";
+import { sendMail, type OutgoingMail } from "./email/smtp";
+import { smtpConnection } from "./email/email-settings";
 import type { CloudDatabase, CloudSql } from "./database";
 import { inboxEntryColumns, inboxEntrySource } from "./notifications";
 import {
@@ -207,10 +207,10 @@ export class CloudNotificationDelivery {
       >(
         `SELECT ${inboxEntryColumns},n.user_id AS "userId",n.dismissed_at IS NOT NULL AS dismissed,u.email,o.name AS organization,pref.enabled
          ${inboxEntrySource}
-         JOIN cloud_users u ON u.id=n.user_id
-         JOIN cloud_organizations o ON o.id=n.organization_id
+         JOIN users u ON u.id=n.user_id
+         JOIN organizations o ON o.id=n.organization_id
          LEFT JOIN cloud_notification_preferences pref ON pref.organization_id=n.organization_id AND pref.user_id=n.user_id AND pref.kind=n.kind AND pref.channel=$3
-         WHERE n.organization_id=$1 AND n.id=$2 AND m.active AND NOT u.disabled AND ${teamVisibility}`,
+         WHERE n.organization_id=$1 AND n.id=$2 AND m.active AND u.status='active' AND ${teamVisibility}`,
         [organizationId, notificationId, channel],
       )
     ).rows[0];

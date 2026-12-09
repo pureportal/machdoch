@@ -242,7 +242,7 @@ export class CloudMimoriiConnections {
       async (sql) =>
         (
           await sql.query<{ name: string; at: string }>(
-            `SELECT name,to_char(clock_timestamp() AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS at FROM cloud_users WHERE id=$1`,
+            `SELECT display_name AS name,to_char(clock_timestamp() AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS at FROM users WHERE id=$1`,
             [actor.userId],
           )
         ).rows[0]!,

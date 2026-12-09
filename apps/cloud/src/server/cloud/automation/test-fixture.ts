@@ -11,20 +11,18 @@ import { SettingsCipher } from "../../settings-crypto";
 export async function createScheduleFixture(
   database: Awaited<ReturnType<typeof createTestCloudDatabase>>,
 ) {
-  await database.engine.exec(
-    "TRUNCATE cloud_organizations,cloud_users CASCADE",
-  );
+  await database.engine.exec("TRUNCATE organizations,users CASCADE");
   const actor = { organizationId: randomUUID(), userId: randomUUID() };
   await database.engine.query(
-    "INSERT INTO cloud_organizations(id,name) VALUES($1,'Automation')",
+    "INSERT INTO organizations (id,name,slug) VALUES ($1,'Automation',gen_random_uuid()::text)",
     [actor.organizationId],
   );
   await database.engine.query(
-    "INSERT INTO cloud_users(id,email,name,password_hash) VALUES($1,'owner@example.test','Owner','fixture')",
+    "INSERT INTO users (id,email,display_name) VALUES ($1,'owner@example.test','Owner')",
     [actor.userId],
   );
   await database.engine.query(
-    "INSERT INTO cloud_memberships(organization_id,user_id,role) VALUES($1,$2,'owner')",
+    "INSERT INTO organization_members(organization_id,user_id,role) VALUES($1,$2,'owner')",
     [actor.organizationId, actor.userId],
   );
   const runtime = createCloudRuntime(database, "https://cloud.example.test", {

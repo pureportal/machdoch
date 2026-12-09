@@ -51,7 +51,7 @@ async function requireMember(
   userId: string,
 ): Promise<void> {
   const found = await sql.query(
-    "SELECT 1 FROM cloud_memberships WHERE organization_id=$1 AND user_id=$2 AND active",
+    "SELECT 1 FROM organization_members WHERE organization_id=$1 AND user_id=$2 AND active",
     [actor.organizationId, userId],
   );
   if (!found.rows.length)

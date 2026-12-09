@@ -18,6 +18,12 @@ export async function initializeInstallation(
 ): Promise<StoredInstallation> {
   return database.transaction(async (sql) => {
     await sql.query("SELECT pg_advisory_xact_lock(1940327612)");
+    const origin = process.env.MACHDOCH_CLOUD_ORIGIN
+      ? validateInstallationOrigin(
+          process.env.MACHDOCH_CLOUD_ORIGIN,
+          process.env.NODE_ENV !== "production",
+        )
+      : null;
     const existing = (
       await sql.query<StoredInstallation>(
         "SELECT * FROM cloud_installation WHERE id=1 FOR UPDATE",
@@ -28,24 +34,27 @@ export async function initializeInstallation(
         sql,
         cloudCredentialsCipher(existing.credentials_key),
       );
-      return existing;
+      if (!origin || existing.origin === origin) return existing;
+      return (
+        await sql.query<StoredInstallation>(
+          "UPDATE cloud_installation SET origin=$1 WHERE id=1 RETURNING *",
+          [origin],
+        )
+      ).rows[0]!;
     }
     const key =
       process.env.MACHDOCH_CLOUD_ENCRYPTION_KEY ??
       randomBytes(32).toString("base64url");
     await requireCredentialStorage(sql, cloudCredentialsCipher(key));
     const organizations = await sql.query<{ id: string }>(
-      "SELECT id FROM cloud_organizations ORDER BY id LIMIT 2",
+      "SELECT id FROM organizations ORDER BY id LIMIT 2",
     );
-    const origin = process.env.MACHDOCH_CLOUD_ORIGIN
-      ? validateInstallationOrigin(process.env.MACHDOCH_CLOUD_ORIGIN)
-      : null;
     return (
       await sql.query<StoredInstallation>(
         "INSERT INTO cloud_installation (id,organization_id,origin,credentials_key) VALUES (1,$1,$2,$3) RETURNING *",
         [
           organizations.rows.length === 1 ? organizations.rows[0]!.id : null,
-          origin || null,
+          origin,
           key,
         ],
       )

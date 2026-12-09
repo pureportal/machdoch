@@ -20,22 +20,38 @@ async function rows(database: PGlite, query: string): Promise<unknown[]> {
   return (await database.query(query)).rows;
 }
 
-async function seed(database: PGlite, key: string) {
+async function seed(database: PGlite, key: string, identity: "legacy" | "kit") {
   const org = randomUUID(),
     user = randomUUID(),
     team = randomUUID();
-  await database.query(
-    "INSERT INTO cloud_organizations(id,name) VALUES($1,'Loops')",
-    [org],
-  );
-  await database.query(
-    "INSERT INTO cloud_users(id,email,name,password_hash) VALUES($1,$2,'Owner','fixture')",
-    [user, `${key.toLowerCase()}@example.test`],
-  );
-  await database.query(
-    "INSERT INTO cloud_memberships(organization_id,user_id,role) VALUES($1,$2,'owner')",
-    [org, user],
-  );
+  const email = `${key.toLowerCase()}@example.test`;
+  if (identity === "legacy") {
+    await database.query(
+      "INSERT INTO cloud_organizations (id,name) VALUES ($1,'Loops')",
+      [org],
+    );
+    await database.query(
+      "INSERT INTO cloud_users (id,email,name,password_hash) VALUES ($1,$2,'Owner','test')",
+      [user, email],
+    );
+    await database.query(
+      "INSERT INTO cloud_memberships(organization_id,user_id,role) VALUES($1,$2,'owner')",
+      [org, user],
+    );
+  } else {
+    await database.query(
+      "INSERT INTO organizations (id,name,slug) VALUES ($1,'Loops',gen_random_uuid()::text)",
+      [org],
+    );
+    await database.query(
+      "INSERT INTO users (id,email,display_name) VALUES ($1,$2,'Owner')",
+      [user, email],
+    );
+    await database.query(
+      "INSERT INTO organization_members(organization_id,user_id,role) VALUES($1,$2,'owner')",
+      [org, user],
+    );
+  }
   await database.query(
     "INSERT INTO cloud_teams(organization_id,id,name,key,visibility,estimate_scale) VALUES($1,$2,'Team',$3,'organization','[]')",
     [org, team, key],
@@ -47,7 +63,7 @@ it("migrates every automation and schedule into a loop without changing their be
   const database = new PGlite();
   try {
     await migrate(database, target);
-    const { org, user, team } = await seed(database, "LO");
+    const { org, user, team } = await seed(database, "LO", "legacy");
     const webhook = randomUUID(),
       onIssue = randomUUID(),
       schedule = randomUUID();
@@ -145,7 +161,7 @@ it("migrates every automation and schedule into a loop without changing their be
     expect(
       await rows(database, "SELECT loop_revision FROM cloud_automation_runs"),
     ).toEqual([{ loop_revision: 1 }]);
-    const later = await seed(database, "LA");
+    const later = await seed(database, "LA", "legacy");
     const laterWebhook = randomUUID();
     await database.query(
       `INSERT INTO cloud_automations(organization_id,id,team_id,owner_id,name,trigger_kind,trigger,actions,daily_limit)
@@ -169,7 +185,7 @@ it("records a revision for every loop edit and stamps runs with the revision the
   const database = new PGlite();
   try {
     await migrate(database, null);
-    const { org, user, team } = await seed(database, "RE");
+    const { org, user, team } = await seed(database, "RE", "kit");
     const automation = randomUUID();
     await database.query(
       `INSERT INTO cloud_automations(organization_id,id,team_id,owner_id,name,trigger_kind,trigger,actions,daily_limit)

@@ -73,7 +73,7 @@ const visibleCte = `WITH visible AS (
     JOIN cloud_issues i ON i.organization_id=l.organization_id AND i.id=l.issue_id
     JOIN cloud_workflow_statuses s ON s.organization_id=i.organization_id AND s.id=i.status_id
     JOIN cloud_teams t ON t.organization_id=i.organization_id AND t.id=i.team_id
-    JOIN cloud_memberships m ON m.organization_id=i.organization_id AND m.user_id=$2
+    JOIN organization_members m ON m.organization_id=i.organization_id AND m.user_id=$2
     WHERE l.organization_id=$1 AND ${teamVisibility}
     GROUP BY l.pull_request_id
   )`;
@@ -82,7 +82,7 @@ const visibleTables = `cloud_git_pull_requests p
   LEFT JOIN visible v ON v.pull_request_id=p.id`;
 const visibleWhere = `p.organization_id=$1 AND (v.pull_request_id IS NOT NULL OR (NOT EXISTS (
   SELECT 1 FROM cloud_git_pull_request_issues x WHERE x.organization_id=p.organization_id AND x.pull_request_id=p.id)
-  AND EXISTS (SELECT 1 FROM cloud_memberships om JOIN cloud_roles orl ON orl.organization_id=om.organization_id AND orl.key=om.role
+  AND EXISTS (SELECT 1 FROM organization_members om JOIN cloud_roles orl ON orl.organization_id=om.organization_id AND orl.key=om.role
     WHERE om.organization_id=$1 AND om.user_id=$2 AND orl.scope='organization')))`;
 
 type Row = Omit<CloudPullRequest, "stack"> & {

@@ -36,7 +36,7 @@ export async function maintainSchedules(
       await refreshScheduleUsage(sql, candidate.organizationId, [candidate.id]);
       const schedule = (
         await sql.query<CloudSchedule & Record<string, unknown>>(
-          `SELECT ${scheduleColumns} FROM cloud_schedules s JOIN cloud_users u ON u.id=s.owner_id WHERE s.organization_id=$1 AND s.id=$2 FOR UPDATE OF s`,
+          `SELECT ${scheduleColumns} FROM cloud_schedules s JOIN users u ON u.id=s.owner_id WHERE s.organization_id=$1 AND s.id=$2 FOR UPDATE OF s`,
           [candidate.organizationId, candidate.id],
         )
       ).rows[0];

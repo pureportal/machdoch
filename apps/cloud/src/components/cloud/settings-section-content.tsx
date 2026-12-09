@@ -10,9 +10,6 @@ import { holderCan } from "@/lib/cloud-permissions";
 import { setupChecklist } from "@/lib/setup-checklist";
 import { AppearancePreferences } from "@/components/fleet-appearance";
 import type { requireCloudPageSession } from "@/server/cloud/page-auth";
-import { AccountCredentials } from "./account-credentials";
-import { AccountSessions } from "./account-sessions";
-import { AccountTwoFactor } from "./account-two-factor";
 import { AgentPersonalizationSettings } from "./agent-personalization-settings";
 import { CloudConnections } from "./connections";
 import { CustomerRequestSettings } from "./customer-request-settings";
@@ -36,7 +33,7 @@ import {
 import { CloudSettings, type AdministrationSection } from "./settings";
 import { SetupChecklist } from "./setup-checklist";
 import { SlaSettings } from "./sla-manager";
-import { SsoAccount } from "./sso-account";
+import { CloudSecurity } from "./cloud-auth";
 
 type PageSession = Awaited<ReturnType<typeof requireCloudPageSession>>;
 type CloudRuntime = PageSession["runtime"];
@@ -44,7 +41,6 @@ type SessionActor = PageSession["actor"];
 
 const administrationSections = new Set<string>([
   "branding",
-  "invitations",
   "roles",
   "sso",
   "email",
@@ -147,19 +143,10 @@ export async function SettingsSectionContent({
         </div>
       );
     case "security": {
-      const [twoFactor, credentials, identities, connections] =
-        await Promise.all([
-          runtime.authentication.twoFactor.status(actor),
-          runtime.authentication.credentials.status(actor),
-          runtime.authentication.ssoProviders.account(actor),
-          runtime.authorization.connections(actor),
-        ]);
+      const connections = await runtime.authorization.connections(actor);
       return (
         <div className="cloud-settings">
-          <AccountTwoFactor status={twoFactor} />
-          <AccountCredentials account={actor} credentials={credentials} />
-          <SsoAccount identities={identities} />
-          <AccountSessions account={actor} />
+          <CloudSecurity />
           <CloudConnections connections={connections} origin={runtime.origin} />
         </div>
       );

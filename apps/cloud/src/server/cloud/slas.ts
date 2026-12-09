@@ -44,7 +44,7 @@ export class CloudSlas {
         await sql.query<CloudSlaPolicy & Record<string, unknown>>(
           `SELECT ${policyColumns} FROM ${policyFrom}
           JOIN cloud_teams t ON t.organization_id=p.organization_id AND t.id=p.team_id
-          JOIN cloud_memberships m ON m.organization_id=t.organization_id AND m.user_id=$2
+          JOIN organization_members m ON m.organization_id=t.organization_id AND m.user_id=$2
           WHERE p.organization_id=$1 AND ${teamVisibility}
           ORDER BY t.name,p.priority NULLS LAST,l.name NULLS FIRST,p.id`,
           [actor.organizationId, actor.userId],

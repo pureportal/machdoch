@@ -27,7 +27,7 @@ export class CloudFavorites {
             SELECT f.kind,f.entity_id AS id,e.label,e.state,f.created_at FROM cloud_favorites f
             JOIN (${favoriteEntities}) e ON e.id=f.entity_id AND e.kind=f.kind
             JOIN cloud_teams t ON t.organization_id=f.organization_id AND t.id=e.team_id
-            JOIN cloud_memberships m ON m.organization_id=f.organization_id AND m.user_id=$2
+            JOIN organization_members m ON m.organization_id=f.organization_id AND m.user_id=$2
             WHERE f.organization_id=$1 AND f.user_id=$2 AND ${teamVisibility}
             UNION ALL
             SELECT f.kind,f.entity_id,v.name,NULL,f.created_at FROM cloud_favorites f
@@ -59,7 +59,7 @@ export class CloudFavorites {
             ])
           : await sql.query(
               `SELECT 1 FROM (${favoriteEntities}) e JOIN cloud_teams t ON t.organization_id=$1 AND t.id=e.team_id
-        JOIN cloud_memberships m ON m.organization_id=$1 AND m.user_id=$2 WHERE e.id=$3 AND e.kind=$4 AND ${teamVisibility}`,
+        JOIN organization_members m ON m.organization_id=$1 AND m.user_id=$2 WHERE e.id=$3 AND e.kind=$4 AND ${teamVisibility}`,
               [actor.organizationId, actor.userId, input.id, input.kind],
             );
       if (!visible.rows.length)
@@ -81,10 +81,10 @@ export class CloudIssueSubscriptions {
       await readIssue(sql, actor, issueId);
       const subscribers = (
         await sql.query<{ id: string; name: string }>(
-          `SELECT u.id,u.name FROM cloud_issues i
-          JOIN cloud_memberships m ON m.organization_id=i.organization_id AND m.active
-          JOIN cloud_users u ON u.id=m.user_id AND NOT u.disabled
-          WHERE i.organization_id=$1 AND i.id=$2 AND ${issueSubscribedClause} ORDER BY u.name,u.id`,
+          `SELECT u.id,u.display_name AS name FROM cloud_issues i
+          JOIN organization_members m ON m.organization_id=i.organization_id AND m.active
+          JOIN users u ON u.id=m.user_id AND u.status='active'
+          WHERE i.organization_id=$1 AND i.id=$2 AND ${issueSubscribedClause} ORDER BY u.display_name,u.id`,
           [actor.organizationId, issueId],
         )
       ).rows;

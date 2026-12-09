@@ -93,7 +93,7 @@ export class CloudAuthorization {
         );
       const details = (
         await sql.query<{ organization: string; account: string }>(
-          `SELECT o.name AS organization,u.email AS account FROM cloud_organizations o,cloud_users u WHERE o.id=$1 AND u.id=$2`,
+          `SELECT o.name AS organization,u.email AS account FROM organizations o,users u WHERE o.id=$1 AND u.id=$2`,
           [actor.organizationId, actor.userId],
         )
       ).rows[0]!;
@@ -112,7 +112,7 @@ export class CloudAuthorization {
     id: string,
     approve: boolean,
     scopes: CloudOAuthScope[],
-    sessionToken: string,
+    sessionHash: string,
   ): Promise<string> {
     return this.database.transaction(async (sql) => {
       const access = await requireMembership(sql, actor, "apps.connect");
@@ -163,8 +163,8 @@ export class CloudAuthorization {
       const count = (
         await sql.query<{ total: number }>(
           `SELECT count(*)::integer AS total FROM cloud_oauth_grants WHERE organization_id=$1 AND user_id=$2 AND revoked_at IS NULL AND expires_at>now()
-           AND authentication_epoch=(SELECT authentication_epoch FROM cloud_users WHERE id=$2)
-           AND membership_epoch=(SELECT authentication_epoch FROM cloud_memberships WHERE organization_id=$1 AND user_id=$2) AND cloud_login_authority_valid(organization_id,authentication_method,policy_epoch,provider_id,provider_epoch)`,
+           AND authentication_epoch=(SELECT authentication_epoch FROM users WHERE id=$2)
+           AND membership_epoch=(SELECT authentication_epoch FROM organization_members WHERE organization_id=$1 AND user_id=$2)`,
           [actor.organizationId, actor.userId],
         )
       ).rows[0]!.total;
@@ -177,9 +177,11 @@ export class CloudAuthorization {
       const grantId = randomUUID();
       const code = createSecret("mcc");
       const issued = await sql.query(
-        `INSERT INTO cloud_oauth_grants (id,client_id,organization_id,user_id,resource,scopes,authentication_epoch,membership_epoch,authentication_method,policy_epoch,provider_id,provider_epoch)
-         SELECT $1,$2,$3,$4,$5,$6,s.authentication_epoch,s.membership_epoch,s.authentication_method,s.policy_epoch,s.provider_id,s.provider_epoch FROM cloud_sessions s
-         WHERE s.token_hash=$7 AND s.user_id=$4 AND s.organization_id=$3 AND cloud_session_active(s) RETURNING id`,
+        `INSERT INTO cloud_oauth_grants (id,client_id,organization_id,user_id,resource,scopes,authentication_epoch,membership_epoch)
+         SELECT $1,$2,$3,$4,$5,$6,u.authentication_epoch,m.authentication_epoch FROM auth_sessions s
+         JOIN users u ON u.id=s.user_id JOIN organization_members m ON m.organization_id=$3 AND m.user_id=s.user_id
+         WHERE s.id_hash=$7 AND s.user_id=$4 AND s.revoked_at IS NULL AND NOT s.pending_mfa AND s.expires_at>now() AND s.idle_expires_at>now()
+         AND m.active AND u.status='active' RETURNING id`,
         [
           grantId,
           request.client_id,
@@ -187,7 +189,7 @@ export class CloudAuthorization {
           actor.userId,
           request.resource,
           scopes,
-          hashSecret(sessionToken),
+          sessionHash,
         ],
       );
       if (!issued.rows.length)
@@ -221,8 +223,8 @@ export class CloudAuthorization {
         }>(
           `SELECT id,scopes,created_at AS "createdAt",expires_at AS "expiresAt" FROM cloud_oauth_grants
          WHERE organization_id=$1 AND user_id=$2 AND revoked_at IS NULL AND expires_at>now()
-         AND authentication_epoch=(SELECT authentication_epoch FROM cloud_users WHERE id=$2)
-         AND membership_epoch=(SELECT authentication_epoch FROM cloud_memberships WHERE organization_id=$1 AND user_id=$2) AND cloud_login_authority_valid(organization_id,authentication_method,policy_epoch,provider_id,provider_epoch) ORDER BY created_at DESC LIMIT 100`,
+         AND authentication_epoch=(SELECT authentication_epoch FROM users WHERE id=$2)
+         AND membership_epoch=(SELECT authentication_epoch FROM organization_members WHERE organization_id=$1 AND user_id=$2) ORDER BY created_at DESC LIMIT 100`,
           [actor.organizationId, actor.userId],
         )
       ).rows;

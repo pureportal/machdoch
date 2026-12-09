@@ -24,20 +24,18 @@ afterAll(async () => {
   await database?.close();
 });
 beforeEach(async () => {
-  await database.engine.exec(
-    "TRUNCATE cloud_users,cloud_organizations CASCADE",
-  );
+  await database.engine.exec("TRUNCATE users,organizations CASCADE");
   actor = { organizationId: randomUUID(), userId: randomUUID() };
   await database.engine.query(
-    "INSERT INTO cloud_organizations(id,name) VALUES($1,'Recurrence')",
+    "INSERT INTO organizations (id,name,slug) VALUES ($1,'Recurrence',gen_random_uuid()::text)",
     [actor.organizationId],
   );
   await database.engine.query(
-    "INSERT INTO cloud_users(id,email,name,password_hash) VALUES($1,'viewer@example.test','Viewer',NULL)",
+    "INSERT INTO users (id,email,display_name) VALUES ($1,'viewer@example.test','Viewer')",
     [actor.userId],
   );
   await database.engine.query(
-    "INSERT INTO cloud_memberships(organization_id,user_id,role) VALUES($1,$2,'viewer')",
+    "INSERT INTO organization_members(organization_id,user_id,role) VALUES($1,$2,'viewer')",
     [actor.organizationId, actor.userId],
   );
   runtime = createCloudRuntime(database, "https://cloud.example.test");
@@ -84,7 +82,7 @@ it("honors cancellation and denies revoked or cross-organization authority", asy
     ),
   ).rejects.toHaveProperty("code", "membership_required");
   await database.engine.query(
-    "UPDATE cloud_memberships SET active=false WHERE organization_id=$1 AND user_id=$2",
+    "UPDATE organization_members SET active=false WHERE organization_id=$1 AND user_id=$2",
     [actor.organizationId, actor.userId],
   );
   await expect(runtime.recurrence.preview(actor, input)).rejects.toHaveProperty(
@@ -119,7 +117,7 @@ it("rechecks authority after evaluation and before delivering the result", async
   );
   await reached;
   await database.engine.query(
-    "UPDATE cloud_memberships SET active=false WHERE organization_id=$1 AND user_id=$2",
+    "UPDATE organization_members SET active=false WHERE organization_id=$1 AND user_id=$2",
     [actor.organizationId, actor.userId],
   );
   release();

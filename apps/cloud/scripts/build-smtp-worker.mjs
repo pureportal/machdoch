@@ -5,7 +5,7 @@ import { build } from "rolldown";
 const project = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 await build({
   cwd: project,
-  input: "src/server/cloud/auth/smtp-worker.ts",
+  input: "src/server/cloud/email/smtp-worker.ts",
   platform: "node",
   transform: { target: "node24" },
   output: {

@@ -134,14 +134,14 @@ export class CloudPoker {
       const { round, issue } = await readRound(sql, actor, id);
       const votes = (
         await sql.query<{ userId: string; name: string; card: string | null }>(
-          `SELECT v.user_id AS "userId",u.name,
+          `SELECT v.user_id AS "userId",u.display_name AS name,
         CASE WHEN $4::boolean OR v.user_id=$5::uuid THEN v.card ELSE NULL END AS card
-        FROM cloud_poker_votes v JOIN cloud_users u ON u.id=v.user_id
-        JOIN cloud_memberships m ON m.organization_id=v.organization_id AND m.user_id=v.user_id
+        FROM cloud_poker_votes v JOIN users u ON u.id=v.user_id
+        JOIN organization_members m ON m.organization_id=v.organization_id AND m.user_id=v.user_id
         JOIN cloud_teams t ON t.organization_id=v.organization_id AND t.id=$6
-        WHERE v.organization_id=$1 AND v.round_id=$2 AND v.generation=$3 AND m.active AND NOT u.disabled
+        WHERE v.organization_id=$1 AND v.round_id=$2 AND v.generation=$3 AND m.active AND u.status='active'
         AND cloud_team_visible(t.organization_id,t.id,t.visibility,m.user_id)
-        ORDER BY u.name,v.user_id`,
+        ORDER BY u.display_name,v.user_id`,
           [
             actor.organizationId,
             id,

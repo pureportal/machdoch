@@ -79,7 +79,7 @@ export class CloudLabels {
         await sql.query<CloudLabelRecord & Record<string, unknown>>(
           `SELECT ${columns} FROM cloud_labels l
           JOIN cloud_teams t ON t.organization_id=l.organization_id AND t.id=l.team_id
-          JOIN cloud_memberships m ON m.organization_id=l.organization_id AND m.user_id=$2
+          JOIN organization_members m ON m.organization_id=l.organization_id AND m.user_id=$2
           WHERE l.organization_id=$1 AND ${teamVisibility} ORDER BY lower(l.name),l.id`,
           [actor.organizationId, actor.userId],
         )

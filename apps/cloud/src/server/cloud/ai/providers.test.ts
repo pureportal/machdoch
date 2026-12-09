@@ -40,22 +40,22 @@ afterAll(async () => {
 });
 beforeEach(async () => {
   await database.engine.exec(
-    "TRUNCATE cloud_organizations,cloud_users CASCADE; TRUNCATE cloud_credential_key_checks",
+    "TRUNCATE organizations,users CASCADE; TRUNCATE cloud_credential_key_checks",
   );
   const organizationId = randomUUID();
   const otherId = randomUUID();
   await database.engine.query(
-    "INSERT INTO cloud_organizations (id,name) VALUES ($1,'First'),($2,'Second')",
+    "INSERT INTO organizations (id,name,slug) VALUES ($1,'First',gen_random_uuid()::text),($2,'Second',gen_random_uuid()::text)",
     [organizationId, otherId],
   );
   async function add(organization: string, role: CloudRole) {
     const userId = randomUUID();
     await database.engine.query(
-      "INSERT INTO cloud_users (id,email,name,password_hash) VALUES ($1,$2,$3,'test')",
+      "INSERT INTO users (id,email,display_name) VALUES ($1,$2,$3)",
       [userId, `${userId}@example.test`, role],
     );
     await database.engine.query(
-      "INSERT INTO cloud_memberships (organization_id,user_id,role) VALUES ($1,$2,$3)",
+      "INSERT INTO organization_members (organization_id,user_id,role) VALUES ($1,$2,$3)",
       [organization, userId, role],
     );
     return { organizationId: organization, userId };

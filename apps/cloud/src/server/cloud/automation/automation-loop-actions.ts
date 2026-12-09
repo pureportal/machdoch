@@ -368,7 +368,7 @@ async function appendDocumentSection(
       await sql.query<{ id: string }>(
         `SELECT d.id FROM cloud_documents d
         JOIN cloud_teams t ON t.organization_id=d.organization_id AND t.id=d.team_id
-        JOIN cloud_memberships m ON m.organization_id=d.organization_id AND m.user_id=$3
+        JOIN organization_members m ON m.organization_id=d.organization_id AND m.user_id=$3
         WHERE d.organization_id=$1 AND d.id=$2 AND ${teamVisibility} FOR UPDATE OF d`,
         [owner.organizationId, action.documentId, owner.userId],
       )
@@ -412,7 +412,7 @@ async function notify(
     const delivered = await services.database.transaction(async (sql) => {
       const recipient = (
         await sql.query<{ id: string }>(
-          `SELECT u.id FROM cloud_users u JOIN cloud_memberships m ON m.organization_id=$1 AND m.user_id=u.id
+          `SELECT u.id FROM users u JOIN organization_members m ON m.organization_id=$1 AND m.user_id=u.id
           WHERE lower(u.email)=lower($2)`,
           [run.organizationId, action.target],
         )

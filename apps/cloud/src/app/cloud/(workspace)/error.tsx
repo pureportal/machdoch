@@ -5,7 +5,7 @@ export default function CloudWorkspaceError({ reset }: { reset: () => void }) {
     <div className="cloud-empty">
       <p role="alert">This page could not be loaded.</p>
       <Button onClick={reset}>Try again</Button>
-      <a className="ml-5 underline" href="/cloud/login">
+      <a className="ml-5 underline" href="/cloud/sign-in">
         Sign in
       </a>
     </div>

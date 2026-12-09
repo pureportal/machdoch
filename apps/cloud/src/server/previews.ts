@@ -115,7 +115,6 @@ export function previewHeaders(
     "x-forwarded-for",
     "x-forwarded-proto",
     "x-real-ip",
-    "x-machdoch-cloud-csrf",
   ]);
   const output: IncomingHttpHeaders = Object.create(null);
   for (const [key, value] of Object.entries(input))
@@ -124,14 +123,14 @@ export function previewHeaders(
   if (!response && typeof output.cookie === "string") {
     output.cookie = output.cookie
       .split(";")
-      .filter((part) => !/^\s*__Host-machdoch_/i.test(part))
+      .filter((part) => !/^\s*__Host-machdoch[-_]/i.test(part))
       .join(";");
     if (!output.cookie) delete output.cookie;
   }
   if (response) {
     if (output["set-cookie"])
       output["set-cookie"] = output["set-cookie"]
-        .filter((v) => !/^\s*__Host-machdoch_/i.test(v))
+        .filter((v) => !/^\s*__Host-machdoch[-_]/i.test(v))
         .map((v) => v.replace(/;\s*domain\s*=[^;]*/gi, ""));
     delete output["alt-svc"];
     delete output["clear-site-data"];

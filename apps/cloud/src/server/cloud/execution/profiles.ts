@@ -121,7 +121,7 @@ export class CloudExecutionProfiles {
           definition: ExecutionProfileInput;
         }>(
           `SELECT p.id,p.team_id,p.project_id,p.revision,p.enabled,p.definition FROM cloud_execution_profiles p
-        JOIN cloud_teams t ON t.organization_id=p.organization_id AND t.id=p.team_id JOIN cloud_memberships m ON m.organization_id=p.organization_id AND m.user_id=$2
+        JOIN cloud_teams t ON t.organization_id=p.organization_id AND t.id=p.team_id JOIN organization_members m ON m.organization_id=p.organization_id AND m.user_id=$2
         WHERE p.organization_id=$1 AND ${teamVisibility} AND ($3::uuid IS NULL OR p.project_id=$3) ORDER BY p.name,p.id`,
           [actor.organizationId, actor.userId, projectId ?? null],
         )

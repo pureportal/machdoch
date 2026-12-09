@@ -26,7 +26,6 @@ import { validateInstallationOrigin } from "./server/cloud/installation-storage"
 import { CloudClientMonitor } from "./server/cloud/activity/client-monitor";
 import { CloudPeriodicLoop } from "./server/cloud/periodic-loop";
 import { hostedRunnerOrigin } from "./server/cloud/execution/hosted-runners";
-import { restoreRememberedNavigation } from "./server/cloud/auth/remembered-navigation";
 
 type Command = "dev" | "serve";
 
@@ -62,7 +61,6 @@ async function runServer(
 ): Promise<void> {
   const cloud = await getCloudRuntime();
   cloud.inference.worker.start();
-  cloud.authentication.mailWorker.start();
   cloud.scheduleLoop.start();
   cloud.automations.loop.start();
   cloud.autopilot.loop.start();
@@ -82,6 +80,15 @@ async function runServer(
     Number.POSITIVE_INFINITY,
   );
   clientMonitorLoop.start();
+  const identityMaintenance = setInterval(() => {
+    cloud.identity.maintain().catch((error: unknown) => {
+      console.error(
+        "Identity maintenance failed",
+        error instanceof Error ? error.name : "Unknown error",
+      );
+    });
+  }, 15 * 60_000);
+  identityMaintenance.unref();
   const appDirectory = resolve(fileURLToPath(new URL("..", import.meta.url)));
   const app = next({ dev: development, dir: appDirectory, hostname, port });
   await app.prepare();
@@ -159,6 +166,7 @@ async function runServer(
       process.exit(1);
     }, 10_000);
     deadline.unref();
+    clearInterval(identityMaintenance);
     getRuntime().gateways.close();
     getRuntime().previews?.close();
     server.close(() => {
@@ -236,6 +244,21 @@ async function dispatchHttpRequest(
     response.end();
     return;
   }
+  if (pathname.startsWith("/auth/") || pathname.startsWith("/oauth/")) {
+    const runtime = getRuntime();
+    await writeWebResponse(
+      response,
+      (await cloud.identity.handle(
+        await createWebRequest(
+          request,
+          requestOrigin,
+          maximumRequestBodyBytes(pathname, runtime.config),
+        ),
+        { ip: requestClientAddress(request) },
+      )) ?? new Response(null, { status: 404 }),
+    );
+    return;
+  }
   if (
     pathname === "/api" ||
     pathname.startsWith("/api/") ||
@@ -264,11 +287,6 @@ async function dispatchHttpRequest(
     }
     return;
   }
-  if (
-    (request.method === "GET" || request.method === "HEAD") &&
-    !pathname.startsWith("/_next/")
-  )
-    await restoreRememberedNavigation(cloud, request, response);
   await nextHandler(request, response);
 }
 

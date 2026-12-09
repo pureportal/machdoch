@@ -9,7 +9,6 @@ import {
   builtinRoles,
   type CloudPermission,
 } from "../../lib/cloud-permissions";
-import { hashOwnerPasswordAsync } from "../crypto";
 import { SettingsCipher } from "../settings-crypto";
 import { createCloudRuntime, type CloudRuntime } from "./runtime";
 import { createTestCloudDatabase } from "./test-database";
@@ -19,10 +18,8 @@ let runtime: CloudRuntime;
 let owner: CloudActor;
 let admin: CloudActor;
 let member: CloudActor;
-let passwordHash: string;
 let productTeam: string;
 let opsTeam: string;
-const password = "cloud-verification-password-47";
 
 async function addMember(
   organizationId: string,
@@ -31,11 +28,11 @@ async function addMember(
 ): Promise<CloudActor> {
   const userId = randomUUID();
   await database.engine.query(
-    "INSERT INTO cloud_users (id,email,name,password_hash) VALUES ($1,$2,$3,$4)",
-    [userId, `${userId}@example.test`, name, passwordHash],
+    "INSERT INTO users (id,email,display_name) VALUES ($1,$2,$3)",
+    [userId, `${userId}@example.test`, name],
   );
   await database.engine.query(
-    "INSERT INTO cloud_memberships (organization_id,user_id,role) VALUES ($1,$2,$3)",
+    "INSERT INTO organization_members (organization_id,user_id,role) VALUES ($1,$2,$3)",
     [organizationId, userId, role],
   );
   return { organizationId, userId };
@@ -71,18 +68,15 @@ beforeAll(async () => {
   runtime = createCloudRuntime(database, "https://cloud.example.test", {
     credentialsCipher: new SettingsCipher(Buffer.alloc(32, 17)),
   });
-  passwordHash = await hashOwnerPasswordAsync(password);
 }, 120_000);
 afterAll(async () => {
   await database?.close();
 });
 beforeEach(async () => {
-  await database.engine.exec(
-    "TRUNCATE cloud_organizations,cloud_users CASCADE",
-  );
+  await database.engine.exec("TRUNCATE organizations,users CASCADE");
   const organizationId = randomUUID();
   await database.engine.query(
-    "INSERT INTO cloud_organizations (id,name) VALUES ($1,'Organization')",
+    "INSERT INTO organizations (id,name,slug) VALUES ($1,'Organization',gen_random_uuid()::text)",
     [organizationId],
   );
   owner = await addMember(organizationId, "owner");
@@ -228,7 +222,7 @@ describe("cloud roles", () => {
       code: "role_in_use",
     });
     await database.engine.query(
-      "DELETE FROM cloud_memberships WHERE user_id=$1",
+      "DELETE FROM organization_members WHERE user_id=$1",
       [temporary.userId],
     );
     await runtime.roles.remove(owner, key, 1);
@@ -310,56 +304,5 @@ describe("guests", () => {
     expect(
       (await runtime.planning.workspace(guest)).teams.map((team) => team.id),
     ).toEqual([opsTeam]);
-  });
-
-  it("adds invited guests to the invited teams", async () => {
-    const invitation = await runtime.authentication.invitations.create(
-      admin,
-      randomUUID(),
-      {
-        organizationId: admin.organizationId,
-        email: "partner@example.test",
-        role: "guest",
-        teamIds: [productTeam],
-        authentication: { kind: "password" },
-      },
-    );
-    const pending = (await runtime.administration.get(admin)).invitations;
-    expect(pending).toEqual([
-      expect.objectContaining({
-        email: "partner@example.test",
-        roleName: "Guest",
-        teamIds: [productTeam],
-      }),
-    ]);
-    const prepared = await runtime.authentication.invitations.prepare(
-      invitation.token,
-      "",
-      "",
-      "",
-    );
-    expect(prepared.preview).toMatchObject({ roleName: "Guest" });
-    await runtime.authentication.invitationAcceptance.accept(
-      {
-        confirmationId: prepared.preview.confirmationId,
-        sessionId: null,
-        name: "Partner",
-        password,
-      },
-      prepared.nonce,
-      "",
-      "",
-    );
-    const user = (
-      await database.engine.query<{ id: string }>(
-        "SELECT id FROM cloud_users WHERE email='partner@example.test'",
-      )
-    ).rows[0]!;
-    const workspace = await runtime.planning.workspace({
-      organizationId: admin.organizationId,
-      userId: user.id,
-    });
-    expect(workspace.actor.role).toBe("guest");
-    expect(workspace.teams.map((team) => team.id)).toEqual([productTeam]);
   });
 });

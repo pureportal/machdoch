@@ -53,9 +53,9 @@ async function mappedMember(
   return (
     (
       await sql.query<{ user_id: string }>(
-        `SELECT a.user_id FROM cloud_git_accounts a JOIN cloud_memberships m ON m.organization_id=a.organization_id AND m.user_id=a.user_id
-        JOIN cloud_users u ON u.id=a.user_id
-        WHERE a.organization_id=$1 AND a.provider=$2 AND a.api_url=$3 AND lower(a.login)=lower($4) AND m.active AND NOT u.disabled
+        `SELECT a.user_id FROM cloud_git_accounts a JOIN organization_members m ON m.organization_id=a.organization_id AND m.user_id=a.user_id
+        JOIN users u ON u.id=a.user_id
+        WHERE a.organization_id=$1 AND a.provider=$2 AND a.api_url=$3 AND lower(a.login)=lower($4) AND m.active AND u.status='active'
         AND cloud_team_visible(m.organization_id,$5,$6,m.user_id)`,
         [
           connection.organizationId,

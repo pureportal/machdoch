@@ -4,21 +4,15 @@ import {
   defaultEstimateScale,
   issueInputSchema,
 } from "../../lib/cloud-contract";
-import { hashOwnerPasswordAsync } from "../crypto";
 import { handleCloudApi } from "../cloud/api";
-import {
-  cloudCsrfCookie,
-  cloudCsrfHeader,
-  cloudSessionCookie,
-} from "../cloud/identity";
 import { createCloudRuntime, type CloudRuntime } from "../cloud/runtime";
 import {
   createTestCloudDatabase,
-  verifyTestSession,
+  createTestOwner,
+  createTestSession,
 } from "../cloud/test-database";
 
 const origin = "https://cloud.example.test";
-const password = "cloud-verification-password-47";
 let database: Awaited<ReturnType<typeof createTestCloudDatabase>>;
 let runtime: CloudRuntime;
 let headers: Record<string, string>;
@@ -52,21 +46,7 @@ function send(
 beforeAll(async () => {
   database = await createTestCloudDatabase();
   runtime = createCloudRuntime(database, origin);
-  const organizationId = randomUUID(),
-    userId = randomUUID();
-  await database.engine.query(
-    "INSERT INTO cloud_organizations (id,name) VALUES ($1,'Organization')",
-    [organizationId],
-  );
-  await database.engine.query(
-    "INSERT INTO cloud_users (id,email,name,password_hash) VALUES ($1,$2,'Owner',$3)",
-    [userId, `${userId}@example.test`, await hashOwnerPasswordAsync(password)],
-  );
-  await database.engine.query(
-    "INSERT INTO cloud_memberships (organization_id,user_id,role) VALUES ($1,$2,'owner')",
-    [organizationId, userId],
-  );
-  const actor = { organizationId, userId };
+  const actor = await createTestOwner(database);
   teamId = (
     await runtime.planning.createTeam(actor, randomUUID(), {
       name: "Team",
@@ -82,17 +62,8 @@ beforeAll(async () => {
       issueInputSchema.parse({ teamId, title: "Issue" }),
     )
   ).id;
-  const session = await runtime.identity.login(
-    `${userId}@example.test`,
-    password,
-  );
-  await verifyTestSession(database, session.sessionToken);
-  headers = {
-    cookie: `${cloudSessionCookie}=${session.sessionToken}; ${cloudCsrfCookie}=${session.csrfToken}`,
-    origin,
-    "content-type": "application/json",
-    [cloudCsrfHeader]: session.csrfToken,
-  };
+  const { cookie } = await createTestSession(database, actor.userId);
+  headers = { cookie, origin, "content-type": "application/json" };
 }, 120_000);
 
 afterAll(async () => {

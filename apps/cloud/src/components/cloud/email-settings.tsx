@@ -4,7 +4,6 @@ import { useEffect, useRef, useState } from "react";
 import type {
   CloudEmailAdministration,
   CloudEmailSettings,
-  MailFailureCode,
 } from "@/lib/cloud-email-contract";
 import { Field } from "@/components/field";
 import { FormDialog } from "@/components/form-dialog";
@@ -18,16 +17,6 @@ import {
   formText,
 } from "./api-client";
 
-const failures: Record<MailFailureCode, string> = {
-  authentication:
-    "The server rejected the credentials. Check the username and password.",
-  connection:
-    "The server could not be reached securely. Check the host, port and TLS settings.",
-  timeout: "Delivery timed out. Check the email server.",
-  recipient:
-    "The server rejected a recipient. Check the email addresses and server policy.",
-  failed: "Delivery failed. Check the email settings.",
-};
 export function EmailSettings({ owner }: { owner: boolean }) {
   const [data, setData] = useState<CloudEmailAdministration | null>(null);
   const [editing, setEditing] = useState<CloudEmailSettings | null | undefined>(
@@ -134,14 +123,6 @@ export function EmailSettings({ owner }: { owner: boolean }) {
         </>
       )}
       {verified && <p role="status">Connection verified</p>}
-      {data?.failedDeliveries ? (
-        <p role="alert" className="cloud-error">
-          {data.failedDeliveries} failed deliveries.{" "}
-          {data.lastError
-            ? failures[data.lastError]
-            : "Check the email settings."}
-        </p>
-      ) : null}
       {error && (
         <p role="alert" className="cloud-error">
           {error}

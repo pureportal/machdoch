@@ -47,9 +47,8 @@ export class CloudOAuthTokens {
       const grant = (
         await sql.query<Grant>(
           `SELECT id,scopes,expires_at AS "expiresAt" FROM cloud_oauth_grants WHERE id=$1 AND revoked_at IS NULL AND expires_at>clock_timestamp()
-          AND authentication_epoch=(SELECT authentication_epoch FROM cloud_users WHERE id=cloud_oauth_grants.user_id)
-          AND membership_epoch=(SELECT authentication_epoch FROM cloud_memberships WHERE organization_id=cloud_oauth_grants.organization_id AND user_id=cloud_oauth_grants.user_id)
-          AND cloud_login_authority_valid(organization_id,authentication_method,policy_epoch,provider_id,provider_epoch) FOR UPDATE`,
+          AND authentication_epoch=(SELECT authentication_epoch FROM users WHERE id=cloud_oauth_grants.user_id)
+          AND membership_epoch=(SELECT authentication_epoch FROM organization_members WHERE organization_id=cloud_oauth_grants.organization_id AND user_id=cloud_oauth_grants.user_id) FOR UPDATE`,
           [found.id],
         )
       ).rows[0];

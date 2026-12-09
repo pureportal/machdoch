@@ -240,14 +240,14 @@ export async function readLoopTrials(
     await sql.query<LoopTrial & Record<string, unknown>>(
       `SELECT t.id,t.state,t.published_revision AS "publishedRevision",t.reason,
         t.expected_effect AS "expectedEffect",t.changes,to_char(t.created_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS "createdAt",
-        cu.name AS "createdByName",du.name AS "decidedByName",
+        cu.display_name AS "createdByName",du.display_name AS "decidedByName",
         COALESCE((SELECT jsonb_agg(jsonb_build_object('runId',r.id,'heldOutRunId',r.replay_of,'issueIdentifier',i.identifier,
           'before',CASE WHEN h.id IS NULL THEN 'skipped' ELSE ${trialOutcome("h")} END,'after',${trialOutcome("r")},
           'heldSteps',(SELECT count(*) FROM jsonb_array_elements(r.steps) trial_step WHERE starts_with(trial_step->>'detail',$3))) ORDER BY r.created_at,r.id)
           FROM cloud_automation_runs r LEFT JOIN cloud_automation_runs h ON h.organization_id=r.organization_id AND h.id=r.replay_of
           LEFT JOIN cloud_issues i ON i.organization_id=r.organization_id AND i.id=r.issue_id
           WHERE r.organization_id=t.organization_id AND r.trial_id=t.id),'[]'::jsonb) AS runs
-      FROM cloud_loop_trials t JOIN cloud_users cu ON cu.id=t.created_by LEFT JOIN cloud_users du ON du.id=t.decided_by
+      FROM cloud_loop_trials t JOIN users cu ON cu.id=t.created_by LEFT JOIN users du ON du.id=t.decided_by
       WHERE t.organization_id=$1 AND t.loop_id=$2 ORDER BY t.created_at DESC,t.id LIMIT ${shownTrials}`,
       [organizationId, loopId, heldStepPrefix],
     )

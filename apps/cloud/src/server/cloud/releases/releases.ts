@@ -35,12 +35,12 @@ const timestamp = (column: string) =>
 const maximumItems = 200;
 
 export const postColumns = `p.id,p.release_id AS "releaseId",p.channel_id AS "channelId",c.kind AS "channelKind",c.definition->>'name' AS "channelName",
-  p.state,p.title,p.body,p.media_ids AS "mediaIds",p.link,${timestamp("p.scheduled_at")} AS "scheduledAt",ua.name AS "approvedBy",
+  p.state,p.title,p.body,p.media_ids AS "mediaIds",p.link,${timestamp("p.scheduled_at")} AS "scheduledAt",ua.display_name AS "approvedBy",
   ${timestamp("p.published_at")} AS "publishedAt",p.error,p.revision,
   COALESCE((SELECT jsonb_agg(jsonb_build_object('target',d.target,'state',d.state,'url',d.url,'error',d.error,'completedAt',${timestamp("d.completed_at")}) ORDER BY d.target)
     FROM cloud_release_deliveries d WHERE d.organization_id=p.organization_id AND d.post_id=p.id),'[]'::jsonb) AS deliveries`;
 export const postFrom = `cloud_release_posts p JOIN cloud_product_channels c ON c.organization_id=p.organization_id AND c.id=p.channel_id
-  LEFT JOIN cloud_users ua ON ua.id=p.approved_by`;
+  LEFT JOIN users ua ON ua.id=p.approved_by`;
 
 interface ReleaseRow {
   id: string;
@@ -137,7 +137,7 @@ async function insertChosenItems(
     `INSERT INTO cloud_release_items (organization_id,release_id,issue_id)
     SELECT i.organization_id,$2,i.id FROM cloud_issues i
     JOIN cloud_teams t ON t.organization_id=i.organization_id AND t.id=i.team_id
-    JOIN cloud_memberships m ON m.organization_id=i.organization_id AND m.user_id=$3
+    JOIN organization_members m ON m.organization_id=i.organization_id AND m.user_id=$3
     WHERE i.organization_id=$1 AND i.id=ANY($4::uuid[]) AND ${teamVisibility}
     ON CONFLICT DO NOTHING`,
     [actor.organizationId, releaseId, actor.userId, issueIds],
@@ -157,7 +157,7 @@ async function readItems(
         WHERE gl.organization_id=i.organization_id AND gl.issue_id=i.id AND g.state='merged'),'[]'::jsonb) AS "pullRequests"
       FROM cloud_release_items x JOIN cloud_issues i ON i.organization_id=x.organization_id AND i.id=x.issue_id
       JOIN cloud_teams t ON t.organization_id=i.organization_id AND t.id=i.team_id
-      JOIN cloud_memberships m ON m.organization_id=i.organization_id AND m.user_id=$2
+      JOIN organization_members m ON m.organization_id=i.organization_id AND m.user_id=$2
       WHERE x.organization_id=$1 AND x.release_id=$3 AND ${teamVisibility}
       ORDER BY x.included DESC,i.updated_at DESC`,
       [actor.organizationId, actor.userId, releaseId],

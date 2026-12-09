@@ -1,5 +1,7 @@
+import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { PGlite } from "@electric-sql/pglite";
+import { ACR_MFA, ACR_SINGLE } from "@pureportal/auth";
 import type { Pool } from "pg";
 import {
   cloudMigrationSql,
@@ -8,8 +10,7 @@ import {
   type CloudSql,
 } from "./database";
 import type { CloudActor, CloudIssue } from "../../lib/cloud-contract";
-import { hashSecret } from "../crypto";
-import { capVerifiedSessions } from "./session-issuance";
+import { cloudSessionCookie } from "./identity";
 
 export async function testStatusReference(
   database: CloudDatabase,
@@ -61,18 +62,50 @@ export async function createTestCloudDatabase(): Promise<
   };
 }
 
-export async function verifyTestSession(
+export async function createTestSession(
   database: CloudDatabase,
-  sessionToken: string,
-): Promise<void> {
+  userId: string,
+  options: { mfa: boolean } = { mfa: true },
+): Promise<{ token: string; cookie: string; sessionHash: string }> {
+  const token = randomBytes(32).toString("base64url");
+  const sessionHash = createHash("sha256").update(token).digest("base64url");
+  await database.transaction((sql) =>
+    sql.query(
+      `INSERT INTO auth_sessions (id_hash,user_id,idle_expires_at,expires_at,auth_time,amr,acr)
+       VALUES ($1,$2,now()+interval '7 days',now()+interval '30 days',now(),$3,$4)`,
+      [
+        sessionHash,
+        userId,
+        options.mfa ? ["pwd", "otp", "mfa"] : ["pwd"],
+        options.mfa ? ACR_MFA : ACR_SINGLE,
+      ],
+    ),
+  );
+  return { token, cookie: `${cloudSessionCookie}=${token}`, sessionHash };
+}
+
+export async function createTestOwner(
+  database: CloudDatabase,
+  email = "owner@example.test",
+): Promise<CloudActor> {
+  const actor = { userId: randomUUID(), organizationId: randomUUID() };
   await database.transaction(async (sql) => {
-    const session = (
-      await sql.query<{ user_id: string; organization_id: string }>(
-        "UPDATE cloud_sessions SET second_factor_at=clock_timestamp(),expires_at=now()+interval '12 hours' WHERE token_hash=$1 RETURNING user_id,organization_id",
-        [hashSecret(sessionToken)],
-      )
-    ).rows[0];
-    if (session)
-      await capVerifiedSessions(sql, session.user_id, session.organization_id);
+    await sql.query(
+      "INSERT INTO users (id,email,display_name) VALUES ($1,$2,'Owner')",
+      [actor.userId, email],
+    );
+    await sql.query(
+      "INSERT INTO organizations (id,name,slug) VALUES ($1,'Test',$2)",
+      [actor.organizationId, actor.organizationId],
+    );
+    await sql.query(
+      "INSERT INTO organization_members (organization_id,user_id,role) VALUES ($1,$2,'owner')",
+      [actor.organizationId, actor.userId],
+    );
+    await sql.query(
+      "UPDATE cloud_installation SET organization_id=$1 WHERE id=1",
+      [actor.organizationId],
+    );
   });
+  return actor;
 }

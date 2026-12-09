@@ -23,20 +23,18 @@ afterAll(async () => {
 });
 beforeEach(async () => {
   vi.restoreAllMocks();
-  await database.engine.exec(
-    "TRUNCATE cloud_users,cloud_organizations CASCADE",
-  );
+  await database.engine.exec("TRUNCATE users,organizations CASCADE");
   actor = { organizationId: randomUUID(), userId: randomUUID() };
   await database.engine.query(
-    "INSERT INTO cloud_organizations(id,name) VALUES($1,'Schedules')",
+    "INSERT INTO organizations (id,name,slug) VALUES ($1,'Schedules',gen_random_uuid()::text)",
     [actor.organizationId],
   );
   await database.engine.query(
-    "INSERT INTO cloud_users(id,email,name,password_hash) VALUES($1,'owner@example.test','Owner',NULL)",
+    "INSERT INTO users (id,email,display_name) VALUES ($1,'owner@example.test','Owner')",
     [actor.userId],
   );
   await database.engine.query(
-    "INSERT INTO cloud_memberships(organization_id,user_id,role) VALUES($1,$2,'owner')",
+    "INSERT INTO organization_members(organization_id,user_id,role) VALUES($1,$2,'owner')",
     [actor.organizationId, actor.userId],
   );
   runtime = createCloudRuntime(database, "https://cloud.example.test");
@@ -164,11 +162,11 @@ it("does not dispatch an evaluated snapshot after pause or an edit", async () =>
 it("pauses when the owner's membership was revoked and restored", async () => {
   const { id } = await dueSchedule();
   await database.engine.query(
-    "UPDATE cloud_memberships SET active=false WHERE user_id=$1",
+    "UPDATE organization_members SET active=false WHERE user_id=$1",
     [actor.userId],
   );
   await database.engine.query(
-    "UPDATE cloud_memberships SET active=true WHERE user_id=$1",
+    "UPDATE organization_members SET active=true WHERE user_id=$1",
     [actor.userId],
   );
   await runtime.scheduleDispatcher.tick();
@@ -198,11 +196,11 @@ it("enforces organization isolation, viewer rights and owner-only activation", a
   ).rejects.toHaveProperty("code", "not_found");
   const other = { ...actor, userId: randomUUID() };
   await database.engine.query(
-    "INSERT INTO cloud_users(id,email,name,password_hash) VALUES($1,'other@example.test','Other',NULL)",
+    "INSERT INTO users (id,email,display_name) VALUES ($1,'other@example.test','Other')",
     [other.userId],
   );
   await database.engine.query(
-    "INSERT INTO cloud_memberships(organization_id,user_id,role) VALUES($1,$2,'admin')",
+    "INSERT INTO organization_members(organization_id,user_id,role) VALUES($1,$2,'admin')",
     [actor.organizationId, other.userId],
   );
   await expect(
@@ -212,7 +210,7 @@ it("enforces organization isolation, viewer rights and owner-only activation", a
     }),
   ).rejects.toHaveProperty("code", "schedule_owner_required");
   await database.engine.query(
-    "UPDATE cloud_memberships SET role='viewer' WHERE user_id=$1",
+    "UPDATE organization_members SET role='viewer' WHERE user_id=$1",
     [other.userId],
   );
   expect(await runtime.schedules.list(other)).toEqual([]);
