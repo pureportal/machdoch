@@ -193,7 +193,7 @@ export class CloudAdministrationService {
             (input.role !== "owner" || !input.active)
           ) {
             const owners = await sql.query(
-              "SELECT user_id FROM organization_members WHERE organization_id=$1 AND role='owner' AND active AND user_id<>$2",
+              "SELECT m.user_id FROM organization_members m JOIN users u ON u.id=m.user_id WHERE m.organization_id=$1 AND m.role='owner' AND m.active AND u.status='active' AND m.user_id<>$2",
               [actor.organizationId, userId],
             );
             if (!owners.rows.length)

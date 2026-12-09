@@ -189,6 +189,22 @@ describe("cloud administration", () => {
       member.userId,
       { revision: 1, role: "owner", active: true },
     );
+    const setStatus = (status: string) =>
+      database.transaction((sql) =>
+        sql.query("UPDATE users SET status=$2 WHERE id=$1", [
+          member.userId,
+          status,
+        ]),
+      );
+    await setStatus("disabled");
+    await expect(
+      runtime.administration.updateMember(owner, randomUUID(), owner.userId, {
+        revision: 1,
+        role: "member",
+        active: true,
+      }),
+    ).rejects.toMatchObject({ code: "last_owner" });
+    await setStatus("active");
     await runtime.administration.updateMember(
       owner,
       randomUUID(),
