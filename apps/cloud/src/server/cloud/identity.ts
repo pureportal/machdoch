@@ -170,6 +170,10 @@ export class CloudIdentity {
     return (await this.auth()).issueSetupToken();
   }
 
+  async issueRecoveryToken(email: string): Promise<string | null> {
+    return (await this.auth()).issueRecoveryToken(email);
+  }
+
   async maintain(): Promise<void> {
     await (await this.auth()).maintain();
     await this.oauth.cleanup();

@@ -43,6 +43,7 @@
     "build:smtp-worker": "node scripts/build-smtp-worker.mjs",
     "build:workers": "pnpm build:model-worker && pnpm build:smtp-worker && pnpm build:recurrence-worker",
     "verify:cloud:email-transport": "node --import @oxc-node/core/register scripts/verify-cloud-email-transport.mjs",
+    "cloud:recover-account": "node --disable-warning=ExperimentalWarning --import @oxc-node/core/register scripts/cloud-recover-account.ts",
     "build:recurrence-worker": "node scripts/build-recurrence-worker.mjs",
     "verify:cloud:task-schedules": "node --import @oxc-node/core/register scripts/verify-cloud-task-schedules.mjs",
     "verify:cloud:schedule-lifecycle": "node --import @oxc-node/core/register scripts/verify-cloud-schedule-lifecycle.mjs",

@@ -40,24 +40,28 @@ afterEach(async () => {
   vi.unstubAllEnvs();
 });
 
-function setup(token: string, email: string) {
+function post(path: string, body: Record<string, string>) {
   return runtime.identity.handle(
-    new Request(`${origin}/auth/setup`, {
+    new Request(`${origin}${path}`, {
       method: "POST",
       headers: {
         Origin: origin,
         "Content-Type": "application/json",
         "User-Agent": "Mozilla/5.0 (Windows NT 10.0) Chrome/146.0",
       },
-      body: JSON.stringify({
-        token,
-        email,
-        displayName: "Owner",
-        password: "glacier rivers whisper softly",
-      }),
+      body: JSON.stringify(body),
     }),
     { ip: "198.51.100.7" },
   );
+}
+
+function setup(token: string, email: string) {
+  return post("/auth/setup", {
+    token,
+    email,
+    displayName: "Owner",
+    password: "glacier rivers whisper softly",
+  });
 }
 
 function sessionCookie(response: Response): string {
@@ -87,6 +91,24 @@ describe("Cloud installation and remote authentication", () => {
       role: "owner",
       mfaRequired: true,
     });
+  });
+
+  it("signs an owner in once through an operator recovery link", async () => {
+    const setupToken = (await runtime.identity.issueSetupToken())!;
+    expect((await setup(setupToken, "owner@example.test"))!.status).toBe(200);
+    expect(
+      await runtime.identity.issueRecoveryToken("nobody@example.test"),
+    ).toBeNull();
+    const token =
+      (await runtime.identity.issueRecoveryToken("Owner@Example.test"))!;
+    const recovered = (await post("/auth/setup/recover", { token }))!;
+    expect(recovered.status).toBe(200);
+    const session = await runtime.identity.session(
+      new Request(origin, { headers: { Cookie: sessionCookie(recovered) } }),
+      { ip: null },
+    );
+    expect(session).toMatchObject({ role: "owner" });
+    expect((await post("/auth/setup/recover", { token }))!.status).toBe(400);
   });
 
   it("makes the first owner a member of an imported organization", async () => {
