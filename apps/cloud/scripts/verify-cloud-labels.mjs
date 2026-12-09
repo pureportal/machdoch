@@ -8,6 +8,7 @@ import {
   cloudApi,
   cloudBrowserFixture,
 } from "./cloud-browser-fixture.mjs";
+import { signIn } from "./cloud-sign-in-fixture.mjs";
 
 const fixture = await cloudBrowserFixture();
 const page = await fixture.ownerContext.newPage();
@@ -23,10 +24,7 @@ function passed(name) {
   console.log(`PASS ${name}`);
 }
 try {
-  await api("auth/login", "POST", {
-    email: "owner@example.test",
-    password: fixture.password,
-  });
+  await signIn(fixture, fixture.ownerContext, "owner@example.test");
   for (const [role, context] of [
     ["member", memberContext],
     ["viewer", viewerContext],
@@ -39,14 +37,8 @@ try {
         role,
       },
     );
-    await acceptPasswordInvitation(fixture, context, invite.url, {
-      name: role,
-      password: fixture.password,
-    });
-    await cloudApi(fixture, context, "auth/login", "POST", {
-      email: `${role}@example.test`,
-      password: fixture.password,
-    });
+    await acceptPasswordInvitation(fixture, context, invite, role);
+    await signIn(fixture, context, `${role}@example.test`);
   }
   const team = await api("teams", "POST", {
     name: "Labels team",
@@ -266,9 +258,6 @@ try {
     "Archived labels remain visible on existing issues, disappear from new choices, and viewers cannot edit assignments",
   );
 
-  const csrf = (await fixture.ownerContext.cookies()).find(
-    (cookie) => cookie.name === "__Host-machdoch_cloud_csrf",
-  ).value;
   const updates = await Promise.all(
     [bug.id, ux.id].map((labelId) =>
       fixture.ownerContext.request.put(
@@ -276,7 +265,6 @@ try {
         {
           headers: {
             Origin: fixture.origin,
-            "x-machdoch-cloud-csrf": csrf,
             "Idempotency-Key": randomUUID(),
             "If-Match": '"r1"',
           },

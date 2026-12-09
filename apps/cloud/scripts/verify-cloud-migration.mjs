@@ -21,7 +21,13 @@ import {
   cloudBrowserFixture,
   assertEventually,
 } from "./cloud-browser-fixture.mjs";
-import { passSecondFactor } from "./cloud-two-factor-fixture.mjs";
+import {
+  authApi,
+  ownerEmail,
+  setUpOwner,
+  setupToken,
+  signInPage,
+} from "./cloud-sign-in-fixture.mjs";
 
 const managerId = createId("manager");
 const instanceId = createId("instance");
@@ -139,15 +145,10 @@ const fixture = await cloudBrowserFixture({
 try {
   assert.equal(existsSync(sourcePath), false);
   assert.equal(existsSync(`${sourcePath}-wal`), false);
+  await assertEventually(() => /setup#token=/u.test(fixture.logs()));
+  await setUpOwner(fixture, fixture.ownerContext, setupToken(fixture.logs()));
   const page = await fixture.ownerContext.newPage();
-  await page.goto(`${fixture.origin}/cloud/login`);
-  await page
-    .getByLabel("Username or email", { exact: true })
-    .fill("legacy-owner");
-  await page.getByLabel("Password", { exact: true }).fill(fixture.password);
-  await page.getByRole("button", { name: "Sign in", exact: true }).click();
-  await passSecondFactor(fixture, page);
-  await page.waitForURL("**/cloud/issues");
+  await page.goto(`${fixture.origin}/cloud/issues`);
   await page.goto(`${fixture.origin}/instances`);
   await page
     .getByRole("button", { name: "Imported workstation", exact: true })
@@ -247,42 +248,22 @@ try {
   await page
     .getByRole("button", { name: "Pause profile delivery", exact: true })
     .waitFor();
-  await page.goto(`${fixture.origin}/cloud/account`);
-  await page.getByRole("tab", { name: "Security", exact: true }).click();
-  await page.getByRole("button", { name: "Edit sign-in", exact: true }).click();
-  const dialog = page.getByRole("dialog", {
-    name: "Sign-in details",
-    exact: true,
+  const changedPassword = `${fixture.password}-changed`;
+  await authApi(fixture, fixture.ownerContext, "password", "PUT", {
+    password: changedPassword,
   });
-  await dialog.getByLabel("Username", { exact: true }).fill("updated-owner");
-  await dialog
-    .getByLabel("Current password", { exact: true })
-    .fill(fixture.password);
-  await dialog
-    .getByLabel("New password", { exact: true })
-    .fill(`${fixture.password}-changed`);
-  await dialog
-    .getByRole("button", { name: "Save sign-in details", exact: true })
-    .click();
-  await page.waitForURL("**/cloud/login");
-  await page
-    .getByLabel("Username or email", { exact: true })
-    .fill("updated-owner");
-  await page
-    .getByLabel("Password", { exact: true })
-    .fill(`${fixture.password}-changed`);
-  await page.getByRole("button", { name: "Sign in", exact: true }).click();
-  await passSecondFactor(fixture, page);
+  await fixture.ownerContext.clearCookies();
+  await signInPage(fixture, page, ownerEmail, changedPassword);
   await page.waitForURL("**/cloud/issues");
   const result = {
     passed: true,
     checks: [
-      "SQLite owner signs into Cloud with the original password",
+      "Owner account is created from the setup link after the SQLite import",
       "Existing device connects without reenrollment",
       "Profile history, assignments and encrypted settings migrate",
       "Source SQLite, configuration and local key are removed after verified PostgreSQL commit",
       "Restart succeeds without the source key or origin/key environment variables",
-      "Migrated users can change their username and password in Cloud Account",
+      "The owner can change their password and sign in with it",
       "Profile delivery can be paused and resumed without losing assignments",
     ],
     directory: fixture.directory,

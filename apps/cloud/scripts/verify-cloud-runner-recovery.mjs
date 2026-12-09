@@ -12,6 +12,7 @@ import {
   cloudBrowserFixture,
   executionProviderFixture,
 } from "./cloud-browser-fixture.mjs";
+import { signIn } from "./cloud-sign-in-fixture.mjs";
 import { installedSandbox } from "./cloud-runner-process.mjs";
 
 const artifacts = await installedSandbox();
@@ -45,7 +46,12 @@ function launch(path, mode) {
     [
       "--import",
       "@oxc-node/core/register",
-      fileURLToPath(new URL("../../cloud-runner/scripts/runner-recovery-fixture.ts", import.meta.url)),
+      fileURLToPath(
+        new URL(
+          "../../cloud-runner/scripts/runner-recovery-fixture.ts",
+          import.meta.url,
+        ),
+      ),
       path,
       mode,
     ],
@@ -117,10 +123,7 @@ async function configure(name) {
   return { path, directory };
 }
 try {
-  await api("auth/login", "POST", {
-    email: "owner@example.test",
-    password: fixture.password,
-  });
+  await signIn(fixture, fixture.ownerContext, "owner@example.test");
   const team = await api("teams", "POST", {
     name: "Recovery",
     key: "REC",
@@ -149,7 +152,9 @@ try {
     model: "fixture",
     maxDurationSeconds: 600,
     maxTokens: 10000,
-    requiredChecks: [{ name: "unit", command: "node --test", timeoutSeconds: 60 }],
+    requiredChecks: [
+      { name: "unit", command: "node --test", timeoutSeconds: 60 },
+    ],
   });
   worker = await api("execution-workers", "POST", {
     profileId: profile.id,
@@ -280,7 +285,12 @@ try {
   assert.match(failure.message, /stop receipt is unavailable/);
   assert.equal((await refused.finished)[0], 1);
   const retained = new RunnerJournal(uncertainConfig.directory, fixture.origin);
-  assert.equal(retained.current().environments.some((environment) => environment.launchRequested), true);
+  assert.equal(
+    retained
+      .current()
+      .environments.some((environment) => environment.launchRequested),
+    true,
+  );
   retained.close();
   await page.goto(`${fixture.origin}/cloud/tasks/${second.id}`);
   await page.getByRole("status").filter({ hasText: "reconciling" }).waitFor();

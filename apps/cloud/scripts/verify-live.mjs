@@ -77,13 +77,8 @@ async function main() {
   cloud = await cloudBrowserFixture();
   const { origin, password, ownerContext: context } = cloud;
   const certificatePath = join(cloud.directory, "tls.crt");
-  const csrfCookie = (await context.cookies()).find(
-    (cookie) => cookie.name === "__Host-machdoch_cloud_csrf",
-  );
-  assert.ok(csrfCookie);
   const mutationHeaders = {
     Origin: origin,
-    "X-Machdoch-Cloud-CSRF": csrfCookie.value,
   };
   const api = async (path, method = "GET", data) => {
     const response = await context.request.fetch(`${origin}/api${path}`, {
@@ -344,9 +339,7 @@ async function main() {
   }
   await page.goto(`${origin}/settings`);
   await page.getByRole("tab", { name: "Device settings", exact: true }).click();
-  await page
-    .getByRole("checkbox", { name: devices[0].name })
-    .check();
+  await page.getByRole("checkbox", { name: devices[0].name }).check();
   await page.getByText("Instruction: Review", { exact: true }).waitFor();
   assert.equal(
     await page
@@ -409,9 +402,7 @@ async function main() {
   await small.setViewportSize({ width: 390, height: 844 });
   await small.goto(`${origin}/settings`);
   await small.getByLabel("Profile section").selectOption("device-settings");
-  await small
-    .getByRole("checkbox", { name: devices[1].name })
-    .check();
+  await small.getByRole("checkbox", { name: devices[1].name }).check();
   await small.getByText("Instruction: Review", { exact: true }).waitFor();
   assert.ok(
     await small.evaluate(

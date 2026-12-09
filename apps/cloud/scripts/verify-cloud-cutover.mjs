@@ -10,25 +10,26 @@ import { createSecret } from "../src/server/crypto.ts";
 import {
   cloudBrowserFixture,
   assertEventually,
+  nameOrganization,
 } from "./cloud-browser-fixture.mjs";
 import { createMobileDevice } from "./mobile-device-fixture.mjs";
-import { passSecondFactor } from "./cloud-two-factor-fixture.mjs";
+import {
+  fillSetupForm,
+  setupToken,
+  submitSetupForm,
+} from "./cloud-sign-in-fixture.mjs";
 
 const fixture = await cloudBrowserFixture({ initialize: false });
 const page = await fixture.ownerContext.newPage();
 const checks = [];
 let socket;
 const remoteApi = async (path, method = "GET", data) => {
-  const csrf = (await fixture.ownerContext.cookies()).find(
-    (cookie) => cookie.name === "__Host-machdoch_cloud_csrf",
-  );
   const response = await fixture.ownerContext.request.fetch(
     `${fixture.origin}/api/${path}`,
     {
       method,
       headers: {
         Origin: fixture.origin,
-        "X-Machdoch-Cloud-CSRF": csrf?.value ?? "",
       },
       ...(data === undefined ? {} : { data }),
     },
@@ -41,19 +42,12 @@ const remoteApi = async (path, method = "GET", data) => {
 };
 
 try {
-  await page.goto(fixture.origin);
-  await page.waitForURL("**/cloud/setup");
-  await page
-    .getByLabel("Organization", { exact: true })
-    .fill("Cutover verification");
-  await page.getByLabel("Name", { exact: true }).fill("Owner");
-  await page.getByLabel("Email", { exact: true }).fill("owner@example.test");
-  await page.getByLabel("Password", { exact: true }).fill(fixture.password);
-  await page
-    .getByRole("button", { name: "Create organization", exact: true })
-    .click();
-  await passSecondFactor(fixture, page);
-  await page.waitForURL("**/cloud/issues");
+  await assertEventually(() => /setup#token=/u.test(fixture.logs()));
+  await page.goto(`${fixture.origin}/cloud/setup`);
+  await fillSetupForm(fixture, page, setupToken(fixture.logs()));
+  await submitSetupForm(fixture, page);
+  await nameOrganization(fixture, "Cutover verification");
+  await page.goto(`${fixture.origin}/cloud/issues`);
   checks.push("First-run browser setup with generated persisted credentials");
   await page
     .getByRole("navigation", { name: "Cloud navigation" })

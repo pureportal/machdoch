@@ -13,6 +13,7 @@ import {
   executionProviderFixture,
   assertEventually,
 } from "./cloud-browser-fixture.mjs";
+import { signIn } from "./cloud-sign-in-fixture.mjs";
 
 const sandbox = await installedSandbox();
 const fixture = await cloudBrowserFixture({
@@ -41,10 +42,7 @@ async function runProcess(worker, name, options) {
   return child;
 }
 try {
-  await api("auth/login", "POST", {
-    email: "owner@example.test",
-    password: fixture.password,
-  });
+  await signIn(fixture, fixture.ownerContext, "owner@example.test");
   const team = await api("teams", "POST", {
     name: "Runner",
     key: "RUN",

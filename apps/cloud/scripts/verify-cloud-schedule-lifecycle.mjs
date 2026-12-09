@@ -10,6 +10,7 @@ import {
   assertEventually,
   executionProviderFixture,
 } from "./cloud-browser-fixture.mjs";
+import { signIn } from "./cloud-sign-in-fixture.mjs";
 import { PostgresCloudDatabase } from "../src/server/cloud/database.ts";
 import { createCloudRuntime } from "../src/server/cloud/runtime.ts";
 
@@ -40,10 +41,7 @@ try {
     ...certificates,
     await readFile(join(fixture.directory, "tls.crt"), "utf8"),
   ]);
-  await api("auth/login", "POST", {
-    email: "owner@example.test",
-    password: fixture.password,
-  });
+  await signIn(fixture, fixture.ownerContext, "owner@example.test");
   const workspace = await api("workspace");
   const team = await api("teams", "POST", {
     name: "Lifecycle",

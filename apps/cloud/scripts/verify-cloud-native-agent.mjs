@@ -6,6 +6,7 @@ import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { workspaceGit } from "../../client/src/core/cloud/repository.ts";
 import { cloudApi, cloudBrowserFixture } from "./cloud-browser-fixture.mjs";
+import { signIn } from "./cloud-sign-in-fixture.mjs";
 
 const agent = process.env.CLOUD_NATIVE_AGENT ?? "claude-cli";
 const fixture = await cloudBrowserFixture();
@@ -59,10 +60,7 @@ async function cli(args, timeout = 60000) {
     .map((line) => JSON.parse(line));
 }
 try {
-  await api("auth/login", "POST", {
-    email: "owner@example.test",
-    password: fixture.password,
-  });
+  await signIn(fixture, fixture.ownerContext, "owner@example.test");
   await mkdir(workspace);
   await workspaceGit(workspace, [
     "init",

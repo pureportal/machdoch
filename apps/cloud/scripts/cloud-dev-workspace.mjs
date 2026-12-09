@@ -6,13 +6,20 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import pg from "pg";
 import { chromium } from "playwright-core";
-import { assertEventually } from "./cloud-browser-fixture.mjs";
+import {
+  assertEventually,
+  nameOrganization,
+} from "./cloud-browser-fixture.mjs";
 import {
   seedCloudCollaboration,
   seedCloudDesign,
 } from "./cloud-design-fixture.mjs";
 import { startGitFixture } from "./cloud-git-fixture.mjs";
-import { completeSecondFactor } from "./cloud-two-factor-fixture.mjs";
+import {
+  ownerEmail,
+  setUpOwner,
+  setupToken,
+} from "./cloud-sign-in-fixture.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const databaseUrl = process.env.MACHDOCH_CLOUD_DATABASE_URL;
@@ -31,11 +38,18 @@ const server = spawn(
       ...process.env,
       PORT: String(port),
       MACHDOCH_CLOUD_LISTEN_ADDRESS: "127.0.0.1",
+      AUTH_SECRET: randomBytes(32).toString("base64url"),
+      PASSWORD_BREACH_CHECK: "off",
     },
-    stdio: "inherit",
+    stdio: ["ignore", "pipe", "inherit"],
     windowsHide: true,
   },
 );
+let serverOutput = "";
+server.stdout.on("data", (chunk) => {
+  serverOutput = (serverOutput + chunk).slice(-12000);
+  process.stdout.write(chunk);
+});
 const browser = await chromium.launch({
   executablePath:
     process.env.CHROME_PATH ??
@@ -51,24 +65,21 @@ const stop = async () => {
 };
 process.once("SIGINT", () => void stop().then(() => process.exit(0)));
 const ownerContext = await browser.newContext();
-const fixture = { origin, database, ownerContext };
+const password = randomBytes(18).toString("base64url");
+const fixture = { origin, database, ownerContext, password };
 await assertEventually(
   async () => (await ownerContext.request.get(`${origin}/healthz`)).ok(),
   () => "The Cloud server did not start.",
   240_000,
 );
-const password = randomBytes(18).toString("base64url");
-const setup = await ownerContext.request.post(`${origin}/api/v1/auth/setup`, {
-  headers: { Origin: origin },
-  data: {
-    organization: "Northstar Studio",
-    name: "Alex Morgan",
-    email: "owner@example.test",
-    password,
-  },
-});
-assert.equal(setup.status(), 201, await setup.text());
-await completeSecondFactor(fixture, ownerContext);
+await assertEventually(() => /setup#token=/u.test(serverOutput));
+await setUpOwner(
+  fixture,
+  ownerContext,
+  setupToken(serverOutput),
+  "Alex Morgan",
+);
+await nameOrganization(fixture, "Northstar Studio");
 const seeded = await seedCloudDesign(fixture);
 await seedCloudCollaboration(fixture, seeded, { gitApiUrl: git.apiUrl });
 await mkdir(output, { recursive: true });
@@ -77,7 +88,7 @@ await writeFile(
   JSON.stringify(
     {
       origin,
-      email: "owner@example.test",
+      email: ownerEmail,
       password,
       cookies: await ownerContext.cookies(),
     },

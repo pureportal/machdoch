@@ -6,6 +6,7 @@ import {
   cloudApi,
   cloudBrowserFixture,
 } from "./cloud-browser-fixture.mjs";
+import { signIn } from "./cloud-sign-in-fixture.mjs";
 
 const fixture = await cloudBrowserFixture();
 const page = await fixture.ownerContext.newPage();
@@ -17,10 +18,7 @@ function passed(name) {
   console.log(`PASS ${name}`);
 }
 try {
-  await api("auth/login", "POST", {
-    email: "owner@example.test",
-    password: fixture.password,
-  });
+  await signIn(fixture, fixture.ownerContext, "owner@example.test");
   const team = await api("teams", "POST", {
     name: "Projects",
     key: "PR",
@@ -145,7 +143,9 @@ try {
   passed(
     "Mobile conflict recovery can adopt the saved version and returns keyboard focus",
   );
-  await page.getByRole("link", { name: "Latest project", exact: true }).waitFor();
+  await page
+    .getByRole("link", { name: "Latest project", exact: true })
+    .waitFor();
   await fixture.restart();
   await page.reload();
   await page

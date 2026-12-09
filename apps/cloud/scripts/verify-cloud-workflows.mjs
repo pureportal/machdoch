@@ -10,6 +10,7 @@ import {
   executionProviderFixture,
   assertEventually,
 } from "./cloud-browser-fixture.mjs";
+import { signIn } from "./cloud-sign-in-fixture.mjs";
 
 let dropPath = "";
 const fixture = await cloudBrowserFixture({
@@ -27,16 +28,12 @@ const passed = (name) => {
   console.log(`PASS ${name}`);
 };
 async function raw(path, method, data) {
-  const csrf = (await fixture.ownerContext.cookies()).find(
-    (cookie) => cookie.name === "__Host-machdoch_cloud_csrf",
-  ).value;
   return fixture.ownerContext.request.fetch(
     `${fixture.origin}/api/v1/${path}`,
     {
       method,
       headers: {
         Origin: fixture.origin,
-        "x-machdoch-cloud-csrf": csrf,
         "Idempotency-Key": randomUUID(),
       },
       data,
@@ -84,23 +81,14 @@ function statusRow(dialog, id) {
 }
 
 try {
-  await api("auth/login", "POST", {
-    email: "owner@example.test",
-    password: fixture.password,
-  });
+  await signIn(fixture, fixture.ownerContext, "owner@example.test");
   const invitation = await createPasswordInvitation(
     fixture,
     fixture.ownerContext,
     { email: "member@example.test", role: "member" },
   );
-  await acceptPasswordInvitation(fixture, memberContext, invitation.url, {
-    name: "Member",
-    password: fixture.password,
-  });
-  await cloudApi(fixture, memberContext, "auth/login", "POST", {
-    email: "member@example.test",
-    password: fixture.password,
-  });
+  await acceptPasswordInvitation(fixture, memberContext, invitation, "Member");
+  await signIn(fixture, memberContext, "member@example.test");
   const team = await api("teams", "POST", {
     name: "Delivery",
     key: "DV",

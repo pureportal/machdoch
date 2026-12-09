@@ -9,6 +9,7 @@ import {
   cloudApi,
   cloudBrowserFixture,
 } from "./cloud-browser-fixture.mjs";
+import { signIn } from "./cloud-sign-in-fixture.mjs";
 import { runnerHistory } from "./cloud-runner-process.mjs";
 
 const { values } = parseArgs({
@@ -50,10 +51,7 @@ const api = (path, method, body) =>
   cloudApi(fixture, fixture.ownerContext, path, method, body);
 let worker;
 try {
-  await api("auth/login", "POST", {
-    email: "owner@example.test",
-    password: fixture.password,
-  });
+  await signIn(fixture, fixture.ownerContext, "owner@example.test");
   const team = await api("teams", "POST", {
     name: "Live runner",
     key: "LIVE",

@@ -13,6 +13,7 @@ import {
   cloudApi,
   cloudBrowserFixture,
 } from "./cloud-browser-fixture.mjs";
+import { signIn } from "./cloud-sign-in-fixture.mjs";
 import { installedSandbox } from "./cloud-runner-process.mjs";
 
 assert.ok(
@@ -77,10 +78,7 @@ async function renew() {
   }
 }
 try {
-  await api("auth/login", "POST", {
-    email: "owner@example.test",
-    password: fixture.password,
-  });
+  await signIn(fixture, fixture.ownerContext, "owner@example.test");
   const team = await api("teams", "POST", {
     name: "Sandbox verification",
     key: "VM",

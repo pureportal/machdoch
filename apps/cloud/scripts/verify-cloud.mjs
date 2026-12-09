@@ -7,7 +7,7 @@ import {
   cloudApi,
   cloudBrowserFixture,
 } from "./cloud-browser-fixture.mjs";
-import { passSecondFactor } from "./cloud-two-factor-fixture.mjs";
+import { signInPage } from "./cloud-sign-in-fixture.mjs";
 
 const fixture = await cloudBrowserFixture();
 const checks = [];
@@ -18,11 +18,7 @@ const api = (path, method, data, key) =>
   cloudApi(fixture, fixture.ownerContext, path, method, data, key);
 const dialog = (page) => page.getByRole("dialog");
 async function signIn(page, email) {
-  await page.goto(`${fixture.origin}/cloud/login`);
-  await page.getByLabel("Username or email", { exact: true }).fill(email);
-  await page.getByLabel("Password", { exact: true }).fill(fixture.password);
-  await page.getByRole("button", { name: "Sign in", exact: true }).click();
-  await passSecondFactor(fixture, page);
+  await signInPage(fixture, page, email);
   await page.waitForURL("**/cloud/issues");
   await page.getByRole("heading", { name: "Issues", exact: true }).waitFor();
 }
@@ -55,18 +51,23 @@ try {
   assert.equal(organization.brand.mark, "initials");
   passed("Organization branding persists and updates navigation");
 
-  await owner.getByRole("tab", { name: "Members", exact: true }).click();
+  await owner.goto(`${fixture.origin}/cloud/settings/sso`);
   await owner
-    .getByRole("button", { name: "Invite member", exact: true })
+    .getByLabel("Email address", { exact: true })
+    .fill("member@example.test");
+  await owner.getByLabel("Role", { exact: true }).selectOption("member");
+  await owner
+    .getByRole("button", { name: "Send invitation", exact: true })
     .click();
-  await dialog(owner).getByLabel("Email").fill("member@example.test");
-  await saveDialog(owner, "Create invitation");
-  const invitation = await owner.getByLabel("Invitation link").inputValue();
+  const invitation = await owner
+    .getByLabel("Invitation link", { exact: true })
+    .inputValue();
   await member.goto(invitation);
   await member.getByLabel("Name", { exact: true }).fill("Member");
   await member.getByLabel("Password", { exact: true }).fill(fixture.password);
-  await member.getByRole("button", { name: "Join organization" }).click();
-  await passSecondFactor(fixture, member);
+  await member
+    .getByRole("button", { name: "Create account", exact: true })
+    .click();
   await member.waitForURL("**/cloud/issues");
   assert.equal(
     await member.getByRole("link", { name: "Settings", exact: true }).count(),

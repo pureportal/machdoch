@@ -21,13 +21,8 @@ export async function startMobileFixture() {
   } = cloud;
   let socket;
   try {
-    const csrfCookie = (await context.cookies()).find(
-      (cookie) => cookie.name === "__Host-machdoch_cloud_csrf",
-    );
-    assert.ok(csrfCookie);
     const mutationHeaders = {
       Origin: origin,
-      "X-Machdoch-Cloud-CSRF": csrfCookie.value,
     };
     const api = async (path, method = "GET", data) => {
       const response = await context.request.fetch(`${origin}/api${path}`, {

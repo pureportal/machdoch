@@ -10,9 +10,15 @@ import { fileURLToPath } from "node:url";
 import pg from "pg";
 import { chromium } from "playwright-core";
 import {
-  completeSecondFactor,
-  signInPaths,
-} from "./cloud-two-factor-fixture.mjs";
+  acceptPasswordInvitation,
+  authApi,
+  isStepUpRequired,
+  setUpOwner,
+  setupToken,
+  stepUp,
+} from "./cloud-sign-in-fixture.mjs";
+
+export { acceptPasswordInvitation };
 
 const managerRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -215,15 +221,13 @@ export async function cloudBrowserFixture({
       MACHDOCH_CLOUD_IMPORT_CONFIG: prepareLegacy ? configurationPath : "",
       PORT: String(managerPort),
       MACHDOCH_CLOUD_LISTEN_ADDRESS: "127.0.0.1",
-      MACHDOCH_CLOUD_ORIGIN: "",
-      MACHDOCH_CLOUD_ENCRYPTION_KEY: undefined,
-      ...(serverEntry === "src/server.ts"
-        ? {}
-        : {
-            MACHDOCH_CLOUD_ORIGIN: origin,
-            MACHDOCH_CLOUD_ENCRYPTION_KEY:
-              randomBytes(32).toString("base64url"),
-          }),
+      MACHDOCH_CLOUD_ORIGIN: origin,
+      AUTH_SECRET: randomBytes(32).toString("base64url"),
+      PASSWORD_BREACH_CHECK: "off",
+      MACHDOCH_CLOUD_ENCRYPTION_KEY:
+        serverEntry === "src/server.ts"
+          ? undefined
+          : randomBytes(32).toString("base64url"),
     };
     const start = () =>
       launch(
@@ -268,22 +272,18 @@ export async function cloudBrowserFixture({
     };
     await waitForServer();
     if (initialize) {
-      const initialized = await ownerContext.request.post(
-        `${origin}/api/v1/auth/setup`,
-        {
-          headers: { Origin: origin },
-          data: {
-            organization: "Cloud verification",
-            name: "Owner",
-            email: "owner@example.test",
-            password,
-          },
-        },
+      await assertEventually(
+        () => /setup#token=/u.test(manager.logs()),
+        () => `The server printed no setup link. ${manager.logs()}`,
       );
-      assert.equal(initialized.status(), 201, await initialized.text());
-      await completeSecondFactor(
-        { origin, database: scopedDatabase },
+      await setUpOwner(
+        { origin, password },
         ownerContext,
+        setupToken(manager.logs()),
+      );
+      await nameOrganization(
+        { database: scopedDatabase },
+        "Cloud verification",
       );
     }
     const installation = (
@@ -316,6 +316,13 @@ export async function cloudBrowserFixture({
     await close();
     throw error;
   }
+}
+
+export async function nameOrganization(fixture, name) {
+  await fixture.database.query(
+    "UPDATE organizations SET name=$1 WHERE id=(SELECT organization_id FROM cloud_installation WHERE id=1)",
+    [name],
+  );
 }
 
 export async function assertEventually(
@@ -359,29 +366,24 @@ export async function cloudApi(
       },
     };
   }
-  const csrf = (await context.cookies()).find(
-    (cookie) => cookie.name === "__Host-machdoch_cloud_csrf",
-  );
-  const response = await context.request.fetch(
-    `${fixture.origin}/api/v1/${path}`,
-    {
+  const send = () =>
+    context.request.fetch(`${fixture.origin}/api/v1/${path}`, {
       method,
-      headers: {
-        Origin: fixture.origin,
-        "x-machdoch-cloud-csrf": csrf?.value ?? "",
-        "Idempotency-Key": key,
-      },
+      headers: { Origin: fixture.origin, "Idempotency-Key": key },
       ...(data === undefined ? {} : { data }),
-    },
-  );
+    });
+  let response = await send();
+  if (
+    isStepUpRequired(response.status(), await response.json().catch(() => null))
+  ) {
+    await stepUp(fixture, context);
+    response = await send();
+  }
   assert.ok(
     response.ok(),
     `${method} ${path}: ${response.status()} ${await response.text()}`,
   );
-  const result = await response.json();
-  if (method === "POST" && signInPaths.has(path))
-    await completeSecondFactor(fixture, context);
-  return result;
+  return response.json();
 }
 
 export async function executionProviderFixture(
@@ -416,23 +418,12 @@ export async function statusReference(fixture, context, teamId, category) {
 
 export async function createPasswordInvitation(fixture, context, input) {
   const workspace = await cloudApi(fixture, context, "workspace");
-  return cloudApi(fixture, context, "invitations", "POST", {
-    ...input,
-    organizationId: workspace.organization.id,
-    authentication: { kind: "password" },
-  });
-}
-export async function acceptPasswordInvitation(fixture, context, url, input) {
-  const preview = await cloudApi(
+  const { link } = await authApi(
     fixture,
     context,
-    "invitations/prepare",
+    `organizations/${workspace.organization.id}/invitations`,
     "POST",
-    { token: new URL(url).hash.slice(1) },
+    input,
   );
-  return cloudApi(fixture, context, "invitations/accept", "POST", {
-    ...input,
-    confirmationId: preview.confirmationId,
-    sessionId: preview.currentSessionId,
-  });
+  return { email: input.email, url: link };
 }

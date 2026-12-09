@@ -8,6 +8,7 @@ import {
   cloudBrowserFixture,
   createPasswordInvitation,
 } from "./cloud-browser-fixture.mjs";
+import { signIn } from "./cloud-sign-in-fixture.mjs";
 import { seedCloudDesign } from "./cloud-design-fixture.mjs";
 
 const fixture = await cloudBrowserFixture();
@@ -28,7 +29,9 @@ async function capture(name, target = page) {
   const { overflow, offenders } = await target.evaluate(() => ({
     overflow: document.documentElement.scrollWidth - innerWidth,
     offenders: [...document.querySelectorAll("body *")]
-      .filter((element) => element.getBoundingClientRect().right > innerWidth + 1)
+      .filter(
+        (element) => element.getBoundingClientRect().right > innerWidth + 1,
+      )
       .slice(0, 8)
       .map((element) => `${element.tagName}.${element.className}`),
   }));
@@ -115,10 +118,7 @@ async function connectClient(projectId) {
 }
 
 try {
-  await api("auth/login", "POST", {
-    email: "owner@example.test",
-    password: fixture.password,
-  });
+  await signIn(fixture, fixture.ownerContext, "owner@example.test");
   const data = await seedCloudDesign(fixture);
   await connectClient(data.project.id);
 
@@ -142,9 +142,7 @@ try {
   const milestone = page.getByRole("checkbox", { name: "Private beta" });
   await milestone.waitFor();
   await milestone.click();
-  await page
-    .locator('.cloud-milestone-check[aria-checked="true"]')
-    .waitFor();
+  await page.locator('.cloud-milestone-check[aria-checked="true"]').waitFor();
   passed("Milestones can be created and completed");
 
   const [first, second] = data.issues;
@@ -208,14 +206,13 @@ try {
     email: "member@example.test",
     role: "member",
   });
-  await acceptPasswordInvitation(fixture, memberContext, invite.url, {
-    name: "Jordan Rivera",
-    password: fixture.password,
-  });
-  await cloudApi(fixture, memberContext, "auth/login", "POST", {
-    email: "member@example.test",
-    password: fixture.password,
-  });
+  await acceptPasswordInvitation(
+    fixture,
+    memberContext,
+    invite,
+    "Jordan Rivera",
+  );
+  await signIn(fixture, memberContext, "member@example.test");
   const member = (await cloudApi(fixture, memberContext, "workspace")).actor;
   await api("issues/changes", "POST", {
     issues: [{ id: data.issues[5].id }],

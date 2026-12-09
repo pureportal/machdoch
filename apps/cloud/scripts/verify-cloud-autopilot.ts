@@ -19,8 +19,12 @@ import {
   verificationFixture,
 } from "../src/server/cloud/execution/test-artifacts.ts";
 import { startGitFixture } from "./cloud-git-fixture.mjs";
-import { completeSecondFactor } from "./cloud-two-factor-fixture.mjs";
-import { assertEventually, cloudApi } from "./cloud-browser-fixture.mjs";
+import { setUpOwner } from "./cloud-sign-in-fixture.mjs";
+import {
+  assertEventually,
+  cloudApi,
+  nameOrganization,
+} from "./cloud-browser-fixture.mjs";
 
 const port = Number(process.env.PORT ?? 4321);
 const origin = `http://localhost:${port}`;
@@ -81,7 +85,7 @@ const database = await createTestCloudDatabase();
 await new FleetDatabase(database).initialize();
 const installation = await initializeInstallation(database);
 await initializeCloudRuntime(async () =>
-  createCloudRuntime(database, installation.origin ?? "", {
+  createCloudRuntime(database, origin, {
     credentialsCipher: cloudCredentialsCipher(installation.credentials_key),
   }),
 );
@@ -89,6 +93,8 @@ const git = await startGitFixture();
 Object.assign(process.env, {
   PORT: String(port),
   MACHDOCH_CLOUD_LISTEN_ADDRESS: "127.0.0.1",
+  AUTH_SECRET: randomUUID(),
+  PASSWORD_BREACH_CHECK: "off",
 });
 process.argv = [process.argv[0]!, "src/server.ts", "dev"];
 await import("../src/server.ts");
@@ -104,6 +110,7 @@ const ownerContext = await browser.newContext({
 });
 const fixture = {
   origin,
+  password: randomUUID(),
   ownerContext,
   database: {
     query: (text: string, values?: unknown[]) =>
@@ -134,17 +141,10 @@ try {
     () => "The Cloud server did not start.",
     300_000,
   );
-  const setup = await ownerContext.request.post(`${origin}/api/v1/auth/setup`, {
-    headers: { Origin: origin },
-    data: {
-      organization: "Northstar Studio",
-      name: "Alex Morgan",
-      email: "owner@example.test",
-      password: randomUUID(),
-    },
-  });
-  assert.equal(setup.status(), 201, await setup.text());
-  await completeSecondFactor(fixture, ownerContext);
+  const setupToken = await (await getCloudRuntime()).identity.issueSetupToken();
+  assert.ok(setupToken, "The installation already has an owner.");
+  await setUpOwner(fixture, ownerContext, setupToken, "Alex Morgan");
+  await nameOrganization(fixture, "Northstar Studio");
   const workspace = await api("workspace");
   const owner = {
     organizationId: workspace.organization.id as string,

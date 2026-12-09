@@ -8,16 +8,14 @@ import {
   cloudBrowserFixture,
   executionProviderFixture,
 } from "./cloud-browser-fixture.mjs";
+import { signIn } from "./cloud-sign-in-fixture.mjs";
 
 const fixture = await cloudBrowserFixture();
 const api = (path, method, body) =>
   cloudApi(fixture, fixture.ownerContext, path, method, body);
 const checks = [];
 try {
-  await api("auth/login", "POST", {
-    email: "owner@example.test",
-    password: fixture.password,
-  });
+  await signIn(fixture, fixture.ownerContext, "owner@example.test");
   const team = await api("teams", "POST", {
     name: "Private",
     key: "PV",
@@ -77,10 +75,7 @@ try {
     },
   );
   const context = await fixture.createContext();
-  await acceptPasswordInvitation(fixture, context, invitation.url, {
-    name: "Viewer",
-    password: fixture.password,
-  });
+  await acceptPasswordInvitation(fixture, context, invitation, "Viewer");
   const page = await context.newPage();
   for (const [kind, id] of [
     ["issues", issue.id],

@@ -8,7 +8,7 @@ import {
   cloudBrowserFixture,
   executionProviderFixture,
 } from "./cloud-browser-fixture.mjs";
-import { passSecondFactor } from "./cloud-two-factor-fixture.mjs";
+import { ownerEmail, signInForm } from "./cloud-sign-in-fixture.mjs";
 
 const fixture = await cloudBrowserFixture();
 const certificates = getCACertificates("default");
@@ -52,12 +52,6 @@ try {
     openAuthorizationUrl: async (url) => {
       await page.goto(url);
       await page
-        .getByLabel("Email", { exact: true })
-        .fill("owner@example.test");
-      await page.getByLabel("Password", { exact: true }).fill(fixture.password);
-      await page.getByRole("button", { name: "Sign in", exact: true }).click();
-      await passSecondFactor(fixture, page);
-      await page
         .getByRole("heading", { name: "Connect Machdoch client" })
         .waitFor();
       assert.equal(
@@ -79,7 +73,7 @@ try {
   assert.equal(result.status, "authorized");
   assert.equal(result.stateVerified, true);
   passed(
-    "Native Machdoch OAuth discovery, login, consent, PKCE, issuer, and loopback callback",
+    "Native Machdoch OAuth discovery, consent, PKCE, issuer, and loopback callback",
   );
   const discovery = await manager.discoverServerById(
     workspace,
@@ -423,13 +417,10 @@ try {
   await page
     .getByRole("heading", { name: "Connect Machdoch client" })
     .waitFor();
-  await fixture.database.query("DELETE FROM cloud_sessions");
+  await fixture.database.query("DELETE FROM auth_sessions");
   await page.getByRole("button", { name: "Connect", exact: true }).click();
   await page.getByRole("link", { name: "Sign in", exact: true }).click();
-  await page.getByLabel("Email", { exact: true }).fill("owner@example.test");
-  await page.getByLabel("Password", { exact: true }).fill(fixture.password);
-  await page.getByRole("button", { name: "Sign in", exact: true }).click();
-  await passSecondFactor(fixture, page);
+  await signInForm(fixture, page, ownerEmail);
   await page
     .getByRole("heading", { name: "Connect Machdoch client" })
     .waitFor();

@@ -75,25 +75,18 @@ export async function verifyDesignInteractions({
     .first()
     .waitFor();
   await capture("issue-tasks", { audit: true });
-  await page.goto(`${fixture.origin}/cloud/settings`);
-  for (const name of ["Members", "Authentication", "Email"]) {
-    await page.getByRole("tab", { name, exact: true }).click();
-    await capture(`settings-${name.toLowerCase()}`, { audit: true });
+  for (const section of ["members", "email", "sso"]) {
+    await page.goto(`${fixture.origin}/cloud/settings/${section}`);
+    await page.getByRole("heading").first().waitFor();
+    await capture(`settings-${section}`, { audit: true });
   }
-  await page.getByRole("tab", { name: "Members", exact: true }).click();
   await page
-    .getByRole("button", { name: "Invite member", exact: true })
-    .click();
-  await dialog
-    .getByLabel("Email", { exact: true })
+    .getByLabel("Email address", { exact: true })
     .fill("designer@example.test");
-  await capture("invite-member-dialog", { audit: true });
-  await page.keyboard.press("Escape");
-  await page.goto(`${fixture.origin}/cloud/account`);
-  for (const name of ["Security", "Sessions"]) {
-    await page.getByRole("tab", { name, exact: true }).click();
-    await capture(`account-${name.toLowerCase()}`, { audit: true });
-  }
+  await capture("settings-invitation", { audit: true });
+  await page.goto(`${fixture.origin}/cloud/security`);
+  await page.getByRole("heading", { name: "Security", exact: true }).waitFor();
+  await capture("account-security", { audit: true });
   await page.goto(`${fixture.origin}/cloud/schedules`);
   await page.getByRole("button", { name: "New schedule", exact: true }).click();
   await dialog.getByLabel("Name", { exact: true }).fill("Release review");

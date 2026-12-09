@@ -11,6 +11,7 @@ import {
   cloudBrowserFixture,
   executionProviderFixture,
 } from "./cloud-browser-fixture.mjs";
+import { signIn } from "./cloud-sign-in-fixture.mjs";
 
 const fixture = await cloudBrowserFixture();
 const page = await fixture.ownerContext.newPage();
@@ -64,15 +65,11 @@ async function accept(token, claim) {
   });
 }
 async function duplicate(body) {
-  const csrf = (await fixture.ownerContext.cookies()).find(
-    (cookie) => cookie.name === "__Host-machdoch_cloud_csrf",
-  ).value;
   const response = await fixture.ownerContext.request.post(
     `${fixture.origin}/api/v1/runs`,
     {
       headers: {
         Origin: fixture.origin,
-        "x-machdoch-cloud-csrf": csrf,
         "Idempotency-Key": randomUUID(),
       },
       data: body,
@@ -83,10 +80,7 @@ async function duplicate(body) {
 }
 
 try {
-  await api("auth/login", "POST", {
-    email: "owner@example.test",
-    password: fixture.password,
-  });
+  await signIn(fixture, fixture.ownerContext, "owner@example.test");
   const provider = await executionProviderFixture(
     fixture,
     fixture.ownerContext,

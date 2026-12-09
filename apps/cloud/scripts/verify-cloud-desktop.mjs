@@ -11,6 +11,7 @@ import {
   cloudBrowserFixture,
   assertEventually,
 } from "./cloud-browser-fixture.mjs";
+import { signIn } from "./cloud-sign-in-fixture.mjs";
 import { workspaceGit } from "../../client/src/core/cloud/repository.ts";
 
 const root = fileURLToPath(new URL("../../../", import.meta.url));
@@ -198,10 +199,7 @@ function passed(name) {
   process.stdout.write(`PASS ${name}\n`);
 }
 try {
-  await api("auth/login", "POST", {
-    email: "owner@example.test",
-    password: fixture.password,
-  });
+  await signIn(fixture, fixture.ownerContext, "owner@example.test");
   await mkdir(workspace);
   await workspaceGit(workspace, [
     "init",

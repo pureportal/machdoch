@@ -8,6 +8,7 @@ import {
   cloudApi,
   cloudBrowserFixture,
 } from "./cloud-browser-fixture.mjs";
+import { signIn } from "./cloud-sign-in-fixture.mjs";
 
 const fixture = await cloudBrowserFixture();
 const page = await fixture.ownerContext.newPage();
@@ -21,10 +22,7 @@ function passed(name) {
 }
 const dialog = page.getByRole("dialog");
 try {
-  await api("auth/login", "POST", {
-    email: "owner@example.test",
-    password: fixture.password,
-  });
+  await signIn(fixture, fixture.ownerContext, "owner@example.test");
   await page.goto(`${fixture.origin}/cloud/settings`);
   await page.getByRole("link", { name: "AI providers", exact: true }).click();
   await page.getByRole("button", { name: "Add provider", exact: true }).click();
@@ -138,10 +136,7 @@ try {
     },
   );
   const member = await fixture.createContext();
-  await acceptPasswordInvitation(fixture, member, invitation.url, {
-    name: "Member",
-    password: fixture.password,
-  });
+  await acceptPasswordInvitation(fixture, member, invitation, "Member");
   const forbidden = await member.request.get(
     `${fixture.origin}/api/v1/ai-providers?view=manage`,
   );

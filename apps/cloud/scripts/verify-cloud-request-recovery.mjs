@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { cloudApi, cloudBrowserFixture } from "./cloud-browser-fixture.mjs";
+import { signIn } from "./cloud-sign-in-fixture.mjs";
 
 let droppedPath = null;
 const fixture = await cloudBrowserFixture({
@@ -19,10 +20,7 @@ function passed(name) {
   console.log(`PASS ${name}`);
 }
 try {
-  await api("auth/login", "POST", {
-    email: "owner@example.test",
-    password: fixture.password,
-  });
+  await signIn(fixture, fixture.ownerContext, "owner@example.test");
   const team = await api("teams", "POST", {
     name: "Recovery",
     key: "RC",

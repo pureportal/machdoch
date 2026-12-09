@@ -6,6 +6,7 @@ import {
   cloudApi,
   cloudBrowserFixture,
 } from "./cloud-browser-fixture.mjs";
+import { signIn } from "./cloud-sign-in-fixture.mjs";
 
 const providerKind = process.env.MACHDOCH_VERIFY_PROVIDER;
 assert.ok(
@@ -27,10 +28,7 @@ const page = await fixture.ownerContext.newPage();
 const api = (path, method, body) =>
   cloudApi(fixture, fixture.ownerContext, path, method, body);
 try {
-  await api("auth/login", "POST", {
-    email: "owner@example.test",
-    password: fixture.password,
-  });
+  await signIn(fixture, fixture.ownerContext, "owner@example.test");
   const provider = await api("ai-providers", "POST", {
     name: "Live verification",
     provider: providerKind,

@@ -2,10 +2,18 @@ import assert from "node:assert/strict";
 import { mkdir, writeFile } from "node:fs/promises";
 import { resolve, join } from "node:path";
 import axe from "axe-core";
-import { cloudApi, cloudBrowserFixture } from "./cloud-browser-fixture.mjs";
+import {
+  cloudApi,
+  cloudBrowserFixture,
+  nameOrganization,
+} from "./cloud-browser-fixture.mjs";
 import { seedCloudDesign } from "./cloud-design-fixture.mjs";
 import { verifyDesignInteractions } from "./cloud-design-interactions.mjs";
-import { passSecondFactor } from "./cloud-two-factor-fixture.mjs";
+import {
+  fillSetupForm,
+  setupToken,
+  submitSetupForm,
+} from "./cloud-sign-in-fixture.mjs";
 
 const fixture = await cloudBrowserFixture({ initialize: false });
 const output = resolve(
@@ -68,18 +76,11 @@ async function capture(name, { audit = false } = {}) {
 
 try {
   await page.goto(`${fixture.origin}/cloud/setup`);
-  await page
-    .getByLabel("Organization", { exact: true })
-    .fill("Northstar Studio");
-  await page.getByLabel("Name", { exact: true }).fill("Alex Morgan");
-  await page.getByLabel("Email", { exact: true }).fill("owner@example.test");
-  await page.getByLabel("Password", { exact: true }).fill(fixture.password);
+  await fillSetupForm(fixture, page, setupToken(fixture.logs()), "Alex Morgan");
   await capture("setup", { audit: true });
-  await page
-    .getByRole("button", { name: "Create organization", exact: true })
-    .click();
-  await passSecondFactor(fixture, page);
-  await page.waitForURL("**/cloud/issues");
+  await submitSetupForm(fixture, page);
+  await nameOrganization(fixture, "Northstar Studio");
+  await page.goto(`${fixture.origin}/cloud/issues`);
   const data = await seedCloudDesign(fixture);
   const { team, cycle, issues, task, chatId } = data;
   const views = [
@@ -172,15 +173,15 @@ try {
     .waitFor();
   await opener.click();
   await drawer.getByRole("button", { name: "Sign out", exact: true }).click();
-  await page.waitForURL("**/cloud/login");
-  await page.getByLabel("Username or email", { exact: true }).waitFor();
+  await page.waitForURL("**/cloud/sign-in**");
+  await page.getByLabel("Email address", { exact: true }).waitFor();
   await capture("login-mobile", { audit: true });
   await page.setViewportSize({ width: 1440, height: 1000 });
   await capture("login", { audit: true });
-  for (const path of ["join", "sign-in", "sso", "authorize"]) {
+  for (const path of ["sign-in/action", "authorize"]) {
     await page.goto(`${fixture.origin}/cloud/${path}`);
-    await page.locator("main").getByRole("alert").waitFor();
-    await capture(`auth-${path}`, { audit: true });
+    await page.getByRole("alert").waitFor();
+    await capture(`auth-${path.replace("/", "-")}`, { audit: true });
   }
   assert.deepEqual(fixture.pageErrors, []);
   await writeFile(

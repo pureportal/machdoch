@@ -9,6 +9,7 @@ import {
   cloudBrowserFixture,
   executionProviderFixture,
 } from "./cloud-browser-fixture.mjs";
+import { signIn } from "./cloud-sign-in-fixture.mjs";
 import { installedSandbox } from "./cloud-runner-process.mjs";
 
 const repository = "https://github.com/octocat/Hello-World";
@@ -61,10 +62,7 @@ async function renew() {
   }
 }
 try {
-  await api("auth/login", "POST", {
-    email: "owner@example.test",
-    password: fixture.password,
-  });
+  await signIn(fixture, fixture.ownerContext, "owner@example.test");
   const team = await api("teams", "POST", {
     name: "Repository verification",
     key: "REPO",

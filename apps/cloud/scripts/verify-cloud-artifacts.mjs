@@ -9,6 +9,7 @@ import {
   cloudBrowserFixture,
   executionProviderFixture,
 } from "./cloud-browser-fixture.mjs";
+import { signIn } from "./cloud-sign-in-fixture.mjs";
 import {
   uploadRunnerArtifact,
   verificationRecord,
@@ -66,10 +67,7 @@ async function restart() {
   }
 }
 try {
-  await api("auth/login", "POST", {
-    email: "owner@example.test",
-    password: fixture.password,
-  });
+  await signIn(fixture, fixture.ownerContext, "owner@example.test");
   const invitation = await createPasswordInvitation(
     fixture,
     fixture.ownerContext,
@@ -78,10 +76,7 @@ try {
       role: "member",
     },
   );
-  await acceptPasswordInvitation(fixture, memberContext, invitation.url, {
-    name: "Member",
-    password: fixture.password,
-  });
+  await acceptPasswordInvitation(fixture, memberContext, invitation, "Member");
   const team = await api("teams", "POST", {
     name: "Private files",
     key: "FILES",

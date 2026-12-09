@@ -15,8 +15,8 @@ import {
   initializeCloudRuntime,
 } from "../src/server/cloud/runtime.ts";
 import { pushCandidate } from "../src/server/cloud/execution/candidate-push.ts";
-import { completeSecondFactor } from "./cloud-two-factor-fixture.mjs";
-import { cloudApi } from "./cloud-browser-fixture.mjs";
+import { setUpOwner } from "./cloud-sign-in-fixture.mjs";
+import { cloudApi, nameOrganization } from "./cloud-browser-fixture.mjs";
 import { startLocalGitHub } from "./local-github.ts";
 
 const { values } = parseArgs({
@@ -73,6 +73,8 @@ process.argv = [process.argv[0]!, "src/server.ts", "dev"];
 Object.assign(process.env, {
   PORT: String(port),
   MACHDOCH_CLOUD_LISTEN_ADDRESS: "127.0.0.1",
+  AUTH_SECRET: randomUUID(),
+  PASSWORD_BREACH_CHECK: "off",
 });
 await import("../src/server.ts");
 
@@ -85,6 +87,7 @@ const context = await browser.newContext({
 });
 const fixture = {
   origin,
+  password: randomUUID(),
   ownerContext: context,
   database: {
     query: (text: string, parameters?: unknown[]) =>
@@ -315,17 +318,10 @@ try {
     async () => (await context.request.get(`${origin}/healthz`)).ok(),
     300_000,
   );
-  const setup = await context.request.post(`${origin}/api/v1/auth/setup`, {
-    headers: { Origin: origin },
-    data: {
-      organization: "Machdoch",
-      name: "Andreas Ehrhardt",
-      email: "owner@example.test",
-      password: randomUUID(),
-    },
-  });
-  assert.equal(setup.status(), 201, await setup.text());
-  await completeSecondFactor(fixture, context);
+  const setupToken = await (await getCloudRuntime()).identity.issueSetupToken();
+  assert.ok(setupToken, "The installation already has an owner.");
+  await setUpOwner(fixture, context, setupToken, "Andreas Ehrhardt");
+  await nameOrganization(fixture, "Machdoch");
   const workspace = await api("workspace");
   const organizationId = workspace.organization.id as string;
   const team = await api("teams", "POST", {

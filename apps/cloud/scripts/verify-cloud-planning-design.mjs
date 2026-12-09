@@ -9,6 +9,7 @@ import {
   cloudBrowserFixture,
   createPasswordInvitation,
 } from "./cloud-browser-fixture.mjs";
+import { signIn } from "./cloud-sign-in-fixture.mjs";
 import { seedCloudDesign } from "./cloud-design-fixture.mjs";
 
 const fixture = await cloudBrowserFixture();
@@ -105,10 +106,7 @@ async function openPoker(issueId) {
 }
 
 try {
-  await api("auth/login", "POST", {
-    email: "owner@example.test",
-    password: fixture.password,
-  });
+  await signIn(fixture, fixture.ownerContext, "owner@example.test");
   const data = await seedCloudDesign(fixture);
   const modes = ["dark", "light", "mobile-dark", "mobile-light"];
   for (const mode of modes) {
@@ -286,14 +284,13 @@ try {
     email: "member@example.test",
     role: "member",
   });
-  await acceptPasswordInvitation(fixture, memberContext, invite.url, {
-    name: "Jordan Rivera",
-    password: fixture.password,
-  });
-  await cloudApi(fixture, memberContext, "auth/login", "POST", {
-    email: "member@example.test",
-    password: fixture.password,
-  });
+  await acceptPasswordInvitation(
+    fixture,
+    memberContext,
+    invite,
+    "Jordan Rivera",
+  );
+  await signIn(fixture, memberContext, "member@example.test");
   const member = await memberContext.newPage();
   await openPoker(data.issues[0].id);
   await page.getByRole("button", { name: "Start poker", exact: true }).click();

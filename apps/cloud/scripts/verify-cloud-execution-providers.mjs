@@ -7,6 +7,7 @@ import {
   cloudBrowserFixture,
   executionProviderFixture,
 } from "./cloud-browser-fixture.mjs";
+import { signIn } from "./cloud-sign-in-fixture.mjs";
 
 const fixture = await cloudBrowserFixture();
 const page = await fixture.ownerContext.newPage();
@@ -40,10 +41,7 @@ async function changeProvider(id, changes) {
   return api(`ai-providers/${id}`, "PATCH", { ...configuration, ...changes });
 }
 try {
-  await api("auth/login", "POST", {
-    email: "owner@example.test",
-    password: fixture.password,
-  });
+  await signIn(fixture, fixture.ownerContext, "owner@example.test");
   const team = await api("teams", "POST", {
     name: "Provider team",
     key: "PT",
@@ -77,7 +75,9 @@ try {
   await page.reload();
   await page.getByRole("button", { name: "New profile", exact: true }).click();
   const form = page.getByRole("dialog");
-  await form.getByRole("textbox", { name: "Name", exact: true }).fill("Bound execution");
+  await form
+    .getByRole("textbox", { name: "Name", exact: true })
+    .fill("Bound execution");
   await form
     .getByLabel("Repository URL", { exact: true })
     .fill("https://github.com/example/project");

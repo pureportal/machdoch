@@ -8,6 +8,7 @@ import {
   cloudApi,
   cloudBrowserFixture,
 } from "./cloud-browser-fixture.mjs";
+import { signIn } from "./cloud-sign-in-fixture.mjs";
 import { seedCloudDesign } from "./cloud-design-fixture.mjs";
 
 const fixture = await cloudBrowserFixture();
@@ -66,10 +67,7 @@ function passed(name) {
 }
 
 try {
-  await api("auth/login", "POST", {
-    email: "owner@example.test",
-    password: fixture.password,
-  });
+  await signIn(fixture, fixture.ownerContext, "owner@example.test");
   const data = await seedCloudDesign(fixture);
   const workspace = await api("workspace");
   const { profiles } = await api("execution-profiles");

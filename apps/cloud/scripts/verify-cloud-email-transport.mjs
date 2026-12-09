@@ -9,6 +9,7 @@ import {
   cloudApi,
   cloudBrowserFixture,
 } from "./cloud-browser-fixture.mjs";
+import { signIn } from "./cloud-sign-in-fixture.mjs";
 
 const fixture = await cloudBrowserFixture({
   serverEntry: "scripts/cloud-email-fixture.ts",
@@ -107,22 +108,16 @@ function connection(port, security) {
   };
 }
 async function rawVerify(revision) {
-  const csrf = (await fixture.ownerContext.cookies()).find(
-    (cookie) => cookie.name === "__Host-machdoch_cloud_csrf",
-  ).value;
   return fixture.ownerContext.request.post(
     `${fixture.origin}/api/v1/email-settings/verify`,
     {
-      headers: { Origin: fixture.origin, "x-machdoch-cloud-csrf": csrf },
+      headers: { Origin: fixture.origin },
       data: { revision },
     },
   );
 }
 try {
-  await api("auth/login", "POST", {
-    email: "owner@example.test",
-    password: fixture.password,
-  });
+  await signIn(fixture, fixture.ownerContext, "owner@example.test");
   const starttls = await receiver("starttls");
   const configured = connection(starttls.port, "starttls");
   await api("email-settings", "PATCH", {

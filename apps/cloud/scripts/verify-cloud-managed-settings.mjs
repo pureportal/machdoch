@@ -31,16 +31,10 @@ page.on("console", (message) => {
     errors.push({ url: page.url(), message: message.text() });
 });
 
-const csrf = async () =>
-  (await context.cookies()).find(
-    (cookie) => cookie.name === "__Host-machdoch_cloud_csrf",
-  )?.value ?? "";
 async function api(path, method = "GET", data) {
   const response = await context.request.fetch(`${origin}/api${path}`, {
     method,
-    ...(method === "GET"
-      ? {}
-      : { headers: { Origin: origin, "X-Machdoch-Cloud-CSRF": await csrf() } }),
+    ...(method === "GET" ? {} : { headers: { Origin: origin } }),
     ...(data === undefined ? {} : { data }),
   });
   assert.ok(
@@ -89,12 +83,20 @@ async function capture(name) {
     ),
     `${name}: horizontal overflow`,
   );
-  await page.screenshot({ path: join(directory, `${name}.png`), fullPage: true });
+  await page.screenshot({
+    path: join(directory, `${name}.png`),
+    fullPage: true,
+  });
   await page.evaluate(axe.source);
   const violations = await page.evaluate(async () =>
     (
       await window.axe.run(document, {
-        runOnly: ["color-contrast", "button-name", "label", "aria-allowed-role"],
+        runOnly: [
+          "color-contrast",
+          "button-name",
+          "label",
+          "aria-allowed-role",
+        ],
       })
     ).violations.map((item) => ({
       id: item.id,
@@ -139,7 +141,11 @@ const workstationSnapshot = {
     mode: "machdoch",
     theme: "dark",
   },
-  agentLimits: { infinite: null, executorTurns: 40, autopilotExecutorIterations: null },
+  agentLimits: {
+    infinite: null,
+    executorTurns: 40,
+    autopilotExecutorIterations: null,
+  },
   instructions: [
     {
       id: uuid("01"),

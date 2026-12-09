@@ -6,6 +6,7 @@ import {
   cloudApi,
   cloudBrowserFixture,
 } from "./cloud-browser-fixture.mjs";
+import { signIn } from "./cloud-sign-in-fixture.mjs";
 import { seedCloudDesign } from "./cloud-design-fixture.mjs";
 
 const providers = {
@@ -52,10 +53,7 @@ async function ask(question) {
   return { chatId, turn };
 }
 try {
-  await api("auth/login", "POST", {
-    email: "owner@example.test",
-    password: fixture.password,
-  });
+  await signIn(fixture, fixture.ownerContext, "owner@example.test");
   const { issues } = await seedCloudDesign(fixture);
   const blocked = issues[8];
   const focus = issues[0];

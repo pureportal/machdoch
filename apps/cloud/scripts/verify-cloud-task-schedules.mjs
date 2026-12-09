@@ -9,6 +9,7 @@ import {
   createPasswordInvitation,
   acceptPasswordInvitation,
 } from "./cloud-browser-fixture.mjs";
+import { signIn } from "./cloud-sign-in-fixture.mjs";
 import {
   installedSandbox,
   startRunnerProcess,
@@ -39,10 +40,7 @@ const scheduleDispatchReady = () =>
     30000,
   );
 try {
-  await api("auth/login", "POST", {
-    email: "owner@example.test",
-    password: fixture.password,
-  });
+  await signIn(fixture, fixture.ownerContext, "owner@example.test");
   const team = await api("teams", "POST", {
     name: "Automation",
     key: "AT",
@@ -395,10 +393,7 @@ try {
   );
   const memberContext = await fixture.createContext();
   try {
-    await acceptPasswordInvitation(fixture, memberContext, invited.url, {
-      name: "Member",
-      password: fixture.password,
-    });
+    await acceptPasswordInvitation(fixture, memberContext, invited, "Member");
   } finally {
     await memberContext.close();
   }
@@ -407,10 +402,7 @@ try {
   await dialog
     .getByLabel("Issue title", { exact: true })
     .fill("Do not create under another account");
-  await api("auth/login", "POST", {
-    email: "member@example.test",
-    password: fixture.password,
-  });
+  await signIn(fixture, fixture.ownerContext, "member@example.test");
   assert.equal((await api("workspace")).actor.name, "Member");
   await dialog
     .getByRole("button", { name: "Create schedule", exact: true })

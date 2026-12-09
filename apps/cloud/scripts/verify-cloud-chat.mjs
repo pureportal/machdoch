@@ -9,6 +9,7 @@ import {
   cloudApi,
   cloudBrowserFixture,
 } from "./cloud-browser-fixture.mjs";
+import { signIn } from "./cloud-sign-in-fixture.mjs";
 
 const fixture = await cloudBrowserFixture({
   serverEntry: "scripts/cloud-chat-fixture.ts",
@@ -41,13 +42,9 @@ async function newChat(prompt) {
   return new URL(page.url()).pathname.split("/").at(-1);
 }
 async function admission(context, providerId, prompt) {
-  const csrf = (await context.cookies()).find(
-    (cookie) => cookie.name === "__Host-machdoch_cloud_csrf",
-  ).value;
   return context.request.post(`${fixture.origin}/api/v1/chats`, {
     headers: {
       Origin: fixture.origin,
-      "x-machdoch-cloud-csrf": csrf,
       "Idempotency-Key": randomUUID(),
     },
     data: {
@@ -61,10 +58,7 @@ async function admission(context, providerId, prompt) {
 }
 
 try {
-  await api("auth/login", "POST", {
-    email: "owner@example.test",
-    password: fixture.password,
-  });
+  await signIn(fixture, fixture.ownerContext, "owner@example.test");
   const configuration = {
     name: "Verification AI",
     provider: "openai",
@@ -247,10 +241,7 @@ try {
     },
   );
   const member = await fixture.createContext();
-  await acceptPasswordInvitation(fixture, member, invitation.url, {
-    name: "Member",
-    password: fixture.password,
-  });
+  await acceptPasswordInvitation(fixture, member, invitation, "Member");
   assert.equal(
     (
       await member.request.get(`${fixture.origin}/api/v1/chats/${chatId}`)
