@@ -22,6 +22,8 @@ minimumReleaseAgeExclude:
   - "@pureportal/conformance@0.4.5"
   - "@pureportal/evals@0.4.5"
   - "@pureportal/parity@0.4.5"
+  - "@pureportal/catalog@0.4.8"
+  - "@pureportal/discovery@0.4.8"
 nodeLinker: hoisted
 packageExtensions:
   openapi-typescript:

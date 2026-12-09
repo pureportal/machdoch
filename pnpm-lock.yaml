@@ -103,6 +103,12 @@ importers:
       '@modelcontextprotocol/sdk':
         specifier: ^1.32.2
         version: 1.32.2
+      '@pureportal/catalog':
+        specifier: 0.4.8
+        version: 0.4.8
+      '@pureportal/discovery':
+        specifier: 0.4.8
+        version: 0.4.8
       '@tauri-apps/api':
         specifier: ^2.12.5
         version: 2.12.5
@@ -1408,6 +1414,9 @@ packages:
     cpu: [x64]
     os: [win32]
 
+  '@leichtgewicht/ip-codec@2.0.5':
+    resolution: {integrity: sha512-Vo+PSpZG2/fmgmiNzYK9qWRh8h/CHrwD0mo1h1DzL4yzHNSfWYujGTYsWGreD000gcgmZ7K4Ys6Tx9TxtsKdDw==}
+
   '@lezer/common@1.5.6':
     resolution: {integrity: sha512-NZxu3q49ck+YYbEJPuIPIyFP37XneBvzPIarBHEXBLBVfkZqQieZ/Y2boYnGNYtmjpOZLnAKs/lwqtmDpi365w==}
 
@@ -2193,11 +2202,17 @@ packages:
   '@pureportal/catalog@0.4.5':
     resolution: {integrity: sha512-xM+txn+3KZoS2Xnky99eZsdmYLf/3eJQfMI6nfEhKh/BujruTEqnrxaiCdWq19ffDDldP4tWmB/+fQjQ2PALfA==, tarball: https://npm.pkg.github.com/download/@pureportal/catalog/0.4.5/0780b848ff116577ac2b5feeac50fefa23ab1b3f}
 
+  '@pureportal/catalog@0.4.8':
+    resolution: {integrity: sha512-KFckCUpSj1qnY52otwJRDvpjEve3x4W6w+o3Mk9Om2Tus2qIFn3rXShj+qKXKNPYXkhRX+kUEgDFWCNA5YWCgQ==, tarball: https://npm.pkg.github.com/download/@pureportal/catalog/0.4.8/2b9dac8090d274e9406fae33dce840b160505d41}
+
   '@pureportal/conformance@0.4.5':
     resolution: {integrity: sha512-ZlilXw5VRUM/u/domi5LOFcOBUPraFnZgOahfIf+FfXHU88oyHkbKDDRWEtkuPxcTQUq2iyB3GWnWUpgL1lhJQ==, tarball: https://npm.pkg.github.com/download/@pureportal/conformance/0.4.5/ad7d28bdd8adc9129dfbf6b36b9a45e2b88b554c}
     hasBin: true
     peerDependencies:
       vitest: ^5.1.2
+
+  '@pureportal/discovery@0.4.8':
+    resolution: {integrity: sha512-SnI4wAISM1wmBEmVdR+DfaqqM6T+25cJJjWvUaA4P3zaqusjEgebfSinkvW0Vgo8NhBJlISphBiy/M73rf7CAw==, tarball: https://npm.pkg.github.com/download/@pureportal/discovery/0.4.8/842730fdb7818868a81a60575b8d737860e121eb}
 
   '@pureportal/evals@0.4.5':
     resolution: {integrity: sha512-OHKQ3VG1NmdJQ5eUgtXV6NRLHBimTU6REja+CmBtLpOPiSsI3qVMkCeTi/szqxYmytH87ju6RLKaouDig/MYTw==, tarball: https://npm.pkg.github.com/download/@pureportal/evals/0.4.5/2dc21c108cfdadf686ea582c5fdbe961cb5ed90e}
@@ -3990,6 +4005,9 @@ packages:
     resolution: {integrity: sha512-Ifk1KcLrxaGt1occQagQNFNNOqRt1LFuehEnHHzB8Z6cRgIxRU1TBaiIsUiCdA+gy5PL7Y1IX31DNKkRmxtXjQ==}
     engines: {node: '>=18'}
 
+  bonjour-service@1.4.4:
+    resolution: {integrity: sha512-jCZcVv7eoc4QesRscwEZtSROBen+6LpKAmBIsQYQrsAeVHLyMXWX/t6eIV5KiRZYNUBl8eVqImEEMQ8L5+c/Kw==}
+
   brace-expansion@1.1.22:
     resolution: {integrity: sha512-CKLDTuSsN0+r1ThM0WkzzBI7dnPI6xEGfa/JnVYIK9JNBA1N1NyPwXVHor//NKD/y3sDxp764sZdLhFK7pH8XQ==}
 
@@ -4418,6 +4436,10 @@ packages:
 
   devtools-protocol@0.0.1666840:
     resolution: {integrity: sha512-gCcO42XCHKEs7Ag0S7aGYsnJ7hlgrO3qderYqeiY0Eqk+0GFfuvT13IA0hHreJTa2KCdDVyGMeOhdMNmrrTjVg==}
+
+  dns-packet@5.6.1:
+    resolution: {integrity: sha512-l4gcSouhcgIKRvyy99RNVOgxXiicE+2jZoNmaNmZ6JXiGajBOJAesk1OBlJuM5k2c+eudGdLxDqXuPCKIj6kpw==}
+    engines: {node: '>=6'}
 
   dom-accessibility-api@0.5.16:
     resolution: {integrity: sha512-X7BJ2yElsnOJ30pZF4uIIDfBEVgF4XEBxL9Bxhy6dnrm5hkzqmsWHGTiHqRiITNhMyFLyAiWndIJP7Z1NTteDg==}
@@ -5364,6 +5386,10 @@ packages:
   ms@2.1.3:
     resolution: {integrity: sha512-6FlzubTLZG3J2a/NVCAleEhjzq5oxgHyaCU9yYXvcLsvoVaHJq/s5xXI6/XXP6tz7R9xAOtHnSO/tXtF3WRTlA==}
 
+  multicast-dns@7.2.5:
+    resolution: {integrity: sha512-2eznPJP8z2BFLX50tf0LuODrpINqP1RVIm/CObbTcBRITQgmC/TjcREF1NeTBzIcR5XO/ukWo+YHOjBbFwIupg==}
+    hasBin: true
+
   nanoid@3.3.20:
     resolution: {integrity: sha512-uKdg2G3GNCKQn9byYOpxbGqrT2fGO5KRt5J/8b3pok8rT6qxGWF6hxMyJiEYtAf+FVyYuD9hRaDqX5uPFYJ4ZQ==}
     engines: {node: ^10 || ^12 || ^13.7 || ^14 || >=15.0.1}
@@ -6091,6 +6117,9 @@ packages:
 
   three@0.187.0:
     resolution: {integrity: sha512-Qiu7R+Cmh8CstZsY1uJOSWnVlfo7ZtNLV7mF8Jltk3LB3AtDu9cRZlcnRKkAk8Y4z6KKw35z7Y7Urd7jWY8etA==}
+
+  thunky@1.1.0:
+    resolution: {integrity: sha512-eHY7nBftgThBqOyHGVN+l8gF0BucP09fMo0oO/Lb0w1OF80dJv+lDVpXG60WMQvkcxAkNybKsrEIE3ZtKGmPrA==}
 
   tinybench@6.2.4:
     resolution: {integrity: sha512-SQ52jEncXxbMCzJuY2A/jGIbbAu6NYsBWW7grz2pNE+EnzQdoGaoBfpk4qC/opE7qiUcGmGgaGIz5EoHdS1O9w==}
@@ -7240,6 +7269,8 @@ snapshots:
   '@koromix/koffi-win32-x64@3.3.8':
     optional: true
 
+  '@leichtgewicht/ip-codec@2.0.5': {}
+
   '@lezer/common@1.5.6': {}
 
   '@lezer/cpp@1.1.6':
@@ -7947,6 +7978,8 @@ snapshots:
 
   '@pureportal/catalog@0.4.5': {}
 
+  '@pureportal/catalog@0.4.8': {}
+
   '@pureportal/conformance@0.4.5(vitest@5.1.1)':
     dependencies:
       '@modelcontextprotocol/client': 2.4.0
@@ -7956,6 +7989,10 @@ snapshots:
     transitivePeerDependencies:
       - '@cfworker/json-schema'
       - supports-color
+
+  '@pureportal/discovery@0.4.8':
+    dependencies:
+      bonjour-service: 1.4.4
 
   '@pureportal/evals@0.4.5':
     dependencies:
@@ -9756,6 +9793,11 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
+  bonjour-service@1.4.4:
+    dependencies:
+      fast-deep-equal: 3.1.3
+      multicast-dns: 7.2.5
+
   brace-expansion@1.1.22:
     dependencies:
       balanced-match: 1.0.2
@@ -10219,6 +10261,10 @@ snapshots:
       dequal: 2.0.3
 
   devtools-protocol@0.0.1666840: {}
+
+  dns-packet@5.6.1:
+    dependencies:
+      '@leichtgewicht/ip-codec': 2.0.5
 
   dom-accessibility-api@0.5.16: {}
 
@@ -11514,6 +11560,11 @@ snapshots:
 
   ms@2.1.3: {}
 
+  multicast-dns@7.2.5:
+    dependencies:
+      dns-packet: 5.6.1
+      thunky: 1.1.0
+
   nanoid@3.3.20: {}
 
   negotiator@0.6.3: {}
@@ -12453,6 +12504,8 @@ snapshots:
       yallist: 5.0.0
 
   three@0.187.0: {}
+
+  thunky@1.1.0: {}
 
   tinybench@6.2.4: {}
 
