@@ -368,4 +368,48 @@ describe("cloud administration", () => {
       "HTTP update",
     );
   });
+
+  it("requires a recent step-up for administration changes", async () => {
+    const { cookie, sessionHash } = await createTestSession(
+      database,
+      owner.userId,
+    );
+    await database.transaction((sql) =>
+      sql.query(
+        "UPDATE auth_sessions SET auth_time=now()-interval '1 hour' WHERE id_hash=$1",
+        [sessionHash],
+      ),
+    );
+    const send = (method: string, path: string, body?: unknown) =>
+      handleCloudApi(
+        new Request(`${origin}/api/v1/${path}`, {
+          method,
+          headers: {
+            cookie,
+            origin,
+            "content-type": "application/json",
+            "idempotency-key": randomUUID(),
+          },
+          ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+        }),
+        "127.0.0.1",
+        runtime,
+      );
+    expect((await send("GET", "administration")).status).toBe(200);
+    const refused = await send("PATCH", "organization", {
+      revision: 1,
+      name: "Stale session",
+      brand: defaultOrganizationBrand,
+      logoDark: null,
+      logoLight: null,
+    });
+    expect(refused.status).toBe(403);
+    expect(await refused.json()).toMatchObject({
+      error: "step_up_required",
+      methods: expect.any(Object),
+    });
+    expect(
+      (await runtime.planning.workspace(owner)).organization.name,
+    ).not.toBe("Stale session");
+  });
 });

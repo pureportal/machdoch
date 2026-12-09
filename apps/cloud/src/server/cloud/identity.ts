@@ -52,6 +52,7 @@ export interface CloudSession {
   sessionHash: string;
   role: string;
   mfaRequired: boolean;
+  stepUpFresh: boolean;
 }
 
 function requiredSecret(name: string): string {
@@ -154,6 +155,7 @@ export class CloudIdentity {
       sessionHash: signedIn.session.idHash,
       role: membership.role,
       mfaRequired: (admin || Boolean(membership.require_mfa)) && !signedIn.mfa,
+      stepUpFresh: signedIn.stepUpFresh,
     };
   }
 
@@ -164,6 +166,10 @@ export class CloudIdentity {
     if (path.startsWith("/oauth/"))
       return this.oauth.handle(request, { clientAddress: client.ip ?? "" });
     return null;
+  }
+
+  async stepUpRequired(user: AuthUser): Promise<Response> {
+    return (await this.auth()).stepUpRequired(user);
   }
 
   async issueSetupToken(): Promise<string | null> {

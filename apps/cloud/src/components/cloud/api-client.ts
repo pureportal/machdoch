@@ -8,6 +8,13 @@ export class CloudRequestError extends Error {
   }
 }
 
+type StepUpHandler = (methods: unknown) => Promise<boolean>;
+let stepUpHandler: StepUpHandler | null = null;
+
+export function handleStepUp(handler: StepUpHandler | null): void {
+  stepUpHandler = handler;
+}
+
 export async function cloudRequest<T>(
   path: string,
   options: {
@@ -44,6 +51,24 @@ export async function cloudRequest<T>(
         "invalid_response",
       );
     });
+    if (
+      response.status === 403 &&
+      stepUpHandler &&
+      value &&
+      typeof value === "object" &&
+      "error" in value &&
+      value.error === "step_up_required" &&
+      "methods" in value
+    ) {
+      clearTimeout(timer);
+      if (await stepUpHandler(value.methods))
+        return cloudRequest<T>(path, options);
+      throw new CloudRequestError(
+        "Verify it’s you to save this change.",
+        403,
+        "step_up_required",
+      );
+    }
     if (!response.ok) {
       const error =
         value &&

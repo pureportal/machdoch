@@ -193,6 +193,13 @@ export async function handleCloudApi(
   return response;
 }
 
+const stepUpRoutes = new Set([
+  "members",
+  "roles",
+  "organization",
+  "email-settings",
+]);
+
 async function sessionForRequest(
   runtime: CloudRuntime,
   request: Request,
@@ -263,6 +270,12 @@ async function route(
     return handlePublicAttachmentApi(runtime, request, path);
   const session = await sessionForRequest(runtime, request, address);
   const actor = session.actor;
+  if (
+    method !== "GET" &&
+    stepUpRoutes.has(path[0] ?? "") &&
+    !session.stepUpFresh
+  )
+    return runtime.identity.stepUpRequired(session.user);
   if (path[0] === "schedules")
     return handleScheduleApi(runtime, request, actor);
   if (path[0] === "automations")

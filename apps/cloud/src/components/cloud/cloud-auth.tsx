@@ -8,13 +8,15 @@ import {
   SecuritySettings,
   SetupScreen,
   SignInScreen,
+  StepUpDialog,
   type AuthTokens,
   type LegalLinks,
+  type Methods,
 } from "@pureportal/auth-react";
 import { useEffect, useState } from "react";
 import type { ClientConsent } from "@/lib/client-consent-contract";
 import { cloudOrganizationRoles } from "@/lib/cloud-organization-roles";
-import { cloudRequest } from "./api-client";
+import { cloudRequest, handleStepUp } from "./api-client";
 
 const legal: LegalLinks = {
   terms: "https://account.pureportal.io/legal/terms",
@@ -79,6 +81,36 @@ export function CloudSecurity() {
         deletionBlocked={() =>
           "An administrator must remove you from the organization first."
         }
+      />
+    </CloudAuth>
+  );
+}
+
+export function CloudStepUp() {
+  const [pending, setPending] = useState<{
+    methods: Methods;
+    resolve: (verified: boolean) => void;
+  }>();
+  useEffect(() => {
+    handleStepUp(
+      (methods) =>
+        new Promise((resolve) =>
+          setPending({ methods: methods as Methods, resolve }),
+        ),
+    );
+    return () => handleStepUp(null);
+  }, []);
+  if (!pending) return null;
+  const finish = (verified: boolean) => {
+    setPending(undefined);
+    pending.resolve(verified);
+  };
+  return (
+    <CloudAuth>
+      <StepUpDialog
+        methods={pending.methods}
+        onVerified={() => finish(true)}
+        onCancel={() => finish(false)}
       />
     </CloudAuth>
   );

@@ -29,6 +29,7 @@ import {
   SheetTrigger,
 } from "@/components/ui/sheet";
 import { cloudRequest } from "./api-client";
+import { CloudStepUp } from "./cloud-auth";
 import { inboxChangedEvent } from "./inbox";
 import {
   isNavigationActive,
@@ -384,6 +385,7 @@ export function CloudShell({
                 onSaved={setSidebar}
               />
             )}
+            <CloudStepUp />
           </div>
         </AgentShellProvider>
       </TeamKeysProvider>

@@ -1,10 +1,16 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { cloudRequest, cloudUpload, createCommandSender } from "./api-client";
+import {
+  cloudRequest,
+  cloudUpload,
+  createCommandSender,
+  handleStepUp,
+} from "./api-client";
 
 beforeEach(() => {
   vi.useFakeTimers();
 });
 afterEach(() => {
+  handleStepUp(null);
   vi.unstubAllGlobals();
   vi.useRealTimers();
 });
@@ -185,4 +191,30 @@ it("explains rejected and interrupted uploads", async () => {
   await expect(interrupted).rejects.toMatchObject({
     code: "network_unavailable",
   });
+});
+
+it("retries a change once after step-up and stops when step-up is cancelled", async () => {
+  const methods = { passkey: true, password: false, email: false };
+  let calls = 0;
+  const transport = vi.fn<typeof fetch>(async () =>
+    ++calls === 1
+      ? Response.json({ error: "step_up_required", methods }, { status: 403 })
+      : Response.json({ id: "saved" }),
+  );
+  vi.stubGlobal("fetch", transport);
+  const stepUp = vi.fn(async () => true);
+  handleStepUp(stepUp);
+  await expect(
+    cloudRequest("organization", { method: "PATCH", body: {} }),
+  ).resolves.toEqual({ id: "saved" });
+  expect(stepUp).toHaveBeenCalledWith(methods);
+  expect(transport).toHaveBeenCalledTimes(2);
+
+  calls = 0;
+  transport.mockClear();
+  handleStepUp(async () => false);
+  await expect(
+    cloudRequest("organization", { method: "PATCH", body: {} }),
+  ).rejects.toMatchObject({ status: 403, code: "step_up_required" });
+  expect(transport).toHaveBeenCalledTimes(1);
 });
