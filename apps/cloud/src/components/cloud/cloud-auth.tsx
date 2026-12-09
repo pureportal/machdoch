@@ -30,7 +30,6 @@ const tokens: AuthTokens = {
   radius: "10px",
   fontFamily: "inherit",
 };
-const enterCloud = () => location.assign("/cloud");
 
 function CloudAuth({ children }: { children: React.ReactNode }) {
   return (
@@ -59,7 +58,7 @@ export function CloudSignInAction() {
         signInUrl="/cloud/sign-in"
         securityUrl="/cloud/security"
         legal={legal}
-        onSignedIn={enterCloud}
+        onSignedIn={(destination) => location.assign(destination)}
       />
     </CloudAuth>
   );
@@ -68,7 +67,7 @@ export function CloudSignInAction() {
 export function CloudSetup() {
   return (
     <CloudAuth>
-      <SetupScreen onSignedIn={enterCloud} />
+      <SetupScreen onSignedIn={() => location.assign("/cloud")} />
     </CloudAuth>
   );
 }
