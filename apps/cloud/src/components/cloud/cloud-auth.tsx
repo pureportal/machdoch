@@ -126,6 +126,7 @@ export function CloudOrganizationAccess({
         organizationId={organizationId}
         roles={[...cloudOrganizationRoles]}
         securityUrl="/cloud/settings/security"
+        sections={["connections", "domains", "policy", "invitations", "audit"]}
       />
     </CloudAuth>
   );
