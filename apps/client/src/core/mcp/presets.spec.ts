@@ -160,16 +160,16 @@ describe("getMcpPreset", () => {
         id: "mimorii",
         transport: {
           type: "streamable-http",
-          url: "https://mimorii.app/api/mcp",
+          url: "https://mimorii.app/mcp",
         },
         auth: {
           type: "oauth",
-          clientId: "machdoch-client",
           redirectUrl: DEFAULT_MCP_OAUTH_REDIRECT_URL,
           scopes: ["mcp:read", "mcp:write"],
         },
       },
     });
+    expect(getMcpPreset("mimorii-remote")?.server.auth).not.toHaveProperty("clientId");
     expect(getMcpPreset("supabase-remote")).toMatchObject({
       server: {
         id: "supabase",

@@ -279,11 +279,10 @@ export const MCP_PRESETS: readonly McpPresetDefinition[] = [
       preset: "mimorii-remote",
       transport: {
         type: "streamable-http",
-        url: "https://mimorii.app/api/mcp",
+        url: "https://mimorii.app/mcp",
       },
       auth: {
         type: "oauth",
-        clientId: "machdoch-client",
         redirectUrl: DEFAULT_MCP_OAUTH_REDIRECT_URL,
         scopes: ["mcp:read", "mcp:write"],
       },
