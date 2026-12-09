@@ -10,7 +10,10 @@ import { createTestCloudDatabase } from "../test-database";
 import { createCloudRuntime, type CloudRuntime } from "../runtime";
 import { createScheduleFixture, scheduledTaskInput } from "./test-fixture";
 let fixture: Awaited<ReturnType<typeof createScheduleFixture>>;
-import { noRevisionChange, workerClaimResponseSchema } from "@machdoch/fleet-protocol/cloud-execution";
+import {
+  noRevisionChange,
+  workerClaimResponseSchema,
+} from "@machdoch/fleet-protocol/cloud-execution";
 import { hasRunAuthority, readRun } from "../execution/records";
 
 let database: Awaited<ReturnType<typeof createTestCloudDatabase>>;
@@ -337,6 +340,7 @@ it("rolls admission, tokens and occurrence state back after a receipt-storage fa
   let fail = true;
   const failing = createCloudRuntime(
     {
+      pool: database.pool,
       close: () => database.close(),
       transaction: (operation) =>
         database.transaction((sql) =>

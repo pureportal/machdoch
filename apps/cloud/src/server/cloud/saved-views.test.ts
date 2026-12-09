@@ -11,7 +11,7 @@ import {
   savedViewInputSchema,
   type SavedViewInput,
 } from "../../lib/cloud-view-contract";
-import { cloudMigrations } from "./database";
+import { cloudMigrationSql, cloudMigrations } from "./database";
 import { CloudPlanning } from "./planning";
 import { CloudSavedViews } from "./saved-views";
 import { createTestCloudDatabase } from "./test-database";
@@ -120,7 +120,11 @@ describe("saved view scopes", () => {
       description: "Urgent work",
       icon: "flag",
     });
-    await views.create(member, randomUUID(), view("Hidden team", "team", privateTeam));
+    await views.create(
+      member,
+      randomUUID(),
+      view("Hidden team", "team", privateTeam),
+    );
     await views.create(member, randomUUID(), view("Everyone", "workspace"));
     expect(await views.list(member)).toMatchObject([
       { name: "Everyone", scope: "workspace", owned: true },
@@ -139,10 +143,26 @@ describe("saved view scopes", () => {
   });
 
   it("pins team and workspace views as ordered team tabs", async () => {
-    const team = await views.create(member, randomUUID(), view("Team", "team", openTeam));
-    const workspace = await views.create(member, randomUUID(), view("All", "workspace"));
-    const personal = await views.create(member, randomUUID(), view("Mine", "personal"));
-    const other = await views.create(member, randomUUID(), view("Other", "team", privateTeam));
+    const team = await views.create(
+      member,
+      randomUUID(),
+      view("Team", "team", openTeam),
+    );
+    const workspace = await views.create(
+      member,
+      randomUUID(),
+      view("All", "workspace"),
+    );
+    const personal = await views.create(
+      member,
+      randomUUID(),
+      view("Mine", "personal"),
+    );
+    const other = await views.create(
+      member,
+      randomUUID(),
+      view("Other", "team", privateTeam),
+    );
     await views.pin(member, randomUUID(), openTeam, [workspace.id, team.id]);
     expect(
       (await views.pinned(outsider, openTeam)).map((entry) => entry.name),
@@ -172,9 +192,7 @@ it("migrates shared views to workspace scope and personal views to personal scop
     );
     const index = cloudMigrations.indexOf("071-saved-view-scopes.sql");
     for (const name of cloudMigrations.slice(0, index))
-      await engine.exec(
-        await readFile(new URL(`./migrations/${name}`, import.meta.url), "utf8"),
-      );
+      await engine.exec(await cloudMigrationSql(name));
     const organizationId = randomUUID();
     const userId = randomUUID();
     await engine.query(
@@ -195,9 +213,7 @@ it("migrates shared views to workspace scope and personal views to personal scop
       [organizationId, userId, randomUUID(), randomUUID()],
     );
     for (const name of cloudMigrations.slice(index))
-      await engine.exec(
-        await readFile(new URL(`./migrations/${name}`, import.meta.url), "utf8"),
-      );
+      await engine.exec(await cloudMigrationSql(name));
     expect(
       (
         await engine.query(

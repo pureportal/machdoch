@@ -7,7 +7,7 @@ import {
   projectInputSchema,
   type CloudActor,
 } from "../../lib/cloud-contract";
-import { cloudMigrations } from "./database";
+import { cloudMigrationSql, cloudMigrations } from "./database";
 import { createCloudRuntime, type CloudRuntime } from "./runtime";
 import { createTestCloudDatabase } from "./test-database";
 
@@ -352,12 +352,7 @@ it("migrates projects onto seeded statuses and adds project notifications", asyn
     );
     const index = cloudMigrations.indexOf("076-project-statuses-updates.sql");
     for (const name of cloudMigrations.slice(0, index))
-      await engine.exec(
-        await readFile(
-          new URL(`./migrations/${name}`, import.meta.url),
-          "utf8",
-        ),
-      );
+      await engine.exec(await cloudMigrationSql(name));
     const organizationId = randomUUID();
     const existingTeamId = randomUUID();
     const projectId = randomUUID();
@@ -374,12 +369,7 @@ it("migrates projects onto seeded statuses and adds project notifications", asyn
       [organizationId, projectId, existingTeamId],
     );
     for (const name of cloudMigrations.slice(index))
-      await engine.exec(
-        await readFile(
-          new URL(`./migrations/${name}`, import.meta.url),
-          "utf8",
-        ),
-      );
+      await engine.exec(await cloudMigrationSql(name));
     expect(
       (
         await engine.query<{ name: string; cadence: string }>(

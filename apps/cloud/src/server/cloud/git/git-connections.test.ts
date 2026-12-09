@@ -4,7 +4,7 @@ import { PGlite } from "@electric-sql/pglite";
 import { afterAll, beforeAll, beforeEach, expect, it } from "vitest";
 import type { CloudActor } from "../../../lib/cloud-contract";
 import { SettingsCipher } from "../../settings-crypto";
-import { cloudMigrations } from "../database";
+import { cloudMigrationSql, cloudMigrations } from "../database";
 import { createCloudRuntime, type CloudRuntime } from "../runtime";
 import { createTestCloudDatabase } from "../test-database";
 import { repositoryAuthorization } from "./repository-access";
@@ -210,12 +210,7 @@ it("gives existing connections an id and links their repositories, deliveries, s
     );
     const index = cloudMigrations.indexOf("079-git-connections.sql");
     for (const name of cloudMigrations.slice(0, index))
-      await engine.exec(
-        await readFile(
-          new URL(`../migrations/${name}`, import.meta.url),
-          "utf8",
-        ),
-      );
+      await engine.exec(await cloudMigrationSql(name));
     const organizationId = randomUUID();
     const userId = randomUUID();
     await engine.query(
@@ -253,12 +248,7 @@ it("gives existing connections an id and links their repositories, deliveries, s
       [organizationId, userId, githubApiUrl],
     );
     for (const name of cloudMigrations.slice(index))
-      await engine.exec(
-        await readFile(
-          new URL(`../migrations/${name}`, import.meta.url),
-          "utf8",
-        ),
-      );
+      await engine.exec(await cloudMigrationSql(name));
     const connection = (
       await engine.query<{ id: string; code_access: boolean }>(
         "SELECT id,code_access FROM cloud_git_connections",

@@ -2,9 +2,10 @@ import { createHash, randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { PGlite } from "@electric-sql/pglite";
 import { expect, it } from "vitest";
-import { cloudMigrations } from "../database";
+import { cloudMigrationSql, cloudMigrations } from "../database";
 import type { CloudSql } from "../database";
 import { createScheduleFixture, scheduledTaskInput } from "./test-fixture";
+import { testPool } from "../test-database";
 import { runManifestSchema } from "@machdoch/fleet-protocol/cloud-execution";
 
 it("upgrades existing issue schedules without rewriting published snapshots or occurrence receipts", async () => {
@@ -15,12 +16,7 @@ it("upgrades existing issue schedules without rewriting published snapshots or o
     );
     for (const migration of cloudMigrations) {
       if (migration === "021-task-schedules.sql") break;
-      await database.exec(
-        await readFile(
-          new URL(`../migrations/${migration}`, import.meta.url),
-          "utf8",
-        ),
-      );
+      await database.exec(await cloudMigrationSql(migration));
     }
     const org = randomUUID(),
       user = randomUUID(),
@@ -111,6 +107,7 @@ it("carries existing task allocations into the usage ledger and settles them wit
   const engine = new PGlite();
   const database = {
     engine,
+    pool: testPool(engine),
     transaction: <T>(operation: (sql: CloudSql) => Promise<T>) =>
       engine.transaction(operation),
     close: () => engine.close(),
@@ -121,12 +118,7 @@ it("carries existing task allocations into the usage ledger and settles them wit
     );
     for (const migration of cloudMigrations) {
       if (migration === "022-schedule-lifecycle.sql") break;
-      await engine.exec(
-        await readFile(
-          new URL(`../migrations/${migration}`, import.meta.url),
-          "utf8",
-        ),
-      );
+      await engine.exec(await cloudMigrationSql(migration));
     }
     // The fixture creates its project and AI provider with current code, which writes these columns.
     const currentCodeMigrations = [
@@ -141,19 +133,11 @@ it("carries existing task allocations into the usage ledger and settles them wit
       "070-settings-scopes.sql",
     ];
     for (const migration of currentCodeMigrations)
-      await engine.exec(
-        await readFile(
-          new URL(`../migrations/${migration}`, import.meta.url),
-          "utf8",
-        ),
-      );
+      await engine.exec(await cloudMigrationSql(migration));
     // Project creation also needs project statuses; the rest of that migration runs in order below.
     const projectStatusesMigration = "076-project-statuses-updates.sql";
     const [projectStatuses, laterProjectChanges] = (
-      await readFile(
-        new URL(`../migrations/${projectStatusesMigration}`, import.meta.url),
-        "utf8",
-      )
+      await cloudMigrationSql(projectStatusesMigration)
     ).split(/(?=ALTER TABLE cloud_project_updates)/);
     await engine.exec(projectStatuses!);
     const fixture = await createScheduleFixture(database);
@@ -286,12 +270,7 @@ it("carries existing task allocations into the usage ledger and settles them wit
         await engine.exec(laterProjectChanges!);
         continue;
       }
-      await engine.exec(
-        await readFile(
-          new URL(`../migrations/${migration}`, import.meta.url),
-          "utf8",
-        ),
-      );
+      await engine.exec(await cloudMigrationSql(migration));
     }
     const migratedIssueRun = await runtime.execution.runs.get(
       actor,

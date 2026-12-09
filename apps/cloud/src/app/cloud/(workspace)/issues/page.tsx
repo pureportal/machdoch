@@ -2,6 +2,7 @@ import { holderCan } from "@/lib/cloud-permissions";
 import { issueFiltersFromParameters } from "@/lib/issue-scopes";
 import { IssueList } from "@/components/cloud/issue-list";
 import { requireCloudWorkspace } from "@/server/cloud/page-auth";
+import { labelView } from "@/server/views/labels";
 
 export default async function IssuesPage({
   searchParams,
@@ -32,7 +33,7 @@ export default async function IssuesPage({
     <IssueList
       workspace={workspace}
       issues={issues}
-      labels={labels}
+      labels={labels.map((label) => labelView(runtime.origin, label))}
       views={views}
       pinned={pinned}
       references={{ initiatives, milestones, pipelines }}

@@ -27,7 +27,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import type { CloudWorkspace } from "@/lib/cloud-contract";
-import type { CloudLabel } from "@/lib/cloud-label-contract";
+import type { CloudLabel } from "@/api/client";
 import { pullRequestStages } from "@/lib/git-automation";
 import {
   isFlagFilterField,
@@ -153,7 +153,7 @@ export function filterFieldDefinitions(
           .filter((label) => !label.archived)
           .map((label) => ({
             value: label.id,
-            label: `${label.name}${teamKey(label.teamId)}`,
+            label: `${label.title}${teamKey(label.teamId)}`,
             icon: (
               <span
                 className="cloud-filter-label-dot"

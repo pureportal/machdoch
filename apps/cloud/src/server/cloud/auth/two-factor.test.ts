@@ -6,7 +6,7 @@ import type { CloudActor } from "../../../lib/cloud-contract";
 import { hashOwnerPasswordAsync, hashSecret } from "../../crypto";
 import { SettingsCipher } from "../../settings-crypto";
 import { handleCloudApi } from "../api";
-import { cloudMigrations } from "../database";
+import { cloudMigrationSql, cloudMigrations } from "../database";
 import { createCloudRuntime, type CloudRuntime } from "../runtime";
 import { issueCloudSession } from "../session-issuance";
 import { createTestCloudDatabase } from "../test-database";
@@ -638,12 +638,7 @@ it("signs out sessions and revokes app grants that predate two-factor authentica
     );
     const index = cloudMigrations.indexOf("036-two-factor.sql");
     for (const migration of cloudMigrations.slice(0, index))
-      await engine.exec(
-        await readFile(
-          new URL(`../migrations/${migration}`, import.meta.url),
-          "utf8",
-        ),
-      );
+      await engine.exec(await cloudMigrationSql(migration));
     const actor = { organizationId: randomUUID(), userId: randomUUID() };
     await engine.query(
       "INSERT INTO cloud_organizations(id,name) VALUES($1,'Upgrade')",

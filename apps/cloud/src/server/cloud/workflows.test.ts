@@ -510,6 +510,7 @@ it("rolls back status, issue, schedule and audit writes if the transaction fails
   };
   const key = randomUUID();
   const failing = new CloudWorkflows({
+    pool: database.pool,
     transaction: (operation) =>
       database.transaction((sql) =>
         operation({

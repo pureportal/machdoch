@@ -8,7 +8,8 @@ import type { CloudWorkspace } from "@/lib/cloud-contract";
 import type { CloudAutomation } from "@/lib/cloud-automation-contract";
 import type { CloudDocumentSummary } from "@/lib/cloud-loop-contract";
 import type { GitRepositoryOption } from "@/lib/cloud-git-contract";
-import type { CloudLabel } from "@/lib/cloud-label-contract";
+import type { CloudLabel } from "@/api/client";
+import { teamLabels } from "./team-labels";
 import type { CloudProduct } from "@/lib/cloud-release-contract";
 import { api } from "@machdoch/product-ui/fleet-api";
 import { canOpenSessions } from "@/lib/fleet-session-routing";
@@ -68,11 +69,7 @@ export function useAutomationOptions(
         teamIds
           .split(",")
           .filter(Boolean)
-          .map((teamId) =>
-            cloudRequest<{ labels: CloudLabel[] }>(`teams/${teamId}/labels`, {
-              signal,
-            }).then((result) => result.labels),
-          ),
+          .map((teamId) => teamLabels(teamId, signal)),
       ),
       cloudRequest<CloudProviderSettings>("ai-providers", { signal }),
       cloudRequest<{ profiles: ExecutionProfile[] }>("execution-profiles", {

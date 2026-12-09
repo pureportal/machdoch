@@ -9,7 +9,7 @@ import {
 } from "../../../lib/cloud-contract";
 import { SettingsCipher } from "../../settings-crypto";
 import type { GitReviewSettings } from "../../../lib/cloud-git-contract";
-import { cloudMigrations } from "../database";
+import { cloudMigrationSql, cloudMigrations } from "../database";
 import { handleCloudApi } from "../api";
 import { createCloudRuntime, type CloudRuntime } from "../runtime";
 import { createTestCloudDatabase } from "../test-database";
@@ -397,12 +397,7 @@ it("adds review settings, repository teams and commit links to existing installa
     const index = cloudMigrations.indexOf("080-git-review-settings.sql");
     const apply = async (names: string[]) => {
       for (const name of names)
-        await engine.exec(
-          await readFile(
-            new URL(`../migrations/${name}`, import.meta.url),
-            "utf8",
-          ),
-        );
+        await engine.exec(await cloudMigrationSql(name));
     };
     await apply(cloudMigrations.slice(0, index));
     const organizationId = randomUUID();

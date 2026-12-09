@@ -6,7 +6,10 @@
     "**/dist/**",
     "**/node_modules/**",
     "**/src-tauri/gen/**",
-    "**/src-tauri/target*/**"
+    "**/src-tauri/target*/**",
+    "**/*.openapi.json",
+    "**/*.tools.json",
+    "**/src/api/generated/**"
   ],
   "sortPackageJson": false
 }

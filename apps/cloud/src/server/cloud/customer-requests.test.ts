@@ -10,7 +10,7 @@ import {
 import { triageDecisionSchema } from "../../lib/cloud-triage-contract";
 import { workflowDefinitionSchema } from "../../lib/cloud-workflow-contract";
 import { handleCloudApi } from "./api";
-import { cloudMigrations } from "./database";
+import { cloudMigrationSql, cloudMigrations } from "./database";
 import { createCloudRuntime, type CloudRuntime } from "./runtime";
 import { createTestCloudDatabase } from "./test-database";
 
@@ -418,24 +418,14 @@ it("adds customer request tables on top of existing issues", async () => {
     );
     const index = cloudMigrations.indexOf("077-customer-requests.sql");
     for (const name of cloudMigrations.slice(0, index))
-      await engine.exec(
-        await readFile(
-          new URL(`./migrations/${name}`, import.meta.url),
-          "utf8",
-        ),
-      );
+      await engine.exec(await cloudMigrationSql(name));
     const organizationId = randomUUID();
     await engine.query(
       "INSERT INTO cloud_organizations (id,name) VALUES ($1,'Organization')",
       [organizationId],
     );
     for (const name of cloudMigrations.slice(index))
-      await engine.exec(
-        await readFile(
-          new URL(`./migrations/${name}`, import.meta.url),
-          "utf8",
-        ),
-      );
+      await engine.exec(await cloudMigrationSql(name));
     await engine.query(
       "INSERT INTO cloud_customers (organization_id,id,name,domain) VALUES ($1,$2,'Acme','acme.test')",
       [organizationId, randomUUID()],

@@ -10,7 +10,7 @@ import {
 import { automationMarker } from "../../../lib/git-events";
 import { SettingsCipher } from "../../settings-crypto";
 import { handleCloudApi } from "../api";
-import { cloudMigrations } from "../database";
+import { cloudMigrationSql, cloudMigrations } from "../database";
 import { createCloudRuntime, type CloudRuntime } from "../runtime";
 import { createTestCloudDatabase } from "../test-database";
 import { FakeGitServer, githubApiUrl } from "../git/test-git-server";
@@ -253,12 +253,7 @@ it("adds the agent relay table in migration 084", async () => {
     await readFile(new URL("./../schema.sql", import.meta.url), "utf8"),
   );
   for (const migration of cloudMigrations)
-    await engine.exec(
-      await readFile(
-        new URL(`./../migrations/${migration}`, import.meta.url),
-        "utf8",
-      ),
-    );
+    await engine.exec(await cloudMigrationSql(migration));
   const { rows } = await engine.query<{ column_name: string }>(
     "SELECT column_name FROM information_schema.columns WHERE table_name='cloud_agent_relays' ORDER BY ordinal_position",
   );

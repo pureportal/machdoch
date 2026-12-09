@@ -7,7 +7,7 @@ import { Layers, Pencil, Search, Trash2 } from "lucide-react";
 import { holderCan } from "@/lib/cloud-permissions";
 import type { CloudWorkspace } from "@/lib/cloud-contract";
 import { savedViewHref, type SavedView } from "@/lib/cloud-view-contract";
-import type { CloudLabel } from "@/lib/cloud-label-contract";
+import type { CloudLabel } from "@/api/client";
 import {
   parseIssueFilterTree,
   type IssueFilterTree,
@@ -161,7 +161,10 @@ export function SavedViewList({
                     <Link href={savedViewHref(view)}>
                       <span>{view.name}</span>
                       <span className="cloud-view-filters">
-                        {[view.description, describeFilters(view, workspace, labels)]
+                        {[
+                          view.description,
+                          describeFilters(view, workspace, labels),
+                        ]
                           .filter(Boolean)
                           .join(" · ")}
                       </span>

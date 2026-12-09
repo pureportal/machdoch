@@ -2,4 +2,9 @@ import { defineConfig } from "vitest/config";
 
 export default defineConfig({
   resolve: { tsconfigPaths: true },
+  test: {
+    hookTimeout: 120_000,
+    testTimeout: 120_000,
+    env: { AUTH_SECRET: "machdoch-cloud-test-secret-with-32-bytes" },
+  },
 });

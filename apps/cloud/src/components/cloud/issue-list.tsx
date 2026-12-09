@@ -6,7 +6,7 @@ import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Bookmark, CircleDot, Search } from "lucide-react";
 import type { CloudIssueSummary, CloudWorkspace } from "@/lib/cloud-contract";
-import type { CloudLabel } from "@/lib/cloud-label-contract";
+import type { CloudLabel } from "@/api/client";
 import {
   issueScopes,
   parseIssueScope,

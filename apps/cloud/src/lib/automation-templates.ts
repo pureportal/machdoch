@@ -11,7 +11,7 @@ import type { IssueFilterCondition } from "./issue-filter-model";
 export interface AutomationTemplateContext {
   teamId: string;
   statuses: { id: string; name: string; category: CloudIssue["state"] }[];
-  labels: { id: string; name: string }[];
+  labels: { id: string; title: string }[];
   agent: { providerId: string; model: string } | null;
   profileId: string | null;
   productId: string | null;
@@ -53,7 +53,7 @@ function statusCondition(
 
 function labelIds(context: AutomationTemplateContext, ...names: string[]) {
   return context.labels
-    .filter((label) => names.includes(label.name.toLowerCase()))
+    .filter((label) => names.includes(label.title.toLowerCase()))
     .map((label) => label.id);
 }
 

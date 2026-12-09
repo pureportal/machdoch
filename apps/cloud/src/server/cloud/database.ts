@@ -1,5 +1,18 @@
 import { readFile } from "node:fs/promises";
+import { idempotencyMigrations } from "@pureportal/api/pg";
+import { oauthMigrations } from "@pureportal/oauth/pg";
+import { serverMigrations } from "@pureportal/server/pg";
+import { webhookMigrations } from "@pureportal/webhooks/pg";
 import { Pool } from "pg";
+
+const kitMigrations = new Map(
+  [
+    ...oauthMigrations,
+    ...idempotencyMigrations,
+    ...serverMigrations,
+    ...webhookMigrations,
+  ].map((migration) => [migration.id, migration.sql]),
+);
 
 export const cloudMigrations = [
   "002-administration.sql",
@@ -93,7 +106,16 @@ export const cloudMigrations = [
   "090-loop-lessons.sql",
   "091-execution-profile-revisions.sql",
   "092-loop-trials.sql",
+  ...kitMigrations.keys(),
+  "100-label-timestamps.sql",
 ];
+
+export async function cloudMigrationSql(name: string): Promise<string> {
+  return (
+    kitMigrations.get(name) ??
+    readFile(new URL(`./migrations/${name}`, import.meta.url), "utf8")
+  );
+}
 
 export interface CloudSql {
   query<T extends Record<string, unknown> = Record<string, unknown>>(
@@ -102,12 +124,13 @@ export interface CloudSql {
   ): Promise<{ rows: T[] }>;
 }
 export interface CloudDatabase {
+  readonly pool: Pool;
   transaction<T>(operation: (sql: CloudSql) => Promise<T>): Promise<T>;
   close(): Promise<void>;
 }
 
 export class PostgresCloudDatabase implements CloudDatabase {
-  private readonly pool: Pool;
+  readonly pool: Pool;
 
   constructor(connectionString: string) {
     this.pool = new Pool({
@@ -177,12 +200,7 @@ export class PostgresCloudDatabase implements CloudDatabase {
           ).rows.length
         )
           continue;
-        await sql.query(
-          await readFile(
-            new URL(`./migrations/${name}`, import.meta.url),
-            "utf8",
-          ),
-        );
+        await sql.query(await cloudMigrationSql(name));
         await sql.query("INSERT INTO cloud_migrations (name) VALUES ($1)", [
           name,
         ]);

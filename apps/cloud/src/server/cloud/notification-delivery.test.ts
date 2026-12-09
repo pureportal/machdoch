@@ -9,7 +9,7 @@ import {
 } from "../../lib/cloud-contract";
 import { SettingsCipher } from "../settings-crypto";
 import type { OutgoingMail } from "./auth/smtp";
-import { cloudMigrations } from "./database";
+import { cloudMigrationSql, cloudMigrations } from "./database";
 import {
   CloudNotificationDelivery,
   type NotificationMessage,
@@ -425,12 +425,7 @@ it("adds constrained notification preference tables", async () => {
       await readFile(new URL("./schema.sql", import.meta.url), "utf8"),
     );
     for (const name of cloudMigrations)
-      await engine.exec(
-        await readFile(
-          new URL(`./migrations/${name}`, import.meta.url),
-          "utf8",
-        ),
-      );
+      await engine.exec(await cloudMigrationSql(name));
     const inbox = await engine.query<{ column_default: string }>(
       "SELECT column_default FROM information_schema.columns WHERE table_name='cloud_notifications' AND column_name='inbox'",
     );

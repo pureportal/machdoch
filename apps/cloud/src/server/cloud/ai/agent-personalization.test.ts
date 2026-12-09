@@ -25,7 +25,7 @@ import {
 } from "../../../lib/cloud-contract";
 import type { ChatMessage } from "../../../lib/cloud-chat-contract";
 import { SettingsCipher } from "../../settings-crypto";
-import { cloudMigrations } from "../database";
+import { cloudMigrationSql, cloudMigrations } from "../database";
 import { FakeGitServer, githubApiUrl } from "../git/test-git-server";
 import { createCloudRuntime, type CloudRuntime } from "../runtime";
 import { createTestCloudDatabase } from "../test-database";
@@ -447,12 +447,7 @@ it("adds the connector and allowed repository tables in migration 085", async ()
     await readFile(new URL("./../schema.sql", import.meta.url), "utf8"),
   );
   for (const migration of cloudMigrations)
-    await engine.exec(
-      await readFile(
-        new URL(`./../migrations/${migration}`, import.meta.url),
-        "utf8",
-      ),
-    );
+    await engine.exec(await cloudMigrationSql(migration));
   const columns = async (table: string) =>
     (
       await engine.query<{ column_name: string }>(

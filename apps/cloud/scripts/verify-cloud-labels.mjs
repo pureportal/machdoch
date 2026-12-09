@@ -86,13 +86,15 @@ try {
   await page
     .getByRole("button", { name: "Edit label Bug", exact: true })
     .waitFor();
-  const bug = (await api(`teams/${team.id}/labels`)).labels[0];
-  const feature = await api(`teams/${team.id}/labels`, "POST", {
-    name: "Feature",
+  const bug = (await api(`labels?teamId=${team.id}`)).items[0];
+  const feature = await api("labels", "POST", {
+    teamId: team.id,
+    title: "Feature",
     color: "blue",
   });
-  const ux = await api(`teams/${team.id}/labels`, "POST", {
-    name: "UX",
+  const ux = await api("labels", "POST", {
+    teamId: team.id,
+    title: "UX",
     color: "purple",
   });
   await page.getByRole("button", { name: "New label", exact: true }).click();
@@ -105,7 +107,7 @@ try {
     .filter({ hasText: "A label with this name exists" })
     .waitFor();
   await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
-  assert.equal((await api(`teams/${team.id}/labels`)).labels.length, 3);
+  assert.equal((await api(`labels?teamId=${team.id}`)).items.length, 3);
   passed(
     "Team labels can be created through the UI and duplicate names are rejected",
   );
@@ -269,24 +271,32 @@ try {
   ).value;
   const updates = await Promise.all(
     [bug.id, ux.id].map((labelId) =>
-      fixture.ownerContext.request.patch(
+      fixture.ownerContext.request.put(
         `${fixture.origin}/api/v1/issues/${second.id}/labels`,
         {
           headers: {
             Origin: fixture.origin,
             "x-machdoch-cloud-csrf": csrf,
             "Idempotency-Key": randomUUID(),
+            "If-Match": '"r1"',
           },
-          data: { revision: 1, labelIds: [labelId] },
+          data: { labelIds: [labelId] },
         },
       ),
     ),
   );
   assert.deepEqual(
     updates.map((response) => response.status()).sort((a, b) => a - b),
-    [200, 409],
+    [200, 412],
   );
-  assert.equal((await api(`issues/${second.id}/labels`)).revision, 2);
+  assert.equal(
+    (
+      await fixture.ownerContext.request.get(
+        `${fixture.origin}/api/v1/issues/${second.id}/labels`,
+      )
+    ).headers().etag,
+    '"r2"',
+  );
   await fixture.restart();
   await member.reload();
   await member

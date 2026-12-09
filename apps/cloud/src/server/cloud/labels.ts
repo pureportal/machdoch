@@ -1,8 +1,8 @@
 import { randomUUID } from "node:crypto";
 import type { CloudActor, CloudIssue } from "../../lib/cloud-contract";
 import type {
-  CloudLabel,
-  CloudIssueLabels,
+  CloudLabelRecord,
+  CloudIssueLabelRecords,
   LabelInput,
   LabelUpdate,
   IssueLabelsUpdate,
@@ -21,7 +21,7 @@ import { readIssue } from "./planning";
 import { queueAutomationEvents } from "./automation/automation-events";
 
 const columns =
-  'l.id,l.team_id AS "teamId",l.name,l.color,l.archived,l.revision';
+  'l.id,l.team_id AS "teamId",l.name,l.color,l.archived,l.revision,l.created_at AS "createdAt",l.updated_at AS "updatedAt"';
 
 async function checkName(
   sql: CloudSql,
@@ -45,11 +45,11 @@ async function checkName(
 export class CloudLabels {
   constructor(private readonly database: CloudDatabase) {}
 
-  list(actor: CloudActor, teamId: string): Promise<CloudLabel[]> {
+  list(actor: CloudActor, teamId: string): Promise<CloudLabelRecord[]> {
     return this.database.transaction(async (sql) => {
       await requireTeam(sql, actor, teamId);
       return (
-        await sql.query<CloudLabel & Record<string, unknown>>(
+        await sql.query<CloudLabelRecord & Record<string, unknown>>(
           `SELECT ${columns} FROM cloud_labels l WHERE organization_id=$1 AND team_id=$2 ORDER BY lower(name),id`,
           [actor.organizationId, teamId],
         )
@@ -57,11 +57,26 @@ export class CloudLabels {
     });
   }
 
-  listVisible(actor: CloudActor): Promise<CloudLabel[]> {
+  get(actor: CloudActor, id: string): Promise<CloudLabelRecord> {
+    return this.database.transaction(async (sql) => {
+      const label = (
+        await sql.query<CloudLabelRecord & Record<string, unknown>>(
+          `SELECT ${columns} FROM cloud_labels l WHERE organization_id=$1 AND id=$2`,
+          [actor.organizationId, id],
+        )
+      ).rows[0];
+      if (!label)
+        throw new CloudError(404, "not_found", "Label is unavailable.");
+      await requireTeam(sql, actor, label.teamId);
+      return label;
+    });
+  }
+
+  listVisible(actor: CloudActor): Promise<CloudLabelRecord[]> {
     return this.database.transaction(async (sql) => {
       await requireMembership(sql, actor);
       return (
-        await sql.query<CloudLabel & Record<string, unknown>>(
+        await sql.query<CloudLabelRecord & Record<string, unknown>>(
           `SELECT ${columns} FROM cloud_labels l
           JOIN cloud_teams t ON t.organization_id=l.organization_id AND t.id=l.team_id
           JOIN cloud_memberships m ON m.organization_id=l.organization_id AND m.user_id=$2
@@ -128,7 +143,7 @@ export class CloudLabels {
         throw new CloudError(404, "not_found", "Label is unavailable.");
       await requireTeam(sql, actor, identity.team_id, "issues.edit");
       const label = (
-        await sql.query<CloudLabel & Record<string, unknown>>(
+        await sql.query<CloudLabelRecord & Record<string, unknown>>(
           `SELECT ${columns} FROM cloud_labels l WHERE organization_id=$1 AND id=$2 FOR UPDATE`,
           [actor.organizationId, id],
         )
@@ -148,7 +163,7 @@ export class CloudLabels {
             return { id };
           await checkName(sql, actor, label.teamId, input.name, id);
           await sql.query(
-            "UPDATE cloud_labels SET name=$3,color=$4,archived=$5,revision=revision+1 WHERE organization_id=$1 AND id=$2",
+            "UPDATE cloud_labels SET name=$3,color=$4,archived=$5,revision=revision+1,updated_at=now() WHERE organization_id=$1 AND id=$2",
             [actor.organizationId, id, input.name, input.color, input.archived],
           );
           await recordEvent(
@@ -165,7 +180,10 @@ export class CloudLabels {
     });
   }
 
-  getIssue(actor: CloudActor, issueId: string): Promise<CloudIssueLabels> {
+  getIssue(
+    actor: CloudActor,
+    issueId: string,
+  ): Promise<CloudIssueLabelRecords> {
     return this.database.transaction(async (sql) => {
       await readIssue(sql, actor, issueId);
       const set = (
@@ -175,7 +193,7 @@ export class CloudLabels {
         )
       ).rows[0];
       const labels = (
-        await sql.query<CloudLabel & Record<string, unknown>>(
+        await sql.query<CloudLabelRecord & Record<string, unknown>>(
           `SELECT ${columns} FROM cloud_issue_labels a JOIN cloud_labels l ON l.organization_id=a.organization_id AND l.id=a.label_id WHERE a.organization_id=$1 AND a.issue_id=$2 ORDER BY lower(l.name),l.id`,
           [actor.organizationId, issueId],
         )

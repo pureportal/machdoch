@@ -55,7 +55,7 @@ import type {
   ProjectEventKind,
 } from "@/lib/cloud-automation-contract";
 import type { CloudWorkspace } from "@/lib/cloud-contract";
-import type { CloudLabel } from "@/lib/cloud-label-contract";
+import type { CloudLabel } from "@/api/client";
 import {
   channelKindLabels,
   type CloudProduct,
@@ -494,7 +494,7 @@ function statusNames(names: AutomationNames, ids: string[]): string[] {
 
 function labelNames(names: AutomationNames, ids: string[]): string[] {
   return ids.map(
-    (id) => names.labels.find((label) => label.id === id)?.name ?? "label",
+    (id) => names.labels.find((label) => label.id === id)?.title ?? "label",
   );
 }
 

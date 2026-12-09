@@ -12,7 +12,7 @@ import {
   scheduleFrequencies,
   type AutomationTrigger,
 } from "@/lib/cloud-automation-contract";
-import type { CloudLabel } from "@/lib/cloud-label-contract";
+import type { CloudLabel } from "@/api/client";
 import type { CloudProduct } from "@/lib/cloud-release-contract";
 import type { CloudWorkflowStatus } from "@/lib/cloud-workflow-contract";
 import type { GitRepositoryOption } from "@/lib/cloud-git-contract";
@@ -174,7 +174,7 @@ export function TriggerFields({
           label="Labels"
           options={labels.map((label) => ({
             value: label.id,
-            label: label.name,
+            label: label.title,
           }))}
           selected={trigger.labelIds}
           onChange={(labelIds) => onChange({ ...trigger, labelIds })}

@@ -5,10 +5,25 @@ packages:
 autoInstallPeers: false
 allowBuilds:
   "@google/genai": false
+  "@scarf/scarf": false
   "@swc/core": true
   koffi: false
   node-pty: false
   protobufjs: false
 minimumReleaseAgeExclude:
   - openai@6.46.0
+  - "@pureportal/api@0.4.5"
+  - "@pureportal/catalog@0.4.5"
+  - "@pureportal/net@0.4.5"
+  - "@pureportal/oauth@0.4.5"
+  - "@pureportal/server@0.4.5"
+  - "@pureportal/webhooks@0.4.5"
+  - "@pureportal/api-style@0.4.5"
+  - "@pureportal/conformance@0.4.5"
+  - "@pureportal/evals@0.4.5"
+  - "@pureportal/parity@0.4.5"
 nodeLinker: hoisted
+packageExtensions:
+  openapi-typescript:
+    dependencies:
+      typescript: 5.9.3

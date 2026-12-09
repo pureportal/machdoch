@@ -2,7 +2,8 @@
 
 import { LoadingState } from "@machdoch/product-ui";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { labelColors, type CloudLabel } from "@/lib/cloud-label-contract";
+import { api, call, type CloudLabel } from "@/api/client";
+import { labelColors } from "@/lib/cloud-label-contract";
 import { Plus } from "lucide-react";
 import { Field } from "@/components/field";
 import { FormDialog } from "@/components/form-dialog";
@@ -10,13 +11,9 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
-import {
-  CloudRequestError,
-  cloudRequest,
-  createCommandSender,
-  formText,
-} from "./api-client";
+import { formText } from "./api-client";
 import { LabelChip } from "./label-chip";
+import { teamLabels } from "./team-labels";
 
 export function LabelManager({
   teamId,
@@ -34,17 +31,13 @@ export function LabelManager({
   );
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
-  const sender = useRef(createCommandSender());
   const sequence = useRef(0);
   const refresh = useCallback(
     async (signal?: AbortSignal) => {
       const current = ++sequence.current;
-      const result = await cloudRequest<{ labels: CloudLabel[] }>(
-        `teams/${teamId}/labels`,
-        { signal },
-      );
+      const result = await teamLabels(teamId, signal);
       if (current === sequence.current && !signal?.aborted) {
-        setLabels(result.labels);
+        setLabels(result);
         setError("");
       }
     },
@@ -90,12 +83,9 @@ export function LabelManager({
                   <button
                     key={label.id}
                     type="button"
-                    aria-label={`Edit label ${label.name}`}
+                    aria-label={`Edit label ${label.title}`}
                     data-archived={label.archived ? "" : undefined}
-                    onClick={() => {
-                      sender.current = createCommandSender();
-                      setEditing({ label });
-                    }}
+                    onClick={() => setEditing({ label })}
                   >
                     <LabelChip label={label} />
                   </button>
@@ -109,10 +99,7 @@ export function LabelManager({
             <Button
               variant="outline"
               className="justify-self-start"
-              onClick={() => {
-                sender.current = createCommandSender();
-                setEditing({ label: null });
-              }}
+              onClick={() => setEditing({ label: null })}
             >
               <Plus />
               New label
@@ -130,33 +117,17 @@ export function LabelManager({
         onSubmit={async (form) => {
           if (!editing) return;
           const body = {
-            name: formText(form, "name"),
-            color: formText(form, "color"),
+            title: formText(form, "name"),
+            color: formText(form, "color") as CloudLabel["color"],
           };
-          try {
-            if (editing.label)
-              await sender.current(
-                `labels/${editing.label.id}`,
-                {
-                  ...body,
-                  revision: editing.label.revision,
-                  archived: form.get("archived") === "on",
-                },
-                "PATCH",
-              );
-            else await sender.current(`teams/${teamId}/labels`, body);
-          } catch (reason) {
-            if (
-              reason instanceof CloudRequestError &&
-              reason.code === "revision_conflict"
-            ) {
-              await refresh();
-              throw new Error(
-                "This label changed. Close and reopen it to load the latest version.",
-              );
-            }
-            throw reason;
-          }
+          if (editing.label)
+            await call(
+              api.PATCH("/labels/{labelId}", {
+                params: { path: { labelId: editing.label.id } },
+                body: { ...body, archived: form.get("archived") === "on" },
+              }),
+            );
+          else await call(api.POST("/labels", { body: { ...body, teamId } }));
           await refresh();
         }}
       >
@@ -164,7 +135,7 @@ export function LabelManager({
           <Input
             name="name"
             id={`label-name-${teamId}`}
-            defaultValue={editing?.label?.name ?? ""}
+            defaultValue={editing?.label?.title ?? ""}
             required
             maxLength={80}
           />

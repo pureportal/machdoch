@@ -8,7 +8,7 @@ import {
 } from "../../lib/cloud-contract";
 import { hashOwnerPasswordAsync } from "../crypto";
 import { handleCloudApi } from "./api";
-import { cloudMigrations } from "./database";
+import { cloudMigrationSql, cloudMigrations } from "./database";
 import {
   cloudCsrfCookie,
   cloudCsrfHeader,
@@ -223,12 +223,7 @@ it("migrates existing teams to top-level teams with empty settings", async () =>
     );
     const index = cloudMigrations.indexOf("070-settings-scopes.sql");
     for (const name of cloudMigrations.slice(0, index))
-      await engine.exec(
-        await readFile(
-          new URL(`./migrations/${name}`, import.meta.url),
-          "utf8",
-        ),
-      );
+      await engine.exec(await cloudMigrationSql(name));
     const organizationId = randomUUID();
     const existingTeamId = randomUUID();
     await engine.query(
@@ -240,12 +235,7 @@ it("migrates existing teams to top-level teams with empty settings", async () =>
       [organizationId, existingTeamId, JSON.stringify(defaultEstimateScale)],
     );
     for (const name of cloudMigrations.slice(index))
-      await engine.exec(
-        await readFile(
-          new URL(`./migrations/${name}`, import.meta.url),
-          "utf8",
-        ),
-      );
+      await engine.exec(await cloudMigrationSql(name));
     expect(
       (
         await engine.query<{ parent_team_id: string | null }>(

@@ -11,7 +11,7 @@ import { issueInputSchema, type CloudActor } from "../../../lib/cloud-contract";
 import { pipelineInputSchema } from "../../../lib/cloud-release-pipeline-contract";
 import { productInputSchema } from "../../../lib/cloud-release-contract";
 import { SettingsCipher } from "../../settings-crypto";
-import { cloudMigrations } from "../database";
+import { cloudMigrationSql, cloudMigrations } from "../database";
 import { githubApiUrl } from "../git/test-git-server";
 import { createCloudRuntime, type CloudRuntime } from "../runtime";
 import { createTestCloudDatabase } from "../test-database";
@@ -353,12 +353,7 @@ it("accepts the new context kinds in existing installations", async () => {
       await readFile(new URL("../schema.sql", import.meta.url), "utf8"),
     );
     for (const name of cloudMigrations)
-      await engine.exec(
-        await readFile(
-          new URL(`../migrations/${name}`, import.meta.url),
-          "utf8",
-        ),
-      );
+      await engine.exec(await cloudMigrationSql(name));
     const definition = (
       await engine.query<{ definition: string }>(
         "SELECT pg_get_constraintdef(oid) AS definition FROM pg_constraint WHERE conname='cloud_chat_context_kind_check'",

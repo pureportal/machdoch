@@ -1,6 +1,12 @@
 import { readFile } from "node:fs/promises";
 import { PGlite } from "@electric-sql/pglite";
-import { cloudMigrations, type CloudDatabase, type CloudSql } from "./database";
+import type { Pool } from "pg";
+import {
+  cloudMigrationSql,
+  cloudMigrations,
+  type CloudDatabase,
+  type CloudSql,
+} from "./database";
 import type { CloudActor, CloudIssue } from "../../lib/cloud-contract";
 import { hashSecret } from "../crypto";
 import { capVerifiedSessions } from "./session-issuance";
@@ -23,6 +29,20 @@ export async function testStatusReference(
   });
 }
 
+export function testPool(engine: PGlite): Pool {
+  const query = async (text: string, values?: unknown[]) => {
+    const result = await engine.query(text, values);
+    return {
+      rows: result.rows,
+      rowCount: result.affectedRows ?? result.rows.length,
+    };
+  };
+  return {
+    query,
+    connect: async () => ({ query, release: () => undefined }),
+  } as unknown as Pool;
+}
+
 export async function createTestCloudDatabase(): Promise<
   CloudDatabase & { engine: PGlite }
 > {
@@ -31,11 +51,10 @@ export async function createTestCloudDatabase(): Promise<
     await readFile(new URL("./schema.sql", import.meta.url), "utf8"),
   );
   for (const name of cloudMigrations)
-    await engine.exec(
-      await readFile(new URL(`./migrations/${name}`, import.meta.url), "utf8"),
-    );
+    await engine.exec(await cloudMigrationSql(name));
   return {
     engine,
+    pool: testPool(engine),
     transaction: <T>(operation: (sql: CloudSql) => Promise<T>) =>
       engine.transaction(operation),
     close: () => engine.close(),

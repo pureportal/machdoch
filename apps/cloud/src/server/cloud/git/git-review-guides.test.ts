@@ -16,7 +16,7 @@ import type {
 } from "@machdoch/model-runtime/types";
 import type { CloudActor } from "../../../lib/cloud-contract";
 import { SettingsCipher } from "../../settings-crypto";
-import { cloudMigrations } from "../database";
+import { cloudMigrationSql, cloudMigrations } from "../database";
 import { createCloudRuntime, type CloudRuntime } from "../runtime";
 import { createTestCloudDatabase } from "../test-database";
 import { parseReviewGuide, reviewGuidePrompt } from "./review-guides";
@@ -333,12 +333,7 @@ it("adds review guide tables to existing installations", async () => {
       await readFile(new URL("../schema.sql", import.meta.url), "utf8"),
     );
     for (const name of cloudMigrations)
-      await engine.exec(
-        await readFile(
-          new URL(`../migrations/${name}`, import.meta.url),
-          "utf8",
-        ),
-      );
+      await engine.exec(await cloudMigrationSql(name));
     const tables = (
       await engine.query<{ table_name: string }>(
         "SELECT table_name FROM information_schema.tables WHERE table_name LIKE 'cloud_git_review_guide%' ORDER BY table_name",

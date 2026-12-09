@@ -296,9 +296,11 @@ export async function handleApiRequest(
   request: Request,
   context: ApiRequestContext,
 ): Promise<Response> {
+  const { pathname } = new URL(request.url);
   if (
-    new URL(request.url).pathname.startsWith("/api/v1/") ||
-    new URL(request.url).pathname.startsWith("/.well-known/oauth-")
+    pathname.startsWith("/api/v1/") ||
+    pathname === "/api/docs" ||
+    pathname.startsWith("/.well-known/oauth-")
   )
     return handleCloudApi(request, context.clientAddress);
   let response: Response;

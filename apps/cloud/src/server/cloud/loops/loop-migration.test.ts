@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { PGlite } from "@electric-sql/pglite";
 import { expect, it } from "vitest";
-import { cloudMigrations } from "../database";
+import { cloudMigrationSql, cloudMigrations } from "../database";
 
 const target = "073-loops.sql";
 
@@ -12,12 +12,7 @@ async function migrate(database: PGlite, until: string | null): Promise<void> {
   );
   for (const migration of cloudMigrations) {
     if (migration === until) break;
-    await database.exec(
-      await readFile(
-        new URL(`../migrations/${migration}`, import.meta.url),
-        "utf8",
-      ),
-    );
+    await database.exec(await cloudMigrationSql(migration));
   }
 }
 
@@ -81,12 +76,7 @@ it("migrates every automation and schedule into a loop without changing their be
     const schedulesBefore = await rows(database, schedules);
     const runsBefore = await rows(database, runs);
 
-    await database.exec(
-      await readFile(
-        new URL(`../migrations/${target}`, import.meta.url),
-        "utf8",
-      ),
-    );
+    await database.exec(await cloudMigrationSql(target));
 
     expect(await rows(database, automations)).toEqual(automationsBefore);
     expect(await rows(database, schedules)).toEqual(schedulesBefore);

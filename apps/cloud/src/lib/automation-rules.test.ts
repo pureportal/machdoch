@@ -353,7 +353,7 @@ describe("automation templates", () => {
       { id: ids.review, name: "In Review", category: "review" },
       { id: ids.canceled, name: "Canceled", category: "canceled" },
     ],
-    labels: [{ id: ids.label, name: "Agent" }],
+    labels: [{ id: ids.label, title: "Agent" }],
     agent: { providerId: ids.provider, model: "model" },
     profileId: ids.profile,
     productId: ids.provider,

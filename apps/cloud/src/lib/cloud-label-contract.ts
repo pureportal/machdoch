@@ -32,13 +32,15 @@ export const issueLabelsUpdateSchema = z.strictObject({
 export type LabelInput = z.infer<typeof labelInputSchema>;
 export type LabelUpdate = z.infer<typeof labelUpdateSchema>;
 export type IssueLabelsUpdate = z.infer<typeof issueLabelsUpdateSchema>;
-export interface CloudLabel extends LabelInput {
+export interface CloudLabelRecord extends LabelInput {
   id: string;
   teamId: string;
   revision: number;
   archived: boolean;
+  createdAt: string;
+  updatedAt: string;
 }
-export interface CloudIssueLabels {
+export interface CloudIssueLabelRecords {
   revision: number;
-  labels: CloudLabel[];
+  labels: CloudLabelRecord[];
 }

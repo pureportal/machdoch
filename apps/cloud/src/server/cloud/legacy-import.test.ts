@@ -253,6 +253,7 @@ describe("installation cutover", () => {
     const installation = await initializeInstallation(database);
     let transactions = 0;
     const interrupted = {
+      pool: database.pool,
       close: () => database.close(),
       transaction: ((operation) => {
         if (++transactions === 3) throw new Error("Interrupted cleanup");
@@ -460,6 +461,7 @@ describe("installation cutover", () => {
     const installation = await initializeInstallation(database);
     let transactions = 0;
     const interrupted = {
+      pool: database.pool,
       close: () => database.close(),
       transaction: ((operation) => {
         if (++transactions === 2)

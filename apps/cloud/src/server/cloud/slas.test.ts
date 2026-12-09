@@ -9,7 +9,7 @@ import {
 } from "../../lib/cloud-contract";
 import { issueFilterConditionSchema } from "../../lib/issue-filter-model";
 import { slaPolicyInputSchema, type SlaState } from "../../lib/issue-sla";
-import { cloudMigrations } from "./database";
+import { cloudMigrationSql, cloudMigrations } from "./database";
 import { createCloudRuntime, type CloudRuntime } from "./runtime";
 import { createTestCloudDatabase, testStatusReference } from "./test-database";
 
@@ -307,12 +307,7 @@ it("migrates SLA policies and the breach notification kind", async () => {
     );
     const index = cloudMigrations.indexOf("075-issue-slas.sql");
     for (const name of cloudMigrations.slice(0, index))
-      await engine.exec(
-        await readFile(
-          new URL(`./migrations/${name}`, import.meta.url),
-          "utf8",
-        ),
-      );
+      await engine.exec(await cloudMigrationSql(name));
     const organizationId = randomUUID();
     const existingTeamId = randomUUID();
     await engine.query(
@@ -324,12 +319,7 @@ it("migrates SLA policies and the breach notification kind", async () => {
       [organizationId, existingTeamId, JSON.stringify(defaultEstimateScale)],
     );
     for (const name of cloudMigrations.slice(index))
-      await engine.exec(
-        await readFile(
-          new URL(`./migrations/${name}`, import.meta.url),
-          "utf8",
-        ),
-      );
+      await engine.exec(await cloudMigrationSql(name));
     const insert = (priority: string | null, hours: number) =>
       engine.query(
         "INSERT INTO cloud_sla_policies (organization_id,id,team_id,priority,hours) VALUES ($1,$2,$3,$4,$5)",

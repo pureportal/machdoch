@@ -2,12 +2,14 @@ import { randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { PGlite } from "@electric-sql/pglite";
 import { expect, it } from "vitest";
-import { cloudMigrations, type CloudSql } from "./database";
+import { cloudMigrationSql, cloudMigrations, type CloudSql } from "./database";
+import { testPool } from "./test-database";
 import { createCloudRuntime } from "./runtime";
 
 it("preserves historical issue, cycle and schedule snapshots while mapping current records to team statuses", async () => {
   const engine = new PGlite();
   const database = {
+    pool: testPool(engine),
     transaction: <T>(operation: (sql: CloudSql) => Promise<T>) =>
       engine.transaction(operation),
     close: () => engine.close(),
@@ -18,12 +20,7 @@ it("preserves historical issue, cycle and schedule snapshots while mapping curre
     );
     for (const migration of cloudMigrations) {
       if (migration === "024-team-workflows.sql") break;
-      await engine.exec(
-        await readFile(
-          new URL(`./migrations/${migration}`, import.meta.url),
-          "utf8",
-        ),
-      );
+      await engine.exec(await cloudMigrationSql(migration));
     }
     const actor = { organizationId: randomUUID(), userId: randomUUID() };
     const teamId = randomUUID(),
@@ -123,12 +120,7 @@ it("preserves historical issue, cycle and schedule snapshots while mapping curre
     for (const migration of cloudMigrations.slice(
       cloudMigrations.indexOf("024-team-workflows.sql"),
     ))
-      await engine.exec(
-        await readFile(
-          new URL(`./migrations/${migration}`, import.meta.url),
-          "utf8",
-        ),
-      );
+      await engine.exec(await cloudMigrationSql(migration));
     const runtime = createCloudRuntime(database, "https://cloud.example.test");
     const issue = await runtime.planning.getIssue(actor, issueId);
     expect(issue).toMatchObject({

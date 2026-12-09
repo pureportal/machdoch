@@ -1,6 +1,6 @@
 import { z } from "zod";
 import type { CloudTeam } from "../../../lib/cloud-contract";
-import type { CloudLabel } from "../../../lib/cloud-label-contract";
+import type { CloudLabelRecord } from "../../../lib/cloud-label-contract";
 import type { AgentActionField } from "../../../lib/cloud-chat-contract";
 import { maximumChatAttachments } from "../../../lib/cloud-attachment-contract";
 import { AgentLookupError } from "./agent-workspace";
@@ -43,7 +43,7 @@ export async function labelsFor(
   session: CloudAgentSession,
   team: CloudTeam,
   names: string[],
-): Promise<CloudLabel[]> {
+): Promise<CloudLabelRecord[]> {
   const labels = (
     await session.services.labels.list(session.actor, team.id)
   ).filter((label) => !label.archived);

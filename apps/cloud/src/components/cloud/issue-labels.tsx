@@ -4,20 +4,28 @@ import { pollWhileVisible } from "@machdoch/product-ui/view-visibility";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { CloudIssue } from "@/lib/cloud-contract";
-import type { CloudLabel, CloudIssueLabels } from "@/lib/cloud-label-contract";
+import {
+  api,
+  call,
+  callWithEtag,
+  type CloudLabel,
+  type IssueLabels,
+} from "@/api/client";
 import { FormDialog } from "@/components/form-dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import {
-  CloudRequestError,
-  cloudRequest,
-  createCommandSender,
-} from "./api-client";
+import { CloudRequestError } from "./api-client";
 import { LabelChip } from "./label-chip";
+import { teamLabels } from "./team-labels";
 import { Plus } from "lucide-react";
 
+interface CurrentLabels {
+  labels: IssueLabels["labels"];
+  etag: string | null;
+}
+
 interface Selection {
-  original: CloudIssueLabels;
+  original: CurrentLabels;
   choices: CloudLabel[];
   selected: string[];
 }
@@ -29,25 +37,27 @@ export function IssueLabels({
   issue: CloudIssue;
   writable: boolean;
 }) {
-  const [current, setCurrent] = useState<CloudIssueLabels>({
-    revision: 1,
+  const [current, setCurrent] = useState<CurrentLabels>({
     labels: [],
+    etag: null,
   });
   const [selection, setSelection] = useState<Selection | null>(null);
-  const [conflict, setConflict] = useState<CloudIssueLabels | null>(null);
+  const [conflict, setConflict] = useState<CurrentLabels | null>(null);
   const [query, setQuery] = useState("");
   const [error, setError] = useState("");
   const [opening, setOpening] = useState(false);
   const sequence = useRef(0);
   const openingRequest = useRef<AbortController | null>(null);
-  const sender = useRef(createCommandSender());
   const refresh = useCallback(
     async (signal?: AbortSignal) => {
       const serial = ++sequence.current;
-      const result = await cloudRequest<CloudIssueLabels>(
-        `issues/${issue.id}/labels`,
-        { signal },
+      const { value, etag } = await callWithEtag(
+        api.GET("/issues/{issueId}/labels", {
+          params: { path: { issueId: issue.id } },
+          signal,
+        }),
       );
+      const result = { labels: value.labels, etag };
       if (serial === sequence.current && !signal?.aborted) {
         setCurrent(result);
         setError("");
@@ -67,7 +77,7 @@ export function IssueLabels({
           reason instanceof CloudRequestError &&
           [401, 403, 404].includes(reason.status)
         ) {
-          setCurrent({ revision: 1, labels: [] });
+          setCurrent({ labels: [], etag: null });
           setSelection(null);
           openingRequest.current?.abort();
           openingRequest.current = null;
@@ -110,19 +120,15 @@ export function IssueLabels({
             setError("");
             setConflict(null);
             setQuery("");
-            sender.current = createCommandSender();
             void Promise.all([
               refresh(controller.signal),
-              cloudRequest<{ labels: CloudLabel[] }>(
-                `teams/${issue.teamId}/labels`,
-                { signal: controller.signal },
-              ),
+              teamLabels(issue.teamId, controller.signal),
             ])
               .then(([original, choices]) => {
                 if (!controller.signal.aborted)
                   setSelection({
                     original,
-                    choices: choices.labels,
+                    choices,
                     selected: original.labels.map((label) => label.id),
                   });
               })
@@ -157,26 +163,25 @@ export function IssueLabels({
           if (conflict)
             throw new Error("Choose which labels to keep before saving.");
           try {
-            await sender.current(
-              `issues/${issue.id}/labels`,
-              {
-                revision: selection.original.revision,
-                labelIds: selection.selected,
-              },
-              "PATCH",
+            await call(
+              api.PUT("/issues/{issueId}/labels", {
+                params: { path: { issueId: issue.id } },
+                headers: selection.original.etag
+                  ? { "If-Match": selection.original.etag }
+                  : {},
+                body: { labelIds: selection.selected },
+              }),
             );
           } catch (reason) {
             if (
               reason instanceof CloudRequestError &&
-              reason.code === "revision_conflict"
+              reason.code === "precondition_failed"
             ) {
-              const [latest, catalog] = await Promise.all([
+              const [latest, choices] = await Promise.all([
                 refresh(),
-                cloudRequest<{ labels: CloudLabel[] }>(
-                  `teams/${issue.teamId}/labels`,
-                ),
+                teamLabels(issue.teamId),
               ]);
-              setSelection({ ...selection, choices: catalog.labels });
+              setSelection({ ...selection, choices });
               setConflict(latest);
               throw new Error(
                 "The labels changed. Review the latest selection before saving.",
@@ -202,7 +207,7 @@ export function IssueLabels({
                   selection.original.labels.some(
                     (assigned) => assigned.id === label.id,
                   )) &&
-                label.name.toLowerCase().includes(query.toLowerCase()),
+                label.title.toLowerCase().includes(query.toLowerCase()),
             )
             .map((label) => (
               <label className="flex items-center gap-3" key={label.id}>

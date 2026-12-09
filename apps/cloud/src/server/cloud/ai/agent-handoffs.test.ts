@@ -9,7 +9,7 @@ import {
 } from "../../../lib/cloud-contract";
 import type { AgentHandoffInput } from "../../../lib/agent-handoff";
 import { SettingsCipher } from "../../settings-crypto";
-import { cloudMigrations } from "../database";
+import { cloudMigrationSql, cloudMigrations } from "../database";
 import { createCloudRuntime, type CloudRuntime } from "../runtime";
 import { createTestCloudDatabase } from "../test-database";
 
@@ -353,12 +353,7 @@ it("adds the handoff table and pinned worker column in migration 083", async () 
     await readFile(new URL("./../schema.sql", import.meta.url), "utf8"),
   );
   for (const migration of cloudMigrations)
-    await engine.exec(
-      await readFile(
-        new URL(`./../migrations/${migration}`, import.meta.url),
-        "utf8",
-      ),
-    );
+    await engine.exec(await cloudMigrationSql(migration));
   const columns = await engine.query<{ table_name: string }>(
     `SELECT table_name FROM information_schema.columns
     WHERE (table_name='cloud_runs' AND column_name='pinned_worker_id') OR (table_name='cloud_agent_handoffs' AND column_name='placement')`,

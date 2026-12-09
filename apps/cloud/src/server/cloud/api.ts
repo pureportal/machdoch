@@ -63,13 +63,9 @@ import {
   sessionRevocationSchema,
 } from "../../lib/cloud-session-contract";
 import { handleSsoApi, handleSsoSettingsApi } from "./auth/sso-api";
-import {
-  labelInputSchema,
-  labelUpdateSchema,
-  issueLabelsUpdateSchema,
-} from "../../lib/cloud-label-contract";
 import { handleOAuthApi } from "./oauth/api";
 import { handleCloudMcp } from "./mcp/server";
+import { handlePurePortal } from "../pureportal/handler";
 import { cloudConsentSchema } from "../../lib/cloud-oauth-contract";
 import { clientSignInDecisionSchema } from "../../lib/client-sign-in-contract";
 import { handleExecutionApi, handleRunnerApi } from "./execution/api";
@@ -276,6 +272,8 @@ async function route(
   request: Request,
   address: string,
 ): Promise<Response> {
+  const kit = await handlePurePortal(runtime, request, address);
+  if (kit) return kit;
   const url = new URL(request.url);
   if (
     url.pathname.startsWith("/.well-known/") ||
@@ -682,15 +680,6 @@ async function route(
     return Response.json(
       await runtime.workflows.get(actor, cloudId.parse(path[1])),
     );
-  if (
-    method === "GET" &&
-    path[0] === "teams" &&
-    path.length === 3 &&
-    path[2] === "labels"
-  )
-    return Response.json({
-      labels: await runtime.labels.list(actor, cloudId.parse(path[1])),
-    });
   if (method === "GET" && path[0] === "projects" && path.length === 2)
     return Response.json(
       await runtime.projects.get(actor, cloudId.parse(path[1])),
@@ -771,8 +760,6 @@ async function route(
     const id = cloudId.parse(path[1]);
     if (path.length === 2)
       return Response.json(await runtime.planning.getIssue(actor, id));
-    if (path.length === 3 && path[2] === "labels")
-      return Response.json(await runtime.labels.getIssue(actor, id));
     if (path.length === 3 && path[2] === "relations")
       return Response.json({
         relations: await runtime.relations.list(actor, id),
@@ -896,44 +883,6 @@ async function route(
           key.data,
           cloudId.parse(path[1]),
           cloudId.parse(path[3]),
-        ),
-      );
-    if (
-      method === "POST" &&
-      path[0] === "teams" &&
-      path.length === 3 &&
-      path[2] === "labels"
-    )
-      return Response.json(
-        await runtime.labels.create(
-          actor,
-          key.data,
-          cloudId.parse(path[1]),
-          await readBody(request, labelInputSchema),
-        ),
-        { status: 201 },
-      );
-    if (method === "PATCH" && path[0] === "labels" && path.length === 2)
-      return Response.json(
-        await runtime.labels.update(
-          actor,
-          key.data,
-          cloudId.parse(path[1]),
-          await readBody(request, labelUpdateSchema),
-        ),
-      );
-    if (
-      method === "PATCH" &&
-      path[0] === "issues" &&
-      path.length === 3 &&
-      path[2] === "labels"
-    )
-      return Response.json(
-        await runtime.labels.setIssue(
-          actor,
-          key.data,
-          cloudId.parse(path[1]),
-          await readBody(request, issueLabelsUpdateSchema),
         ),
       );
     if (

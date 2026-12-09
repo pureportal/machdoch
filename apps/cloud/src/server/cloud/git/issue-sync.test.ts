@@ -11,7 +11,7 @@ import { automationMarker } from "../../../lib/git-events";
 import type { GitProvider } from "../../../lib/git-providers";
 import { SettingsCipher } from "../../settings-crypto";
 import { handleCloudApi } from "../api";
-import { cloudMigrations } from "../database";
+import { cloudMigrationSql, cloudMigrations } from "../database";
 import { createCloudRuntime, type CloudRuntime } from "../runtime";
 import { createTestCloudDatabase } from "../test-database";
 import {
@@ -769,12 +769,7 @@ it("adds issue sync tables to existing installations", async () => {
     const index = cloudMigrations.indexOf("086-git-issue-sync.sql");
     const apply = async (names: string[]) => {
       for (const name of names)
-        await engine.exec(
-          await readFile(
-            new URL(`../migrations/${name}`, import.meta.url),
-            "utf8",
-          ),
-        );
+        await engine.exec(await cloudMigrationSql(name));
     };
     await apply(cloudMigrations.slice(0, index));
     const organizationId = randomUUID();

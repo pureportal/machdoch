@@ -22,7 +22,7 @@ import type {
   CloudProjectProgress,
   CloudWorkspace,
 } from "@/lib/cloud-contract";
-import type { CloudLabel } from "@/lib/cloud-label-contract";
+import type { CloudLabel } from "@/api/client";
 import type { CloudMilestone } from "@/lib/cloud-milestone-contract";
 import { issueFilterKeys } from "@/lib/issue-filter-model";
 import type { CloudProjectUpdate } from "@/lib/cloud-project-update-contract";

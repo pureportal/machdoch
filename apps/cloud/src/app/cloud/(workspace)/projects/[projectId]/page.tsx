@@ -6,6 +6,7 @@ import { withoutIssueFilterFields } from "@/lib/issue-filter-editing";
 import { parseIssueFilterTree } from "@/lib/issue-filter-model";
 import { isCloudError } from "@/server/cloud/access";
 import { requireCloudWorkspace } from "@/server/cloud/page-auth";
+import { labelView } from "@/server/views/labels";
 
 export default async function ProjectPage({
   params,
@@ -67,7 +68,9 @@ export default async function ProjectPage({
         progress={progress.find((entry) => entry.projectId === id.data)}
         issues={filteredIssues ?? projectIssues}
         projectIssues={projectIssues}
-        labels={labels.filter((label) => label.teamId === project.teamId)}
+        labels={labels
+          .filter((label) => label.teamId === project.teamId)
+          .map((label) => labelView(runtime.origin, label))}
         milestones={milestones}
         runs={runs}
         clients={clients}

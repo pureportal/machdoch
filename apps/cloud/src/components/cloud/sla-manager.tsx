@@ -3,7 +3,8 @@
 import { LoadingState } from "@machdoch/product-ui";
 import { Plus, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { CloudLabel } from "@/lib/cloud-label-contract";
+import type { CloudLabel } from "@/api/client";
+import { teamLabels } from "./team-labels";
 import {
   slaDuration,
   slaPriorities,
@@ -75,9 +76,7 @@ export function SlaSettings({
   }
   async function create(team: SlaTeam) {
     try {
-      const { labels } = await cloudRequest<{ labels: CloudLabel[] }>(
-        `teams/${team.id}/labels`,
-      );
+      const labels = await teamLabels(team.id);
       sender.current = createCommandSender();
       setEditing({
         team,
@@ -208,7 +207,7 @@ export function SlaSettings({
                   <option value="">Any</option>
                   {editing.labels.map((label) => (
                     <option key={label.id} value={label.id}>
-                      {label.name}
+                      {label.title}
                     </option>
                   ))}
                 </Select>

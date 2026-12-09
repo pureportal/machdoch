@@ -1,5 +1,6 @@
 import { SavedViewList } from "@/components/cloud/saved-view-list";
 import { requireCloudWorkspace } from "@/server/cloud/page-auth";
+import { labelView } from "@/server/views/labels";
 
 export default async function ViewsPage() {
   const { runtime, actor, workspace } = await requireCloudWorkspace();
@@ -11,7 +12,7 @@ export default async function ViewsPage() {
   return (
     <SavedViewList
       views={views}
-      labels={labels}
+      labels={labels.map((label) => labelView(runtime.origin, label))}
       favorites={
         new Set(
           favorites

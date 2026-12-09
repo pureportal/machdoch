@@ -102,6 +102,7 @@ it("rechecks authority after evaluation and before delivering the result", async
   });
   let calls = 0;
   const preview = new CloudRecurrencePreview({
+    pool: database.pool,
     close: () => database.close(),
     transaction: async (operation) => {
       if (++calls === 2) {
@@ -135,6 +136,7 @@ it("bounds organization concurrency and releases capacity after completion", asy
   let calls = 0,
     completed = 0;
   const preview = new CloudRecurrencePreview({
+    pool: database.pool,
     close: () => database.close(),
     transaction: async (operation) => {
       const call = ++calls;

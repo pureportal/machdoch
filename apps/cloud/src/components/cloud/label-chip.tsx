@@ -1,4 +1,4 @@
-import type { CloudLabel } from "@/lib/cloud-label-contract";
+import type { CloudLabel } from "@/api/client";
 
 export const labelColors = {
   gray: "#94a3b8",
@@ -19,7 +19,7 @@ export function LabelChip({ label }: { label: CloudLabel }) {
         className="size-2 shrink-0 rounded-full"
         style={{ backgroundColor: labelColors[label.color] }}
       />
-      <span className="break-words">{label.name}</span>
+      <span className="break-words">{label.title}</span>
       {label.archived && (
         <span className="text-xs text-muted-foreground">Archived</span>
       )}

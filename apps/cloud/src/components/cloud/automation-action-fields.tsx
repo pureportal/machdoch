@@ -17,7 +17,7 @@ import {
 } from "@/lib/cloud-automation-contract";
 import { channelKindLabels, channelKinds } from "@/lib/cloud-release-contract";
 import type { CloudWorkspace } from "@/lib/cloud-contract";
-import type { CloudLabel } from "@/lib/cloud-label-contract";
+import type { CloudLabel } from "@/api/client";
 import type { CloudWorkflowStatus } from "@/lib/cloud-workflow-contract";
 import { ChipToggle, VariableMenu } from "./automation-chips";
 import { actionKinds, pullRequestTaskLabels } from "./automation-display";
@@ -330,7 +330,7 @@ export function ActionCard({
           label="Labels"
           options={labels.map((label) => ({
             value: label.id,
-            label: label.name,
+            label: label.title,
           }))}
           selected={action.labelIds}
           onChange={(labelIds) => onChange({ ...action, labelIds })}
@@ -413,7 +413,7 @@ export function ActionCard({
               label="Labels"
               options={labels.map((label) => ({
                 value: label.id,
-                label: label.name,
+                label: label.title,
               }))}
               selected={action.labelIds}
               onChange={(labelIds) => onChange({ ...action, labelIds })}
