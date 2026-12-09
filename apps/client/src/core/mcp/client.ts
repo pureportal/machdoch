@@ -1,5 +1,9 @@
 import { mcpAppsEnabled } from "./app-settings.js";
-import { resolveMcpClientName } from "./client-identity.js";
+import {
+  MACHDOCH_CLIENT_METADATA_URL,
+  resolveMcpClientName,
+  usesMachdochOAuthCallback,
+} from "./client-identity.js";
 import { oauthCallbackExpectation, parseOAuthCallback } from "./oauth-callback.js";
 import { createCoordinatedOAuthFetch } from "./oauth-refresh.js";
 import { mcpAppMimeType, mcpAppToolUiSchema } from "@machdoch/fleet-protocol/mcp-apps";
@@ -533,13 +537,19 @@ class ConfiguredMcpOAuthProvider implements OAuthClientProvider {
       saveTokens: (tokens) => this.saveTokens(tokens),
       adoptTokens: (tokens) => {this.savedTokens=tokens;this.coordinatedAccessToken=tokens.access_token;},
     });
-    const clientMetadataUrl = this.auth.clientMetadataUrl
-      ? resolveTemplateValue(this.auth.clientMetadataUrl, this.context)
-      : undefined;
+    const clientMetadataUrl = this.resolveClientMetadataUrl();
+    if (clientMetadataUrl) this.clientMetadataUrl = clientMetadataUrl;
+  }
 
-    if (clientMetadataUrl) {
-      this.clientMetadataUrl = clientMetadataUrl;
-    }
+  private resolveClientMetadataUrl(): string | undefined {
+    if (this.auth.clientMetadataUrl)
+      return resolveTemplateValue(this.auth.clientMetadataUrl, this.context);
+    const redirectUrl = this.redirectUrl;
+    return !this.auth.clientId &&
+      redirectUrl &&
+      usesMachdochOAuthCallback(String(redirectUrl))
+      ? MACHDOCH_CLIENT_METADATA_URL
+      : undefined;
   }
 
   get redirectUrl(): string | URL | undefined {

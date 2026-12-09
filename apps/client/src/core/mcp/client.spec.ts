@@ -5,7 +5,10 @@ import type {
   CreateMessageRequest,
   CreateMessageResult,
 } from "@modelcontextprotocol/sdk/types.js";
-import type { OAuthClientProvider } from "@modelcontextprotocol/sdk/client/auth.js";
+import {
+  auth as sdkAuth,
+  type OAuthClientProvider,
+} from "@modelcontextprotocol/sdk/client/auth.js";
 import type { Transport } from "@modelcontextprotocol/sdk/shared/transport.js";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { createServer as createHttpServer } from "node:http";
@@ -1053,6 +1056,108 @@ describe("McpClientManager lifecycle", () => {
     expect(unnamedProvider.clientInformation()).toEqual({
       client_id: "registered-client",
     });
+  });
+
+  it("identifies with Machdoch's client metadata document and registers where it is unsupported", async () => {
+    const workspaceRoot = await createWorkspace();
+    const authorizationUrlFor = async (
+      auth: NonNullable<McpEffectiveServerConfig["auth"]>,
+      supportsClientMetadata: boolean,
+    ): Promise<URL> => {
+      let capturedTransport: Transport | undefined;
+      const manager = new McpClientManager({
+        createClient: () =>
+          createClient({
+            connect: vi.fn(async (transport: Transport) => {
+              capturedTransport = transport;
+            }),
+          } as Partial<Client>),
+        loadRuntimeEnvironment: async () => ({}),
+      });
+      await manager.getConnection(
+        workspaceRoot,
+        createServer({
+          transport: {
+            type: "streamable-http",
+            url: "https://example.com/mcp",
+          },
+          auth,
+        }),
+      );
+      const provider = (
+        capturedTransport as { _authProvider?: OAuthClientProvider } | undefined
+      )?._authProvider;
+      if (!provider) throw new Error("Expected an OAuth provider.");
+      const fetchFn = vi.fn(async (input: string | URL): Promise<Response> => {
+        const url = new URL(String(input));
+        if (url.pathname === "/.well-known/oauth-protected-resource/mcp")
+          return Response.json({
+            resource: "https://example.com/mcp",
+            authorization_servers: ["https://example.com"],
+            scopes_supported: ["mcp:read", "mcp:write"],
+          });
+        if (url.pathname === "/.well-known/oauth-authorization-server")
+          return Response.json({
+            issuer: "https://example.com",
+            authorization_endpoint: "https://example.com/oauth/authorize",
+            token_endpoint: "https://example.com/oauth/token",
+            registration_endpoint: "https://example.com/oauth/register",
+            response_types_supported: ["code"],
+            code_challenge_methods_supported: ["S256"],
+            client_id_metadata_document_supported: supportsClientMetadata,
+          });
+        if (url.pathname === "/oauth/register")
+          return Response.json(
+            {
+              client_id: "registered-client",
+              redirect_uris: ["http://127.0.0.1:43110/oauth/callback"],
+            },
+            { status: 201 },
+          );
+        return new Response(null, { status: 404 });
+      });
+      const error = await sdkAuth(provider, {
+        serverUrl: "https://example.com/mcp",
+        fetchFn,
+      }).then(
+        () => undefined,
+        (reason: unknown) => reason,
+      );
+      if (!(error instanceof McpOAuthAuthorizationRequiredError))
+        throw new Error("Expected the authorization step.");
+      return new URL(error.authorizationUrl);
+    };
+    const callback = "http://127.0.0.1:43110/oauth/callback";
+
+    const viaDocument = await authorizationUrlFor(
+      { type: "oauth", redirectUrl: callback },
+      true,
+    );
+    expect(viaDocument.searchParams.get("client_id")).toBe(
+      "https://machdoch.app/oauth/client.json",
+    );
+
+    const viaRegistration = await authorizationUrlFor(
+      { type: "oauth", redirectUrl: callback },
+      false,
+    );
+    expect(viaRegistration.searchParams.get("client_id")).toBe(
+      "registered-client",
+    );
+
+    const viaClientId = await authorizationUrlFor(
+      { type: "oauth", clientId: "configured-client", redirectUrl: callback },
+      true,
+    );
+    expect(viaClientId.searchParams.get("client_id")).toBe("configured-client");
+
+    const viaOtherCallback = await authorizationUrlFor(
+      { type: "oauth", redirectUrl: "http://localhost:9000/callback" },
+      true,
+    );
+    expect(viaOtherCallback.searchParams.get("client_id")).toBe(
+      "registered-client",
+    );
   });
 
   it("receives loopback callbacks during interactive OAuth authorization", async () => {
