@@ -1362,6 +1362,16 @@ export const saveUserMcpConfig = async (
   return path;
 };
 
+export const updateUserMcpConfig = async (
+  update: (config: McpConfigFile) => McpConfigFile,
+): Promise<string> => {
+  const path = getUserMcpConfigPath();
+  await withCooperativeFileLock(path, async () => {
+    await writeJsonAtomically(path, update(await readConfigFile(path)));
+  });
+  return path;
+};
+
 export const saveWorkspaceMcpConfig = async (
   workspaceRoot: string,
   config: McpConfigFile,

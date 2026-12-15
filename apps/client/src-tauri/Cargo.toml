@@ -78,6 +78,7 @@ socket2 = "0.6"
 sysinfo = { version = "0.39.6", default-features = false, features = ["system"] }
 tauri = { version = "2.12", features = ["protocol-asset", "tray-icon"] }
 tauri-plugin-autostart = "2"
+tauri-plugin-deep-link = "2"
 tauri-plugin-dialog = "2.8"
 tauri-plugin-global-shortcut = "2"
 tauri-plugin-mcp-bridge = { git = "https://github.com/hypothesi/mcp-server-tauri", rev = "be7c1d1e86f7f9fc0514f7de588313a3e0407ac9" }
@@ -112,7 +113,7 @@ whisper-rs = { version = "=0.16.0", default-features = false, features = ["vulka
 whisper-rs = { version = "=0.16.0", default-features = false, features = ["metal"] }
 
 [target.'cfg(any(target_os = "macos", windows, target_os = "linux"))'.dependencies]
-tauri-plugin-single-instance = "2"
+tauri-plugin-single-instance = { version = "2", features = ["deep-link"] }
 
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "=0.61.2", features = ["Win32_Foundation", "Win32_Storage_FileSystem"] }

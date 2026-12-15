@@ -4730,7 +4730,7 @@ const assertTaskInterviewDesktopAvailable = (): never => {
   throw new Error("Task interviews are only available in the desktop app.");
 };
 
-const assertMcpDesktopAvailable = (): never => {
+export const assertMcpDesktopAvailable = (): never => {
   throw new Error("MCP management is only available in the desktop app.");
 };
 
@@ -5797,7 +5797,7 @@ export const openWorkspaceTerminalHost = async (
   }
 };
 
-const runMcpCommand = async <Result>(
+export const runMcpCommand = async <Result>(
   workspaceRoot: string | null | undefined,
   argumentsList: string[],
   fallback: () => Result,

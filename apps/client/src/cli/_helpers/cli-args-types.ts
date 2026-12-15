@@ -113,7 +113,10 @@ export type McpCliAction =
   | "broker"
   | "presence"
   | "serve"
-  | "connect";
+  | "connect"
+  | "integrations"
+  | "integration-connect"
+  | "integration-disconnect";
 
 export type ProviderSyncCliAction =
   | "plan"

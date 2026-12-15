@@ -1,0 +1,183 @@
+import { useState, type JSX } from "react";
+import { Button } from "@machdoch/media-studio/tauri/ui/components/ui/button.js";
+import { Input } from "@machdoch/media-studio/tauri/ui/components/ui/input.js";
+import type { IntegrationState } from "../../../core/mcp/integrations/connections.js";
+import type { IntegrationRequest } from "./integration-deep-link";
+import type {
+  IntegrationFeedback,
+  PurePortalIntegrations,
+} from "./use-pureportal-integrations";
+
+const IntegrationIcon = ({
+  integration,
+}: {
+  integration: IntegrationState;
+}): JSX.Element => {
+  const origin = integration.origin ?? integration.defaultOrigin;
+  const [failed, setFailed] = useState(false);
+  return origin && !failed ? (
+    <img
+      src={`${origin}/icon.svg`}
+      alt=""
+      onError={() => setFailed(true)}
+      className="size-8 shrink-0 rounded-lg"
+    />
+  ) : (
+    <span
+      aria-hidden="true"
+      className="grid size-8 shrink-0 place-items-center rounded-lg bg-slate-800 text-sm font-semibold text-slate-200"
+    >
+      {integration.name.charAt(0)}
+    </span>
+  );
+};
+
+const FeedbackLine = ({
+  feedback,
+}: {
+  feedback: IntegrationFeedback | undefined;
+}): JSX.Element | null =>
+  feedback ? (
+    <p
+      role={feedback.tone === "error" ? "alert" : "status"}
+      className={
+        feedback.tone === "error"
+          ? "text-xs text-rose-300"
+          : "text-xs text-amber-200"
+      }
+    >
+      {feedback.text}
+    </p>
+  ) : null;
+
+const IntegrationEntry = ({
+  integration,
+  busy,
+  disabled,
+  feedback,
+  request,
+  onConnect,
+  onDisconnect,
+}: {
+  integration: IntegrationState;
+  busy: boolean;
+  disabled: boolean;
+  feedback: IntegrationFeedback | undefined;
+  request: IntegrationRequest | undefined;
+  onConnect: (origin?: string) => void;
+  onDisconnect: () => void;
+}): JSX.Element => {
+  const ownServerRequired = integration.defaultOrigin === null;
+  const requestedOwnServer =
+    request?.origin != null && request.origin !== integration.defaultOrigin;
+  const [ownServer, setOwnServer] = useState(requestedOwnServer);
+  const [domain, setDomain] = useState(
+    requestedOwnServer ? (request?.origin ?? "") : "",
+  );
+  const domainVisible =
+    !integration.connected && (ownServer || ownServerRequired);
+  const connectDisabled = disabled || (domainVisible && !domain.trim());
+
+  return (
+    <li
+      data-requested={request !== undefined || undefined}
+      className="grid gap-2 rounded-lg border border-transparent px-3 py-2 data-requested:border-sky-500/30 data-requested:bg-sky-500/10"
+    >
+      <div className="flex min-w-0 items-center gap-3">
+        <IntegrationIcon integration={integration} />
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-sm font-medium text-slate-100">
+            {integration.name}
+          </p>
+          <p className="truncate text-xs text-slate-500">
+            {integration.connected && integration.origin
+              ? new URL(integration.origin).host
+              : integration.description}
+          </p>
+        </div>
+        {integration.connected ? (
+          integration.managed ? null : (
+            <Button
+              size="xs"
+              variant="outline"
+              disabled={disabled}
+              onClick={onDisconnect}
+            >
+              {busy ? "Disconnecting…" : "Disconnect"}
+            </Button>
+          )
+        ) : (
+          <Button
+            size="xs"
+            autoFocus={request !== undefined}
+            disabled={connectDisabled}
+            onClick={() => onConnect(domainVisible ? domain.trim() : undefined)}
+          >
+            {busy ? "Connecting…" : "Connect"}
+          </Button>
+        )}
+      </div>
+      {domainVisible ? (
+        <Input
+          aria-label={`${integration.name} domain`}
+          placeholder="example.com"
+          value={domain}
+          disabled={disabled}
+          onChange={(event) => setDomain(event.target.value)}
+          className="h-8 text-sm"
+        />
+      ) : null}
+      {!integration.connected && !ownServerRequired && !ownServer ? (
+        <button
+          type="button"
+          disabled={disabled}
+          onClick={() => setOwnServer(true)}
+          className="justify-self-start text-xs text-slate-500 hover:text-slate-300"
+        >
+          Use own server
+        </button>
+      ) : null}
+      <FeedbackLine feedback={feedback} />
+    </li>
+  );
+};
+
+export const PurePortalIntegrationList = ({
+  state,
+  request,
+}: {
+  state: PurePortalIntegrations;
+  request: IntegrationRequest | null;
+}): JSX.Element | null => {
+  if (state.loadError)
+    return (
+      <p role="alert" className="px-3 text-xs text-rose-300">
+        {state.loadError}
+      </p>
+    );
+  if (state.integrations.length === 0) return null;
+  return (
+    <section aria-labelledby="pureportal-integrations" className="grid gap-1">
+      <h2
+        id="pureportal-integrations"
+        className="px-3 text-xs font-semibold tracking-wide text-slate-400 uppercase"
+      >
+        PurePortal
+      </h2>
+      <ul className="grid gap-0.5">
+        {state.integrations.map((integration) => (
+          <IntegrationEntry
+            key={`${integration.slug}:${request?.slug === integration.slug ? (request.origin ?? "default") : ""}`}
+            integration={integration}
+            busy={state.busySlug === integration.slug}
+            disabled={state.busySlug !== null}
+            feedback={state.feedback[integration.slug]}
+            request={request?.slug === integration.slug ? request : undefined}
+            onConnect={(origin) => void state.connect(integration.slug, origin)}
+            onDisconnect={() => void state.disconnect(integration.slug)}
+          />
+        ))}
+      </ul>
+    </section>
+  );
+};

@@ -243,6 +243,11 @@
     "createUpdaterArtifacts": true
   },
   "plugins": {
+    "deep-link": {
+      "desktop": {
+        "schemes": ["machdoch"]
+      }
+    },
     "updater": {
       "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEU3RDU3NUE1QUVFM0JDRjIKUldUeXZPT3VwWFhWNTgvWkxSRkpQbGs3c05PcGsyKzdlOHkrSTc0QnRDWDhFVHpUSmw0RWZ5VGUK",
       "endpoints": [

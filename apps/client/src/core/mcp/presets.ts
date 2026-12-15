@@ -1,9 +1,10 @@
 import type { McpPresetDefinition } from "./types.js";
 import { cloneMcpPreset } from "./_helpers/clone-mcp-preset.helper.js";
+import { PUREPORTAL_PRESETS } from "./integrations/presets.js";
 
 const DEFAULT_MCP_OAUTH_REDIRECT_URL = "http://127.0.0.1:43110/oauth/callback";
 
-export const MCP_PRESETS: readonly McpPresetDefinition[] = [
+const THIRD_PARTY_PRESETS: readonly McpPresetDefinition[] = [
   {
     id: "machdoch-cloud",
     title: "machdoch.cloud",
@@ -262,37 +263,6 @@ export const MCP_PRESETS: readonly McpPresetDefinition[] = [
       securityProfile: "weak",
       timeoutMs: 60_000,
       maxTotalTimeoutMs: 240_000,
-      maxResponseChars: 80_000,
-    },
-  },
-  {
-    id: "mimorii-remote",
-    title: "Mimorii",
-    description:
-      "Uptime checks, incidents, maintenance, service goals, and application logs from Mimorii.",
-    server: {
-      id: "mimorii",
-      title: "Mimorii",
-      description:
-        "Mimorii monitoring MCP endpoint with OAuth authorization. Replace the URL for a self-hosted Mimorii server.",
-      enabled: false,
-      preset: "mimorii-remote",
-      transport: {
-        type: "streamable-http",
-        url: "https://mimorii.app/mcp",
-      },
-      auth: {
-        type: "oauth",
-        redirectUrl: DEFAULT_MCP_OAUTH_REDIRECT_URL,
-        scopes: ["mcp:read", "mcp:write"],
-      },
-      exposure: {
-        mode: "hybrid",
-        directTools: true,
-      },
-      securityProfile: "balanced",
-      timeoutMs: 30_000,
-      maxTotalTimeoutMs: 120_000,
       maxResponseChars: 80_000,
     },
   },
@@ -589,6 +559,11 @@ export const MCP_PRESETS: readonly McpPresetDefinition[] = [
     },
   },
 ] as const;
+
+export const MCP_PRESETS: readonly McpPresetDefinition[] = [
+  ...PUREPORTAL_PRESETS,
+  ...THIRD_PARTY_PRESETS,
+];
 
 export const getMcpPreset = (
   presetId: string,

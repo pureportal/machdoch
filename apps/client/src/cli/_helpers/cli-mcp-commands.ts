@@ -20,6 +20,7 @@ import type {
 } from "../../core/mcp/types.js";
 import type { McpCliOptions, ParsedCliArgs } from "./cli-args.js";
 import { writeStdoutLine } from "./cli-io.js";
+import { runMcpIntegrationCommand } from "./cli-mcp-integration-commands.js";
 
 const fail = (message: string): never => {
   throw new Error(message);
@@ -272,6 +273,12 @@ export const printMcpSummary = async (args: ParsedCliArgs): Promise<void> => {
 
   try {
     switch (options.action) {
+      case "integrations":
+      case "integration-connect":
+      case "integration-disconnect": {
+        await runMcpIntegrationCommand(args, options);
+        return;
+      }
       case "presence": {
         proxyOwnsClientLifecycle = true;
         const { runWorkspacePresenceMcpServer } =

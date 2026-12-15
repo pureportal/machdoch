@@ -17,6 +17,7 @@
     "core:window:allow-unminimize",
     "core:window:allow-is-maximized",
     "core:window:allow-close",
+    "deep-link:default",
     "dialog:default",
     "mcp-bridge:default",
     "opener:allow-open-url",

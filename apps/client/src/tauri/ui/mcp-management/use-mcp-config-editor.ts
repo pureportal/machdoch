@@ -554,6 +554,7 @@ export const useMcpConfigEditor = ({
     message,
     onDraftChange: updateDraft,
     onSave: saveDocument,
+    onReload: () => loadDocument(false),
     onPresetInsert: insertPreset,
     onDiscoveryServerIdChange: (serverId) => {
       setDiscoveryServerId(serverId);
