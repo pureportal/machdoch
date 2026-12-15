@@ -1,7 +1,7 @@
 {
   "info": {
     "title": "machdoch.cloud",
-    "version": "50.0.0",
+    "version": "51.0.0",
     "description": "Issues, projects, cycles, agent runs, pull requests and releases of a machdoch.cloud organization."
   },
   "servers": [
