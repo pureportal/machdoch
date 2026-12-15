@@ -1,6 +1,5 @@
-import { CloudAuthorization } from "./oauth/authorization";
 import { CloudClientSignIn } from "./oauth/client-sign-in";
-import { CloudOAuthTokens } from "./oauth/tokens";
+import { CloudAppAccess } from "../pureportal/app-access";
 import type { CloudDatabase } from "./database";
 import { CloudIdentity } from "./identity";
 import { CloudSsoProviders } from "./auth/sso-providers";
@@ -195,9 +194,8 @@ export interface CloudRuntime {
     mailStore: CloudMailStore;
     mailWorker: CloudMailDispatcher;
   };
-  authorization: CloudAuthorization;
+  appAccess: CloudAppAccess;
   clientSignIn: CloudClientSignIn;
-  oauthTokens: CloudOAuthTokens;
   planning: CloudPlanning;
   issueChanges: CloudIssueChanges;
   inbox: CloudInbox;
@@ -321,6 +319,7 @@ export function createCloudRuntime(
     mcpConnect?: McpConnect;
   } = {},
 ): CloudRuntime {
+  const appAccess = new CloudAppAccess(database, origin);
   const aiProviders = new CloudAiProviders(
     database,
     options.credentialsCipher ?? null,
@@ -656,15 +655,17 @@ export function createCloudRuntime(
       ),
     },
     authentication: {
-      credentials: new CloudCredentials(database),
+      credentials: new CloudCredentials(database, appAccess),
       twoFactor: new CloudTwoFactor(
         database,
         options.credentialsCipher ?? null,
+        appAccess,
       ),
       ssoProviders: new CloudSsoProviders(
         database,
         options.credentialsCipher ?? null,
         origin,
+        appAccess,
       ),
       ssoFlows: new CloudSsoFlows(
         database,
@@ -676,7 +677,7 @@ export function createCloudRuntime(
         options.credentialsCipher ?? null,
         origin,
       ),
-      signinPolicy: new CloudSigninPolicy(database),
+      signinPolicy: new CloudSigninPolicy(database, appAccess),
       sessions: new CloudSessions(database),
       rememberedSessions: new CloudRememberedSessions(database),
       invitations: new CloudInvitations(
@@ -699,9 +700,8 @@ export function createCloudRuntime(
       mailStore,
       mailWorker: new CloudMailDispatcher(mailStore, options.mailSender),
     },
-    authorization: new CloudAuthorization(database, origin),
+    appAccess,
     clientSignIn: new CloudClientSignIn(database, origin),
-    oauthTokens: new CloudOAuthTokens(database, origin),
     planning,
     issueChanges,
     inbox: new CloudInbox(database),
@@ -739,7 +739,7 @@ export function createCloudRuntime(
     relations,
     workflows: new CloudWorkflows(database),
     poker: new CloudPoker(database),
-    administration: new CloudAdministrationService(database),
+    administration: new CloudAdministrationService(database, appAccess),
     roles: new CloudRoles(database),
     cycles,
     comments,

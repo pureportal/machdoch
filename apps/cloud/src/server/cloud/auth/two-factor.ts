@@ -22,6 +22,7 @@ import {
 import { lockAdministration } from "../administration";
 import { requireCredentialStorage } from "../credential-storage";
 import type { CloudDatabase, CloudSql } from "../database";
+import type { CloudAppAccess } from "../../pureportal/app-access";
 import { capVerifiedSessions, lockUserSessions } from "../session-issuance";
 import {
   createRecoveryCodes,
@@ -361,6 +362,7 @@ export class CloudTwoFactor {
   constructor(
     private readonly database: CloudDatabase,
     private readonly cipher: SettingsCipher | null,
+    private readonly appAccess: CloudAppAccess,
   ) {}
 
   challenge(
@@ -564,12 +566,12 @@ export class CloudTwoFactor {
     return { recoveryCodes: outcome.recoveryCodes };
   }
 
-  resetMember(
+  async resetMember(
     actor: CloudActor,
     key: string,
     userId: string,
   ): Promise<{ id: string }> {
-    return this.database.transaction(async (sql) => {
+    const result = await this.database.transaction(async (sql) => {
       const access = await lockAdministration(sql, actor, "members.manage");
       return command(
         sql,
@@ -627,10 +629,6 @@ export class CloudTwoFactor {
           await sql.query("DELETE FROM cloud_sessions WHERE user_id=$1", [
             userId,
           ]);
-          await sql.query(
-            "UPDATE cloud_oauth_grants SET revoked_at=now() WHERE user_id=$1 AND revoked_at IS NULL",
-            [userId],
-          );
           await recordEvent(
             sql,
             actor,
@@ -643,5 +641,7 @@ export class CloudTwoFactor {
         },
       );
     });
+    await this.appAccess.revokeUser(userId);
+    return result;
   }
 }

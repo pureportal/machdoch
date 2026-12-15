@@ -300,6 +300,8 @@ export async function handleApiRequest(
   if (
     pathname.startsWith("/api/v1/") ||
     pathname === "/api/docs" ||
+    pathname === "/mcp" ||
+    (pathname.startsWith("/oauth/") && pathname !== "/oauth/consent") ||
     pathname.startsWith("/.well-known/oauth-")
   )
     return handleCloudApi(request, context.clientAddress);

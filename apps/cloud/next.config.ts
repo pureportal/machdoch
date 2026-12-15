@@ -21,6 +21,16 @@ const nextConfig: NextConfig = {
     workerThreads: true,
   },
   poweredByHeader: false,
+  async rewrites() {
+    return [
+      { source: "/oauth/consent", destination: "/cloud/connect" },
+      {
+        source:
+          "/settings/:section(connected-apps|access-tokens|connect-agent)",
+        destination: "/cloud/settings/:section",
+      },
+    ];
+  },
   async headers() {
     return [
       { source: "/:path*", headers: securityHeaders },

@@ -1,0 +1,50 @@
+import type { ApiHandler } from "@pureportal/api";
+import type { AuthorizationServer } from "@pureportal/oauth";
+import {
+  createAuditRecorder,
+  createMcpEndpoint,
+  type AuditStore,
+  type McpEndpoint,
+} from "@pureportal/server";
+import { createPgHandleStore } from "@pureportal/server/pg";
+import packageJson from "../../../package.json";
+import { SLUG, TITLE } from "../../contract/shared";
+import type { CloudRuntime } from "../cloud/runtime";
+import { memberScopes } from "./organizations";
+
+const instructions =
+  "machdoch.cloud plans software work for an organization: teams, issues, labels, projects, cycles and AI tasks that agents run on connected machines. Most list operations take a teamId; issues also have identifiers such as PLAT-12.";
+
+export function cloudMcpEndpoint({
+  runtime,
+  document,
+  api,
+  authorizationServer,
+  auditStore,
+  secret,
+}: {
+  runtime: CloudRuntime;
+  document: object;
+  api: ApiHandler;
+  authorizationServer: AuthorizationServer;
+  auditStore: AuditStore;
+  secret: string;
+}): McpEndpoint {
+  return createMcpEndpoint({
+    slug: SLUG,
+    title: TITLE,
+    version: packageJson.version,
+    origin: runtime.origin,
+    instructions,
+    document,
+    api,
+    authorizationServer,
+    stateSecret: secret,
+    handles: createPgHandleStore(runtime.database.pool),
+    audit: createAuditRecorder(auditStore, async () => {}),
+    roleScopes: (actor) =>
+      actor.tenantId
+        ? memberScopes(runtime.database, actor.userId, actor.tenantId)
+        : Promise.resolve([]),
+  });
+}

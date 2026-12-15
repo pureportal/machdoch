@@ -23,6 +23,7 @@ import { requireCredentialStorage } from "../credential-storage";
 import type { CloudDatabase, CloudSql } from "../database";
 import { validateOidcConfiguration } from "./oidc-protocol";
 import { runOidcJob } from "./oidc";
+import type { CloudAppAccess } from "../../pureportal/app-access";
 
 export interface SsoProviderRow extends Record<string, unknown> {
   id: string;
@@ -65,6 +66,7 @@ export class CloudSsoProviders {
     private readonly database: CloudDatabase,
     private readonly cipher: SettingsCipher | null,
     private readonly origin: string,
+    private readonly appAccess: CloudAppAccess,
   ) {}
 
   account(actor: CloudActor) {
@@ -123,13 +125,14 @@ export class CloudSsoProviders {
     });
   }
 
-  save(
+  async save(
     actor: CloudActor,
     key: string,
     id: string,
     input: OidcSave,
   ): Promise<{ id: string }> {
-    return this.database.transaction(async (sql) => {
+    let signedOutUsers: string[] = [];
+    const result = await this.database.transaction(async (sql) => {
       if (!(await lockAdministration(sql, actor, "settings.manage")).owner)
         throw new CloudError(
           403,
@@ -233,6 +236,13 @@ export class CloudSsoProviders {
           const encrypted = secret
             ? storage.encrypt(Buffer.from(secret), ssoSecretContext(row))
             : current!.secret;
+          if (current)
+            signedOutUsers = (
+              await sql.query<{ user_id: string }>(
+                "SELECT user_id FROM cloud_sso_mappings WHERE organization_id=$1 AND provider_id=$2",
+                [actor.organizationId, id],
+              )
+            ).rows.map((row) => row.user_id);
           await sql.query(
             current
               ? "UPDATE cloud_sso_providers SET configuration=$3,secret=$4,enabled=$5,revision=revision+1,verified_revision=NULL,authentication_epoch=nextval('cloud_authentication_generation') WHERE id=$1 AND organization_id=$2"
@@ -257,6 +267,8 @@ export class CloudSsoProviders {
         },
       );
     });
+    await this.appAccess.revokeUsers(signedOutUsers, actor.organizationId);
+    return result;
   }
 
   mappings(actor: CloudActor, providerId: string) {
@@ -395,14 +407,14 @@ export class CloudSsoProviders {
     });
   }
 
-  unmap(
+  async unmap(
     actor: CloudActor,
     key: string,
     providerId: string,
     userId: string,
     subject: string,
   ) {
-    return this.database.transaction(async (sql) => {
+    const result = await this.database.transaction(async (sql) => {
       const access = await lockAdministration(sql, actor, "members.manage");
       return command(
         sql,
@@ -475,6 +487,8 @@ export class CloudSsoProviders {
         },
       );
     });
+    await this.appAccess.revokeUser(userId, actor.organizationId);
+    return result;
   }
 }
 

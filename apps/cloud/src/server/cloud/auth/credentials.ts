@@ -10,9 +10,13 @@ import {
 } from "../../crypto";
 import { CloudError, recordEvent, requireMembership } from "../access";
 import type { CloudDatabase } from "../database";
+import type { CloudAppAccess } from "../../pureportal/app-access";
 
 export class CloudCredentials {
-  constructor(private readonly database: CloudDatabase) {}
+  constructor(
+    private readonly database: CloudDatabase,
+    private readonly appAccess: CloudAppAccess,
+  ) {}
 
   status(actor: CloudActor): Promise<CredentialStatus> {
     return this.database.transaction(async (sql) => {
@@ -117,5 +121,6 @@ export class CloudCredentials {
         );
       throw error;
     }
+    await this.appAccess.revokeUser(actor.userId);
   }
 }

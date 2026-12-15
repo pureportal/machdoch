@@ -14,7 +14,9 @@ import { AccountCredentials } from "./account-credentials";
 import { AccountSessions } from "./account-sessions";
 import { AccountTwoFactor } from "./account-two-factor";
 import { AgentPersonalizationSettings } from "./agent-personalization-settings";
-import { CloudConnections } from "./connections";
+import { AccessTokens } from "./access-tokens";
+import { ConnectAgent } from "./connect-agent";
+import { ConnectedAppList } from "./connected-app-list";
 import { CustomerRequestSettings } from "./customer-request-settings";
 import { ExecutionSettings } from "./execution-settings";
 import { GitAccountSettings } from "./git-accounts";
@@ -147,23 +149,26 @@ export async function SettingsSectionContent({
         </div>
       );
     case "security": {
-      const [twoFactor, credentials, identities, connections] =
-        await Promise.all([
-          runtime.authentication.twoFactor.status(actor),
-          runtime.authentication.credentials.status(actor),
-          runtime.authentication.ssoProviders.account(actor),
-          runtime.authorization.connections(actor),
-        ]);
+      const [twoFactor, credentials, identities] = await Promise.all([
+        runtime.authentication.twoFactor.status(actor),
+        runtime.authentication.credentials.status(actor),
+        runtime.authentication.ssoProviders.account(actor),
+      ]);
       return (
         <div className="cloud-settings">
           <AccountTwoFactor status={twoFactor} />
           <AccountCredentials account={actor} credentials={credentials} />
           <SsoAccount identities={identities} />
           <AccountSessions account={actor} />
-          <CloudConnections connections={connections} origin={runtime.origin} />
         </div>
       );
     }
+    case "connected-apps":
+      return <ConnectedAppList kind="oauth" />;
+    case "access-tokens":
+      return <AccessTokens />;
+    case "connect-agent":
+      return <ConnectAgent origin={runtime.origin} />;
     case "connected-accounts": {
       const personalization = await runtime.chat.personalization.get(actor);
       return (

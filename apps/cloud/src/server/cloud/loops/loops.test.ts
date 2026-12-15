@@ -314,7 +314,7 @@ it("installs templates disabled and dry-runs them against fixtures", async () =>
       loops().installTemplate(
         {
           ...owner,
-          delegation: { tokenHash: "token", scope: "cloud:write" },
+          delegation: { scopes: ["mcp:read", "mcp:write"] },
         },
         randomUUID(),
         install,

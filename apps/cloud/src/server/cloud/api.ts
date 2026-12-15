@@ -63,10 +63,7 @@ import {
   sessionRevocationSchema,
 } from "../../lib/cloud-session-contract";
 import { handleSsoApi, handleSsoSettingsApi } from "./auth/sso-api";
-import { handleOAuthApi } from "./oauth/api";
-import { handleCloudMcp } from "./mcp/server";
 import { handlePurePortal } from "../pureportal/handler";
-import { cloudConsentSchema } from "../../lib/cloud-oauth-contract";
 import { clientSignInDecisionSchema } from "../../lib/client-sign-in-contract";
 import { handleExecutionApi, handleRunnerApi } from "./execution/api";
 import { handleAiProviderApi } from "./ai/api";
@@ -276,11 +273,15 @@ async function route(
   if (kit) return kit;
   const url = new URL(request.url);
   if (
-    url.pathname.startsWith("/.well-known/") ||
-    url.pathname.startsWith("/api/v1/oauth/")
+    request.method === "GET" &&
+    url.pathname === "/api/v1/oauth/client-sign-in"
   )
-    return handleOAuthApi(runtime, request, address);
-  if (url.pathname === "/api/v1/mcp") return handleCloudMcp(runtime, request);
+    return new Response(null, {
+      status: 303,
+      headers: {
+        Location: `${runtime.origin}/cloud/authorize?requestId=${await runtime.clientSignIn.begin(url.searchParams, address)}`,
+      },
+    });
   const path = url.pathname.slice("/api/v1/".length).split("/");
   const method = request.method;
   const routeKey = `${method} ${path.join("/")}`;
@@ -482,19 +483,6 @@ async function route(
       path.length === 3)
   )
     return handleGitApi(runtime, request, actor);
-  if (routeKey === "GET connections")
-    return Response.json({
-      connections: await runtime.authorization.connections(actor),
-    });
-  if (
-    method === "POST" &&
-    path[0] === "connections" &&
-    path.length === 3 &&
-    path[2] === "revoke"
-  ) {
-    await runtime.authorization.disconnect(actor, cloudId.parse(path[1]));
-    return Response.json({ ok: true });
-  }
   if (method === "POST" && path[0] === "client-sign-ins" && path.length === 2) {
     const input = await readBody(request, clientSignInDecisionSchema);
     return Response.json({
@@ -503,18 +491,6 @@ async function route(
         cloudId.parse(path[1]),
         input.approve,
         input.shared,
-      ),
-    });
-  }
-  if (method === "POST" && path[0] === "authorizations" && path.length === 2) {
-    const input = await readBody(request, cloudConsentSchema);
-    return Response.json({
-      redirect: await runtime.authorization.decide(
-        actor,
-        cloudId.parse(path[1]),
-        input.approve,
-        input.scopes,
-        cookieValue(request, cloudSessionCookie) ?? "",
       ),
     });
   }

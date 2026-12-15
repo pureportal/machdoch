@@ -5,7 +5,7 @@ import type { CloudTeamWorkflow } from "./cloud-workflow-contract";
 import type { PullRequestStage } from "./git-automation";
 import type { GitProvider } from "./git-providers";
 import type { IssueFilterCondition } from "./issue-filter-model";
-import type { CloudPermission, RoleScope } from "./cloud-permissions";
+import type { CloudPermission, McpScope, RoleScope } from "./cloud-permissions";
 
 export const cloudId = z.uuid();
 export const revision = z.number().int().min(1).max(2_147_483_646);
@@ -209,10 +209,7 @@ export interface CloudActor {
   userId: string;
   organizationId: string;
   automation?: string;
-  delegation?: {
-    tokenHash: string;
-    scope: "cloud:read" | "cloud:write" | "cloud:execute";
-  };
+  delegation?: { scopes: readonly McpScope[] };
 }
 export interface CloudTeam extends Omit<TeamInput, "parentId"> {
   id: string;

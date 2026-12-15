@@ -108,6 +108,7 @@ export const cloudMigrations = [
   "092-loop-trials.sql",
   ...kitMigrations.keys(),
   "100-label-timestamps.sql",
+  "101-drop-legacy-oauth.sql",
 ];
 
 export async function cloudMigrationSql(name: string): Promise<string> {

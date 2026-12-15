@@ -27,6 +27,7 @@ import { CloudClientMonitor } from "./server/cloud/activity/client-monitor";
 import { CloudPeriodicLoop } from "./server/cloud/periodic-loop";
 import { hostedRunnerOrigin } from "./server/cloud/execution/hosted-runners";
 import { restoreRememberedNavigation } from "./server/cloud/auth/remembered-navigation";
+import { closePurePortal } from "./server/pureportal/handler";
 
 type Command = "dev" | "serve";
 
@@ -161,6 +162,14 @@ async function runServer(
     deadline.unref();
     getRuntime().gateways.close();
     getRuntime().previews?.close();
+    getCloudRuntime()
+      .then(closePurePortal)
+      .catch((error: unknown) => {
+        console.error(
+          "MCP shutdown failed",
+          error instanceof Error ? error.name : "Unknown error",
+        );
+      });
     server.close(() => {
       void clientMonitorLoop
         .close()
@@ -239,6 +248,8 @@ async function dispatchHttpRequest(
   if (
     pathname === "/api" ||
     pathname.startsWith("/api/") ||
+    pathname === "/mcp" ||
+    (pathname.startsWith("/oauth/") && pathname !== "/oauth/consent") ||
     pathname.startsWith("/.well-known/oauth-")
   ) {
     const runtime = getRuntime();

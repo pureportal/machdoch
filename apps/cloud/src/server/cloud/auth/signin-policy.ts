@@ -9,9 +9,13 @@ import {
 } from "../access";
 import { lockAdministration } from "../administration";
 import type { CloudDatabase } from "../database";
+import type { CloudAppAccess } from "../../pureportal/app-access";
 
 export class CloudSigninPolicy {
-  constructor(private readonly database: CloudDatabase) {}
+  constructor(
+    private readonly database: CloudDatabase,
+    private readonly appAccess: CloudAppAccess,
+  ) {}
 
   passwordAvailable() {
     return this.database.transaction(
@@ -38,13 +42,14 @@ export class CloudSigninPolicy {
     });
   }
 
-  save(
+  async save(
     actor: CloudActor,
     key: string,
     input: { required: boolean; revision: number },
     session: string,
   ) {
-    return this.database.transaction(async (sql) => {
+    let members: string[] = [];
+    const result = await this.database.transaction(async (sql) => {
       if (!(await lockAdministration(sql, actor, "settings.manage")).owner)
         throw new CloudError(
           403,
@@ -91,9 +96,17 @@ export class CloudSigninPolicy {
             input.revision + 1,
             { required: input.required },
           );
+          members = (
+            await sql.query<{ user_id: string }>(
+              "SELECT user_id FROM cloud_memberships WHERE organization_id=$1",
+              [actor.organizationId],
+            )
+          ).rows.map((row) => row.user_id);
           return { revision: input.revision + 1 };
         },
       );
     });
+    await this.appAccess.revokeUsers(members, actor.organizationId);
+    return result;
   }
 }

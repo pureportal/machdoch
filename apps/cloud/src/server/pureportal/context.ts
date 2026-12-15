@@ -77,9 +77,13 @@ export function cloudActorOf(context: ApiContext): CloudActor {
       "forbidden",
       "Choose an organization when you connect to machdoch.cloud.",
     );
-  if (actor.via !== "session")
-    throw new ApiError("forbidden", "Sign in to machdoch.cloud to do this.");
-  return { userId: actor.userId, organizationId: actor.tenantId };
+  return actor.via === "session"
+    ? { userId: actor.userId, organizationId: actor.tenantId }
+    : {
+        userId: actor.userId,
+        organizationId: actor.tenantId,
+        delegation: { scopes: actor.scopes },
+      };
 }
 
 export function commandKey(context: ApiContext): string {

@@ -435,7 +435,7 @@ it("replaces recovery codes after confirming a current factor", async () => {
   ).toBe(9);
   await expect(
     runtime.authentication.twoFactor.regenerateRecoveryCodes(
-      { ...member, delegation: { tokenHash: "unused", scope: "cloud:write" } },
+      { ...member, delegation: { scopes: ["mcp:read", "mcp:write"] } },
       enrolled.sessionToken,
       renewed.recoveryCodes[1]!,
     ),
@@ -446,12 +446,13 @@ it("lets administrators reset a member's second factor within their role", async
   const memberFactor = await enroll(member);
   const adminFactor = await enroll(admin);
   const ownerFactor = await enroll(owner);
-  await database.engine.query(
-    `INSERT INTO cloud_oauth_grants(id,client_id,organization_id,user_id,resource,scopes,authentication_epoch,membership_epoch)
-    SELECT $1,'client',m.organization_id,m.user_id,'resource',ARRAY['cloud:read'],u.authentication_epoch,m.authentication_epoch
-    FROM cloud_memberships m JOIN cloud_users u ON u.id=m.user_id WHERE m.user_id=$2`,
-    [randomUUID(), member.userId],
-  );
+  await runtime.appAccess.server.createPersonalAccessToken({
+    userId: member.userId,
+    tenantId: member.organizationId,
+    name: "Agent",
+    scopes: ["mcp:read"],
+    expiresAt: new Date(Date.now() + 86_400_000),
+  });
   await expect(
     runtime.authentication.twoFactor.resetMember(
       member,
@@ -491,11 +492,9 @@ it("lets administrators reset a member's second factor within their role", async
   expect(
     await runtime.identity.authenticate(memberFactor.sessionToken),
   ).toBeNull();
-  const grants = await database.engine.query<{ revoked: boolean }>(
-    "SELECT revoked_at IS NOT NULL AS revoked FROM cloud_oauth_grants WHERE user_id=$1",
-    [member.userId],
+  expect(await runtime.appAccess.server.connectedApps(member.userId)).toEqual(
+    [],
   );
-  expect(grants.rows).toEqual([{ revoked: true }]);
   const fresh = await signIn(member);
   expect(
     await runtime.authentication.twoFactor.challenge(fresh.sessionToken),

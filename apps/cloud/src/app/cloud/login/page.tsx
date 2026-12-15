@@ -4,11 +4,12 @@ import { redirect } from "next/navigation";
 import { getCloudRuntime } from "@/server/cloud/runtime";
 import { cloudSessionCookie } from "@/server/cloud/identity";
 import { cloudId } from "@/lib/cloud-contract";
+import { connectPath, connectRequestId } from "@/lib/connect-request";
 export const dynamic = "force-dynamic";
 export default async function CloudLogin({
   searchParams,
 }: {
-  searchParams: Promise<{ authorize?: string }>;
+  searchParams: Promise<{ authorize?: string; connect?: string }>;
 }) {
   const runtime = await getCloudRuntime();
   const initialized = await runtime.database.transaction(async (sql) =>
@@ -18,17 +19,22 @@ export default async function CloudLogin({
     ),
   );
   if (!initialized) redirect("/cloud/setup");
-  const authorization = cloudId.safeParse((await searchParams).authorize);
+  const parameters = await searchParams;
+  const authorization = cloudId.safeParse(parameters.authorize);
+  const connection = connectRequestId.safeParse(parameters.connect);
   const token = (await cookies()).get(cloudSessionCookie)?.value ?? "";
   if (await runtime.identity.authenticate(token))
     redirect(
-      authorization.success
-        ? `/cloud/authorize?requestId=${authorization.data}`
-        : "/cloud/issues",
+      connection.success
+        ? connectPath(connection.data)
+        : authorization.success
+          ? `/cloud/authorize?requestId=${authorization.data}`
+          : "/cloud/issues",
     );
   return (
     <CloudAuthForm
       authorizationId={authorization.success ? authorization.data : undefined}
+      connectRequestId={connection.success ? connection.data : undefined}
     />
   );
 }

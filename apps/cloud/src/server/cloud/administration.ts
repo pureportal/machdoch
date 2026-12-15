@@ -26,6 +26,7 @@ import { settingsPermissions } from "../../lib/cloud-sidebar-contract";
 import { organizationColumns } from "./branding";
 import type { CloudDatabase, CloudSql } from "./database";
 import { lockUserSessions } from "./session-issuance";
+import type { CloudAppAccess } from "../pureportal/app-access";
 
 export async function lockAdministration(
   sql: CloudSql,
@@ -39,7 +40,10 @@ export async function lockAdministration(
 }
 
 export class CloudAdministrationService {
-  constructor(private readonly database: CloudDatabase) {}
+  constructor(
+    private readonly database: CloudDatabase,
+    private readonly appAccess: CloudAppAccess,
+  ) {}
 
   get(actor: CloudActor): Promise<CloudAdministration> {
     return this.database.transaction(async (sql) => {
@@ -140,13 +144,14 @@ export class CloudAdministrationService {
     });
   }
 
-  updateMember(
+  async updateMember(
     actor: CloudActor,
     key: string,
     userId: string,
     input: MemberUpdate,
   ): Promise<{ id: string }> {
-    return this.database.transaction(async (sql) => {
+    let revokeAppAccess = false;
+    const result = await this.database.transaction(async (sql) => {
       const access = await lockAdministration(sql, actor, "members.manage");
       return command(
         sql,
@@ -247,10 +252,7 @@ export class CloudAdministrationService {
             [actor.organizationId, userId],
           );
           if (!input.active || input.role !== target.role) {
-            await sql.query(
-              "UPDATE cloud_oauth_grants SET revoked_at=now() WHERE organization_id=$1 AND user_id=$2 AND revoked_at IS NULL",
-              [actor.organizationId, userId],
-            );
+            revokeAppAccess = true;
             await sql.query(
               "UPDATE cloud_invitations SET revoked_at=now() WHERE organization_id=$1 AND invited_by=$2 AND accepted_at IS NULL AND revoked_at IS NULL",
               [actor.organizationId, userId],
@@ -272,6 +274,9 @@ export class CloudAdministrationService {
         },
       );
     });
+    if (revokeAppAccess)
+      await this.appAccess.revokeUser(userId, actor.organizationId);
+    return result;
   }
 
   revokeInvitation(

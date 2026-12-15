@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
-import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { getCACertificates, setDefaultCACertificates } from "node:tls";
 import {
   cloudBrowserFixture,
   cloudApi,
@@ -19,9 +18,6 @@ const fixture = await cloudBrowserFixture({
 const provider = await oidcFixture(fixture);
 const page = await fixture.ownerContext.newPage();
 const checks = [];
-let manager;
-const previousConfig = process.env.MACHDOCH_USER_CONFIG_DIR;
-const previousAuthorities = getCACertificates("default");
 const api = (path, method, body) =>
   cloudApi(fixture, fixture.ownerContext, path, method, body);
 function passed(name) {
@@ -248,79 +244,6 @@ try {
     "An administrator adds a member by explicit provider subject; the member signs in and sees their account without ever creating a password",
   );
 
-  const nativeContext = await fixture.createContext();
-  const nativePage = await nativeContext.newPage();
-  const workspace = join(fixture.directory, "native-workspace");
-  process.env.MACHDOCH_USER_CONFIG_DIR = join(fixture.directory, "native-user");
-  setDefaultCACertificates([
-    ...previousAuthorities,
-    await readFile(join(fixture.directory, "tls.crt"), "utf8"),
-  ]);
-  await mkdir(workspace, { recursive: true });
-  const { McpClientManager } =
-    await import("../../client/src/core/mcp/client.ts");
-  const { createMcpConfigFromPreset, saveUserMcpConfig } =
-    await import("../../client/src/core/mcp/config.ts");
-  await saveUserMcpConfig({
-    schemaVersion: 1,
-    servers: [
-      createMcpConfigFromPreset("machdoch-cloud", {
-        enabled: true,
-        transport: {
-          type: "streamable-http",
-          url: `${fixture.origin}/api/v1/mcp`,
-        },
-      }),
-    ],
-  });
-  manager = new McpClientManager({ loadRuntimeEnvironment: async () => ({}) });
-  const native = await manager.authorizeOAuth(workspace, "machdoch-cloud", {
-    openAuthorizationUrl: async (url) => {
-      await nativePage.goto(url);
-      await nativePage
-        .getByRole("button", {
-          name: "Continue with Work identity",
-          exact: true,
-        })
-        .click();
-      await providerSignIn(nativePage);
-      await nativePage
-        .getByRole("button", { name: "Sign in", exact: true })
-        .click();
-      await passSecondFactor(fixture, nativePage);
-      await nativePage
-        .getByRole("heading", { name: "Connect Machdoch client", exact: true })
-        .waitFor();
-      await nativePage
-        .getByRole("button", { name: "Connect", exact: true })
-        .click();
-      await nativePage
-        .getByRole("heading", { name: "Authorization received", exact: true })
-        .waitFor();
-    },
-  });
-  assert.equal(native.status, "authorized");
-  assert.equal(native.stateVerified, true);
-  const catalog = await manager.discoverServerById(workspace, "machdoch-cloud");
-  assert.ok(
-    catalog.discovery.tools.some((tool) => tool.name === "get_workspace"),
-  );
-  assert.equal(
-    catalog.discovery.tools.some((tool) => tool.name === "create_issue"),
-    false,
-  );
-  const workspaceResult = await manager.callTool(
-    workspace,
-    "machdoch-cloud",
-    "get_workspace",
-    {},
-  );
-  assert.notEqual(workspaceResult.isError, true);
-  assert.equal(JSON.parse(workspaceResult.content[0].text).actor.role, "owner");
-  passed(
-    "Native Machdoch completes required SSO, scoped consent, PKCE and loopback authorization and calls cloud tools",
-  );
-
   await page.goto(`${fixture.origin}/cloud/settings`);
   await page.getByRole("tab", { name: "Authentication", exact: true }).click();
   await page
@@ -497,11 +420,6 @@ try {
   );
   throw error;
 } finally {
-  await manager?.closeAll();
-  await rm(join(fixture.directory, "native-user", "mcp.json"), { force: true });
-  if (previousConfig === undefined) delete process.env.MACHDOCH_USER_CONFIG_DIR;
-  else process.env.MACHDOCH_USER_CONFIG_DIR = previousConfig;
-  setDefaultCACertificates(previousAuthorities);
   await provider.close();
   await fixture.close();
 }

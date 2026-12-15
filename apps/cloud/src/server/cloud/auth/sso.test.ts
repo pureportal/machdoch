@@ -7,7 +7,6 @@ import { hashSecret } from "../../crypto";
 import { createTestCloudDatabase, verifyTestSession } from "../test-database";
 import { createCloudRuntime, type CloudRuntime } from "../runtime";
 import { issueCloudSession } from "../session-issuance";
-import { nativeCloudClient } from "../oauth/validation";
 
 let database: Awaited<ReturnType<typeof createTestCloudDatabase>>;
 let runtime: CloudRuntime;
@@ -273,27 +272,16 @@ it("invalidates stale provider flows and never re-exchanges a possibly consumed 
 });
 it("invalidates sessions and app grants when a provider is disabled and re-enabled", async () => {
   const session = await complete(await verifiedFlow());
-  const requestId = await runtime.authorization.begin(
-    new URLSearchParams({
-      client_id: nativeCloudClient.id,
-      redirect_uri: nativeCloudClient.redirectUri,
-      response_type: "code",
-      code_challenge_method: "S256",
-      code_challenge: "a".repeat(43),
-      resource: `${origin}/api/v1/mcp`,
-      state: randomUUID(),
-      scope: "cloud:read",
-    }),
-  );
-  await runtime.authorization.consent(owner, requestId);
-  await runtime.authorization.decide(
-    owner,
-    requestId,
-    true,
-    ["cloud:read"],
-    session.sessionToken,
-  );
-  expect(await runtime.authorization.connections(owner)).toHaveLength(1);
+  await runtime.appAccess.server.createPersonalAccessToken({
+    userId: owner.userId,
+    tenantId: owner.organizationId,
+    name: "Agent",
+    scopes: ["mcp:read"],
+    expiresAt: new Date(Date.now() + 86_400_000),
+  });
+  expect(
+    await runtime.appAccess.server.connectedApps(owner.userId),
+  ).toHaveLength(1);
   await runtime.authentication.ssoProviders.save(
     owner,
     randomUUID(),
@@ -307,7 +295,9 @@ it("invalidates sessions and app grants when a provider is disabled and re-enabl
     { ...input, revision: 2 },
   );
   expect(await runtime.identity.authenticate(session.sessionToken)).toBeNull();
-  expect(await runtime.authorization.connections(owner)).toHaveLength(0);
+  expect(
+    await runtime.appAccess.server.connectedApps(owner.userId),
+  ).toHaveLength(0);
 });
 it("requires tested owner SSO, denies local sessions after enforcement and protects the final provider and owner mapping", async () => {
   const local = await localSession();

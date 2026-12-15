@@ -1,4 +1,4 @@
-import type { CloudOAuthScope } from "./cloud-oauth-contract";
+export type McpScope = "mcp:read" | "mcp:write" | "mcp:execute";
 
 export type PermissionClass = "read" | "write" | "admin";
 
@@ -6,7 +6,7 @@ interface PermissionDefinition {
   group: string;
   label: string;
   class: PermissionClass;
-  scope?: CloudOAuthScope;
+  scope?: McpScope;
 }
 
 export const permissionCatalog = {
@@ -35,7 +35,7 @@ export const permissionCatalog = {
     group: "AI",
     label: "Start AI tasks",
     class: "write",
-    scope: "cloud:execute",
+    scope: "mcp:execute",
   },
   "automations.edit": {
     group: "AI",
@@ -231,40 +231,28 @@ export function isCloudPermission(value: string): value is CloudPermission {
   return Object.hasOwn(permissionCatalog, value);
 }
 
-export function permissionScope(permission: CloudPermission): CloudOAuthScope {
+export function permissionScope(permission: CloudPermission): McpScope {
   const definition: PermissionDefinition = permissionCatalog[permission];
   return (
-    definition.scope ??
-    (definition.class === "read" ? "cloud:read" : "cloud:write")
+    definition.scope ?? (definition.class === "read" ? "mcp:read" : "mcp:write")
   );
 }
 
 export function grantableScopes(
-  permissions: readonly CloudPermission[],
-): CloudOAuthScope[] {
-  if (!permissions.includes("apps.connect")) return [];
+  permissions: ReadonlySet<CloudPermission>,
+  owner: boolean,
+): McpScope[] {
+  const holds = (permission: CloudPermission) =>
+    owner || permissions.has(permission);
+  if (!holds("apps.connect")) return [];
+  const held = owner
+    ? (Object.keys(permissionCatalog) as CloudPermission[])
+    : [...permissions];
   return [
-    "cloud:read",
-    ...(permissions.some(
-      (permission) =>
-        permissionCatalog[permission].class === "write" &&
-        permissionScope(permission) === "cloud:write",
-    )
-      ? (["cloud:write"] as const)
+    "mcp:read",
+    ...(held.some((permission) => permissionScope(permission) === "mcp:write")
+      ? (["mcp:write"] as const)
       : []),
-    ...(permissions.includes("ai.tasks") ? (["cloud:execute"] as const) : []),
+    ...(holds("ai.tasks") ? (["mcp:execute"] as const) : []),
   ];
-}
-
-export function delegationAllows(
-  permission: CloudPermission | null,
-  granted: CloudOAuthScope,
-): boolean {
-  if (!permission) return true;
-  if (permissionCatalog[permission].class === "admin") return false;
-  const required = permissionScope(permission);
-  if (required === "cloud:read") return true;
-  if (required === "cloud:write")
-    return granted === "cloud:write" || granted === "cloud:execute";
-  return granted === "cloud:execute";
 }

@@ -6,8 +6,8 @@ import { createSecret } from "../../crypto";
 import { nowSeconds } from "../../database";
 import { getRuntime } from "../../runtime";
 import { CloudError, requireMembership } from "../access";
+import { countAttempts } from "../attempt-limits";
 import type { CloudDatabase } from "../database";
-import { OAuthError, singleParameters } from "./validation";
 
 export const clientSignInId = "machdoch-desktop";
 
@@ -32,6 +32,22 @@ interface SignInRequest extends Record<string, unknown> {
   client_name: string;
 }
 
+const invalidRequest = () =>
+  new CloudError(
+    400,
+    "invalid_request",
+    "The sign-in request is invalid. Sign in again from the app.",
+  );
+
+function singleParameters(parameters: URLSearchParams): Record<string, string> {
+  const result: Record<string, string> = Object.create(null);
+  for (const [key, value] of parameters) {
+    if (Object.hasOwn(result, key)) throw invalidRequest();
+    result[key] = value;
+  }
+  return result;
+}
+
 const expired = () =>
   new CloudError(
     410,
@@ -45,12 +61,18 @@ export class CloudClientSignIn {
     private readonly origin: string,
   ) {}
 
-  async begin(parameters: URLSearchParams): Promise<string> {
+  async begin(parameters: URLSearchParams, address: string): Promise<string> {
     const input = signInSchema.safeParse(singleParameters(parameters));
-    if (!input.success)
-      throw new OAuthError(
-        "invalid_request",
-        "The sign-in request is invalid. Sign in again from the app.",
+    if (!input.success) throw invalidRequest();
+    const attempts = await this.database.transaction(async (sql) => [
+      await countAttempts(sql, `client-sign-in:address:${address}`),
+      await countAttempts(sql, "client-sign-in:global"),
+    ]);
+    if (attempts[0]! > 60 || attempts[1]! > 1000)
+      throw new CloudError(
+        429,
+        "rate_limited",
+        "Too many sign-in requests. Try again in a minute.",
       );
     const id = randomUUID();
     await this.database.transaction(async (sql) => {

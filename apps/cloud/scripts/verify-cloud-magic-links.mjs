@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
-import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { getCACertificates, setDefaultCACertificates } from "node:tls";
 import { SMTPServer } from "smtp-server";
 import { writeConsent } from "../../../packages/analytics/src/consent.ts";
 import {
@@ -14,9 +13,6 @@ import {
 import { passSecondFactor } from "./cloud-two-factor-fixture.mjs";
 
 let dropConfirmation = false;
-let manager;
-const previousConfig = process.env.MACHDOCH_USER_CONFIG_DIR;
-const previousAuthorities = getCACertificates("default");
 const fixture = await cloudBrowserFixture({
   serverEntry: "scripts/cloud-email-fixture.ts",
   dropResponse: ({ path, status }) =>
@@ -412,86 +408,6 @@ try {
   passed(
     "Restoring membership does not revive old links or sessions, and logout removes prepared browser confirmations",
   );
-  const nativeContext = await fixture.createContext();
-  const nativePage = await nativeContext.newPage();
-  const nativeDirectory = join(fixture.directory, "native-user");
-  const workspace = join(fixture.directory, "native-workspace");
-  setDefaultCACertificates([
-    ...previousAuthorities,
-    await readFile(join(fixture.directory, "tls.crt"), "utf8"),
-  ]);
-  process.env.MACHDOCH_USER_CONFIG_DIR = nativeDirectory;
-  await mkdir(workspace, { recursive: true });
-  const { McpClientManager } =
-    await import("../../client/src/core/mcp/client.ts");
-  const { createMcpConfigFromPreset, saveUserMcpConfig } =
-    await import("../../client/src/core/mcp/config.ts");
-  await saveUserMcpConfig({
-    schemaVersion: 1,
-    servers: [
-      createMcpConfigFromPreset("machdoch-cloud", {
-        enabled: true,
-        transport: {
-          type: "streamable-http",
-          url: `${fixture.origin}/api/v1/mcp`,
-        },
-      }),
-    ],
-  });
-  manager = new McpClientManager({ loadRuntimeEnvironment: async () => ({}) });
-  const native = await manager.authorizeOAuth(workspace, "machdoch-cloud", {
-    openAuthorizationUrl: async (url) => {
-      await nativePage.goto(url);
-      await nativePage
-        .getByRole("button", { name: "Email link", exact: true })
-        .click();
-      await nativePage
-        .getByLabel("Email", { exact: true })
-        .fill("owner@example.test");
-      const before = messages.length;
-      await nativePage
-        .getByRole("button", { name: "Send sign-in link", exact: true })
-        .click();
-      await nativePage
-        .getByRole("status")
-        .filter({ hasText: "Open it on this device" })
-        .waitFor();
-      await assertEventually(() => messages.length > before);
-      await nativePage.goto(linkFor(before));
-      await nativePage
-        .getByRole("button", { name: "Sign in", exact: true })
-        .click();
-      await passSecondFactor(fixture, nativePage);
-      await nativePage
-        .getByRole("heading", { name: "Connect Machdoch client", exact: true })
-        .waitFor();
-      await nativePage
-        .getByRole("button", { name: "Connect", exact: true })
-        .click();
-      await nativePage
-        .getByRole("heading", { name: "Authorization received", exact: true })
-        .waitFor();
-    },
-  });
-  assert.equal(native.status, "authorized");
-  assert.equal(native.stateVerified, true);
-  const tools = await manager.discoverServerById(workspace, "machdoch-cloud");
-  const discoveredNames = tools.discovery.tools.map((tool) => tool.name);
-  assert.ok(discoveredNames.includes("get_workspace"));
-  assert.equal(discoveredNames.includes("create_issue"), false);
-  assert.equal(discoveredNames.includes("start_run"), false);
-  const result = await manager.callTool(
-    workspace,
-    "machdoch-cloud",
-    "get_workspace",
-    {},
-  );
-  assert.notEqual(result.isError, true);
-  assert.equal(JSON.parse(result.content[0].text).actor.role, "owner");
-  assert.deepEqual(fixture.pageErrors, []);
-  passed(
-    "The native Machdoch client completes email sign-in, consent, PKCE and loopback authorization before calling cloud tools",
-  );
   await writeFile(
     join(fixture.directory, "magic-link-results.json"),
     JSON.stringify(
@@ -518,11 +434,6 @@ try {
   console.error(`Magic-link evidence: ${fixture.directory}`);
   throw error;
 } finally {
-  await manager?.closeAll();
-  await rm(join(fixture.directory, "native-user", "mcp.json"), { force: true });
-  if (previousConfig === undefined) delete process.env.MACHDOCH_USER_CONFIG_DIR;
-  else process.env.MACHDOCH_USER_CONFIG_DIR = previousConfig;
-  setDefaultCACertificates(previousAuthorities);
   await new Promise((done) => server.close(done));
   await fixture.close();
 }

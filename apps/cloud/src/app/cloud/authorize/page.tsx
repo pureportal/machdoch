@@ -1,6 +1,5 @@
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import { CloudAuthorizationForm } from "@/components/cloud/authorization";
 import { ClientSignInForm } from "@/components/cloud/client-sign-in";
 import { cloudId } from "@/lib/cloud-contract";
 import { cloudSessionCookie } from "@/server/cloud/identity";
@@ -36,9 +35,12 @@ export default async function Authorize({
     const signIn = await runtime.clientSignIn.consent(actor, id.data);
     if (signIn) return <ClientSignInForm consent={signIn} />;
     return (
-      <CloudAuthorizationForm
-        consent={await runtime.authorization.consent(actor, id.data)}
-      />
+      <AuthFrame>
+        <h1>Connect app</h1>
+        <p role="alert">
+          This connection request is invalid. Reconnect from the app.
+        </p>
+      </AuthFrame>
     );
   } catch (error) {
     if (!isCloudError(error)) throw error;

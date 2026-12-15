@@ -4,12 +4,15 @@ import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Field } from "@/components/field";
+import { connectPath } from "@/lib/connect-request";
 import { cloudRequest, formText } from "./api-client";
 
 export function CloudAuthForm({
   authorizationId,
+  connectRequestId,
 }: {
   authorizationId?: string;
+  connectRequestId?: string;
 }) {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
@@ -100,9 +103,11 @@ export function CloudAuthForm({
               })
                 .then(() =>
                   location.assign(
-                    authorizationId
-                      ? "/cloud/authorize?requestId=" + authorizationId
-                      : "/cloud/issues",
+                    connectRequestId
+                      ? connectPath(connectRequestId)
+                      : authorizationId
+                        ? "/cloud/authorize?requestId=" + authorizationId
+                        : "/cloud/issues",
                   ),
                 )
                 .catch((reason: Error) => {
