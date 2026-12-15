@@ -19,7 +19,7 @@
       "session": {
         "type": "apiKey",
         "in": "cookie",
-        "name": "__Host-machdoch_cloud_session"
+        "name": "__Host-machdoch-cloud_session"
       }
     },
     "schemas": {
