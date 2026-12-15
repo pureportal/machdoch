@@ -55,6 +55,36 @@ function post(path: string, body: Record<string, string>) {
   );
 }
 
+function call(method: string, path: string, cookie: string, body?: unknown) {
+  return runtime.identity.handle(
+    new Request(`${origin}${path}`, {
+      method,
+      headers: {
+        Origin: origin,
+        Cookie: cookie,
+        ...(body === undefined ? {} : { "Content-Type": "application/json" }),
+      },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    }),
+    { ip: "198.51.100.7" },
+  );
+}
+
+async function signInMember(
+  organizationId: string,
+  role: string,
+): Promise<string> {
+  const memberId = randomUUID();
+  await runtime.database.transaction((sql) =>
+    sql.query(
+      `WITH member AS (INSERT INTO users (id,email,display_name) VALUES ($1,$2,'Member') RETURNING id)
+       INSERT INTO organization_members (organization_id,user_id,role) SELECT $3,id,$4 FROM member`,
+      [memberId, `${role}@example.test`, organizationId, role],
+    ),
+  );
+  return (await createTestSession(runtime.database, memberId)).cookie;
+}
+
 function setup(token: string, email: string) {
   return post("/auth/setup", {
     token,
@@ -91,6 +121,48 @@ describe("Cloud installation and remote authentication", () => {
       role: "owner",
       mfaRequired: true,
     });
+  });
+
+  it("keeps the owner in setup until the sign-in settings are saved", async () => {
+    expect(await runtime.identity.setupPending(null)).toBe(true);
+    const token = (await runtime.identity.issueSetupToken())!;
+    const cookie = sessionCookie((await setup(token, "owner@example.test"))!);
+    expect(await runtime.identity.setupPending(null)).toBe(false);
+    const session = await runtime.identity.session(
+      new Request(origin, { headers: { Cookie: cookie } }),
+      { ip: null },
+    );
+    expect(await runtime.identity.setupPending(session)).toBe(true);
+    const config = await (await call("GET", "/auth/config", cookie))!.json();
+    expect(config).toMatchObject({ setup: "settings", registration: "closed" });
+    const saved = (await call("PUT", "/auth/settings", cookie, {
+      registration: "closed",
+    }))!;
+    expect(saved.status).toBe(200);
+    expect(await runtime.identity.setupPending(session)).toBe(false);
+    expect(
+      await (await call("GET", "/auth/config", cookie))!.json(),
+    ).toMatchObject({ setup: null });
+  });
+
+  it("lets only installation owners and admins change sign-in settings", async () => {
+    const { organizationId } = await createTestOwner(runtime.database);
+    const member = await signInMember(organizationId, "member");
+    expect((await call("GET", "/auth/settings", member))!.status).toBe(403);
+    const admin = await signInMember(organizationId, "admin");
+    const opened = (await call("PUT", "/auth/settings", admin, {
+      registration: "open",
+      registrationDomains: ["example.test"],
+    }))!;
+    expect(opened.status).toBe(200);
+    expect(await opened.json()).toMatchObject({
+      registration: "open",
+      registrationDomains: ["example.test"],
+      capabilities: { passkey: true, password: true, email: false },
+    });
+    expect(await (await call("GET", "/auth/config", ""))!.json()).toMatchObject(
+      { registration: "open" },
+    );
   });
 
   it("signs an owner in once through an operator recovery link", async () => {

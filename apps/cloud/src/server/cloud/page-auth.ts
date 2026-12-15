@@ -27,6 +27,7 @@ export const requireCloudSignIn = cache(async (returnTo = "/cloud") => {
 export const requireCloudPageSession = cache(async (returnTo = "/cloud") => {
   const { runtime, session } = await requireCloudSignIn(returnTo);
   if (session.mfaRequired) redirect("/cloud/security");
+  if (await runtime.identity.setupPending(session)) redirect("/cloud/setup");
   return { runtime, actor: session.actor };
 });
 

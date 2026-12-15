@@ -101,7 +101,7 @@ export class CloudIdentity {
   async auth(): Promise<Auth> {
     this.instances ??= {
       email: this.createAuth(this.mailer()),
-      noEmail: this.createAuth(null),
+      noEmail: this.createAuth(undefined),
     };
     return (await this.emailEnabled())
       ? this.instances.email
@@ -180,6 +180,17 @@ export class CloudIdentity {
     return (await this.auth()).issueRecoveryToken(email);
   }
 
+  async setupPending(session: CloudSession | null): Promise<boolean> {
+    if (!session) {
+      const users = await this.database.pool.query(
+        "SELECT 1 FROM users LIMIT 1",
+      );
+      return users.rows.length === 0;
+    }
+    if (!cloudAdminRoles.includes(session.role)) return false;
+    return !(await (await this.auth()).settings()).configured;
+  }
+
   async maintain(): Promise<void> {
     await (await this.auth()).maintain();
     await this.oauth.cleanup();
@@ -195,6 +206,17 @@ export class CloudIdentity {
        JOIN users u ON u.id=m.user_id
        WHERE i.id=1 AND i.organization_id::text=$2 AND m.user_id::text=$1 AND m.active AND u.status='active'`,
       [userId, organizationId],
+    );
+    return found.rows.length > 0;
+  }
+
+  private async installationAdmin(userId: string): Promise<boolean> {
+    const found = await this.database.pool.query(
+      `SELECT 1 FROM cloud_installation i
+       JOIN organization_members m ON m.organization_id=i.organization_id
+       JOIN users u ON u.id=m.user_id
+       WHERE i.id=1 AND m.user_id=$1 AND m.role=ANY($2) AND m.active AND u.status='active'`,
+      [userId, cloudAdminRoles],
     );
     return found.rows.length > 0;
   }
@@ -257,7 +279,7 @@ export class CloudIdentity {
     };
   }
 
-  private createAuth(mailer: Mailer | null): Auth {
+  private createAuth(mailer: Mailer | undefined): Auth {
     const origin = new URL(this.origin);
     const previousSecret = process.env.AUTH_SECRET_PREVIOUS?.trim();
     return createAuth({
@@ -271,11 +293,10 @@ export class CloudIdentity {
       methods: {
         passkey:
           origin.protocol === "https:" || origin.hostname === "localhost",
-        email: mailer !== null,
+        email: mailer !== undefined,
         password: true,
       },
-      registration: "closed",
-      mailer,
+      ...(mailer ? { mailer } : {}),
       breachCheck:
         process.env.PASSWORD_BREACH_CHECK?.trim() === "off"
           ? null
@@ -290,6 +311,7 @@ export class CloudIdentity {
         fontFamily: "system-ui, sans-serif",
       },
       actionPagePath: cloudActionPagePath,
+      isInstanceAdmin: (user) => this.installationAdmin(user.id),
       federation: {
         ...pureportalFederation(),
         organizations: {

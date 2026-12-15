@@ -244,6 +244,13 @@ export const settingsSections = {
     view: ["settings.manage"],
     manage: "settings.manage",
   },
+  "sign-in": {
+    group: "administration",
+    label: "Sign-in",
+    keywords: ["registration", "passkeys", "passwords", "email codes", "login"],
+    view: ["settings.manage"],
+    manage: "settings.manage",
+  },
   email: {
     group: "administration",
     label: "Email",

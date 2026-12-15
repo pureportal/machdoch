@@ -19,6 +19,7 @@ export default async function SignInPage({
   const runtime = await getCloudRuntime();
   if (await runtime.identity.session(await pageRequest(), { ip: null }))
     redirect(returnTo);
+  if (await runtime.identity.setupPending(null)) redirect("/cloud/setup");
   return (
     <AuthFrame>
       <CloudSignIn returnTo={returnTo} />

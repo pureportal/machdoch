@@ -2,7 +2,7 @@
 
 import { EmailSettings } from "./email-settings";
 import { MimoriiSettings } from "./mimorii-settings";
-import { CloudOrganizationAccess } from "./cloud-auth";
+import { CloudOrganizationAccess, CloudSignInSettings } from "./cloud-auth";
 import { OrganizationBranding } from "./organization-branding";
 import { RoleSettings } from "./role-settings";
 
@@ -26,6 +26,7 @@ export type AdministrationSection =
   | "members"
   | "roles"
   | "sso"
+  | "sign-in"
   | "email"
   | "mimorii";
 
@@ -90,6 +91,7 @@ export function CloudSettings({
       {section === "sso" && (
         <CloudOrganizationAccess organizationId={data.organization.id} />
       )}
+      {section === "sign-in" && <CloudSignInSettings />}
       {section === "email" && <EmailSettings owner={actor.owner} />}
       {section === "mimorii" && <MimoriiSettings />}
       <FormDialog

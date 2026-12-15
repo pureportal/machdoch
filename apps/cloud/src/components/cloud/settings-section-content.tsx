@@ -43,6 +43,7 @@ const administrationSections = new Set<string>([
   "branding",
   "roles",
   "sso",
+  "sign-in",
   "email",
   "mimorii",
 ] satisfies AdministrationSection[]);

@@ -8,6 +8,7 @@ import {
   SecuritySettings,
   SetupScreen,
   SignInScreen,
+  SignInSettingsPanel,
   StepUpDialog,
   type AuthTokens,
   type LegalLinks,
@@ -81,6 +82,14 @@ export function CloudSecurity() {
           "An administrator must remove you from the organization first."
         }
       />
+    </CloudAuth>
+  );
+}
+
+export function CloudSignInSettings() {
+  return (
+    <CloudAuth>
+      <SignInSettingsPanel />
     </CloudAuth>
   );
 }
