@@ -54,7 +54,15 @@ describe("settings navigation", () => {
       ["Workspace", ["Customer feedback", "Releases", "Pulse", "Integrations"]],
       [
         "Administration",
-        ["Members", "Roles", "Access", "Email", "Branding", "Mimorii"],
+        [
+          "Members",
+          "Roles",
+          "Access",
+          "Sign-in",
+          "Email",
+          "Branding",
+          "Mimorii",
+        ],
       ],
     ]);
   });
