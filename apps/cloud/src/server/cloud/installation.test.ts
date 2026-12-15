@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   createTestCloudDatabase,
@@ -40,7 +40,7 @@ afterEach(async () => {
   vi.unstubAllEnvs();
 });
 
-function post(path: string, body: Record<string, string>) {
+function post(path: string, body: Record<string, unknown>) {
   return runtime.identity.handle(
     new Request(`${origin}${path}`, {
       method: "POST",
@@ -70,7 +70,7 @@ function call(method: string, path: string, cookie: string, body?: unknown) {
   );
 }
 
-async function signInMember(
+async function addMember(
   organizationId: string,
   role: string,
 ): Promise<string> {
@@ -82,7 +82,73 @@ async function signInMember(
       [memberId, `${role}@example.test`, organizationId, role],
     ),
   );
+  return memberId;
+}
+
+async function signInMember(
+  organizationId: string,
+  role: string,
+): Promise<string> {
+  const memberId = await addMember(organizationId, role);
   return (await createTestSession(runtime.database, memberId)).cookie;
+}
+
+async function connectDesktop(
+  userId: string,
+  organizationId: string,
+): Promise<string> {
+  const redirectUri = "http://127.0.0.1/callback";
+  const registered = await post("/oauth/register", {
+    client_name: "Desktop",
+    redirect_uris: [redirectUri],
+    application_type: "native",
+    token_endpoint_auth_method: "none",
+  });
+  const { client_id: clientId } = (await registered!.json()) as {
+    client_id: string;
+  };
+  const verifier = randomBytes(32).toString("base64url");
+  const authorize = await runtime.identity.handle(
+    new Request(
+      `${origin}/oauth/authorize?${new URLSearchParams({
+        response_type: "code",
+        client_id: clientId,
+        redirect_uri: redirectUri,
+        state: "state",
+        code_challenge: createHash("sha256")
+          .update(verifier)
+          .digest("base64url"),
+        code_challenge_method: "S256",
+        resource: `${origin}/api/enroll`,
+        scope: "mcp:write",
+      })}`,
+    ),
+    { ip: "198.51.100.7" },
+  );
+  const requestId = new URL(
+    authorize!.headers.get("location")!,
+  ).searchParams.get("request")!;
+  const redirect = await runtime.identity.oauth.decideConsent({
+    requestId,
+    userId,
+    decision: "allow",
+    tenantId: organizationId,
+  });
+  const token = await runtime.identity.handle(
+    new Request(`${origin}/oauth/token`, {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({
+        grant_type: "authorization_code",
+        code: new URL(redirect).searchParams.get("code")!,
+        code_verifier: verifier,
+        redirect_uri: redirectUri,
+        client_id: clientId,
+      }),
+    }),
+    { ip: "198.51.100.7" },
+  );
+  return ((await token!.json()) as { access_token: string }).access_token;
 }
 
 function setup(token: string, email: string) {
@@ -166,6 +232,7 @@ describe("Cloud installation and remote authentication", () => {
       { registration: "open", methods: { email: false } },
     );
   });
+  });
 
   it("signs an owner in once through an operator recovery link", async () => {
     const setupToken = (await runtime.identity.issueSetupToken())!;
@@ -216,6 +283,29 @@ describe("Cloud installation and remote authentication", () => {
         )
       ).rows,
     ).toHaveLength(1);
+  });
+
+  it("revokes a removed member's app access to the organization", async () => {
+    const owner = await createTestOwner(runtime.database);
+    await runtime.database.transaction((sql) =>
+      sql.query(
+        "INSERT INTO auth_totp (user_id,secret_encrypted,key_version,confirmed_at) VALUES ($1,'enrolled',1,now())",
+        [owner.userId],
+      ),
+    );
+    const { cookie } = await createTestSession(runtime.database, owner.userId);
+    const memberId = await addMember(owner.organizationId, "member");
+    const accessToken = await connectDesktop(memberId, owner.organizationId);
+    expect(await runtime.identity.oauth.verifyToken(accessToken)).toMatchObject(
+      { userId: memberId, tenantId: owner.organizationId },
+    );
+    const removed = await call(
+      "DELETE",
+      `/auth/organizations/${owner.organizationId}/members/${memberId}`,
+      cookie,
+    );
+    expect(removed!.status).toBe(204);
+    expect(await runtime.identity.oauth.verifyToken(accessToken)).toBeNull();
   });
 
   it("shares Cloud sessions with remote controls and follows membership changes", async () => {

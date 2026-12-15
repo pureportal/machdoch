@@ -35,7 +35,6 @@ const grantEndingReasons = new Set([
   "password_changed",
   "factors_reset",
   "recovery",
-  "organization_removed",
   "email_change_undone",
 ]);
 
@@ -291,6 +290,7 @@ export class CloudIdentity {
           ? null
           : pwnedPasswordsCheck(),
       legalVersions,
+      connectedApps: this.oauth,
       theme: {
         logoUrl: `${origin.origin}/icon.svg`,
         accent: "#7bc8ef",
@@ -313,8 +313,9 @@ export class CloudIdentity {
         ownerCreated: (user) => this.createInstallationOrganization(user),
         userCreated: (user) => this.nameUser(user),
         sessionsRevoked: async ({ userId, reason }) => {
-          if (!grantEndingReasons.has(reason)) return;
-          await this.oauth.revokeUser(userId);
+          const grantsEnd = grantEndingReasons.has(reason);
+          if (!grantsEnd && reason !== "organization_removed") return;
+          if (grantsEnd) await this.oauth.revokeUser(userId);
           await this.database.pool.query(
             "UPDATE users SET authentication_epoch=nextval('cloud_authentication_generation') WHERE id=$1",
             [userId],
