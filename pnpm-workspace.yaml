@@ -13,17 +13,18 @@ allowBuilds:
 minimumReleaseAgeExclude:
   - openai@6.46.0
   - "@pureportal/api@0.4.5"
-  - "@pureportal/catalog@0.4.5"
-  - "@pureportal/net@0.4.5"
-  - "@pureportal/oauth@0.4.5"
+  - "@pureportal/catalog@0.4.5 || 0.4.8 || 0.6.0"
+  - "@pureportal/net@0.4.5 || 0.6.0"
+  - "@pureportal/oauth@0.4.5 || 0.6.0"
   - "@pureportal/server@0.4.5"
   - "@pureportal/webhooks@0.4.5"
   - "@pureportal/api-style@0.4.5"
-  - "@pureportal/conformance@0.4.5"
+  - "@pureportal/conformance@0.4.5 || 0.6.0"
   - "@pureportal/evals@0.4.5"
   - "@pureportal/parity@0.4.5"
-  - "@pureportal/catalog@0.4.8"
   - "@pureportal/discovery@0.4.8"
+  - "@pureportal/auth@0.6.0"
+  - "@pureportal/auth-react@0.6.0"
 nodeLinker: hoisted
 packageExtensions:
   openapi-typescript:
