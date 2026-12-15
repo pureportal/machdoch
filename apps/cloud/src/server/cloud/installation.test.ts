@@ -231,7 +231,14 @@ describe("Cloud installation and remote authentication", () => {
     expect(await (await call("GET", "/auth/config", ""))!.json()).toMatchObject(
       { registration: "open", methods: { email: false } },
     );
-  });
+    const pureportal = (await call("PUT", "/auth/settings", admin, {
+      pureportal: true,
+    }))!;
+    expect(pureportal.status).toBe(200);
+    expect(await pureportal.json()).toMatchObject({
+      pureportal: true,
+      pureportalMode: "instance",
+    });
   });
 
   it("signs an owner in once through an operator recovery link", async () => {

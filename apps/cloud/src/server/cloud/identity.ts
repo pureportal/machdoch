@@ -68,12 +68,13 @@ function pureportalFederation(): Pick<
   const clientId = process.env.PUREPORTAL_ID_CLIENT_ID?.trim();
   const pem = process.env.PUREPORTAL_ACCOUNT_CLIENT_KEY?.trim();
   const kid = process.env.PUREPORTAL_ACCOUNT_CLIENT_KEY_ID?.trim();
-  if (!clientId && !pem && !kid) return {};
+  const issuer = process.env.PUREPORTAL_ACCOUNT_URL?.trim();
+  const pureportal = issuer ? { issuer } : {};
+  if (!clientId && !pem && !kid) return { pureportal };
   if (!clientId || !pem || !kid)
     throw new Error(
       "PUREPORTAL_ID_CLIENT_ID, PUREPORTAL_ACCOUNT_CLIENT_KEY and PUREPORTAL_ACCOUNT_CLIENT_KEY_ID must be set together.",
     );
-  const issuer = process.env.PUREPORTAL_ACCOUNT_URL?.trim();
   const clientAssertionKey: ClientAssertionKey = {
     privateJwk: createPrivateKey(pem.replaceAll("\\n", "\n")).export({
       format: "jwk",
@@ -83,7 +84,7 @@ function pureportalFederation(): Pick<
   };
   return {
     clientAssertionKey,
-    pureportal: { clientId, ...(issuer ? { issuer } : {}) },
+    pureportal: { ...pureportal, clientId },
   };
 }
 
