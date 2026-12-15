@@ -89,7 +89,7 @@ function pureportalFederation(): Pick<
 }
 
 export class CloudIdentity {
-  private instances?: { email: Auth; noEmail: Auth };
+  private instance?: Auth;
   private server?: AuthorizationServer;
 
   constructor(
@@ -98,14 +98,9 @@ export class CloudIdentity {
     private readonly cipher: SettingsCipher | null,
   ) {}
 
-  async auth(): Promise<Auth> {
-    this.instances ??= {
-      email: this.createAuth(this.mailer()),
-      noEmail: this.createAuth(undefined),
-    };
-    return (await this.emailEnabled())
-      ? this.instances.email
-      : this.instances.noEmail;
+  private get auth(): Auth {
+    this.instance ??= this.createAuth();
+    return this.instance;
   }
 
   get oauth(): AuthorizationServer {
@@ -127,7 +122,7 @@ export class CloudIdentity {
     request: Request,
     client: ClientInfo,
   ): Promise<CloudSession | null> {
-    const signedIn = await (await this.auth()).signedIn(request, client);
+    const signedIn = await this.auth.signedIn(request, client);
     if (!signedIn) return null;
     const membership = (
       await this.database.pool.query<{
@@ -161,23 +156,22 @@ export class CloudIdentity {
 
   async handle(request: Request, client: ClientInfo): Promise<Response | null> {
     const path = new URL(request.url).pathname;
-    if (path.startsWith("/auth/"))
-      return (await this.auth()).handle(request, client);
+    if (path.startsWith("/auth/")) return this.auth.handle(request, client);
     if (path.startsWith("/oauth/"))
       return this.oauth.handle(request, { clientAddress: client.ip ?? "" });
     return null;
   }
 
   async stepUpRequired(user: AuthUser): Promise<Response> {
-    return (await this.auth()).stepUpRequired(user);
+    return this.auth.stepUpRequired(user);
   }
 
   async issueSetupToken(): Promise<string | null> {
-    return (await this.auth()).issueSetupToken();
+    return this.auth.issueSetupToken();
   }
 
   async issueRecoveryToken(email: string): Promise<string | null> {
-    return (await this.auth()).issueRecoveryToken(email);
+    return this.auth.issueRecoveryToken(email);
   }
 
   async setupPending(session: CloudSession | null): Promise<boolean> {
@@ -188,11 +182,11 @@ export class CloudIdentity {
       return users.rows.length === 0;
     }
     if (!cloudAdminRoles.includes(session.role)) return false;
-    return !(await (await this.auth()).settings()).configured;
+    return !(await this.auth.settings()).configured;
   }
 
   async maintain(): Promise<void> {
-    await (await this.auth()).maintain();
+    await this.auth.maintain();
     await this.oauth.cleanup();
   }
 
@@ -279,7 +273,7 @@ export class CloudIdentity {
     };
   }
 
-  private createAuth(mailer: Mailer | undefined): Auth {
+  private createAuth(): Auth {
     const origin = new URL(this.origin);
     const previousSecret = process.env.AUTH_SECRET_PREVIOUS?.trim();
     return createAuth({
@@ -293,10 +287,10 @@ export class CloudIdentity {
       methods: {
         passkey:
           origin.protocol === "https:" || origin.hostname === "localhost",
-        email: mailer !== undefined,
+        email: true,
         password: true,
       },
-      ...(mailer ? { mailer } : {}),
+      mailer: async () => ((await this.emailEnabled()) ? this.mailer() : null),
       breachCheck:
         process.env.PASSWORD_BREACH_CHECK?.trim() === "off"
           ? null
@@ -368,8 +362,7 @@ export class CloudIdentity {
       [user.id, cloudOwnerRole],
     );
     if (joined.rowCount) return;
-    const auth = await this.auth();
-    const organizationId = await auth.createOrganization({
+    const organizationId = await this.auth.createOrganization({
       name: new URL(this.origin).hostname,
       slug: cloudAuthSlug,
       ownerId: user.id,

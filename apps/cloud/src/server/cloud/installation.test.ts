@@ -124,8 +124,8 @@ describe("Cloud installation and remote authentication", () => {
   });
 
   it("keeps the owner in setup until the sign-in settings are saved", async () => {
-    expect(await runtime.identity.setupPending(null)).toBe(true);
     const token = (await runtime.identity.issueSetupToken())!;
+    expect(await runtime.identity.setupPending(null)).toBe(true);
     const cookie = sessionCookie((await setup(token, "owner@example.test"))!);
     expect(await runtime.identity.setupPending(null)).toBe(false);
     const session = await runtime.identity.session(
@@ -158,10 +158,11 @@ describe("Cloud installation and remote authentication", () => {
     expect(await opened.json()).toMatchObject({
       registration: "open",
       registrationDomains: ["example.test"],
-      capabilities: { passkey: true, password: true, email: false },
+      capabilities: { passkey: true, password: true, email: true },
+      mail: { source: "app" },
     });
     expect(await (await call("GET", "/auth/config", ""))!.json()).toMatchObject(
-      { registration: "open" },
+      { registration: "open", methods: { email: false } },
     );
   });
 

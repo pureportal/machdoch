@@ -89,7 +89,7 @@ export function CloudSecurity() {
 export function CloudSignInSettings() {
   return (
     <CloudAuth>
-      <SignInSettingsPanel />
+      <SignInSettingsPanel embedded />
     </CloudAuth>
   );
 }
