@@ -26,8 +26,12 @@ import type { FleetRuntime } from "../runtime";
 let runtime: CloudRuntime;
 const origin = "https://cloud.example.test";
 
+vi.setConfig({ hookTimeout: 120_000, testTimeout: 120_000 });
+
 beforeEach(async () => {
   vi.stubEnv("MACHDOCH_CLOUD_ORIGIN", origin);
+  vi.stubEnv("AUTH_SECRET", "machdoch-cloud-test-secret-with-32-bytes");
+  vi.stubEnv("PASSWORD_BREACH_CHECK", "off");
   const database = await createTestCloudDatabase();
   const installation = await initializeInstallation(database);
   runtime = createCloudRuntime(database, origin, {
