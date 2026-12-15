@@ -175,12 +175,7 @@ export class CloudIdentity {
   }
 
   async setupPending(session: CloudSession | null): Promise<boolean> {
-    if (!session) {
-      const users = await this.database.pool.query(
-        "SELECT 1 FROM users LIMIT 1",
-      );
-      return users.rows.length === 0;
-    }
+    if (!session) return this.auth.ownerSetupPending();
     if (!cloudAdminRoles.includes(session.role)) return false;
     return !(await this.auth.settings()).configured;
   }
