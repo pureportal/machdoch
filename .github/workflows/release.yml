@@ -331,6 +331,7 @@ jobs:
             libwebkit2gtk-4.1-dev \
             libssl-dev \
             libvulkan-dev \
+            openssh-client \
             patchelf \
             pkg-config \
             python3 \
