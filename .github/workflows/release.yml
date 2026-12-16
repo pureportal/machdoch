@@ -668,10 +668,16 @@ jobs:
           }
           trap cleanup EXIT
 
+          AUTH_SECRET="$(openssl rand -hex 32)"
+          echo "::add-mask::$AUTH_SECRET"
+          export AUTH_SECRET
           docker run --detach \
             --name "$container_name" \
             --network host \
             --env MACHDOCH_CLOUD_DATABASE_URL=postgresql://cloud:smoke-password@127.0.0.1:5432/cloud \
+            --env MACHDOCH_CLOUD_ORIGIN=https://cloud.example.test \
+            --env AUTH_SECRET \
+            --env PASSWORD_BREACH_CHECK=off \
             "$SMOKE_IMAGE" >/dev/null
 
           ready=false
@@ -689,14 +695,17 @@ jobs:
             docker logs "$container_name"
             exit 1
           fi
-          curl --fail --silent --show-error http://127.0.0.1:43188/api/v1/auth/setup \
-            -H 'Host: cloud.example.test' | node -e "let s='';process.stdin.on('data',c=>s+=c).on('end',()=>{if(JSON.parse(s).initialized)process.exit(1)})"
-          curl --fail --silent --show-error http://127.0.0.1:43188/api/v1/auth/setup \
-            -H 'Host: cloud.example.test' -H 'Origin: https://cloud.example.test' \
-            -H 'Content-Type: application/json' \
-            --data '{"organization":"Smoke","name":"Owner","email":"owner@example.test","password":"Cloud-smoke-strong-password-2026"}' >/dev/null
-          curl --fail --silent --show-error http://127.0.0.1:43188/api/v1/auth/setup \
-            -H 'Host: cloud.example.test' | node -e "let s='';process.stdin.on('data',c=>s+=c).on('end',()=>{if(!JSON.parse(s).initialized)process.exit(1)})"
+          setup_token="$(docker logs "$container_name" 2>&1 | sed -n 's|.*/cloud/setup#token=\([^[:space:]]*\).*|\1|p' | head -n 1)"
+          test -n "$setup_token"
+          echo "::add-mask::$setup_token"
+          setup_owner() {
+            curl --silent --output /dev/null --write-out '%{http_code}' http://127.0.0.1:43188/auth/setup \
+              -H 'Host: cloud.example.test' -H 'Origin: https://cloud.example.test' \
+              -H 'Content-Type: application/json' \
+              --data "{\"token\":\"$setup_token\",\"email\":\"$1\",\"displayName\":\"Owner\",\"password\":\"glacier rivers whisper softly\"}"
+          }
+          test "$(setup_owner owner@example.test)" = 200
+          test "$(setup_owner second@example.test)" = 400
 
       - name: Log in to GitHub Container Registry
         uses: docker/login-action@v3
