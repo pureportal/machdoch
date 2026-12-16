@@ -134,7 +134,6 @@ COPY --from=build --chown=node:node /workspace/apps/cloud/public apps/cloud/publ
 COPY --from=build --chown=node:node /workspace/apps/cloud/src apps/cloud/src
 COPY --from=build --chown=node:node /workspace/apps/cloud/dist/cloud-model-worker.mjs apps/cloud/dist/cloud-model-worker.mjs
 COPY --from=build --chown=node:node /workspace/apps/cloud/dist/cloud-smtp-worker.mjs apps/cloud/dist/cloud-smtp-worker.mjs
-COPY --from=build --chown=node:node /workspace/apps/cloud/dist/cloud-oidc-worker.mjs apps/cloud/dist/cloud-oidc-worker.mjs
 COPY --from=build --chown=node:node /workspace/apps/cloud/dist/cloud-recurrence-worker.mjs apps/cloud/dist/cloud-recurrence-worker.mjs
 COPY --from=build --chown=node:node /workspace/apps/cloud/next.config.ts apps/cloud/next.config.ts
 COPY --from=build --chown=node:node /workspace/apps/cloud/tsconfig.json apps/cloud/tsconfig.json
@@ -157,7 +156,6 @@ WORKDIR /workspace/apps/cloud
 RUN test -f .next/BUILD_ID \
     && test -f dist/cloud-model-worker.mjs \
     && test -f dist/cloud-smtp-worker.mjs \
-    && test -f dist/cloud-oidc-worker.mjs \
     && test -f dist/cloud-recurrence-worker.mjs \
     && test -f public/media-studio/index.html \
     && test -L node_modules/@machdoch/client-ui \
