@@ -19,7 +19,7 @@ jobs:
       - uses: actions/checkout@v5
         with:
           repository: pureportal/pureportal-kit
-          token: ${{ secrets.PUREPORTAL_KIT_TOKEN }}
+          ssh-key: ${{ secrets.PUREPORTAL_KIT_DEPLOY_KEY }}
           path: pureportal-kit
       - uses: pnpm/action-setup@v4
         with:
@@ -40,9 +40,18 @@ jobs:
           NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       - run: pnpm run licenses:check
         working-directory: app
-      - run: git config --global url."https://x-access-token:${PUREPORTAL_KIT_TOKEN}@github.com/pureportal/".insteadOf "https://github.com/pureportal/"
+      - name: Grant PurePortal kit access
+        shell: bash
         env:
-          PUREPORTAL_KIT_TOKEN: ${{ secrets.PUREPORTAL_KIT_TOKEN }}
+          PUREPORTAL_KIT_DEPLOY_KEY: ${{ secrets.PUREPORTAL_KIT_DEPLOY_KEY }}
+        run: |
+          mkdir -p ~/.ssh
+          printf '%s\n' "$PUREPORTAL_KIT_DEPLOY_KEY" > ~/.ssh/pureportal-kit
+          chmod 600 ~/.ssh/pureportal-kit
+          echo "github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl" >> ~/.ssh/known_hosts
+          git config --global core.sshCommand "ssh -i ~/.ssh/pureportal-kit -o IdentitiesOnly=yes"
+          git config --global url."ssh://git@github.com/pureportal/pureportal-kit".insteadOf "https://github.com/pureportal/pureportal-kit"
+          echo "CARGO_NET_GIT_FETCH_WITH_CLI=true" >> "$GITHUB_ENV"
       - run: cargo deny --manifest-path apps/client/src-tauri/Cargo.toml check licenses
         working-directory: app
       - run: cargo deny --manifest-path apps/cloud-runner/native/Cargo.toml check licenses
