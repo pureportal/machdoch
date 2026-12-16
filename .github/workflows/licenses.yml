@@ -49,7 +49,7 @@ jobs:
           printf '%s\n' "$PUREPORTAL_KIT_DEPLOY_KEY" > ~/.ssh/pureportal-kit
           chmod 600 ~/.ssh/pureportal-kit
           echo "github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl" >> ~/.ssh/known_hosts
-          git config --global core.sshCommand "ssh -i ~/.ssh/pureportal-kit -o IdentitiesOnly=yes -o UserKnownHostsFile=~/.ssh/known_hosts"
+          git config --global core.sshCommand "ssh -i ~/.ssh/pureportal-kit -o IdentitiesOnly=yes -o UserKnownHostsFile=$HOME/.ssh/known_hosts"
           git config --global url."ssh://git@github.com/pureportal/pureportal-kit".insteadOf "https://github.com/pureportal/pureportal-kit"
           echo "CARGO_NET_GIT_FETCH_WITH_CLI=true" >> "$GITHUB_ENV"
       - run: cargo deny --manifest-path apps/client/src-tauri/Cargo.toml check licenses
