@@ -1465,5 +1465,17 @@
         "sha256": "da6d3703ed11cbe42bd212c725957c98da23cbff1998c05fa4b3d976d1a58e93"
       }
     ]
+  },
+  {
+    "ecosystem": "cargo",
+    "name": "pureportal-billing-catalog",
+    "version": "0.1.0",
+    "files": [
+      {
+        "file": "legal/third-party/supplemental/cargo/pureportal-billing-catalog@0.1.0/LICENSE",
+        "source": "https://github.com/pureportal/pureportal-kit/blob/9af92d2fa2dac6dff721d86122e31cbebc349c75/LICENSE",
+        "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+      }
+    ]
   }
 ]
