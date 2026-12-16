@@ -1,6 +1,6 @@
 {
   "name": "machdoch",
-  "version": "51.0.0",
+  "version": "51.0.1",
   "license": "SEE LICENSE IN LICENSE.md",
   "private": true,
   "description": "Local-first OS AI agent for CLI and desktop.",
