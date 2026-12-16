@@ -54,7 +54,7 @@ RUN npm install --global corepack@0.34.6 \
 
 FROM base AS dependencies
 
-COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml .npmrc ./
 COPY apps/cloud/package.json apps/cloud/package.json
 COPY apps/client/package.json apps/client/package.json
 COPY apps/cloud-runner/package.json apps/cloud-runner/package.json
@@ -69,7 +69,8 @@ COPY packages/model-runtime/package.json packages/model-runtime/package.json
 COPY packages/cloud-client/package.json packages/cloud-client/package.json
 COPY packages/recurrence/package.json packages/recurrence/package.json
 
-RUN pnpm install --frozen-lockfile
+RUN --mount=type=secret,id=npmrc,target=/root/.npmrc,required=true \
+    pnpm install --frozen-lockfile
 
 FROM dependencies AS build
 
@@ -102,7 +103,7 @@ RUN pnpm --filter @machdoch/client build:cloud-agent \
 
 FROM base AS production-dependencies
 
-COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml .npmrc ./
 COPY apps/cloud/package.json apps/cloud/package.json
 COPY apps/cloud-runner/package.json apps/cloud-runner/package.json
 COPY packages/client-ui/package.json packages/client-ui/package.json
@@ -116,7 +117,8 @@ COPY packages/model-runtime/package.json packages/model-runtime/package.json
 COPY packages/cloud-client/package.json packages/cloud-client/package.json
 COPY packages/recurrence/package.json packages/recurrence/package.json
 
-RUN pnpm install --prod --frozen-lockfile
+RUN --mount=type=secret,id=npmrc,target=/root/.npmrc,required=true \
+    pnpm install --prod --frozen-lockfile
 
 FROM node:24.22.1-bookworm-slim AS application
 

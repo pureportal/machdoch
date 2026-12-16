@@ -5,6 +5,7 @@ on:
 
 permissions:
   contents: write
+  packages: read
   id-token: write
   attestations: write
 
@@ -127,7 +128,12 @@ jobs:
 
       - name: Install dependencies
         shell: bash
-        run: pnpm install --frozen-lockfile
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          export NPM_CONFIG_USERCONFIG="$RUNNER_TEMP/github-packages.npmrc"
+          echo '//npm.pkg.github.com/:_authToken=${NODE_AUTH_TOKEN}' > "$NPM_CONFIG_USERCONFIG"
+          pnpm install --frozen-lockfile
 
       - name: Install Linux Vulkan headers
         if: startsWith(matrix.release_target, 'linux-')

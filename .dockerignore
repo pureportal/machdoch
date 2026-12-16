@@ -2,6 +2,7 @@
 !package.json
 !pnpm-lock.yaml
 !pnpm-workspace.yaml
+!.npmrc
 !apps
 !apps/landing
 !apps/landing/**

@@ -7,6 +7,7 @@ on:
 
 permissions:
   contents: read
+  packages: read
 
 jobs:
   licences:
@@ -28,11 +29,15 @@ jobs:
           node-version: 24
           cache: pnpm
           cache-dependency-path: app/pnpm-lock.yaml
+          registry-url: https://npm.pkg.github.com
+          scope: "@pureportal"
       - uses: taiki-e/install-action@v2
         with:
           tool: cargo-deny,cargo-about
       - run: pnpm install --frozen-lockfile --ignore-scripts
         working-directory: app
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       - run: pnpm run licenses:check
         working-directory: app
       - run: git config --global url."https://x-access-token:${PUREPORTAL_KIT_TOKEN}@github.com/pureportal/".insteadOf "https://github.com/pureportal/"

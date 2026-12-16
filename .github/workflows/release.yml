@@ -300,6 +300,7 @@ jobs:
       TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
     permissions:
       contents: write
+      packages: read
       id-token: write
       attestations: write
     steps:
@@ -383,7 +384,12 @@ jobs:
 
       - name: Install dependencies
         shell: bash
-        run: pnpm install --frozen-lockfile
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          export NPM_CONFIG_USERCONFIG="$RUNNER_TEMP/github-packages.npmrc"
+          echo '//npm.pkg.github.com/:_authToken=${NODE_AUTH_TOKEN}' > "$NPM_CONFIG_USERCONFIG"
+          pnpm install --frozen-lockfile
 
       - name: Authorize PurePortal kit
         shell: bash
@@ -595,6 +601,8 @@ jobs:
           labels: ${{ steps.metadata.outputs.labels }}
           cache-from: type=gha,scope=landing
           cache-to: type=gha,mode=max,scope=landing
+          secrets: |
+            npmrc=//npm.pkg.github.com/:_authToken=${{ secrets.GITHUB_TOKEN }}
 
       - name: Attest image provenance
         if: ${{ github.event.repository.visibility == 'public' }}
@@ -646,6 +654,8 @@ jobs:
           tags: ${{ env.SMOKE_IMAGE }}
           cache-from: type=gha,scope=cloud
           cache-to: type=gha,mode=max,scope=cloud
+          secrets: |
+            npmrc=//npm.pkg.github.com/:_authToken=${{ secrets.GITHUB_TOKEN }}
 
       - name: Verify machdoch.cloud image
         shell: bash
@@ -716,6 +726,8 @@ jobs:
           tags: ${{ steps.cloud-metadata.outputs.tags }}
           labels: ${{ steps.cloud-metadata.outputs.labels }}
           cache-from: type=gha,scope=cloud
+          secrets: |
+            npmrc=//npm.pkg.github.com/:_authToken=${{ secrets.GITHUB_TOKEN }}
 
       - name: Attest image provenance
         if: ${{ github.event.repository.visibility == 'public' }}
@@ -731,6 +743,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      packages: read
     steps:
       - uses: actions/checkout@v7
 
@@ -741,7 +754,13 @@ jobs:
           install: false
 
       - name: Install dependencies
-        run: pnpm install --frozen-lockfile
+        shell: bash
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          export NPM_CONFIG_USERCONFIG="$RUNNER_TEMP/github-packages.npmrc"
+          echo '//npm.pkg.github.com/:_authToken=${NODE_AUTH_TOKEN}' > "$NPM_CONFIG_USERCONFIG"
+          pnpm install --frozen-lockfile
 
       - name: Publish update manifest
         env:
