@@ -41,6 +41,13 @@
   background: var(--card);
   box-shadow: var(--cloud-shadow);
 }
+.cloud-auth-panel .pp-auth .pp-screen {
+  inline-size: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+}
 .cloud-auth h1 {
   font-size: 23px;
   font-weight: 600;
