@@ -955,6 +955,7 @@ describe("McpClientManager lifecycle", () => {
       token_type: "Bearer",
       expires_in: 3600,
       scope: "repo read:user",
+      issuer: "https://example.com",
     });
 
     const persistedConfig = JSON.parse(
@@ -977,6 +978,7 @@ describe("McpClientManager lifecycle", () => {
       refreshToken: "new-refresh-token",
       tokenType: "Bearer",
       tokenScope: "repo read:user",
+      tokenIssuer: "https://example.com",
       expiresIn: 3600,
       clientInformation: {
         client_id: "registered-client",

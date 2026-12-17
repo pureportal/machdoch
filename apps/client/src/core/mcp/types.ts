@@ -82,6 +82,7 @@ export interface McpOAuthConfig {
   refreshTokenEnv?: string;
   tokenType?: string;
   tokenScope?: string;
+  tokenIssuer?: string;
   expiresIn?: number;
   idToken?: string;
   authorizationUrl?: string;

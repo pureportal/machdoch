@@ -349,6 +349,10 @@ const coerceAuth = (value: unknown): McpAuthConfig | undefined => {
       auth.tokenScope = value.tokenScope;
     }
 
+    if (typeof value.tokenIssuer === "string") {
+      auth.tokenIssuer = value.tokenIssuer;
+    }
+
     const expiresIn = coerceNonNegativeInteger(value.expiresIn);
 
     if (expiresIn !== undefined) {

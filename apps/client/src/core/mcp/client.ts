@@ -658,6 +658,7 @@ class ConfiguredMcpOAuthProvider implements OAuthClientProvider {
         ? { expires_in: this.auth.expiresIn }
         : {}),
       ...(configuredScope ? { scope: configuredScope } : {}),
+      ...(this.auth.tokenIssuer ? { issuer: this.auth.tokenIssuer } : {}),
     };
   }
 
@@ -684,6 +685,7 @@ class ConfiguredMcpOAuthProvider implements OAuthClientProvider {
       refreshToken: this.savedTokens.refresh_token,
       tokenType: this.savedTokens.token_type,
       tokenScope: this.savedTokens.scope,
+      tokenIssuer: this.savedTokens.issuer,
       expiresIn: this.savedTokens.expires_in,
       idToken: this.savedTokens.id_token,
       authorizationUrl: undefined,
@@ -767,6 +769,7 @@ class ConfiguredMcpOAuthProvider implements OAuthClientProvider {
       patch.refreshToken = undefined;
       patch.tokenType = undefined;
       patch.tokenScope = undefined;
+      patch.tokenIssuer = undefined;
       patch.expiresIn = undefined;
       patch.idToken = undefined;
     }

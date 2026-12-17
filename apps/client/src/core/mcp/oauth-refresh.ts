@@ -54,6 +54,7 @@ export function createCoordinatedOAuthFetch(
           const tokens = {
             ...received,
             refresh_token: received.refresh_token ?? latest.refresh_token,
+            ...(latest.issuer ? { issuer: latest.issuer } : {}),
           };
           await options.saveTokens(tokens);
           options.adoptTokens(tokens);

@@ -12,6 +12,7 @@ it("coalesces refresh across connections and saves the rotated credential before
     access_token: "old-access",
     refresh_token: "old-refresh",
     token_type: "Bearer",
+    issuer: "https://cloud.test",
   };
   const next = {
     access_token: "new-access",
@@ -44,11 +45,12 @@ it("coalesces refresh across connections and saves the rotated credential before
       one("https://cloud.test/token", init),
       two("https://cloud.test/token", init),
     ]);
+    const rotated = { ...next, issuer: "https://cloud.test" };
     expect(
       await Promise.all(result.map((response) => response.json())),
-    ).toEqual([next, next]);
+    ).toEqual(expect.arrayContaining([next, rotated]));
     expect(perform).toHaveBeenCalledTimes(1);
-    expect(tokens).toEqual(next);
+    expect(tokens).toEqual(rotated);
     expect(adopt).toHaveBeenCalledTimes(2);
   } finally {
     await rmdir(directory);
