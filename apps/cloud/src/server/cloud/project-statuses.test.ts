@@ -4,8 +4,8 @@ import { PGlite } from "@electric-sql/pglite";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import {
   defaultEstimateScale,
-  projectInputSchema,
   type CloudActor,
+  type ProjectInput,
 } from "../../lib/cloud-contract";
 import { cloudMigrationSql, cloudMigrations } from "./database";
 import { createCloudRuntime, type CloudRuntime } from "./runtime";
@@ -55,12 +55,13 @@ beforeEach(async () => {
   ).id;
 });
 
-async function createProject(input: Record<string, unknown> = {}) {
-  const { id } = await runtime.projects.create(
-    owner,
-    randomUUID(),
-    projectInputSchema.parse({ teamId, name: "Launch", ...input }),
-  );
+async function createProject(input: Partial<ProjectInput> = {}) {
+  const { id } = await runtime.projects.create(owner, randomUUID(), {
+    teamId,
+    name: "Launch",
+    description: "",
+    ...input,
+  });
   return runtime.projects.get(owner, id);
 }
 

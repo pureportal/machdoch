@@ -112,7 +112,7 @@ try {
   });
   const project = await api("projects", "POST", {
     teamId: team.id,
-    name: "Calculator",
+    title: "Calculator",
     description: "",
   });
   const profile = await api("execution-profiles", "POST", {

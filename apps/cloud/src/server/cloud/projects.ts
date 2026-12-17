@@ -100,6 +100,21 @@ export class CloudProjects {
     );
   }
 
+  list(actor: CloudActor, teamId: string | null): Promise<CloudProject[]> {
+    return this.database.transaction(async (sql) => {
+      await requireMembership(sql, actor);
+      return (
+        await sql.query<CloudProject & Record<string, unknown>>(
+          `SELECT ${projectColumns} FROM cloud_projects WHERE organization_id=$1 AND ($3::uuid IS NULL OR team_id=$3)
+          AND team_id IN (SELECT t.id FROM cloud_teams t JOIN organization_members m ON m.organization_id=t.organization_id AND m.user_id=$2
+            WHERE t.organization_id=$1 AND ${teamVisibility})
+          ORDER BY name,id`,
+          [actor.organizationId, actor.userId, teamId],
+        )
+      ).rows;
+    });
+  }
+
   progress(actor: CloudActor): Promise<CloudProjectProgress[]> {
     return this.database.transaction(async (sql) => {
       await requireMembership(sql, actor);

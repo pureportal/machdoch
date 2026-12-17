@@ -3,13 +3,9 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import type { ExecutionProfile } from "@machdoch/fleet-protocol/cloud-execution";
-import type {
-  CloudIssue,
-  CloudProject,
-  CloudWorkspace,
-} from "@/lib/cloud-contract";
+import type { CloudIssue, CloudWorkspace } from "@/lib/cloud-contract";
 import type { ScheduleAction } from "@/lib/cloud-schedule-contract";
-import { api, call, type IssueSummary } from "@/api/client";
+import { api, call, type IssueSummary, type Project } from "@/api/client";
 import { readIssue } from "@/api/issues";
 import { cloudRequest } from "./api-client";
 import { executionTargetLabels, profileAgentLabel } from "./execution-labels";
@@ -77,7 +73,7 @@ export function ScheduleTaskFields({
     (entry) =>
       entry.id === profileId && entry.teamId === teamId && entry.enabled,
   );
-  const [project, setProject] = useState<CloudProject | null>(null);
+  const [project, setProject] = useState<Project | null>(null);
   useEffect(() => {
     const abort = new AbortController();
     setLoading(true);
@@ -112,9 +108,12 @@ export function ScheduleTaskFields({
     setSubjectLoading(true);
     const timer = setTimeout(() => {
       void Promise.all([
-        cloudRequest<CloudProject>(`projects/${profile.projectId}`, {
-          signal: abort.signal,
-        }),
+        call(
+          api.GET("/projects/{projectId}", {
+            params: { path: { projectId: profile.projectId } },
+            signal: abort.signal,
+          }),
+        ),
         scope === "issue"
           ? call(
               api.GET("/issues", {
@@ -227,7 +226,7 @@ export function ScheduleTaskFields({
           {profiles.map((entry) => (
             <option key={entry.id} value={entry.id} disabled={!entry.enabled}>
               {project?.id === entry.projectId
-                ? project.name
+                ? project.title
                 : workspace.projects.find(
                     (value) => value.id === entry.projectId,
                   )?.name}{" "}

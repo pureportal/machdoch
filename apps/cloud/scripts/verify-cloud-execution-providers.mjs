@@ -53,7 +53,7 @@ try {
   });
   const project = await api("projects", "POST", {
     teamId: team.id,
-    name: "Provider project",
+    title: "Provider project",
     description: "",
   });
   await page.goto(`${fixture.origin}/cloud/execution`);

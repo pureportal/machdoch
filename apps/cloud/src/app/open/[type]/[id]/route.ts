@@ -5,6 +5,9 @@ const pages: Record<string, (id: string) => string> = {
   comment: (id) => `/cloud/comments/${encodeURIComponent(id)}`,
   issue: (id) => `/cloud/issues/${encodeURIComponent(id)}`,
   label: () => settingsHref("issue-labels"),
+  milestone: (id) => `/cloud/milestones/${encodeURIComponent(id)}`,
+  project: (id) => `/cloud/projects/${encodeURIComponent(id)}`,
+  project_update: (id) => `/cloud/project-updates/${encodeURIComponent(id)}`,
   team: (id) => `/cloud/teams/${encodeURIComponent(id)}`,
 };
 

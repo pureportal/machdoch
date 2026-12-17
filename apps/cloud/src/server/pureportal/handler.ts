@@ -8,6 +8,8 @@ import type { CloudRuntime } from "../cloud/runtime";
 import { commentsRouter } from "../routers/comments";
 import { issuesRouter } from "../routers/issues";
 import { labelsRouter } from "../routers/labels";
+import { projectStatusesRouter } from "../routers/project-statuses";
+import { projectsRouter } from "../routers/projects";
 import { teamsRouter } from "../routers/teams";
 import { cloudMcpEndpoint } from "./mcp";
 
@@ -58,6 +60,8 @@ async function createCloudPurePortal(
       issues: issuesRouter(runtime),
       comments: commentsRouter(runtime),
       labels: labelsRouter(runtime),
+      projects: projectsRouter(runtime),
+      projectStatuses: projectStatusesRouter(runtime),
       ...createConnectionsRouter({ authorizationServer, auditStore }),
     },
     origin: runtime.origin,

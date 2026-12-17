@@ -67,7 +67,7 @@ try {
   });
   const project = await api("projects", "POST", {
     teamId: team.id,
-    name: "Workspace",
+    title: "Workspace",
     description: "",
   });
   const main = await api("issues", "POST", {

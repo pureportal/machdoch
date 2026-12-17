@@ -1,5 +1,3 @@
-import { z } from "zod";
-
 export const projectHealths = ["on_track", "at_risk", "off_track"] as const;
 export type ProjectHealth = (typeof projectHealths)[number];
 export const projectHealthLabels: Record<ProjectHealth, string> = {
@@ -8,12 +6,11 @@ export const projectHealthLabels: Record<ProjectHealth, string> = {
   off_track: "Off track",
 };
 export const maximumUpdateSummaryLength = 300;
-export const projectUpdateInputSchema = z.strictObject({
-  health: z.enum(projectHealths),
-  summary: z.string().trim().max(maximumUpdateSummaryLength).default(""),
-  body: z.string().trim().max(20_000),
-});
-export type ProjectUpdateInput = z.input<typeof projectUpdateInputSchema>;
+export interface ProjectUpdateInput {
+  health: ProjectHealth;
+  summary?: string;
+  body: string;
+}
 export interface CloudProjectUpdate {
   id: string;
   projectId: string;
@@ -21,6 +18,7 @@ export interface CloudProjectUpdate {
   summary: string;
   body: string;
   generated: boolean;
+  draft: boolean;
   authorId: string;
   author: string;
   createdAt: string;

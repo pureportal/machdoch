@@ -16,7 +16,7 @@ import type { CloudDatabase, CloudSql } from "./database";
 import { notifyProjectLead } from "./notifications";
 import { readProject } from "./projects";
 
-const updateColumns = `u.id,u.project_id AS "projectId",u.health,u.summary,u.body,u.generated,u.author_id AS "authorId",a.display_name AS author,
+const updateColumns = `u.id,u.project_id AS "projectId",u.health,u.summary,u.body,u.generated,u.draft,u.author_id AS "authorId",a.display_name AS author,
   to_char(u.created_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS "createdAt"`;
 
 async function readDraft(
@@ -39,6 +39,25 @@ export const projectUpdateReminderBatchSize = 50;
 
 export class CloudProjectUpdates {
   constructor(private readonly database: CloudDatabase) {}
+
+  get(actor: CloudActor, id: string): Promise<CloudProjectUpdate> {
+    return this.database.transaction(async (sql) => {
+      const update = (
+        await sql.query<CloudProjectUpdate & Record<string, unknown>>(
+          `SELECT ${updateColumns} FROM cloud_project_updates u JOIN users a ON a.id=u.author_id WHERE u.organization_id=$1 AND u.id=$2`,
+          [actor.organizationId, id],
+        )
+      ).rows[0];
+      if (!update)
+        throw new CloudError(
+          404,
+          "not_found",
+          "Project update is unavailable.",
+        );
+      await readProject(sql, actor, update.projectId, update.draft);
+      return update;
+    });
+  }
 
   list(actor: CloudActor, projectId: string): Promise<CloudProjectUpdate[]> {
     return this.database.transaction(async (sql) => {

@@ -90,7 +90,7 @@ try {
   });
   const project = await api("projects", "POST", {
     teamId: team.id,
-    name: "Sandbox fixture",
+    title: "Sandbox fixture",
     description: "",
   });
   const provider = await api("ai-providers", "POST", {

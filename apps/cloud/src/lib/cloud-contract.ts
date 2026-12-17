@@ -94,40 +94,6 @@ export const projectUpdateCadences = [
   "monthly",
 ] as const;
 export type ProjectUpdateCadence = (typeof projectUpdateCadences)[number];
-const projectDatesValid = (value: {
-  startsOn?: string | null;
-  targetOn?: string | null;
-}) => !value.startsOn || !value.targetOn || value.targetOn >= value.startsOn;
-const projectDatesIssue = {
-  path: ["targetOn"],
-  message: "Target date must not precede the start date.",
-};
-export const projectInputSchema = z
-  .strictObject({
-    teamId: cloudId,
-    name,
-    description: z.string().max(20_000).default(""),
-    status: z.enum(projectStatuses).optional(),
-    statusId: cloudId.optional(),
-    updateCadence: z.enum(projectUpdateCadences).optional(),
-    leadId: cloudId.nullable().optional(),
-    startsOn: z.iso.date().nullable().optional(),
-    targetOn: z.iso.date().nullable().optional(),
-  })
-  .refine(projectDatesValid, projectDatesIssue);
-export const projectUpdateSchema = z
-  .strictObject({
-    revision,
-    name,
-    description: z.string().max(20_000),
-    status: z.enum(projectStatuses),
-    statusId: cloudId.optional(),
-    updateCadence: z.enum(projectUpdateCadences).optional(),
-    leadId: cloudId.nullable(),
-    startsOn: z.iso.date().nullable(),
-    targetOn: z.iso.date().nullable(),
-  })
-  .refine(projectDatesValid, projectDatesIssue);
 const date = z.iso.date();
 export const cycleInputSchema = z
   .strictObject({
@@ -200,8 +166,28 @@ export type TeamInput = z.infer<typeof teamInputSchema>;
 export type IssueInput = z.infer<typeof issueInputSchema>;
 export type IssueUpdate = z.infer<typeof issueUpdateSchema>;
 export type CycleInput = z.infer<typeof cycleInputSchema>;
-export type ProjectInput = z.infer<typeof projectInputSchema>;
-export type ProjectUpdate = z.infer<typeof projectUpdateSchema>;
+export interface ProjectInput {
+  teamId: string;
+  name: string;
+  description: string;
+  status?: ProjectStatusCategory | undefined;
+  statusId?: string | undefined;
+  updateCadence?: ProjectUpdateCadence | undefined;
+  leadId?: string | null | undefined;
+  startsOn?: string | null | undefined;
+  targetOn?: string | null | undefined;
+}
+export interface ProjectUpdate {
+  revision: number;
+  name: string;
+  description: string;
+  status: ProjectStatusCategory;
+  statusId?: string | undefined;
+  updateCadence?: ProjectUpdateCadence | undefined;
+  leadId: string | null;
+  startsOn: string | null;
+  targetOn: string | null;
+}
 export type PokerCommand = z.infer<typeof pokerCommandSchema>;
 export interface CloudActor {
   userId: string;
@@ -230,6 +216,8 @@ export interface CloudProject {
   startsOn: string | null;
   targetOn: string | null;
   revision: number;
+  createdAt: string;
+  updatedAt: string;
 }
 export interface CloudProjectProgress {
   projectId: string;
@@ -243,6 +231,8 @@ export interface CloudCycle extends CycleInput {
   id: string;
   revision: number;
   status: "planned" | "active" | "closed";
+  createdAt: string;
+  updatedAt: string;
 }
 export interface CloudIssue extends IssueInput {
   status: z.infer<typeof issueStatusReferenceSchema>;

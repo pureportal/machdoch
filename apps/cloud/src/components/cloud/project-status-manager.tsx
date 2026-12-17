@@ -2,7 +2,7 @@
 
 import { ArrowDown, ArrowUp, Plus, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useRef, useState } from "react";
+import { useState } from "react";
 import {
   projectStatuses,
   type ProjectStatusCategory,
@@ -14,7 +14,8 @@ import { FormDialog } from "@/components/form-dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
-import { cloudRequest, createCommandSender, formText } from "./api-client";
+import { formText } from "./api-client";
+import { api, call } from "@/api/client";
 
 type Editing =
   | { kind: "create"; category: ProjectStatusCategory }
@@ -29,23 +30,22 @@ export function ProjectStatusManager({
   writable: boolean;
 }) {
   const router = useRouter();
-  const sender = useRef(createCommandSender());
   const [editing, setEditing] = useState<Editing | null>(null);
   const [error, setError] = useState("");
-  function edit(next: Editing) {
-    sender.current = createCommandSender();
-    setEditing(next);
-  }
   async function swap(first: CloudProjectStatus, second: CloudProjectStatus) {
     try {
-      await cloudRequest(`project-statuses/${first.id}`, {
-        method: "PATCH",
-        body: { name: first.name, position: second.position },
-      });
-      await cloudRequest(`project-statuses/${second.id}`, {
-        method: "PATCH",
-        body: { name: second.name, position: first.position },
-      });
+      await call(
+        api.PATCH("/project-statuses/{statusId}", {
+          params: { path: { statusId: first.id } },
+          body: { position: second.position },
+        }),
+      );
+      await call(
+        api.PATCH("/project-statuses/{statusId}", {
+          params: { path: { statusId: second.id } },
+          body: { position: first.position },
+        }),
+      );
       setError("");
     } catch (reason) {
       setError((reason as Error).message);
@@ -79,7 +79,7 @@ export function ProjectStatusManager({
                     variant="ghost"
                     size="icon"
                     aria-label={`New ${projectStatusLabels[category]} status`}
-                    onClick={() => edit({ kind: "create", category })}
+                    onClick={() => setEditing({ kind: "create", category })}
                   >
                     <Plus />
                   </Button>
@@ -92,7 +92,7 @@ export function ProjectStatusManager({
                       <button
                         type="button"
                         aria-label={`Rename ${status.name}`}
-                        onClick={() => edit({ kind: "rename", status })}
+                        onClick={() => setEditing({ kind: "rename", status })}
                       >
                         <span>{status.name}</span>
                       </button>
@@ -123,7 +123,7 @@ export function ProjectStatusManager({
                           variant="ghost"
                           size="icon"
                           aria-label={`Delete ${status.name}`}
-                          onClick={() => edit({ kind: "delete", status })}
+                          onClick={() => setEditing({ kind: "delete", status })}
                         >
                           <Trash2 />
                         </Button>
@@ -158,24 +158,27 @@ export function ProjectStatusManager({
         onSubmit={async (form) => {
           if (!editing) return;
           if (editing.kind === "create")
-            await sender.current("project-statuses", {
-              name: formText(form, "name"),
-              category: editing.category,
-            });
+            await call(
+              api.POST("/project-statuses", {
+                body: {
+                  name: formText(form, "name"),
+                  category: editing.category,
+                },
+              }),
+            );
           else if (editing.kind === "rename")
-            await sender.current(
-              `project-statuses/${editing.status.id}`,
-              {
-                name: formText(form, "name"),
-                position: editing.status.position,
-              },
-              "PATCH",
+            await call(
+              api.PATCH("/project-statuses/{statusId}", {
+                params: { path: { statusId: editing.status.id } },
+                body: { name: formText(form, "name") },
+              }),
             );
           else
-            await sender.current(
-              `project-statuses/${editing.status.id}`,
-              { replacementId: formText(form, "replacementId") },
-              "DELETE",
+            await call(
+              api.DELETE("/project-statuses/{statusId}", {
+                params: { path: { statusId: editing.status.id } },
+                body: { replacementId: formText(form, "replacementId") },
+              }),
             );
           router.refresh();
         }}

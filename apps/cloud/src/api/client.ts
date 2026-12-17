@@ -13,6 +13,10 @@ type Json<Operation extends keyof operations, Status extends number = 200> =
 export type IssueSummary = Json<"search_issues">["items"][number];
 export type IssueHistoryEntry = Json<"list_issue_history">["items"][number];
 export type CloudLabel = Json<"list_labels">["items"][number];
+export type Project = Json<"get_project">;
+export type Milestone = Json<"get_milestone">;
+export type ProjectUpdate = Json<"get_project_update">;
+export type ProjectStatus = Json<"list_project_statuses">["items"][number];
 export type IssueLabels = Json<"get_issue_labels">;
 export type ConnectedApp = Json<"list_connected_apps">["items"][number];
 export type ConnectionScope = ConnectedApp["scopes"][number];
@@ -28,9 +32,13 @@ const requestFingerprints = new WeakMap<Request, string>();
 
 const idempotencyKeys: Middleware = {
   async onRequest({ request }) {
-    if (request.method !== "POST" || request.headers.has("idempotency-key"))
+    if (
+      request.method === "GET" ||
+      request.method === "HEAD" ||
+      request.headers.has("idempotency-key")
+    )
       return request;
-    const fingerprint = `${request.url}\n${await request.clone().text()}`;
+    const fingerprint = `${request.method} ${request.url}\n${await request.clone().text()}`;
     const key = unconfirmedKeys.get(fingerprint) ?? crypto.randomUUID();
     unconfirmedKeys.set(fingerprint, key);
     requestFingerprints.set(request, fingerprint);

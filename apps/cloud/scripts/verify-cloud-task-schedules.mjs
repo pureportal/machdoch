@@ -51,7 +51,7 @@ try {
     ],
   });
   const project = await api("projects", "POST", {
-    name: "Automation project",
+    title: "Automation project",
     teamId: team.id,
     description: "",
   });
@@ -152,9 +152,7 @@ try {
     () => "Task inputs did not finish loading.",
   );
   await api(`projects/${project.id}`, "PATCH", {
-    revision: 1,
-    name: "Reviewed automation project",
-    description: "",
+    title: "Reviewed automation project",
   });
   await dialog
     .getByRole("button", { name: "Create schedule", exact: true })

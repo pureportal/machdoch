@@ -2,23 +2,19 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import type { CloudProject, CloudWorkspace } from "@/lib/cloud-contract";
+import type { CloudWorkspace } from "@/lib/cloud-contract";
+import { api, call, ifMatch, type Project } from "@/api/client";
 import { Field } from "@/components/field";
 import { FormDialog } from "@/components/form-dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { MarkdownTextarea } from "./markdown-textarea";
-import {
-  CloudRequestError,
-  cloudRequest,
-  createCommandSender,
-} from "./api-client";
+import { CloudRequestError } from "./api-client";
 import { ProjectPlanningFields, type ProjectPlanning } from "./project-fields";
 
-type ProjectDraft = Pick<CloudProject, "name" | "description"> &
-  ProjectPlanning;
+type ProjectDraft = Pick<Project, "title" | "description"> & ProjectPlanning;
 const draftFields = [
-  "name",
+  "title",
   "description",
   "status",
   "statusId",
@@ -28,9 +24,9 @@ const draftFields = [
   "targetOn",
 ] as const satisfies readonly (keyof ProjectDraft)[];
 
-function draftOf(project: CloudProject): ProjectDraft {
+function draftOf(project: Project): ProjectDraft {
   return {
-    name: project.name,
+    title: project.title,
     description: project.description,
     status: project.status,
     statusId: project.statusId,
@@ -51,11 +47,10 @@ export function ProjectEditor({
   statuses: CloudWorkspace["projectStatuses"];
 }) {
   const router = useRouter();
-  const sender = useRef(createCommandSender());
   const request = useRef<AbortController | null>(null);
-  const [project, setProject] = useState<CloudProject | null>(null);
+  const [project, setProject] = useState<Project | null>(null);
   const [draft, setDraft] = useState<ProjectDraft | null>(null);
-  const [conflict, setConflict] = useState<CloudProject | null>(null);
+  const [conflict, setConflict] = useState<Project | null>(null);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
   useEffect(() => () => request.current?.abort(), []);
@@ -73,10 +68,12 @@ export function ProjectEditor({
           setPending(true);
           setError("");
           setConflict(null);
-          sender.current = createCommandSender();
-          void cloudRequest<CloudProject>(`projects/${id}`, {
-            signal: controller.signal,
-          })
+          void call(
+            api.GET("/projects/{projectId}", {
+              params: { path: { projectId: id } },
+              signal: controller.signal,
+            }),
+          )
             .then((value) => {
               if (!controller.signal.aborted) {
                 setProject(value);
@@ -113,18 +110,25 @@ export function ProjectEditor({
           if (conflict)
             throw new Error("Choose which changes to keep before saving.");
           try {
-            await sender.current(
-              `projects/${id}`,
-              { revision: project.revision, ...draft },
-              "PATCH",
+            await call(
+              api.PATCH("/projects/{projectId}", {
+                params: { path: { projectId: id } },
+                headers: ifMatch(project.revision),
+                body: draft,
+              }),
             );
           } catch (reason) {
             if (
               reason instanceof CloudRequestError &&
-              reason.code === "revision_conflict"
+              reason.code === "precondition_failed"
             ) {
-              const latest = await cloudRequest<CloudProject>(`projects/${id}`);
-              setConflict(latest);
+              setConflict(
+                await call(
+                  api.GET("/projects/{projectId}", {
+                    params: { path: { projectId: id } },
+                  }),
+                ),
+              );
               throw new Error(
                 "This project changed. Review the latest version before saving.",
               );
@@ -142,9 +146,9 @@ export function ProjectEditor({
                 name="name"
                 required
                 maxLength={120}
-                value={draft.name}
+                value={draft.title}
                 onChange={(event) =>
-                  setDraft({ ...draft, name: event.target.value })
+                  setDraft({ ...draft, title: event.target.value })
                 }
               />
             </Field>
@@ -174,7 +178,7 @@ export function ProjectEditor({
             className="grid min-w-0 gap-3 rounded-lg border p-4"
           >
             <h3>Latest saved version</h3>
-            <p className="break-words font-medium">{conflict.name}</p>
+            <p className="break-words font-medium">{conflict.title}</p>
             <p className="text-sm text-muted-foreground">
               {conflict.statusName}
               {conflict.targetOn ? ` · Target ${conflict.targetOn}` : ""}

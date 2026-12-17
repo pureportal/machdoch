@@ -5,6 +5,8 @@ import { cloudSessionCookie } from "../server/cloud/identity";
 import { commentsContract } from "./comments";
 import { issuesContract } from "./issues";
 import { labelsContract } from "./labels";
+import { projectStatusesContract } from "./project-statuses";
+import { projectsContract } from "./projects";
 import { TITLE } from "./shared";
 import { teamsContract } from "./teams";
 
@@ -13,6 +15,8 @@ export const contract = {
   issues: issuesContract,
   comments: commentsContract,
   labels: labelsContract,
+  projects: projectsContract,
+  projectStatuses: projectStatusesContract,
   ...connectionsContract,
 };
 

@@ -11,7 +11,6 @@ import {
 import { recurrencePreviewSchema } from "../../lib/cloud-recurrence-contract";
 import { handleScheduleApi } from "./automation/api";
 import { handlePulseApi } from "./pulse/api";
-import { handleProjectStatusApi } from "./project-status-api";
 import {
   handleCustomerRequestApi,
   handleCustomerRequestIntake,
@@ -51,11 +50,6 @@ import {
 } from "../../lib/cloud-administration-contract";
 import { cycleCommandSchema } from "../../lib/cloud-cycle-contract";
 import { inboxUpdateSchema } from "../../lib/cloud-inbox-contract";
-import {
-  milestoneInputSchema,
-  milestoneUpdateSchema,
-} from "../../lib/cloud-milestone-contract";
-import { projectUpdateInputSchema } from "../../lib/cloud-project-update-contract";
 import { favoriteInputSchema } from "../../lib/cloud-favorite-contract";
 import {
   initiativeInputSchema,
@@ -74,8 +68,6 @@ import {
   pokerCommandSchema,
   pokerInputSchema,
   pokerVoteSchema,
-  projectInputSchema,
-  projectUpdateSchema,
 } from "../../lib/cloud-contract";
 import { CredentialValidationError } from "../crypto";
 import { CloudError, isCloudError } from "./access";
@@ -238,8 +230,6 @@ async function route(
     return handleCustomerRequestApi(runtime, request, actor, path);
   if (path[0] === "notification-settings")
     return handleNotificationSettingsApi(runtime, request, actor, path);
-  if (path[0] === "project-statuses")
-    return handleProjectStatusApi(runtime, request, actor);
   if (releaseRoutePrefixes.has(path[0] ?? ""))
     return handleReleaseApi(runtime, request, actor);
   if (isAttachmentRoute(path))
@@ -322,8 +312,6 @@ async function route(
     return Response.json(
       await runtime.initiatives.get(actor, cloudId.parse(path[1])),
     );
-  if (routeKey === "GET project-updates")
-    return Response.json({ updates: await runtime.projectUpdates.feed(actor) });
   if (routeKey === "GET favorites")
     return Response.json({ favorites: await runtime.favorites.list(actor) });
   if (routeKey === "POST favorites")
@@ -348,53 +336,6 @@ async function route(
     return Response.json({
       points: await runtime.cycles.burnup(actor, cloudId.parse(path[1])),
     });
-  if (
-    method === "GET" &&
-    path[0] === "projects" &&
-    path.length === 3 &&
-    path[2] === "milestones"
-  )
-    return Response.json({
-      milestones: await runtime.milestones.list(actor, cloudId.parse(path[1])),
-    });
-  if (
-    method === "GET" &&
-    path[0] === "projects" &&
-    path.length === 3 &&
-    path[2] === "updates"
-  )
-    return Response.json({
-      updates: await runtime.projectUpdates.list(actor, cloudId.parse(path[1])),
-    });
-  if (
-    method === "GET" &&
-    path[0] === "projects" &&
-    path.length === 4 &&
-    path[2] === "updates" &&
-    path[3] === "drafts"
-  )
-    return Response.json({
-      drafts: await runtime.projectUpdates.drafts(
-        actor,
-        cloudId.parse(path[1]),
-      ),
-    });
-  if (
-    method === "DELETE" &&
-    path[0] === "project-updates" &&
-    path.length === 2
-  ) {
-    await runtime.projectUpdates.discard(actor, cloudId.parse(path[1]));
-    return Response.json({ ok: true });
-  }
-  if (method === "POST" && path[0] === "milestones" && path[2] === "remove") {
-    await runtime.milestones.remove(actor, cloudId.parse(path[1]));
-    return Response.json({ ok: true });
-  }
-  if (method === "GET" && path[0] === "projects" && path.length === 2)
-    return Response.json(
-      await runtime.projects.get(actor, cloudId.parse(path[1])),
-    );
   if (routeKey === "GET administration")
     return Response.json(await runtime.administration.get(actor));
   if (routeKey === "GET roles")
@@ -500,24 +441,6 @@ async function route(
           await readBody(request, initiativeUpdateSchema),
         ),
       );
-    if (routeKey === "POST projects")
-      return Response.json(
-        await runtime.projects.create(
-          actor,
-          key.data,
-          await readBody(request, projectInputSchema),
-        ),
-        { status: 201 },
-      );
-    if (method === "PATCH" && path[0] === "projects" && path.length === 2)
-      return Response.json(
-        await runtime.projects.update(
-          actor,
-          key.data,
-          cloudId.parse(path[1]),
-          await readBody(request, projectUpdateSchema),
-        ),
-      );
     if (routeKey === "POST cycles")
       return Response.json(
         await runtime.planning.createCycle(
@@ -609,59 +532,6 @@ async function route(
           key.data,
           cloudId.parse(path[1]),
           (await readBody(request, pinnedViewsInputSchema)).viewIds,
-        ),
-      );
-    if (
-      method === "POST" &&
-      path[0] === "projects" &&
-      path.length === 3 &&
-      path[2] === "milestones"
-    )
-      return Response.json(
-        await runtime.milestones.create(
-          actor,
-          key.data,
-          cloudId.parse(path[1]),
-          await readBody(request, milestoneInputSchema),
-        ),
-        { status: 201 },
-      );
-    if (
-      method === "POST" &&
-      path[0] === "projects" &&
-      path.length === 3 &&
-      path[2] === "updates"
-    )
-      return Response.json(
-        await runtime.projectUpdates.create(
-          actor,
-          key.data,
-          cloudId.parse(path[1]),
-          await readBody(request, projectUpdateInputSchema),
-        ),
-        { status: 201 },
-      );
-    if (
-      method === "POST" &&
-      path[0] === "project-updates" &&
-      path.length === 3 &&
-      path[2] === "publish"
-    )
-      return Response.json(
-        await runtime.projectUpdates.publish(
-          actor,
-          key.data,
-          cloudId.parse(path[1]),
-          await readBody(request, projectUpdateInputSchema),
-        ),
-      );
-    if (method === "PATCH" && path[0] === "milestones" && path.length === 2)
-      return Response.json(
-        await runtime.milestones.update(
-          actor,
-          key.data,
-          cloudId.parse(path[1]),
-          await readBody(request, milestoneUpdateSchema),
         ),
       );
     if (path[0] === "poker" && path.length === 3 && method === "POST") {

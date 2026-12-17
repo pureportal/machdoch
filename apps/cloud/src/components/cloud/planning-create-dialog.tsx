@@ -114,27 +114,31 @@ export function PlanningCreateDialog({
           router.refresh();
           return;
         }
-        let body: unknown;
-        if (kind === "projects")
-          body = {
-            name,
-            teamId: formText(form, "teamId"),
-            description: formText(form, "description"),
-            ...planning,
-          };
-        else
-          body = {
-            name,
-            teamId: formText(form, "teamId"),
-            startsOn: start,
-            endsOn: addDays(start, length),
-            timezone: formText(form, "timezone"),
-            capacity:
-              formText(form, "capacity") === ""
-                ? null
-                : Number(formText(form, "capacity")),
-          };
-        await sender.current(kind, body);
+        if (kind === "projects") {
+          await call(
+            api.POST("/projects", {
+              body: {
+                title: name,
+                teamId: formText(form, "teamId"),
+                description: formText(form, "description"),
+                ...planning,
+              },
+            }),
+          );
+          router.refresh();
+          return;
+        }
+        await sender.current(kind, {
+          name,
+          teamId: formText(form, "teamId"),
+          startsOn: start,
+          endsOn: addDays(start, length),
+          timezone: formText(form, "timezone"),
+          capacity:
+            formText(form, "capacity") === ""
+              ? null
+              : Number(formText(form, "capacity")),
+        });
         router.refresh();
       }}
     >

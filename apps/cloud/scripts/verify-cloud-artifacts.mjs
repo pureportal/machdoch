@@ -88,7 +88,7 @@ try {
   });
   const project = await api("projects", "POST", {
     teamId: team.id,
-    name: "Durable results",
+    title: "Durable results",
     description: "",
   });
   const provider = await executionProviderFixture(

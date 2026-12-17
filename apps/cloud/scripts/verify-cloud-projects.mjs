@@ -30,7 +30,7 @@ try {
   });
   const project = await api("projects", "POST", {
     teamId: team.id,
-    name: "Original project",
+    title: "Original project",
     description: "Original description",
   });
   await page.goto(`${fixture.origin}/cloud/projects`);
@@ -76,7 +76,7 @@ try {
     await dialog.getByLabel("Description", { exact: true }).inputValue(),
     "My unsaved description",
   );
-  assert.equal((await api(`projects/${project.id}`)).name, "Concurrent name");
+  assert.equal((await api(`projects/${project.id}`)).title, "Concurrent name");
   await dialog
     .getByRole("button", { name: "Keep my changes", exact: true })
     .click();
@@ -88,10 +88,10 @@ try {
     .getByRole("button", { name: "Save project", exact: true })
     .click();
   await dialog.waitFor({ state: "hidden" });
-  assert.deepEqual(await api(`projects/${project.id}`), {
+  assert.partialDeepStrictEqual(await api(`projects/${project.id}`), {
     id: project.id,
     teamId: team.id,
-    name: "Concurrent name",
+    title: "Concurrent name",
     description: "My unsaved description",
     revision: 4,
   });
@@ -103,8 +103,7 @@ try {
   await page.getByRole("button", { name: "Edit project", exact: true }).click();
   await dialog.getByLabel("Name", { exact: true }).fill("Discard this edit");
   await api(`projects/${project.id}`, "PATCH", {
-    revision: 4,
-    name: "Latest project",
+    title: "Latest project",
     description: "Latest description",
   });
   await dialog

@@ -53,7 +53,7 @@ try {
     ],
   });
   const project = await api("projects", "POST", {
-    name: "Lifecycle",
+    title: "Lifecycle",
     teamId: team.id,
     description: "",
   });

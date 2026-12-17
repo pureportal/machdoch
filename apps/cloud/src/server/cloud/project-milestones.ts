@@ -9,6 +9,7 @@ import {
   checkRevision,
   CloudError,
   command,
+  isoTimestamp,
   recordEvent,
   requireMembership,
   requireTeam,
@@ -16,7 +17,8 @@ import {
 } from "./access";
 import type { CloudDatabase, CloudSql } from "./database";
 
-const columns = `x.id,x.project_id AS "projectId",x.name,to_char(x.target_on,'YYYY-MM-DD') AS "targetOn",x.completed_at IS NOT NULL AS completed,x.revision`;
+const columns = `x.id,x.project_id AS "projectId",x.name,to_char(x.target_on,'YYYY-MM-DD') AS "targetOn",x.completed_at IS NOT NULL AS completed,x.revision,
+  ${isoTimestamp("x.created_at")} AS "createdAt",${isoTimestamp("x.updated_at")} AS "updatedAt"`;
 
 async function requireProjectTeam(
   sql: CloudSql,
@@ -44,21 +46,28 @@ async function readMilestone(
   sql: CloudSql,
   actor: CloudActor,
   id: string,
+  write: boolean,
 ): Promise<CloudMilestone> {
   const milestone = (
     await sql.query<CloudMilestone & Record<string, unknown>>(
-      `SELECT ${columns} FROM cloud_project_milestones x WHERE x.organization_id=$1 AND x.id=$2 FOR UPDATE`,
+      `SELECT ${columns} FROM cloud_project_milestones x WHERE x.organization_id=$1 AND x.id=$2 FOR ${write ? "UPDATE" : "SHARE"}`,
       [actor.organizationId, id],
     )
   ).rows[0];
   if (!milestone)
     throw new CloudError(404, "not_found", "Milestone is unavailable.");
-  await requireProjectTeam(sql, actor, milestone.projectId, true);
+  await requireProjectTeam(sql, actor, milestone.projectId, write);
   return milestone;
 }
 
 export class CloudProjectMilestones {
   constructor(private readonly database: CloudDatabase) {}
+
+  get(actor: CloudActor, id: string): Promise<CloudMilestone> {
+    return this.database.transaction((sql) =>
+      readMilestone(sql, actor, id, false),
+    );
+  }
 
   list(actor: CloudActor, projectId?: string): Promise<CloudMilestone[]> {
     return this.database.transaction(async (sql) => {
@@ -112,7 +121,7 @@ export class CloudProjectMilestones {
     input: MilestoneUpdate,
   ): Promise<{ id: string }> {
     return this.database.transaction(async (sql) => {
-      const milestone = await readMilestone(sql, actor, id);
+      const milestone = await readMilestone(sql, actor, id, true);
       return command(
         sql,
         actor,
@@ -148,7 +157,7 @@ export class CloudProjectMilestones {
 
   remove(actor: CloudActor, id: string): Promise<void> {
     return this.database.transaction(async (sql) => {
-      const milestone = await readMilestone(sql, actor, id);
+      const milestone = await readMilestone(sql, actor, id, true);
       await sql.query(
         "DELETE FROM cloud_project_milestones WHERE organization_id=$1 AND id=$2",
         [actor.organizationId, id],

@@ -8,8 +8,10 @@ import {
   type IssueFilterField,
 } from "../../lib/issue-filter-model";
 import { slaAtRiskHours, type SlaState } from "../../lib/issue-sla";
+import { isoTimestamp } from "./access";
 
-export const cycleColumns = `id,team_id AS "teamId",name,to_char(starts_on,'YYYY-MM-DD') AS "startsOn",to_char(ends_on,'YYYY-MM-DD') AS "endsOn",timezone,capacity,revision,status`;
+export const cycleColumns = `id,team_id AS "teamId",name,to_char(starts_on,'YYYY-MM-DD') AS "startsOn",to_char(ends_on,'YYYY-MM-DD') AS "endsOn",timezone,capacity,revision,status,
+  ${isoTimestamp("created_at")} AS "createdAt",${isoTimestamp("updated_at")} AS "updatedAt"`;
 
 export const issueColumns = `i.id, i.team_id AS "teamId", i.identifier, i.title, i.description, i.acceptance_criteria AS "acceptanceCriteria",
   (SELECT jsonb_build_object('id',s.id,'revision',s.revision) FROM cloud_workflow_statuses s WHERE s.organization_id=i.organization_id AND s.id=i.status_id) AS status,
@@ -318,4 +320,5 @@ export function issueFilterSql(
 }
 export const projectColumns = `id,team_id AS "teamId",name,description,status,status_id AS "statusId",
   (SELECT s.name FROM cloud_project_statuses s WHERE s.organization_id=cloud_projects.organization_id AND s.id=cloud_projects.status_id) AS "statusName",
-  update_cadence AS "updateCadence",lead_id AS "leadId",to_char(starts_on,'YYYY-MM-DD') AS "startsOn",to_char(target_on,'YYYY-MM-DD') AS "targetOn",revision`;
+  update_cadence AS "updateCadence",lead_id AS "leadId",to_char(starts_on,'YYYY-MM-DD') AS "startsOn",to_char(target_on,'YYYY-MM-DD') AS "targetOn",revision,
+  ${isoTimestamp("created_at")} AS "createdAt",${isoTimestamp("updated_at")} AS "updatedAt"`;

@@ -36,7 +36,7 @@ export async function seedCloudDesign(fixture) {
   });
   const project = await api("projects", "POST", {
     teamId: team.id,
-    name: "Cloud workspace",
+    title: "Cloud workspace",
     description:
       "A shared workspace for planning, development, and connected clients.",
     status: "active",
@@ -46,7 +46,7 @@ export async function seedCloudDesign(fixture) {
   });
   await api("projects", "POST", {
     teamId: team.id,
-    name: "Developer experience",
+    title: "Developer experience",
     description:
       "Faster feedback, reliable automation, and thoughtful everyday tools.",
     status: "planned",
@@ -54,7 +54,7 @@ export async function seedCloudDesign(fixture) {
   });
   await api("projects", "POST", {
     teamId: team.id,
-    name: "Client connectivity",
+    title: "Client connectivity",
     description: "Keep remote development environments within reach.",
     status: "paused",
     leadId: workspace.actor.id,

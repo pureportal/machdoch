@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useRef, useState } from "react";
+import { useState } from "react";
 import {
   maximumUpdateSummaryLength,
   projectHealthLabels,
@@ -11,14 +11,13 @@ import {
 } from "@/lib/cloud-project-update-contract";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { cloudRequest, createCommandSender } from "./api-client";
+import { api, call } from "@/api/client";
 import { MarkdownTextarea } from "./markdown-textarea";
 import { useToast } from "./toast";
 
 export function ProjectUpdateDraft({ draft }: { draft: CloudProjectUpdate }) {
   const router = useRouter();
   const toast = useToast();
-  const sender = useRef(createCommandSender());
   const [health, setHealth] = useState<ProjectHealth>(draft.health);
   const [summary, setSummary] = useState(draft.summary);
   const [body, setBody] = useState(draft.body);
@@ -38,11 +37,12 @@ export function ProjectUpdateDraft({ draft }: { draft: CloudProjectUpdate }) {
       onSubmit={(event) => {
         event.preventDefault();
         run(() =>
-          sender.current(`project-updates/${draft.id}/publish`, {
-            health,
-            summary: summary.trim(),
-            body: body.trim(),
-          }),
+          call(
+            api.POST("/project-updates/{updateId}/publish", {
+              params: { path: { updateId: draft.id } },
+              body: { health, summary: summary.trim(), body: body.trim() },
+            }),
+          ),
         );
       }}
     >
@@ -89,7 +89,11 @@ export function ProjectUpdateDraft({ draft }: { draft: CloudProjectUpdate }) {
           disabled={pending}
           onClick={() =>
             run(() =>
-              cloudRequest(`project-updates/${draft.id}`, { method: "DELETE" }),
+              call(
+                api.DELETE("/project-updates/{updateId}", {
+                  params: { path: { updateId: draft.id } },
+                }),
+              ),
             )
           }
         >

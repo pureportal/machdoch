@@ -34,7 +34,8 @@ import { Field } from "@/components/field";
 import { FormDialog } from "@/components/form-dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { cloudRequest, formReference, formText } from "./api-client";
+import { formReference, formText } from "./api-client";
+import { api, call, ifMatch } from "@/api/client";
 import { profileAgentLabel } from "./execution-labels";
 import { IssueBulkBar } from "./issue-bulk-bar";
 import { IssueDisplayMenu } from "./issue-display-menu";
@@ -122,16 +123,13 @@ function Milestones({
               disabled={!writable}
               onClick={() =>
                 run(
-                  cloudRequest(`milestones/${milestone.id}`, {
-                    method: "PATCH",
-                    key: crypto.randomUUID(),
-                    body: {
-                      revision: milestone.revision,
-                      name: milestone.name,
-                      targetOn: milestone.targetOn,
-                      completed: !milestone.completed,
-                    },
-                  }),
+                  call(
+                    api.PATCH("/milestones/{milestoneId}", {
+                      params: { path: { milestoneId: milestone.id } },
+                      headers: ifMatch(milestone.revision),
+                      body: { completed: !milestone.completed },
+                    }),
+                  ),
                 )
               }
             >
@@ -153,10 +151,11 @@ function Milestones({
                 aria-label={`Remove ${milestone.name}`}
                 onClick={() =>
                   run(
-                    cloudRequest(`milestones/${milestone.id}/remove`, {
-                      method: "POST",
-                      body: {},
-                    }),
+                    call(
+                      api.DELETE("/milestones/{milestoneId}", {
+                        params: { path: { milestoneId: milestone.id } },
+                      }),
+                    ),
                   )
                 }
               >
@@ -172,14 +171,15 @@ function Milestones({
         title="New milestone"
         submitLabel="Add milestone"
         onSubmit={async (form) => {
-          await cloudRequest(`projects/${projectId}/milestones`, {
-            method: "POST",
-            key: crypto.randomUUID(),
-            body: {
-              name: formText(form, "name"),
-              targetOn: formReference(form, "targetOn"),
-            },
-          });
+          await call(
+            api.POST("/projects/{projectId}/milestones", {
+              params: { path: { projectId } },
+              body: {
+                title: formText(form, "name"),
+                targetOn: formReference(form, "targetOn"),
+              },
+            }),
+          );
           router.refresh();
         }}
       >

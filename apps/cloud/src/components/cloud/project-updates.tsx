@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { CloudMarkdown } from "./cloud-markdown";
 import { MarkdownTextarea } from "./markdown-textarea";
 import {
@@ -11,7 +11,7 @@ import {
   type ProjectHealth,
 } from "@/lib/cloud-project-update-contract";
 import { Button } from "@/components/ui/button";
-import { createCommandSender } from "./api-client";
+import { api, call } from "@/api/client";
 import { ProjectUpdateDraft } from "./project-update-draft";
 import { PulseWriter } from "./pulse-writer";
 import { UpdateAuthor } from "./update-author";
@@ -41,7 +41,6 @@ export function ProjectUpdates({
   const [body, setBody] = useState("");
   const [pending, setPending] = useState(false);
   const [expanded, setExpanded] = useState(false);
-  const sender = useRef(createCommandSender());
   const shown = updates.slice(0, expanded ? 10 : 1);
   const earlier = Math.min(updates.length, 10) - shown.length;
   return (
@@ -70,13 +69,13 @@ export function ProjectUpdates({
             event.preventDefault();
             if (pending) return;
             setPending(true);
-            void sender
-              .current(`projects/${projectId}/updates`, {
-                health,
-                body: body.trim(),
-              })
+            void call(
+              api.POST("/projects/{projectId}/updates", {
+                params: { path: { projectId } },
+                body: { health, body: body.trim() },
+              }),
+            )
               .then(() => {
-                sender.current = createCommandSender();
                 setBody("");
                 setWriting(false);
                 router.refresh();

@@ -14,15 +14,20 @@ import {
   Users,
   Bot,
 } from "lucide-react";
-import type { CloudMilestone } from "@/lib/cloud-milestone-contract";
 import { IssueDeliveryTimeline } from "./issue-delivery";
 import { IssuePullRequests } from "./issue-pull-requests";
 import { IssueCustomerRequests } from "./issue-customer-requests";
 import type { CloudIssue, CloudWorkspace } from "@/lib/cloud-contract";
 import type { IssueChangeSet } from "@/lib/cloud-issue-changes-contract";
-import { api, call, ifMatch, type IssueHistoryEntry } from "@/api/client";
+import {
+  api,
+  call,
+  ifMatch,
+  type IssueHistoryEntry,
+  type Milestone,
+} from "@/api/client";
 import { readIssue } from "@/api/issues";
-import { CloudRequestError, cloudRequest } from "./api-client";
+import { CloudRequestError } from "./api-client";
 import { PokerPanel } from "./poker-panel";
 import { IssueComments } from "./comments";
 import { TaskList } from "./task-list";
@@ -64,17 +69,19 @@ import { useAgentPageEntity } from "./agent/agent-shell";
 
 type TextField = "title" | "description" | "acceptanceCriteria";
 
-function useProjectMilestones(projectId: string | null): CloudMilestone[] {
-  const [milestones, setMilestones] = useState<CloudMilestone[]>([]);
+function useProjectMilestones(projectId: string | null): Milestone[] {
+  const [milestones, setMilestones] = useState<Milestone[]>([]);
   useEffect(() => {
     setMilestones([]);
     if (!projectId) return;
     const abort = new AbortController();
-    void cloudRequest<{ milestones: CloudMilestone[] }>(
-      `projects/${projectId}/milestones`,
-      { signal: abort.signal },
+    void call(
+      api.GET("/projects/{projectId}/milestones", {
+        params: { path: { projectId }, query: { limit: 100 } },
+        signal: abort.signal,
+      }),
     )
-      .then((result) => setMilestones(result.milestones))
+      .then((result) => setMilestones(result.items))
       .catch(() => undefined);
     return () => abort.abort();
   }, [projectId]);
@@ -577,7 +584,7 @@ export function IssueEditor({
                   { value: noValue, label: "No milestone" },
                   ...milestones.map((entry) => ({
                     value: entry.id,
-                    label: entry.name,
+                    label: entry.title,
                   })),
                 ]}
                 value={issue.milestoneId ?? noValue}
@@ -585,7 +592,7 @@ export function IssueEditor({
                   milestone ? (
                     <span className="cloud-property-milestone">
                       <Diamond size={12} aria-hidden="true" />
-                      {milestone.name}
+                      {milestone.title}
                     </span>
                   ) : (
                     <span className="cloud-property-empty cloud-property-milestone">
