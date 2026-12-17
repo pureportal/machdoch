@@ -1,10 +1,9 @@
 "use client";
 
-import { connectTargets, type ConnectTarget } from "@pureportal/catalog";
+import type { ConnectTarget } from "@pureportal/catalog";
 import { Check, Copy, ExternalLink } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
-import { SLUG, TITLE } from "@/contract/shared";
 
 function CopyField({
   target,
@@ -45,8 +44,7 @@ function CopyField({
   );
 }
 
-export function ConnectAgent({ mcpUrl }: { mcpUrl: string }) {
-  const targets = connectTargets({ slug: SLUG, name: TITLE, mcpUrl });
+export function ConnectAgent({ targets }: { targets: ConnectTarget[] }) {
   return (
     <div className="cloud-settings">
       <section className="cloud-connect-links">

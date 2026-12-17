@@ -1,5 +1,7 @@
 import Link from "next/link";
+import { connectTargets } from "@pureportal/catalog";
 import { AnalyticsPrivacyControl } from "@machdoch/analytics/privacy-control";
+import { SLUG, TITLE } from "@/contract/shared";
 import type {
   SettingsAccess,
   SettingsSectionId,
@@ -156,7 +158,15 @@ export async function SettingsSectionContent({
     case "access-tokens":
       return <AccessTokens />;
     case "connect-agent":
-      return <ConnectAgent mcpUrl={`${runtime.origin}/mcp`} />;
+      return (
+        <ConnectAgent
+          targets={connectTargets({
+            slug: SLUG,
+            name: TITLE,
+            mcpUrl: `${runtime.origin}/mcp`,
+          })}
+        />
+      );
     case "connected-accounts": {
       const personalization = await runtime.chat.personalization.get(actor);
       return (
