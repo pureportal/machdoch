@@ -39,7 +39,7 @@ try {
   await signInPage(fixture, page, "owner@example.test");
   await page.waitForURL("**/cloud/issues");
   const team = await api("teams", "POST", {
-    name: "Schedules",
+    title: "Schedules",
     key: "SC",
     visibility: "organization",
     estimateScale: [

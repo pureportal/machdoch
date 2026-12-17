@@ -6,7 +6,7 @@ import { Link2, Plus, X } from "lucide-react";
 import type { TeamResource } from "@/lib/cloud-team-contract";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { cloudRequest, createCommandSender } from "./api-client";
+import { api, call, idempotencyKeys } from "@/api/client";
 import { useToast } from "./toast";
 
 function host(url: string): string {
@@ -28,7 +28,7 @@ export function TeamResources({
 }) {
   const router = useRouter();
   const toast = useToast();
-  const sender = useRef(createCommandSender());
+  const keys = useRef(idempotencyKeys());
   const [adding, setAdding] = useState(false);
   const [title, setTitle] = useState("");
   const [url, setUrl] = useState("");
@@ -66,13 +66,12 @@ export function TeamResources({
                   size="icon"
                   aria-label={`Remove ${resource.title}`}
                   onClick={() =>
-                    void cloudRequest(
-                      `teams/${teamId}/resources/${resource.id}/remove`,
-                      {
-                        method: "POST",
-                        key: crypto.randomUUID(),
-                        body: {},
-                      },
+                    void call(
+                      api.DELETE("/teams/{teamId}/resources/{resourceId}", {
+                        params: {
+                          path: { teamId, resourceId: resource.id },
+                        },
+                      }),
                     )
                       .then(() => router.refresh())
                       .catch((reason: Error) => toast(reason.message, "error"))
@@ -95,13 +94,16 @@ export function TeamResources({
             event.preventDefault();
             if (pending) return;
             setPending(true);
-            void sender
-              .current(`teams/${teamId}/resources`, {
-                title: title.trim(),
-                url: url.trim(),
-              })
+            const body = { title: title.trim(), url: url.trim() };
+            void call(
+              api.POST("/teams/{teamId}/resources", {
+                params: { path: { teamId } },
+                headers: keys.current(body),
+                body,
+              }),
+            )
               .then(() => {
-                sender.current = createCommandSender();
+                keys.current = idempotencyKeys();
                 setTitle("");
                 setUrl("");
                 setAdding(false);

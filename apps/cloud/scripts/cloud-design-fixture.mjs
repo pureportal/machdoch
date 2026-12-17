@@ -17,7 +17,7 @@ export async function seedCloudDesign(fixture) {
     logoLight: null,
   });
   const team = await api("teams", "POST", {
-    name: "Engineering",
+    title: "Engineering",
     key: "ENG",
     visibility: "organization",
     estimateScale: [1, 2, 3, 5, 8, 13].map((points) => ({
@@ -26,7 +26,7 @@ export async function seedCloudDesign(fixture) {
     })),
   });
   await api("teams", "POST", {
-    name: "Product & Design",
+    title: "Product & Design",
     key: "DES",
     visibility: "organization",
     estimateScale: [

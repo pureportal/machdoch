@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 import type { CloudTeam, CloudWorkspace } from "@/lib/cloud-contract";
 import { Field } from "@/components/field";
@@ -8,7 +8,8 @@ import { FormDialog } from "@/components/form-dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
-import { cloudRequest, createCommandSender, formText } from "./api-client";
+import { allPages, api, call, ifMatch } from "@/api/client";
+import { formText } from "./api-client";
 
 export function TeamEditor({
   team,
@@ -18,7 +19,6 @@ export function TeamEditor({
   workspace: CloudWorkspace;
 }) {
   const router = useRouter();
-  const sender = useRef(createCommandSender());
   const [memberIds, setMemberIds] = useState<string[] | null>(null);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
@@ -30,9 +30,19 @@ export function TeamEditor({
         onClick={() => {
           setPending(true);
           setError("");
-          sender.current = createCommandSender();
-          void cloudRequest<{ memberIds: string[] }>(`teams/${team.id}/members`)
-            .then((result) => setMemberIds(result.memberIds))
+          void allPages((cursor) =>
+            call(
+              api.GET("/teams/{teamId}/members", {
+                params: {
+                  path: { teamId: team.id },
+                  query: { limit: 100, cursor },
+                },
+              }),
+            ),
+          )
+            .then((members) =>
+              setMemberIds(members.map((member) => member.userId)),
+            )
             .catch((reason: Error) => setError(reason.message))
             .finally(() => setPending(false));
         }}
@@ -52,16 +62,20 @@ export function TeamEditor({
         title="Edit team"
         submitLabel="Save team"
         onSubmit={async (form) => {
-          await sender.current(
-            `teams/${team.id}`,
-            {
-              revision: team.revision,
-              name: formText(form, "name"),
-              visibility: formText(form, "visibility"),
-              parentId: formText(form, "parentId") || null,
-              memberIds: form.getAll("memberIds"),
-            },
-            "PATCH",
+          await call(
+            api.PATCH("/teams/{teamId}", {
+              params: { path: { teamId: team.id } },
+              headers: ifMatch(team.revision),
+              body: {
+                title: formText(form, "name"),
+                visibility:
+                  formText(form, "visibility") === "private"
+                    ? "private"
+                    : "organization",
+                parentId: formText(form, "parentId") || null,
+                memberIds: form.getAll("memberIds").map(String),
+              },
+            }),
           );
           router.refresh();
         }}

@@ -173,10 +173,6 @@ export const issueUpdateSchema = issueInputSchema
     archived: z.boolean(),
     status: issueStatusReferenceSchema,
   });
-export const scaleUpdateSchema = z.strictObject({
-  revision,
-  estimateScale: estimateScaleSchema,
-});
 export const pokerInputSchema = z.strictObject({
   issueId: cloudId,
   issueRevision: revision,
@@ -217,6 +213,8 @@ export interface CloudTeam extends Omit<TeamInput, "parentId"> {
   parentId: string | null;
   revision: number;
   scaleRevision: number;
+  createdAt: string;
+  updatedAt: string;
 }
 export interface CloudProject {
   id: string;

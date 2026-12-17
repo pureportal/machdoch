@@ -44,7 +44,7 @@ try {
   await signIn(fixture, fixture.ownerContext, "owner@example.test");
   const workspace = await api("workspace");
   const team = await api("teams", "POST", {
-    name: "Lifecycle",
+    title: "Lifecycle",
     key: "LC",
     visibility: "organization",
     estimateScale: [

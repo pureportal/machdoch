@@ -350,6 +350,7 @@ export async function cloudApi(
   method = "GET",
   data,
   key = randomUUID(),
+  headers = {},
 ) {
   if (
     method !== "GET" &&
@@ -369,7 +370,7 @@ export async function cloudApi(
   const send = () =>
     context.request.fetch(`${fixture.origin}/api/v1/${path}`, {
       method,
-      headers: { Origin: fixture.origin, "Idempotency-Key": key },
+      headers: { Origin: fixture.origin, "Idempotency-Key": key, ...headers },
       ...(data === undefined ? {} : { data }),
     });
   let response = await send();
@@ -383,7 +384,7 @@ export async function cloudApi(
     response.ok(),
     `${method} ${path}: ${response.status()} ${await response.text()}`,
   );
-  return response.json();
+  return response.status() === 204 ? null : response.json();
 }
 
 export async function executionProviderFixture(

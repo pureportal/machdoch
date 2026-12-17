@@ -112,6 +112,7 @@ export const cloudMigrations = [
   "093-identity.sql",
   "100-label-timestamps.sql",
   "101-drop-legacy-oauth.sql",
+  "102-entity-timestamps.sql",
 ];
 
 export async function cloudMigrationSql(name: string): Promise<string> {

@@ -87,7 +87,7 @@ try {
     { name: "Protocol fixture", models: ["fixture-model"] },
   );
   const team = await api("teams", "POST", {
-    name: "Execution team",
+    title: "Execution team",
     key: "EX",
     visibility: "organization",
     estimateScale: [

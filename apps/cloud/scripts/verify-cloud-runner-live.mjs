@@ -53,7 +53,7 @@ let worker;
 try {
   await signIn(fixture, fixture.ownerContext, "owner@example.test");
   const team = await api("teams", "POST", {
-    name: "Live runner",
+    title: "Live runner",
     key: "LIVE",
     visibility: "organization",
     estimateScale: [

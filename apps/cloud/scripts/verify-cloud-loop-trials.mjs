@@ -68,7 +68,7 @@ async function commentCount(issueIds) {
 try {
   await mkdir(output, { recursive: true });
   const team = await api("teams", "POST", {
-    name: "Engineering",
+    title: "Engineering",
     key: "ENG",
     visibility: "organization",
     estimateScale: [

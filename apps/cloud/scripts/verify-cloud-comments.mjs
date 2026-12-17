@@ -33,7 +33,7 @@ try {
   );
   await acceptPasswordInvitation(fixture, memberContext, invitation, "Member");
   const team = await api("teams", "POST", {
-    name: "Team",
+    title: "Team",
     key: "TM",
     visibility: "organization",
     estimateScale: [

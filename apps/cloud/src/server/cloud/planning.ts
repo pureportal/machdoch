@@ -42,6 +42,7 @@ import {
   recordEvent,
   requireMembership,
   requireTeam,
+  teamColumns,
   teamVisibility,
 } from "./access";
 import { readProjectStatuses } from "./project-statuses";
@@ -181,8 +182,32 @@ export async function createIssueInTransaction(
   return { id };
 }
 
+async function visibleTeams(
+  sql: CloudSql,
+  actor: CloudActor,
+): Promise<CloudTeam[]> {
+  return (
+    await sql.query<CloudTeam & Record<string, unknown>>(
+      `SELECT ${teamColumns}
+      FROM cloud_teams t JOIN organization_members m ON m.organization_id=t.organization_id AND m.user_id=$2 WHERE t.organization_id=$1 AND ${teamVisibility} ORDER BY t.name,t.id FOR SHARE OF t`,
+      [actor.organizationId, actor.userId],
+    )
+  ).rows;
+}
+
 export class CloudPlanning {
   constructor(readonly database: CloudDatabase) {}
+
+  teams(actor: CloudActor): Promise<CloudTeam[]> {
+    return this.database.transaction(async (sql) => {
+      await requireMembership(sql, actor);
+      return visibleTeams(sql, actor);
+    });
+  }
+
+  team(actor: CloudActor, teamId: string): Promise<CloudTeam> {
+    return this.database.transaction((sql) => requireTeam(sql, actor, teamId));
+  }
 
   workspace(actor: CloudActor): Promise<CloudWorkspace> {
     return this.database.transaction(async (sql) => {
@@ -208,13 +233,7 @@ export class CloudPlanning {
           ],
         )
       ).rows;
-      const teams = (
-        await sql.query<CloudTeam & Record<string, unknown>>(
-          `SELECT t.id,t.name,t.key,t.visibility,t.estimate_scale AS "estimateScale",t.scale_revision AS "scaleRevision",t.revision,t.parent_team_id AS "parentId"
-        FROM cloud_teams t JOIN organization_members m ON m.organization_id=t.organization_id AND m.user_id=$2 WHERE t.organization_id=$1 AND ${teamVisibility} ORDER BY t.name,t.id FOR SHARE OF t`,
-          [actor.organizationId, actor.userId],
-        )
-      ).rows;
+      const teams = await visibleTeams(sql, actor);
       const teamIds = teams.map((team) => team.id);
       const projects = (
         await sql.query<CloudProject & Record<string, unknown>>(

@@ -125,7 +125,7 @@ async function configure(name) {
 try {
   await signIn(fixture, fixture.ownerContext, "owner@example.test");
   const team = await api("teams", "POST", {
-    name: "Recovery",
+    title: "Recovery",
     key: "REC",
     visibility: "organization",
     estimateScale: [

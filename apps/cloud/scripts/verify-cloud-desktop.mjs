@@ -223,7 +223,7 @@ try {
     "Base",
   ]);
   const team = await api("teams", "POST", {
-    name: "Desktop",
+    title: "Desktop",
     key: "DESK",
     visibility: "organization",
     estimateScale: [

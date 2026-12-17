@@ -123,7 +123,7 @@ try {
     "-z",
   ]);
   const team = await api("teams", "POST", {
-    name: "Client team",
+    title: "Client team",
     key: "CLIENT",
     visibility: "organization",
     estimateScale: [

@@ -10,7 +10,8 @@ import type { CloudTeamWorkflow } from "@/lib/cloud-workflow-contract";
 import { Field } from "@/components/field";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
-import { CloudRequestError, cloudRequest, formText } from "./api-client";
+import { api, call } from "@/api/client";
+import { CloudRequestError, formText } from "./api-client";
 
 export function formIssueStatus(form: FormData) {
   const value = formText(form, "status");
@@ -114,9 +115,11 @@ export function WorkflowStatusField({
             request.current = controller;
             setLoading(true);
             setError("");
-            void cloudRequest<CloudTeamWorkflow>(
-              `teams/${initial.teamId}/workflow`,
-              { signal: controller.signal },
+            void call(
+              api.GET("/teams/{teamId}/workflow", {
+                params: { path: { teamId: initial.teamId } },
+                signal: controller.signal,
+              }),
             )
               .then((latest) => {
                 if (controller.signal.aborted) return;

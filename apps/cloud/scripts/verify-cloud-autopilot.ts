@@ -151,7 +151,7 @@ try {
     userId: workspace.actor.id as string,
   };
   const team = await api("teams", "POST", {
-    name: "Engineering",
+    title: "Engineering",
     key: "ENG",
     visibility: "organization",
     estimateScale: [1, 2, 3].map((points) => ({

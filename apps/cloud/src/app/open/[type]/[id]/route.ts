@@ -3,6 +3,7 @@ import { settingsHref } from "@/lib/settings-navigation";
 
 const pages: Record<string, (id: string) => string> = {
   label: () => settingsHref("issue-labels"),
+  team: (id) => `/cloud/teams/${encodeURIComponent(id)}`,
 };
 
 export async function GET(

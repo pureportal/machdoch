@@ -44,7 +44,7 @@ async function runProcess(worker, name, options) {
 try {
   await signIn(fixture, fixture.ownerContext, "owner@example.test");
   const team = await api("teams", "POST", {
-    name: "Runner",
+    title: "Runner",
     key: "RUN",
     visibility: "organization",
     estimateScale: [

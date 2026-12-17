@@ -325,7 +325,7 @@ try {
   const workspace = await api("workspace");
   const organizationId = workspace.organization.id as string;
   const team = await api("teams", "POST", {
-    name: "Engineering",
+    title: "Engineering",
     key: "ENG",
     visibility: "organization",
     estimateScale: [1, 2, 3, 5].map((points) => ({

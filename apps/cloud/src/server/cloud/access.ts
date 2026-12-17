@@ -36,6 +36,12 @@ export function isCloudError(error: unknown): error is CloudError {
 export const teamVisibility =
   "cloud_team_visible(t.organization_id, t.id, t.visibility, m.user_id)";
 
+export const isoTimestamp = (column: string) =>
+  `to_char(${column} AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')`;
+
+export const teamColumns = `t.id, t.name, t.key, t.visibility, t.estimate_scale AS "estimateScale", t.scale_revision AS "scaleRevision", t.revision, t.parent_team_id AS "parentId",
+  ${isoTimestamp("t.created_at")} AS "createdAt", ${isoTimestamp("t.updated_at")} AS "updatedAt"`;
+
 export function teamVisibilityFor(team: string, membership: string): string {
   return `cloud_team_visible(${team}.organization_id, ${team}.id, ${team}.visibility, ${membership}.user_id)`;
 }
@@ -170,7 +176,7 @@ export async function requireTeam(
 ): Promise<CloudTeam> {
   await requireMembership(sql, actor, permission);
   const result = await sql.query<CloudTeam & Record<string, unknown>>(
-    `SELECT t.id, t.name, t.key, t.visibility, t.estimate_scale AS "estimateScale", t.scale_revision AS "scaleRevision", t.revision, t.parent_team_id AS "parentId"
+    `SELECT ${teamColumns}
      FROM cloud_teams t JOIN organization_members m ON m.organization_id = t.organization_id AND m.user_id = $2
      WHERE t.organization_id = $1 AND t.id = $3 AND ${teamVisibility} FOR ${permission ? "UPDATE" : "SHARE"} OF t`,
     [actor.organizationId, actor.userId, teamId],

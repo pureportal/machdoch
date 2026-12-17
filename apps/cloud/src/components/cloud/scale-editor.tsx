@@ -1,14 +1,14 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { X, Plus } from "lucide-react";
+import { api, call, ifMatch } from "@/api/client";
 import { estimateScaleSchema, type CloudTeam } from "@/lib/cloud-contract";
 import { FormDialog } from "@/components/form-dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Field } from "@/components/field";
-import { createCommandSender } from "./api-client";
 
 export function EstimateScaleEditor({ team }: { team: CloudTeam }) {
   const [open, setOpen] = useState(false);
@@ -18,7 +18,6 @@ export function EstimateScaleEditor({ team }: { team: CloudTeam }) {
       points: card.points === null ? "" : String(card.points),
     })),
   );
-  const sender = useRef(createCommandSender());
   const router = useRouter();
   return (
     <>
@@ -40,10 +39,7 @@ export function EstimateScaleEditor({ team }: { team: CloudTeam }) {
         title={`${team.name} estimate scale`}
         submitLabel="Save scale"
         open={open}
-        onOpenChange={(next) => {
-          setOpen(next);
-          if (!next) sender.current = createCommandSender();
-        }}
+        onOpenChange={setOpen}
         onSubmit={async () => {
           const scale = estimateScaleSchema.safeParse(
             cards.map((card) => ({
@@ -52,10 +48,12 @@ export function EstimateScaleEditor({ team }: { team: CloudTeam }) {
             })),
           );
           if (!scale.success) throw new Error(scale.error.issues[0]!.message);
-          await sender.current(
-            `teams/${team.id}/scale`,
-            { revision: team.revision, estimateScale: scale.data },
-            "PATCH",
+          await call(
+            api.PUT("/teams/{teamId}/estimate-scale", {
+              params: { path: { teamId: team.id } },
+              headers: ifMatch(team.revision),
+              body: { estimateScale: scale.data },
+            }),
           );
           router.refresh();
         }}

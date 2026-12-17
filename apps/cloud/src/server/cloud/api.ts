@@ -1,9 +1,5 @@
 import { readBody } from "./request-body";
 import {
-  workflowDefinitionSchema,
-  workflowUpdateSchema,
-} from "../../lib/cloud-workflow-contract";
-import {
   relationInputSchema,
   childIssueInputSchema,
 } from "../../lib/cloud-relation-contract";
@@ -27,7 +23,6 @@ import {
 } from "./customer-request-api";
 import { handleNotificationSettingsApi } from "./notification-settings-api";
 import { handleSlaApi } from "./sla-api";
-import { teamResourceInputSchema } from "../../lib/cloud-team-contract";
 import {
   handlePublicReleaseApi,
   handleReleaseApi,
@@ -57,7 +52,6 @@ import {
   roleInputSchema,
   roleKeySchema,
   roleUpdateSchema,
-  teamUpdateSchema,
 } from "../../lib/cloud-administration-contract";
 import { cycleCommandSchema } from "../../lib/cloud-cycle-contract";
 import { inboxUpdateSchema } from "../../lib/cloud-inbox-contract";
@@ -97,8 +91,6 @@ import {
   pokerVoteSchema,
   projectInputSchema,
   projectUpdateSchema,
-  scaleUpdateSchema,
-  teamInputSchema,
 } from "../../lib/cloud-contract";
 import { issueFiltersFromParameters } from "../../lib/issue-scopes";
 import { CredentialValidationError } from "../crypto";
@@ -456,15 +448,6 @@ async function route(
     await runtime.milestones.remove(actor, cloudId.parse(path[1]));
     return Response.json({ ok: true });
   }
-  if (
-    method === "GET" &&
-    path[0] === "teams" &&
-    path.length === 3 &&
-    path[2] === "workflow"
-  )
-    return Response.json(
-      await runtime.workflows.get(actor, cloudId.parse(path[1])),
-    );
   if (method === "GET" && path[0] === "projects" && path.length === 2)
     return Response.json(
       await runtime.projects.get(actor, cloudId.parse(path[1])),
@@ -487,18 +470,6 @@ async function route(
     return Response.json(
       await runtime.cycles.get(actor, cloudId.parse(path[1])),
     );
-  if (
-    method === "GET" &&
-    path[0] === "teams" &&
-    path.length === 3 &&
-    path[2] === "members"
-  )
-    return Response.json({
-      memberIds: await runtime.administration.teamMembers(
-        actor,
-        cloudId.parse(path[1]),
-      ),
-    });
   if (routeKey === "GET issues")
     return Response.json({
       issues: await runtime.planning.listIssues(
@@ -560,55 +531,6 @@ async function route(
         400,
         "command_key_required",
         "Provide a UUID Idempotency-Key for this change.",
-      );
-    if (method === "POST" && path[0] === "teams" && path[2] === "resources") {
-      const teamId = cloudId.parse(path[1]);
-      if (path.length === 3)
-        return Response.json(
-          await runtime.teamHomes.addResource(
-            actor,
-            key.data,
-            teamId,
-            await readBody(request, teamResourceInputSchema),
-          ),
-          { status: 201 },
-        );
-      if (path.length === 5 && path[4] === "remove") {
-        await runtime.teamHomes.removeResource(
-          actor,
-          teamId,
-          cloudId.parse(path[3]),
-        );
-        return Response.json({ ok: true });
-      }
-    }
-    if (
-      method === "POST" &&
-      path[0] === "teams" &&
-      path.length === 4 &&
-      path[2] === "workflow" &&
-      path[3] === "preview"
-    )
-      return Response.json(
-        await runtime.workflows.preview(
-          actor,
-          cloudId.parse(path[1]),
-          await readBody(request, workflowDefinitionSchema),
-        ),
-      );
-    if (
-      method === "PATCH" &&
-      path[0] === "teams" &&
-      path.length === 3 &&
-      path[2] === "workflow"
-    )
-      return Response.json(
-        await runtime.workflows.update(
-          actor,
-          key.data,
-          cloudId.parse(path[1]),
-          await readBody(request, workflowUpdateSchema),
-        ),
       );
     if (
       method === "POST" &&
@@ -734,24 +656,6 @@ async function route(
           cloudId.parse(path[1]),
           await readBody(request, memberUpdateSchema),
         ),
-      );
-    if (method === "PATCH" && path[0] === "teams" && path.length === 2)
-      return Response.json(
-        await runtime.administration.updateTeam(
-          actor,
-          key.data,
-          cloudId.parse(path[1]),
-          await readBody(request, teamUpdateSchema),
-        ),
-      );
-    if (routeKey === "POST teams")
-      return Response.json(
-        await runtime.planning.createTeam(
-          actor,
-          key.data,
-          await readBody(request, teamInputSchema),
-        ),
-        { status: 201 },
       );
     if (routeKey === "POST initiatives")
       return Response.json(
@@ -974,23 +878,6 @@ async function route(
           await readBody(request, issueUpdateSchema),
         ),
       );
-    if (
-      path[0] === "teams" &&
-      path.length === 3 &&
-      path[2] === "scale" &&
-      method === "PATCH"
-    ) {
-      const input = await readBody(request, scaleUpdateSchema);
-      return Response.json(
-        await runtime.planning.updateScale(
-          actor,
-          key.data,
-          cloudId.parse(path[1]),
-          input.revision,
-          input.estimateScale,
-        ),
-      );
-    }
     if (path[0] === "poker" && path.length === 3 && method === "POST") {
       const id = cloudId.parse(path[1]);
       if (path[2] === "votes") {

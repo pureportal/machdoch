@@ -27,7 +27,7 @@ const passed = (name) => {
   checks.push(name);
   console.log(`PASS ${name}`);
 };
-async function raw(path, method, data) {
+async function raw(path, method, data, headers = {}) {
   return fixture.ownerContext.request.fetch(
     `${fixture.origin}/api/v1/${path}`,
     {
@@ -35,6 +35,7 @@ async function raw(path, method, data) {
       headers: {
         Origin: fixture.origin,
         "Idempotency-Key": randomUUID(),
+        ...headers,
       },
       data,
     },
@@ -90,7 +91,7 @@ try {
   await acceptPasswordInvitation(fixture, memberContext, invitation, "Member");
   await signIn(fixture, memberContext, "member@example.test");
   const team = await api("teams", "POST", {
-    name: "Delivery",
+    title: "Delivery",
     key: "DV",
     visibility: "organization",
     estimateScale: [
@@ -565,21 +566,31 @@ try {
     return next;
   });
   const previews = await Promise.all(
-    contenders.map((candidate) =>
-      api(`teams/${team.id}/workflow/preview`, "POST", candidate),
+    contenders.map(({ revision, ...candidate }) =>
+      cloudApi(
+        fixture,
+        fixture.ownerContext,
+        `teams/${team.id}/workflow-preview`,
+        "POST",
+        candidate,
+        randomUUID(),
+        { "If-Match": `"r${revision}"` },
+      ),
     ),
   );
   const raced = await Promise.all(
-    contenders.map((candidate, index) =>
-      raw(`teams/${team.id}/workflow`, "PATCH", {
-        definition: candidate,
-        impactDigest: previews[index].digest,
-      }),
+    contenders.map(({ revision, ...candidate }, index) =>
+      raw(
+        `teams/${team.id}/workflow`,
+        "PATCH",
+        { ...candidate, impactDigest: previews[index].digest },
+        { "If-Match": `"r${revision}"` },
+      ),
     ),
   );
   assert.deepEqual(
     raced.map((response) => response.status()).sort((a, b) => a - b),
-    [200, 409],
+    [200, 412],
   );
   assert.equal(
     (await api(`teams/${team.id}/workflow`)).revision,

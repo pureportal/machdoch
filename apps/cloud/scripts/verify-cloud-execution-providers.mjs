@@ -43,7 +43,7 @@ async function changeProvider(id, changes) {
 try {
   await signIn(fixture, fixture.ownerContext, "owner@example.test");
   const team = await api("teams", "POST", {
-    name: "Provider team",
+    title: "Provider team",
     key: "PT",
     visibility: "organization",
     estimateScale: [

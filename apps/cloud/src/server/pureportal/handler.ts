@@ -6,6 +6,7 @@ import { cloudDocument } from "../../contract";
 import { TITLE } from "../../contract/shared";
 import type { CloudRuntime } from "../cloud/runtime";
 import { labelsRouter } from "../routers/labels";
+import { teamsRouter } from "../routers/teams";
 import { cloudMcpEndpoint } from "./mcp";
 
 export interface CloudPurePortal {
@@ -51,6 +52,7 @@ async function createCloudPurePortal(
   const auditStore = createPgAuditStore(runtime.database.pool);
   const api = createApiHandler({
     router: {
+      teams: teamsRouter(runtime),
       labels: labelsRouter(runtime),
       ...createConnectionsRouter({ authorizationServer, auditStore }),
     },

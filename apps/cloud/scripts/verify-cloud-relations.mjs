@@ -70,7 +70,7 @@ try {
     await signIn(fixture, context, `${role}@example.test`);
   }
   const team = await api("teams", "POST", {
-    name: "Delivery",
+    title: "Delivery",
     key: "DL",
     visibility: "organization",
     estimateScale: [
@@ -188,7 +188,7 @@ try {
   );
 
   const privateTeam = await api("teams", "POST", {
-    name: "Private",
+    title: "Private",
     key: "PV",
     visibility: "private",
     estimateScale: [

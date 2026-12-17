@@ -102,7 +102,7 @@ try {
     "--porcelain=v1",
   ]);
   const team = await api("teams", "POST", {
-    name: "Product",
+    title: "Product",
     key: "PRD",
     visibility: "organization",
     estimateScale: [

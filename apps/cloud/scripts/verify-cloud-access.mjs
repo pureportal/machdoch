@@ -17,7 +17,7 @@ const checks = [];
 try {
   await signIn(fixture, fixture.ownerContext, "owner@example.test");
   const team = await api("teams", "POST", {
-    name: "Private",
+    title: "Private",
     key: "PV",
     visibility: "private",
     estimateScale: [

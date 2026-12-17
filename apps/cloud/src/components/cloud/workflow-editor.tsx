@@ -11,11 +11,8 @@ import {
 import { WorkflowStatusList } from "./workflow-status-list";
 import { FormDialog } from "@/components/form-dialog";
 import { Button } from "@/components/ui/button";
-import {
-  CloudRequestError,
-  cloudRequest,
-  createCommandSender,
-} from "./api-client";
+import { api, call, ifMatch } from "@/api/client";
+import { CloudRequestError } from "./api-client";
 
 function editable(workflow: CloudTeamWorkflow): WorkflowDefinition {
   return {
@@ -23,6 +20,31 @@ function editable(workflow: CloudTeamWorkflow): WorkflowDefinition {
     defaultStatusId: workflow.defaultStatusId,
     statuses: workflow.statuses.map(({ revision: _, ...status }) => status),
   };
+}
+
+function readWorkflow(
+  teamId: string,
+  signal?: AbortSignal,
+): Promise<CloudTeamWorkflow> {
+  return call(
+    api.GET("/teams/{teamId}/workflow", {
+      params: { path: { teamId } },
+      ...(signal ? { signal } : {}),
+    }),
+  );
+}
+
+function previewWorkflow(
+  teamId: string,
+  { revision, ...definition }: WorkflowDefinition,
+): Promise<WorkflowImpact> {
+  return call(
+    api.POST("/teams/{teamId}/workflow-preview", {
+      params: { path: { teamId } },
+      headers: ifMatch(revision),
+      body: definition,
+    }),
+  );
 }
 
 export function WorkflowEditor({ teamId }: { teamId: string }) {
@@ -33,7 +55,6 @@ export function WorkflowEditor({ teamId }: { teamId: string }) {
   const [error, setError] = useState("");
   const [opening, setOpening] = useState(false);
   const request = useRef<AbortController | null>(null);
-  const sender = useRef(createCommandSender());
   const existingIds = useRef(new Set<string>());
   const router = useRouter();
   useEffect(() => () => request.current?.abort(), []);
@@ -54,9 +75,7 @@ export function WorkflowEditor({ teamId }: { teamId: string }) {
           request.current = abort;
           setOpening(true);
           setError("");
-          void cloudRequest<CloudTeamWorkflow>(`teams/${teamId}/workflow`, {
-            signal: abort.signal,
-          })
+          void readWorkflow(teamId, abort.signal)
             .then((workflow) => {
               if (abort.signal.aborted) return;
               existingIds.current = new Set(
@@ -64,7 +83,6 @@ export function WorkflowEditor({ teamId }: { teamId: string }) {
               );
               change(editable(workflow));
               setConflict(null);
-              sender.current = createCommandSender();
             })
             .catch((reason: Error) => {
               if (!abort.signal.aborted) setError(reason.message);
@@ -99,11 +117,7 @@ export function WorkflowEditor({ teamId }: { teamId: string }) {
           const definition = parsed.data;
           try {
             const reviewed =
-              impact ??
-              (await cloudRequest<WorkflowImpact>(
-                `teams/${teamId}/workflow/preview`,
-                { method: "POST", body: definition, key: crypto.randomUUID() },
-              ));
+              impact ?? (await previewWorkflow(teamId, definition));
             if (!impact) {
               setImpact(reviewed);
               const needsReview = !!(
@@ -113,34 +127,30 @@ export function WorkflowEditor({ teamId }: { teamId: string }) {
               if (needsReview)
                 throw new Error("Review these changes before saving.");
             }
-            await sender.current(
-              `teams/${teamId}/workflow`,
-              { definition, impactDigest: reviewed.digest },
-              "PATCH",
+            const { revision, ...fields } = definition;
+            await call(
+              api.PATCH("/teams/{teamId}/workflow", {
+                params: { path: { teamId } },
+                headers: ifMatch(revision),
+                body: { ...fields, impactDigest: reviewed.digest },
+              }),
             );
             router.refresh();
           } catch (reason) {
             if (
               reason instanceof CloudRequestError &&
-              reason.code === "revision_conflict"
+              reason.code === "precondition_failed"
             ) {
-              setConflict(
-                await cloudRequest<CloudTeamWorkflow>(
-                  `teams/${teamId}/workflow`,
-                ),
-              );
+              setConflict(await readWorkflow(teamId));
               throw new Error(
                 "The workflow changed. Reload it before editing.",
               );
             }
             if (
               reason instanceof CloudRequestError &&
-              reason.code === "workflow_impact_changed"
+              reason.code === "conflict"
             ) {
-              const latestImpact = await cloudRequest<WorkflowImpact>(
-                `teams/${teamId}/workflow/preview`,
-                { method: "POST", body: definition, key: crypto.randomUUID() },
-              );
+              const latestImpact = await previewWorkflow(teamId, definition);
               setImpact(latestImpact);
               setConfirmed(
                 !latestImpact.changedIssues && !latestImpact.pausedSchedules,

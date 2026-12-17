@@ -54,7 +54,7 @@ async function stored(requestId) {
 try {
   await signIn(fixture, fixture.ownerContext, "owner@example.test");
   const team = await api("teams", "POST", {
-    name: "Inference",
+    title: "Inference",
     key: "AI",
     visibility: "organization",
     estimateScale: [

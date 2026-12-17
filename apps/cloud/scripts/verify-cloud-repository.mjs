@@ -64,7 +64,7 @@ async function renew() {
 try {
   await signIn(fixture, fixture.ownerContext, "owner@example.test");
   const team = await api("teams", "POST", {
-    name: "Repository verification",
+    title: "Repository verification",
     key: "REPO",
     visibility: "organization",
     estimateScale: [

@@ -11,6 +11,7 @@ import { Select } from "@/components/ui/select";
 import { MarkdownTextarea } from "./markdown-textarea";
 import { Field } from "@/components/field";
 import { FormDialog } from "@/components/form-dialog";
+import { api, call, idempotencyKeys } from "@/api/client";
 import { createCommandSender, formText } from "./api-client";
 import {
   ProjectPlanningFields,
@@ -56,6 +57,7 @@ export function PlanningCreateDialog({
   onOpenChange: (open: boolean) => void;
 }) {
   const sender = useRef(createCommandSender());
+  const keys = useRef(idempotencyKeys());
   const router = useRouter();
   const [planning, setPlanning] = useState(() =>
     initialProjectPlanning(workspace.projectStatuses),
@@ -87,6 +89,7 @@ export function PlanningCreateDialog({
         onOpenChange(next);
         if (!next) {
           sender.current = createCommandSender();
+          keys.current = idempotencyKeys();
           setPlanning(initialProjectPlanning(workspace.projectStatuses));
           setTeamName("");
           setKey(null);
@@ -96,15 +99,24 @@ export function PlanningCreateDialog({
       }}
       onSubmit={async (form) => {
         const name = formText(form, "name");
-        let body: unknown;
-        if (kind === "teams")
-          body = {
-            name,
+        if (kind === "teams") {
+          const team = {
+            title: name,
             key: formText(form, "key"),
-            visibility: formText(form, "visibility"),
+            visibility:
+              formText(form, "visibility") === "private"
+                ? ("private" as const)
+                : ("organization" as const),
             estimateScale: defaultEstimateScale,
           };
-        else if (kind === "projects")
+          await call(
+            api.POST("/teams", { headers: keys.current(team), body: team }),
+          );
+          router.refresh();
+          return;
+        }
+        let body: unknown;
+        if (kind === "projects")
           body = {
             name,
             teamId: formText(form, "teamId"),

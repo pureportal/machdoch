@@ -78,7 +78,7 @@ try {
   );
   await acceptPasswordInvitation(fixture, memberContext, invitation, "Member");
   const team = await api("teams", "POST", {
-    name: "Private files",
+    title: "Private files",
     key: "FILES",
     visibility: "private",
     estimateScale: [

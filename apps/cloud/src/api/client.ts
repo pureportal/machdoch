@@ -21,7 +21,7 @@ export type AuthorizationRequest = Json<"get_authorization_request">;
 
 const timeoutMs = 30_000;
 
-const idempotencyKeys: Middleware = {
+const defaultIdempotencyKey: Middleware = {
   onRequest({ request }) {
     if (request.method === "POST" && !request.headers.has("idempotency-key"))
       request.headers.set("idempotency-key", crypto.randomUUID());
@@ -54,11 +54,27 @@ export const api = createClient<paths>({
     });
   },
 });
-api.use(idempotencyKeys);
+api.use(defaultIdempotencyKey);
 
 interface Problem {
   detail?: string;
   code?: string;
+}
+
+export function ifMatch(revision: number): { "If-Match": string } {
+  return { "If-Match": `"r${revision}"` };
+}
+
+export function idempotencyKeys(): (body: unknown) => {
+  "Idempotency-Key": string;
+} {
+  let previous: { serialized: string; key: string } | null = null;
+  return (body) => {
+    const serialized = JSON.stringify(body);
+    if (previous?.serialized !== serialized)
+      previous = { serialized, key: crypto.randomUUID() };
+    return { "Idempotency-Key": previous.key };
+  };
 }
 
 export async function call<T>(

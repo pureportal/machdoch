@@ -1,76 +1,33 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, expect, it } from "vitest";
-import {
-  defaultEstimateScale,
-  issueInputSchema,
-} from "../../lib/cloud-contract";
+import { issueInputSchema } from "../../lib/cloud-contract";
 import { handleCloudApi } from "../cloud/api";
-import { createCloudRuntime, type CloudRuntime } from "../cloud/runtime";
 import {
-  createTestCloudDatabase,
-  createTestOwner,
-  createTestSession,
-} from "../cloud/test-database";
+  createApiTestContext,
+  testOrigin,
+  type ApiTestContext,
+} from "./test-api";
 
-const origin = "https://cloud.example.test";
-let database: Awaited<ReturnType<typeof createTestCloudDatabase>>;
-let runtime: CloudRuntime;
-let headers: Record<string, string>;
-let teamId: string;
+let context: ApiTestContext;
 let issueId: string;
 
-function send(
-  path: string,
-  init: {
-    method?: string;
-    body?: unknown;
-    headers?: Record<string, string>;
-  } = {},
-) {
-  const method = init.method ?? "GET";
-  return handleCloudApi(
-    new Request(`${origin}/api/v1/${path}`, {
-      method,
-      headers: {
-        ...headers,
-        ...(method === "POST" ? { "idempotency-key": randomUUID() } : {}),
-        ...init.headers,
-      },
-      ...(init.body === undefined ? {} : { body: JSON.stringify(init.body) }),
-    }),
-    "127.0.0.1",
-    runtime,
-  );
-}
-
 beforeAll(async () => {
-  database = await createTestCloudDatabase();
-  runtime = createCloudRuntime(database, origin);
-  const actor = await createTestOwner(database);
-  teamId = (
-    await runtime.planning.createTeam(actor, randomUUID(), {
-      name: "Team",
-      key: "TM",
-      visibility: "organization",
-      estimateScale: defaultEstimateScale,
-    })
-  ).id;
+  context = await createApiTestContext();
   issueId = (
-    await runtime.planning.createIssue(
-      actor,
+    await context.runtime.planning.createIssue(
+      context.actor,
       randomUUID(),
-      issueInputSchema.parse({ teamId, title: "Issue" }),
+      issueInputSchema.parse({ teamId: context.teamId, title: "Issue" }),
     )
   ).id;
-  const { cookie } = await createTestSession(database, actor.userId);
-  headers = { cookie, origin, "content-type": "application/json" };
 }, 120_000);
 
 afterAll(async () => {
-  await database?.close();
+  await context?.database.close();
 });
 
 it("serves labels through the kit contract with ETags and pagination", async () => {
+  const { send, teamId } = context;
   const created = await send("labels", {
     method: "POST",
     body: { teamId, title: "Bug", color: "red" },
@@ -83,7 +40,7 @@ it("serves labels through the kit contract with ETags and pagination", async () 
     color: "red",
     archived: false,
     uri: `machdoch-cloud://label/${bug.id}`,
-    webUrl: `${origin}/open/label/${bug.id}`,
+    webUrl: `${testOrigin}/open/label/${bug.id}`,
   });
   expect(created.headers.get("location")).toBe(`/api/v1/labels/${bug.id}`);
   await send("labels", {
@@ -141,9 +98,9 @@ it("serves labels through the kit contract with ETags and pagination", async () 
 
 it("rejects requests without a session", async () => {
   const response = await handleCloudApi(
-    new Request(`${origin}/api/v1/labels?teamId=${teamId}`),
+    new Request(`${testOrigin}/api/v1/labels?teamId=${context.teamId}`),
     "127.0.0.1",
-    runtime,
+    context.runtime,
   );
   expect(response.status).toBe(401);
   expect(response.headers.get("www-authenticate")).toContain(

@@ -20,7 +20,7 @@ function passed(name) {
 try {
   await signIn(fixture, fixture.ownerContext, "owner@example.test");
   const team = await api("teams", "POST", {
-    name: "Projects",
+    title: "Projects",
     key: "PR",
     visibility: "organization",
     estimateScale: [
