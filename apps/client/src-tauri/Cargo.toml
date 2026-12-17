@@ -49,7 +49,7 @@ network-interface = "=2.0.5"
 ort = { version = "=2.0.0-rc.12", default-features = false, features = ["std", "load-dynamic", "directml", "cuda", "api-24", "half"] }
 half = "2"
 tokenizers = { version = "0.22", default-features = false, features = ["fancy-regex"] }
-pureportal-billing = { git = "https://github.com/pureportal/pureportal-kit", rev = "9af92d2fa2dac6dff721d86122e31cbebc349c75", default-features = false }
+pureportal-billing = { git = "https://github.com/pureportal/pureportal-kit", rev = "2eacb763869e09d450ce9f517982746f94c5929a", default-features = false }
 qrcode = { version = "0.14.1", default-features = false, features = ["svg"] }
 reqwest = { version = "0.12", default-features = false, features = ["blocking", "json", "multipart", "rustls-tls-native-roots", "stream"] }
 resvg = { version = "0.47.0", default-features = false, features = ["system-fonts", "text"] }
@@ -65,7 +65,7 @@ ryu-js = "1.0.3"
 sha2 = "0.10"
 ttf-parser = "0.25.1"
 steamworks = { version = "0.13.1", optional = true }
-tauri-plugin-pureportal-steam = { git = "https://github.com/pureportal/pureportal-kit", rev = "9af92d2fa2dac6dff721d86122e31cbebc349c75", optional = true }
+tauri-plugin-pureportal-steam = { git = "https://github.com/pureportal/pureportal-kit", rev = "2eacb763869e09d450ce9f517982746f94c5929a", optional = true }
 snow = { version = "=0.10.0", default-features = false, features = [
   "default-resolver",
   "std",

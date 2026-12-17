@@ -145,7 +145,7 @@ export async function signIn(
 ) {
   const result = await expectOk(
     await send(fixture, context, "password/sign-in", "POST", {
-      email,
+      login: email,
       password,
     }),
     "POST auth/password/sign-in",
