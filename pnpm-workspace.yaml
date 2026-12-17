@@ -12,21 +12,7 @@ allowBuilds:
   protobufjs: false
 minimumReleaseAgeExclude:
   - openai@6.46.0
-  - "@pureportal/catalog@0.7.2"
-  - "@pureportal/net@0.7.2"
-  - "@pureportal/oauth@0.7.2"
-  - "@pureportal/conformance@0.7.2"
-  - "@pureportal/auth@0.7.2"
-  - "@pureportal/auth-react@0.7.2"
-  - "@pureportal/api-style@0.7.2"
-  - "@pureportal/api@0.7.2"
-  - "@pureportal/discovery@0.7.2"
-  - "@pureportal/evals@0.7.2"
-  - "@pureportal/parity@0.7.2"
-  - "@pureportal/server@0.7.2"
-  - "@pureportal/webhooks@0.7.2"
-  - "@pureportal/catalog@0.7.4"
-  - "@pureportal/discovery@0.7.4"
+  - "@pureportal/*"
 nodeLinker: hoisted
 packageExtensions:
   "@pureportal/api-style":
