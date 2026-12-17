@@ -21,6 +21,7 @@ import {
   loopInboxKinds,
 } from "@/lib/inbox-entries";
 import { Button } from "@/components/ui/button";
+import { readIssue } from "@/api/issues";
 import { cloudRequest } from "./api-client";
 import { IssuePriority } from "./issue-priority";
 import { priorityNames } from "./issue-properties";
@@ -49,9 +50,7 @@ function IssuePreview({ entry }: { entry: InboxEntry }) {
     const abort = new AbortController();
     setIssue(null);
     setError("");
-    void cloudRequest<CloudIssue>(`issues/${entry.issueId}`, {
-      signal: abort.signal,
-    })
+    void readIssue(entry.issueId, abort.signal)
       .then(setIssue)
       .catch((reason: Error) => {
         if (!abort.signal.aborted) setError(reason.message);

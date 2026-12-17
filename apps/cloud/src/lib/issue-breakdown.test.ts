@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { issueBreakdown } from "./issue-breakdown";
 
-const label = (id: string) => ({ id, name: id, color: "blue" });
+const label = (id: string) => ({ id, name: id, color: "blue" as const });
 const issues = [
   {
     state: "complete" as const,

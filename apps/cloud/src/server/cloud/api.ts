@@ -1,8 +1,4 @@
 import { readBody } from "./request-body";
-import {
-  relationInputSchema,
-  childIssueInputSchema,
-} from "../../lib/cloud-relation-contract";
 import { requireCloudOrigin } from "./browser-auth";
 import { handleEmailSettingsApi } from "./email/api";
 import { handleAiActivityApi } from "./activity/api";
@@ -55,16 +51,12 @@ import {
 } from "../../lib/cloud-administration-contract";
 import { cycleCommandSchema } from "../../lib/cloud-cycle-contract";
 import { inboxUpdateSchema } from "../../lib/cloud-inbox-contract";
-import { issueChangesSchema } from "../../lib/cloud-issue-changes-contract";
 import {
   milestoneInputSchema,
   milestoneUpdateSchema,
 } from "../../lib/cloud-milestone-contract";
 import { projectUpdateInputSchema } from "../../lib/cloud-project-update-contract";
-import {
-  favoriteInputSchema,
-  subscriptionInputSchema,
-} from "../../lib/cloud-favorite-contract";
+import { favoriteInputSchema } from "../../lib/cloud-favorite-contract";
 import {
   initiativeInputSchema,
   initiativeUpdateSchema,
@@ -73,7 +65,6 @@ import {
   pinnedViewsInputSchema,
   savedViewInputSchema,
 } from "../../lib/cloud-view-contract";
-import { triageDecisionSchema } from "../../lib/cloud-triage-contract";
 import { sidebarPreferencesSchema } from "../../lib/cloud-sidebar-contract";
 import { settingWriteSchema } from "../../lib/cloud-settings-contract";
 import {
@@ -84,34 +75,17 @@ import {
   cloudId,
   revision,
   cycleInputSchema,
-  issueInputSchema,
-  issueUpdateSchema,
   pokerCommandSchema,
   pokerInputSchema,
   pokerVoteSchema,
   projectInputSchema,
   projectUpdateSchema,
 } from "../../lib/cloud-contract";
-import { issueFiltersFromParameters } from "../../lib/issue-scopes";
 import { CredentialValidationError } from "../crypto";
 import { CloudError, isCloudError } from "./access";
 import { relayedPrompt } from "../../lib/agent-relay";
 import type { CloudSession } from "./identity";
 import { getCloudRuntime, type CloudRuntime } from "./runtime";
-
-const querySchema = z.strictObject({
-  teamId: cloudId.optional(),
-  projectId: cloudId.optional(),
-  cycleId: cloudId.optional(),
-  labelId: cloudId.optional(),
-  statusId: cloudId.optional(),
-  query: z.string().max(200).optional(),
-  archived: z
-    .enum(["true", "false"])
-    .optional()
-    .transform((value) => value === "true"),
-  offset: z.coerce.number().int().min(0).max(1_000_000).optional(),
-});
 
 export async function handleCloudApi(
   request: Request,
@@ -345,15 +319,6 @@ async function route(
         : null,
     });
   }
-  if (routeKey === "GET triage")
-    return Response.json({
-      issues: await runtime.triage.list(
-        actor,
-        cloudId.nullable().parse(url.searchParams.get("teamId")),
-      ),
-    });
-  if (routeKey === "GET triage/counts")
-    return Response.json({ counts: await runtime.triage.counts(actor) });
   if (routeKey === "GET initiatives")
     return Response.json({
       initiatives: await runtime.initiatives.list(actor),
@@ -373,23 +338,6 @@ async function route(
         await readBody(request, favoriteInputSchema),
       ),
     );
-  if (
-    path[0] === "issues" &&
-    path.length === 3 &&
-    path[2] === "subscription" &&
-    (method === "GET" || method === "POST")
-  ) {
-    const id = cloudId.parse(path[1]);
-    return Response.json(
-      method === "GET"
-        ? await runtime.subscriptions.get(actor, id)
-        : await runtime.subscriptions.set(
-            actor,
-            id,
-            (await readBody(request, subscriptionInputSchema)).subscribed,
-          ),
-    );
-  }
   if (routeKey === "GET views")
     return Response.json({ views: await runtime.views.list(actor) });
   if (method === "POST" && path[0] === "views" && path[2] === "remove") {
@@ -470,42 +418,9 @@ async function route(
     return Response.json(
       await runtime.cycles.get(actor, cloudId.parse(path[1])),
     );
-  if (routeKey === "GET issues")
-    return Response.json({
-      issues: await runtime.planning.listIssues(
-        actor,
-        querySchema.parse(Object.fromEntries(url.searchParams)),
-      ),
-    });
-  if (routeKey === "GET issues/search")
-    return Response.json({
-      issues: await runtime.planning.listIssueSummaries(
-        actor,
-        {
-          query: z
-            .string()
-            .max(200)
-            .parse(url.searchParams.get("query") ?? ""),
-        },
-        12,
-      ),
-    });
-  if (routeKey === "GET issues/page")
-    return Response.json({
-      issues: await runtime.planning.listIssueSummaries(
-        actor,
-        issueFiltersFromParameters(Object.fromEntries(url.searchParams)),
-      ),
-    });
-  if (path[0] === "issues" && path.length >= 2 && method === "GET") {
+  if (path[0] === "issues" && path.length === 3 && method === "GET") {
     const id = cloudId.parse(path[1]);
-    if (path.length === 2)
-      return Response.json(await runtime.planning.getIssue(actor, id));
-    if (path.length === 3 && path[2] === "relations")
-      return Response.json({
-        relations: await runtime.relations.list(actor, id),
-      });
-    if (path.length === 3 && path[2] === "comments")
+    if (path[2] === "comments")
       return Response.json({
         comments: await runtime.comments.list(
           actor,
@@ -513,11 +428,7 @@ async function route(
           cloudId.nullable().parse(url.searchParams.get("before")),
         ),
       });
-    if (path.length === 3 && path[2] === "history")
-      return Response.json({
-        history: await runtime.planning.history(actor, id),
-      });
-    if (path.length === 3 && path[2] === "poker")
+    if (path[2] === "poker")
       return Response.json({ rounds: await runtime.poker.list(actor, id) });
   }
   if (path[0] === "poker" && path.length === 2 && method === "GET")
@@ -531,51 +442,6 @@ async function route(
         400,
         "command_key_required",
         "Provide a UUID Idempotency-Key for this change.",
-      );
-    if (
-      method === "POST" &&
-      path[0] === "issues" &&
-      path.length === 3 &&
-      path[2] === "relations"
-    )
-      return Response.json(
-        await runtime.relations.add(
-          actor,
-          key.data,
-          cloudId.parse(path[1]),
-          await readBody(request, relationInputSchema),
-        ),
-        { status: 201 },
-      );
-    if (
-      method === "POST" &&
-      path[0] === "issues" &&
-      path.length === 3 &&
-      path[2] === "children"
-    )
-      return Response.json(
-        await runtime.relations.createChild(
-          actor,
-          key.data,
-          cloudId.parse(path[1]),
-          await readBody(request, childIssueInputSchema),
-        ),
-        { status: 201 },
-      );
-    if (
-      method === "POST" &&
-      path[0] === "issues" &&
-      path.length === 5 &&
-      path[2] === "relations" &&
-      path[4] === "remove"
-    )
-      return Response.json(
-        await runtime.relations.remove(
-          actor,
-          key.data,
-          cloudId.parse(path[1]),
-          cloudId.parse(path[3]),
-        ),
       );
     if (
       method === "POST" &&
@@ -702,16 +568,6 @@ async function route(
         ),
         { status: 201 },
       );
-    if (routeKey === "POST issues") {
-      const input = await readBody(request, issueInputSchema);
-      const created = await runtime.planning.createIssue(
-        actor,
-        key.data,
-        input,
-      );
-      if (input.aiAssigned) runtime.autopilot.loop.wake();
-      return Response.json(created, { status: 201 });
-    }
     if (routeKey === "POST poker") {
       const input = await readBody(request, pokerInputSchema);
       return Response.json(
@@ -764,26 +620,6 @@ async function route(
           await readBody(request, sidebarPreferencesSchema),
         ),
       });
-    if (
-      method === "POST" &&
-      path[0] === "issues" &&
-      path.length === 3 &&
-      path[2] === "triage"
-    )
-      return Response.json(
-        await runtime.triage.decide(
-          actor,
-          key.data,
-          cloudId.parse(path[1]),
-          await readBody(request, triageDecisionSchema),
-        ),
-      );
-    if (routeKey === "POST issues/changes") {
-      const input = await readBody(request, issueChangesSchema);
-      const result = await runtime.issueChanges.apply(actor, key.data, input);
-      if (input.changes.aiAssigned) runtime.autopilot.loop.wake();
-      return Response.json(result);
-    }
     if (routeKey === "POST views")
       return Response.json(
         await runtime.views.create(
@@ -867,15 +703,6 @@ async function route(
           key.data,
           cloudId.parse(path[1]),
           await readBody(request, milestoneUpdateSchema),
-        ),
-      );
-    if (path[0] === "issues" && path.length === 2 && method === "PATCH")
-      return Response.json(
-        await runtime.planning.updateIssue(
-          actor,
-          key.data,
-          cloudId.parse(path[1]),
-          await readBody(request, issueUpdateSchema),
         ),
       );
     if (path[0] === "poker" && path.length === 3 && method === "POST") {

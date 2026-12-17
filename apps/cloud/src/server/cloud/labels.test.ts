@@ -141,7 +141,7 @@ it("fences label assignments independently of issue and poker revisions", async 
   expect((await runtime.poker.get(owner, round.id)).stale).toBe(false);
   expect(
     (
-      await runtime.planning.listIssues(owner, {
+      await runtime.planning.listIssueSummaries(owner, {
         conditions: [{ field: "label", negated: false, values: [label.id] }],
       })
     ).map((entry) => entry.id),

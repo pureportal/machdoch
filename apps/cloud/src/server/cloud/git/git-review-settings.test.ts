@@ -313,7 +313,9 @@ it("suggests an issue for merged work without one and creates it on request", as
 
   server.update(change, { state: "merged" });
   await sync();
-  expect(await runtime.planning.listIssues(owner, { teamId })).toEqual([]);
+  expect(await runtime.planning.listIssueSummaries(owner, { teamId })).toEqual(
+    [],
+  );
   expect(
     (await runtime.git.pullRequests.details(owner, pullRequestId))
       .issueSuggestion,
@@ -372,7 +374,7 @@ it("records merged work as an issue automatically, reusing an open issue with th
     server.update(change, { state: "merged" });
   await sync();
 
-  const issues = await runtime.planning.listIssues(owner, { teamId });
+  const issues = await runtime.planning.listIssueSummaries(owner, { teamId });
   expect(issues.map((issue) => issue.title).sort()).toEqual([
     "Cache avatars",
     "Tidy release notes",

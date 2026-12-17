@@ -7,7 +7,7 @@ import { startTransition, useEffect, useState } from "react";
 import { ArrowUpRight, CircleDotDashed } from "lucide-react";
 import { MarkdownContent } from "@machdoch/client-ui/conversation/markdown-content";
 import type { CloudWorkspace } from "@/lib/cloud-contract";
-import type { TriageIssue, TriageResult } from "@/lib/cloud-triage-contract";
+import type { TriageIssue } from "@/lib/cloud-triage-contract";
 import { Button } from "@/components/ui/button";
 import { useAgentPageEntity } from "./agent/agent-shell";
 import { triageChangedEvent } from "./events";
@@ -62,10 +62,10 @@ export function Triage({
         }
       : null,
   );
-  const decided = (result: TriageResult, message: string) => {
-    const index = visible.findIndex((issue) => issue.id === result.id);
+  const decided = (issueId: string, message: string) => {
+    const index = visible.findIndex((issue) => issue.id === issueId);
     const next = visible[index + 1] ?? visible[index - 1];
-    setSettled((current) => new Set(current).add(result.id));
+    setSettled((current) => new Set(current).add(issueId));
     setSelectedId(next?.id ?? null);
     toast(message);
     window.dispatchEvent(new Event(triageChangedEvent));

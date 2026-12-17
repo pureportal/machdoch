@@ -15,9 +15,6 @@ export interface CloudFavorite {
   label: string;
   state: string | null;
 }
-export const subscriptionInputSchema = z.strictObject({
-  subscribed: z.boolean(),
-});
 export interface IssueSubscription {
   subscribed: boolean;
   subscribers: { id: string; name: string }[];

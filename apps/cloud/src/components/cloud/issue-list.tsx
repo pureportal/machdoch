@@ -10,16 +10,19 @@ import type { CloudLabel } from "@/api/client";
 import {
   issueScopes,
   parseIssueScope,
+  parseIssueSort,
   type IssueScope,
 } from "@/lib/issue-scopes";
 import {
+  encodeIssueFilter,
   issueFilterKeys,
   meFilterValue,
   noneFilterValue,
+  parseIssueFilterTree,
 } from "@/lib/issue-filter-model";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { cloudRequest } from "./api-client";
+import { api, call } from "@/api/client";
 import { IssueBoard } from "./issue-board";
 import { IssueBulkBar } from "./issue-bulk-bar";
 import {
@@ -53,12 +56,12 @@ import {
   type SavedView,
 } from "@/lib/cloud-view-contract";
 
-const pageSize = 200;
 const filterParameters = [...issueFilterKeys, "teamId", "query", "archived"];
 
 export function IssueList({
   workspace,
   issues: initial,
+  nextCursor,
   labels,
   views,
   pinned,
@@ -66,6 +69,7 @@ export function IssueList({
 }: {
   workspace: CloudWorkspace;
   issues: CloudIssueSummary[];
+  nextCursor: string | null;
   labels: CloudLabel[];
   views: SavedView[];
   pinned: SavedView[] | null;
@@ -73,12 +77,9 @@ export function IssueList({
 }) {
   const router = useRouter();
   const search = useSearchParams();
+  const listKey = search.toString();
   const toast = useToast();
-  const { issues, apply, append } = useIssueList(
-    initial,
-    workspace,
-    search.toString(),
-  );
+  const { issues, apply, append } = useIssueList(initial, workspace, listKey);
   const writable = holderCan(workspace.actor, "issues.edit");
   const query = search.get("query") ?? "";
   const scope = parseIssueScope(search.get("scope"));
@@ -126,7 +127,11 @@ export function IssueList({
   );
   const [savingView, setSavingView] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
-  const [exhausted, setExhausted] = useState(false);
+  const [loaded, setLoaded] = useState<{
+    listKey: string;
+    cursor: string | null;
+  } | null>(null);
+  const cursor = loaded?.listKey === listKey ? loaded.cursor : nextCursor;
   useEffect(() => setSearchText(query), [query]);
   useEffect(() => {
     sessionStorage.setItem(
@@ -137,7 +142,6 @@ export function IssueList({
       }),
     );
   }, [groups]);
-  useEffect(() => setExhausted(false), [search]);
   function navigate(next: URLSearchParams) {
     const encoded = next.toString();
     router.push(`/cloud/issues${encoded ? `?${encoded}` : ""}`);
@@ -160,15 +164,29 @@ export function IssueList({
     setFilter("query", searchText.trim());
   }
   async function loadMore() {
+    if (!cursor) return;
     setLoadingMore(true);
-    const parameters = new URLSearchParams(search);
-    parameters.set("offset", String(issues.length));
+    const parameters = Object.fromEntries(search);
+    const filter = encodeIssueFilter(parseIssueFilterTree(parameters));
     try {
-      const page = await cloudRequest<{ issues: CloudIssueSummary[] }>(
-        `issues/page?${parameters}`,
+      const page = await call(
+        api.GET("/issues", {
+          params: {
+            query: {
+              teamId: team?.id,
+              scope,
+              filter: filter || undefined,
+              query: query || undefined,
+              archived: parameters.archived === "true" ? "true" : undefined,
+              sort: `${parameters.order === "reverse" ? "-" : ""}${parseIssueSort(parameters.sort)}`,
+              cursor,
+              limit: 100,
+            },
+          },
+        }),
       );
-      append(page.issues);
-      if (page.issues.length < pageSize) setExhausted(true);
+      append(page.items);
+      setLoaded({ listKey, cursor: page.nextCursor });
     } catch (reason) {
       toast((reason as Error).message, "error");
     } finally {
@@ -310,7 +328,7 @@ export function IssueList({
           showEmpty={options.emptyGroups}
         />
       )}
-      {issues.length >= pageSize && !exhausted && (
+      {cursor && (
         <div className="cloud-load-more">
           <Button
             variant="ghost"

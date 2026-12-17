@@ -1,12 +1,12 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { Link2, Plus, X } from "lucide-react";
 import type { TeamResource } from "@/lib/cloud-team-contract";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { api, call, idempotencyKeys } from "@/api/client";
+import { api, call } from "@/api/client";
 import { useToast } from "./toast";
 
 function host(url: string): string {
@@ -28,7 +28,6 @@ export function TeamResources({
 }) {
   const router = useRouter();
   const toast = useToast();
-  const keys = useRef(idempotencyKeys());
   const [adding, setAdding] = useState(false);
   const [title, setTitle] = useState("");
   const [url, setUrl] = useState("");
@@ -94,16 +93,13 @@ export function TeamResources({
             event.preventDefault();
             if (pending) return;
             setPending(true);
-            const body = { title: title.trim(), url: url.trim() };
             void call(
               api.POST("/teams/{teamId}/resources", {
                 params: { path: { teamId } },
-                headers: keys.current(body),
-                body,
+                body: { title: title.trim(), url: url.trim() },
               }),
             )
               .then(() => {
-                keys.current = idempotencyKeys();
                 setTitle("");
                 setUrl("");
                 setAdding(false);

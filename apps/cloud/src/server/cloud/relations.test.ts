@@ -230,7 +230,7 @@ it("creates sub-issues atomically and rejects stale or archived endpoints withou
   await expect(
     runtime.relations.createChild(member, randomUUID(), issueId, input),
   ).rejects.toMatchObject({ code: "revision_conflict" });
-  expect(await runtime.planning.listIssues(owner)).toHaveLength(2);
+  expect(await runtime.planning.listIssueSummaries(owner)).toHaveLength(2);
   await expect(link(issueId, child.id)).rejects.toMatchObject({
     code: "revision_conflict",
   });

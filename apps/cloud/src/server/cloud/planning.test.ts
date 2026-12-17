@@ -269,7 +269,7 @@ describe("cloud planning integrity", () => {
     await expect(
       planning.createIssue(owner, key, { ...input, title: "Different" }),
     ).rejects.toMatchObject({ code: "command_conflict" });
-    expect(await planning.listIssues(owner)).toHaveLength(1);
+    expect(await planning.listIssueSummaries(owner)).toHaveLength(1);
     expect((await planning.getIssue(owner, first.id)).identifier).toBe("ENG-1");
     expect(await planning.history(owner, first.id)).toHaveLength(1);
     expect(
@@ -331,7 +331,7 @@ describe("cloud planning integrity", () => {
     });
     for (const actor of [member, viewer, stranger]) {
       expect(
-        await planning.listIssues(actor, { query: "Confidential" }),
+        await planning.listIssueSummaries(actor, { query: "Confidential" }),
       ).toEqual([]);
       await expect(planning.getIssue(actor, issue.id)).rejects.toMatchObject({
         status: 404,
@@ -413,7 +413,7 @@ describe("cloud planning integrity", () => {
     await expect(
       planning.createIssue(member, key, input),
     ).rejects.toMatchObject({ status: 403 });
-    await expect(planning.listIssues(member)).rejects.toMatchObject({
+    await expect(planning.listIssueSummaries(member)).rejects.toMatchObject({
       status: 403,
     });
   });
@@ -621,8 +621,11 @@ it("filters issue views by workflow category and the actor's assignments", async
   );
   const ids = async (
     actor: CloudActor,
-    filters: Parameters<CloudPlanning["listIssues"]>[1],
-  ) => (await planning.listIssues(actor, filters)).map((issue) => issue.id);
+    filters: Parameters<CloudPlanning["listIssueSummaries"]>[1],
+  ) =>
+    (await planning.listIssueSummaries(actor, filters)).map(
+      (issue) => issue.id,
+    );
   expect(await ids(owner, { states: ["backlog"] })).toEqual([backlog.id]);
   expect(
     await ids(owner, { states: ["ready", "active", "blocked", "review"] }),

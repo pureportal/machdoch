@@ -5,6 +5,7 @@ import type { CloudProjectStatus } from "./cloud-project-status-contract";
 import type { CloudTeamWorkflow } from "./cloud-workflow-contract";
 import type { PullRequestStage } from "./git-automation";
 import type { GitProvider } from "./git-providers";
+import type { LabelInput } from "./cloud-label-contract";
 import type { IssueFilterCondition } from "./issue-filter-model";
 import type { CloudPermission, RoleScope } from "./cloud-permissions";
 
@@ -252,6 +253,7 @@ export interface CloudIssue extends IssueInput {
   revision: number;
   archived: boolean;
   estimatePoints: number | null;
+  createdAt: string;
   updatedAt: string;
 }
 export type IssueSnapshot = Omit<CloudIssue, "status" | "statusName">;
@@ -259,7 +261,7 @@ export interface CloudIssueSummary extends Omit<
   CloudIssue,
   "description" | "acceptanceCriteria"
 > {
-  labels: { id: string; name: string; color: string }[];
+  labels: { id: string; name: string; color: LabelInput["color"] }[];
   activeRun: { id: string; state: string } | null;
   parent: { id: string; identifier: string; title: string } | null;
   pullRequest: {
@@ -267,7 +269,6 @@ export interface CloudIssueSummary extends Omit<
     reference: string;
     count: number;
   } | null;
-  createdAt: string;
   slaDueAt: string | null;
   requestCount: number;
 }

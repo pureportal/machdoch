@@ -207,7 +207,9 @@ describe("issue summaries", () => {
     expect(all[0]).not.toHaveProperty("description");
     expect(all[0]!.labels).toEqual([]);
     expect(all[0]!.activeRun).toBeNull();
-    const titles = async (filters: Parameters<typeof planning.listIssues>[1]) =>
+    const titles = async (
+      filters: Parameters<typeof planning.listIssueSummaries>[1],
+    ) =>
       (await planning.listIssueSummaries(owner, filters)).map(
         (issue) => issue.title,
       );
@@ -225,7 +227,9 @@ describe("issue summaries", () => {
     await createIssue("beta", { estimate: "8", dueOn: "2030-01-02" });
     await createIssue("Alpha", { priority: "urgent", estimate: "1" });
     await createIssue("gamma", { dueOn: "2030-01-01" });
-    const titles = async (filters: Parameters<typeof planning.listIssues>[1]) =>
+    const titles = async (
+      filters: Parameters<typeof planning.listIssueSummaries>[1],
+    ) =>
       (await planning.listIssueSummaries(owner, filters)).map(
         (issue) => issue.title,
       );

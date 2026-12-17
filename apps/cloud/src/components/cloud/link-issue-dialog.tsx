@@ -1,16 +1,14 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
+import { api, call, ifMatch, type IssueSummary } from "@/api/client";
+import { readIssue } from "@/api/issues";
 import type { CloudIssue } from "@/lib/cloud-contract";
+import type { RelationKind } from "@/lib/cloud-relation-contract";
 import { Field } from "@/components/field";
 import { FormDialog } from "@/components/form-dialog";
 import { Select } from "@/components/ui/select";
-import {
-  CloudRequestError,
-  cloudRequest,
-  createCommandSender,
-  formText,
-} from "./api-client";
+import { CloudRequestError, formText } from "./api-client";
 import { RelationPicker } from "./relation-picker";
 
 export function LinkIssueDialog({
@@ -24,16 +22,14 @@ export function LinkIssueDialog({
   onOpenChange: (open: boolean) => void;
   onSaved: () => Promise<void>;
 }) {
-  const [selected, setSelected] = useState<CloudIssue | null>(null);
+  const [selected, setSelected] = useState<IssueSummary | null>(null);
   const [review, setReview] = useState<[CloudIssue, CloudIssue] | null>(null);
   const [reviewed, setReviewed] = useState(false);
-  const sender = useRef(createCommandSender());
   useEffect(() => {
     if (!open) {
       setSelected(null);
       setReview(null);
       setReviewed(false);
-      sender.current = createCommandSender();
     }
   }, [open]);
   return (
@@ -47,28 +43,34 @@ export function LinkIssueDialog({
         if (!selected) return;
         const source = review?.[0] ?? issue;
         const target = review?.[1] ?? selected;
+        const changed = async () => {
+          setReview(
+            await Promise.all([readIssue(issue.id), readIssue(target.id)]),
+          );
+          setReviewed(false);
+          return new Error(
+            "An issue changed. Review the latest versions before adding the link.",
+          );
+        };
+        if ((await readIssue(target.id)).revision !== target.revision)
+          throw await changed();
         try {
-          await sender.current(`issues/${issue.id}/relations`, {
-            kind: formText(form, "kind"),
-            targetId: target.id,
-            sourceRevision: source.revision,
-            targetRevision: target.revision,
-          });
+          await call(
+            api.POST("/issues/{issueId}/relations", {
+              params: { path: { issueId: issue.id } },
+              headers: ifMatch(source.revision),
+              body: {
+                kind: formText(form, "kind") as RelationKind,
+                targetId: target.id,
+              },
+            }),
+          );
         } catch (reason) {
           if (
             reason instanceof CloudRequestError &&
-            reason.code === "revision_conflict"
-          ) {
-            const latest = await Promise.all([
-              cloudRequest<CloudIssue>(`issues/${issue.id}`),
-              cloudRequest<CloudIssue>(`issues/${target.id}`),
-            ]);
-            setReview(latest);
-            setReviewed(false);
-            throw new Error(
-              "An issue changed. Review the latest versions before adding the link.",
-            );
-          }
+            reason.code === "precondition_failed"
+          )
+            throw await changed();
           throw reason;
         }
         await onSaved();

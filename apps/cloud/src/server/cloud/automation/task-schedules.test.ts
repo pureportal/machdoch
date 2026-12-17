@@ -85,7 +85,7 @@ it("admits a bounded project task and records overlapping catch-up without creat
     usedTokens: 0,
     reservedTokens: 10000,
   });
-  expect(await runtime.planning.listIssues(actor, {})).toHaveLength(0);
+  expect(await runtime.planning.listIssueSummaries(actor, {})).toHaveLength(0);
   await runtime.scheduleDispatcher.tick();
   expect(await runtime.execution.runs.list(actor)).toHaveLength(1);
   const worker = await runtime.execution.workers.register(

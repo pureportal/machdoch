@@ -19,12 +19,10 @@ import { IssueDeliveryTimeline } from "./issue-delivery";
 import { IssuePullRequests } from "./issue-pull-requests";
 import { IssueCustomerRequests } from "./issue-customer-requests";
 import type { CloudIssue, CloudWorkspace } from "@/lib/cloud-contract";
-import type {
-  IssueChangeSet,
-  IssueChangesResult,
-} from "@/lib/cloud-issue-changes-contract";
+import type { IssueChangeSet } from "@/lib/cloud-issue-changes-contract";
+import { api, call, ifMatch, type IssueHistoryEntry } from "@/api/client";
+import { readIssue } from "@/api/issues";
 import { CloudRequestError, cloudRequest } from "./api-client";
-import type { IssueHistoryEntry } from "./issue-activity";
 import { PokerPanel } from "./poker-panel";
 import { IssueComments } from "./comments";
 import { TaskList } from "./task-list";
@@ -162,14 +160,16 @@ export function IssueEditor({
     title: issue.title,
   });
   const refreshHistory = useCallback(() => {
-    void cloudRequest<{ history: IssueHistoryEntry[] }>(
-      `issues/${initial.id}/history`,
+    void call(
+      api.GET("/issues/{issueId}/history", {
+        params: { path: { issueId: initial.id }, query: { limit: 100 } },
+      }),
     )
-      .then((value) => setHistory(value.history))
+      .then((value) => setHistory(value.items))
       .catch(() => undefined);
   }, [initial.id]);
   const reload = useCallback(async () => {
-    const next = await cloudRequest<CloudIssue>(`issues/${initial.id}`);
+    const next = await readIssue(initial.id);
     setIssue(next);
     if (!editingTitle.current) setTitle(next.title);
     refreshHistory();
@@ -189,21 +189,19 @@ export function IssueEditor({
     setIssue(applyIssueChanges(previous, changes, workspace));
     queue.current = queue.current
       .then(async () => {
-        await cloudRequest<IssueChangesResult>("issues/changes", {
-          method: "POST",
-          key: crypto.randomUUID(),
-          body: { issues: [{ id: previous.id }], changes },
-        });
+        await call(
+          api.PATCH("/issues/{issueId}", {
+            params: { path: { issueId: previous.id } },
+            body: changes,
+          }),
+        );
         await reload();
         router.refresh();
       })
       .catch((reason: Error) => {
         setIssue(previous);
         toast(reason.message, "error");
-        if (
-          reason instanceof CloudRequestError &&
-          reason.code === "workflow_changed"
-        )
+        if (reason instanceof CloudRequestError && reason.code === "conflict")
           router.refresh();
       });
   }
@@ -218,14 +216,13 @@ export function IssueEditor({
     setSaveState("saving");
     setConflict("");
     const send = (revision: number) =>
-      cloudRequest<IssueChangesResult>("issues/changes", {
-        method: "POST",
-        key: crypto.randomUUID(),
-        body: {
-          issues: [{ id: issue.id, revision }],
-          changes: { [field]: value },
-        },
-      });
+      call(
+        api.PATCH("/issues/{issueId}", {
+          params: { path: { issueId: issue.id } },
+          headers: ifMatch(revision),
+          body: { [field]: value },
+        }),
+      );
     queue.current = queue.current
       .then(async () => {
         try {
@@ -233,10 +230,10 @@ export function IssueEditor({
         } catch (reason) {
           if (
             !(reason instanceof CloudRequestError) ||
-            reason.code !== "revision_conflict"
+            reason.code !== "precondition_failed"
           )
             throw reason;
-          const current = await cloudRequest<CloudIssue>(`issues/${issue.id}`);
+          const current = await readIssue(issue.id);
           if (current[field] !== base) throw reason;
           await send(current.revision);
         }

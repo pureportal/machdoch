@@ -41,20 +41,7 @@ async function raw(context, path, data, key = randomUUID()) {
     data,
   });
 }
-async function changeIssue(id, patch) {
-  const current = await api(`issues/${id}`);
-  const {
-    teamId: _team,
-    id: _,
-    identifier: _key,
-    updatedAt: _time,
-    estimatePoints: _estimate,
-    state: _category,
-    statusName: _statusName,
-    ...input
-  } = current;
-  return api(`issues/${id}`, "PATCH", { ...input, ...patch });
-}
+const changeIssue = (id, patch) => api(`issues/${id}`, "PATCH", patch);
 try {
   await signIn(fixture, fixture.ownerContext, "owner@example.test");
   for (const [role, context] of [
@@ -111,7 +98,7 @@ try {
   await dialog
     .getByLabel("Title", { exact: true })
     .fill("Add keyboard shortcuts");
-  droppedPath = `/api/v1/issues/${main.id}/children`;
+  droppedPath = "/api/v1/issues";
   await dialog
     .getByRole("button", { name: "Create issue", exact: true })
     .click();
@@ -132,7 +119,7 @@ try {
     await page.getByLabel("Description", { exact: true }).inputValue(),
     "Unsaved parent draft",
   );
-  const childLinks = (await api(`issues/${main.id}/relations`)).relations;
+  const childLinks = (await api(`issues/${main.id}/relations`)).items;
   assert.equal(childLinks.length, 1);
   const child = childLinks[0].issue;
   assert.equal((await api(`issues/${child.id}`)).projectId, project.id);
@@ -157,7 +144,7 @@ try {
     .getByRole("alert")
     .filter({ hasText: "An issue changed" })
     .waitFor();
-  assert.equal((await api(`issues/${main.id}/relations`)).relations.length, 1);
+  assert.equal((await api(`issues/${main.id}/relations`)).items.length, 1);
   await dialog
     .getByRole("region", { name: "Latest issue versions" })
     .getByText(/Review navigation contract/)
@@ -182,7 +169,7 @@ try {
     .getByRole("group", { name: "Blocked by", exact: true })
     .getByRole("link", { name: /Review navigation contract/ })
     .waitFor();
-  assert.equal((await api(`issues/${main.id}/relations`)).relations.length, 2);
+  assert.equal((await api(`issues/${main.id}/relations`)).items.length, 2);
   passed(
     "Search selects an issue, rejects a stale target, and retries a lost dependency response exactly once",
   );
@@ -203,8 +190,6 @@ try {
   const privateLink = await api(`issues/${main.id}/relations`, "POST", {
     kind: "blocked_by",
     targetId: secret.id,
-    sourceRevision: 1,
-    targetRevision: 1,
   });
   await Promise.all([member.goto(url), viewer.goto(url)]);
   await member.getByRole("tab", { name: "Relationships", exact: true }).click();
@@ -222,7 +207,7 @@ try {
     memberContext,
     `issues/${main.id}/relations`,
   );
-  assert.equal(scoped.relations.length, 2);
+  assert.equal(scoped.items.length, 2);
   assert.ok(!JSON.stringify(scoped).includes(secret.id));
   assert.ok(!JSON.stringify(scoped).includes(privateLink.id));
   await viewer
@@ -240,18 +225,15 @@ try {
       await raw(viewerContext, `issues/${main.id}/relations`, {
         kind: "related",
         targetId: child.id,
-        sourceRevision: 1,
-        targetRevision: 1,
       })
     ).status(),
     403,
   );
   assert.equal(
     (
-      await raw(
-        memberContext,
-        `issues/${main.id}/relations/${privateLink.id}/remove`,
-        {},
+      await memberContext.request.delete(
+        `${fixture.origin}/api/v1/issues/${main.id}/relations/${privateLink.id}`,
+        { headers: { Origin: fixture.origin } },
       )
     ).status(),
     404,
@@ -355,8 +337,6 @@ try {
       raw(fixture.ownerContext, `issues/${a.id}/relations`, {
         kind: "blocks",
         targetId: b.id,
-        sourceRevision: 1,
-        targetRevision: 1,
       }),
     ),
   );
@@ -364,14 +344,12 @@ try {
     attempts.map((response) => response.status()).sort((a, b) => a - b),
     [201, 409],
   );
-  assert.equal((await api(`issues/${left.id}/relations`)).relations.length, 1);
+  assert.equal((await api(`issues/${left.id}/relations`)).items.length, 1);
   const parentAttempts = await Promise.all(
     [left, right].map((parent) =>
       raw(fixture.ownerContext, `issues/${parent.id}/relations`, {
         kind: "child",
         targetId: main.id,
-        sourceRevision: 1,
-        targetRevision: 1,
       }),
     ),
   );
@@ -469,8 +447,6 @@ try {
     await api(`issues/${main.id}/relations`, "POST", {
       kind: "child",
       targetId: item.id,
-      sourceRevision: 1,
-      targetRevision: 1,
     });
   const subIssues = relationships.getByRole("group", {
     name: "Sub-issues",

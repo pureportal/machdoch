@@ -49,18 +49,7 @@ function definition(workflow) {
   };
 }
 async function editIssue(id, patch) {
-  const current = await api(`issues/${id}`);
-  const {
-    id: _id,
-    teamId: _team,
-    identifier: _key,
-    updatedAt: _time,
-    state: _state,
-    statusName: _name,
-    estimatePoints: _points,
-    ...input
-  } = current;
-  await api(`issues/${id}`, "PATCH", { ...input, ...patch });
+  await api(`issues/${id}`, "PATCH", patch);
 }
 async function openWorkflow(target, teamId) {
   await target.goto(`${fixture.origin}/cloud/teams`);
@@ -174,7 +163,7 @@ try {
       .id,
     quality.id,
   );
-  const first = (await api(`issues?teamId=${team.id}`)).issues[0];
+  const first = (await api(`issues?teamId=${team.id}`)).items[0];
   assert.equal(first.state, "review");
   await page
     .getByLabel("Status", { exact: true })
@@ -193,7 +182,7 @@ try {
     .waitFor();
   await page.getByLabel("Filter by status").selectOption(ready.id);
   await page.waitForURL(new RegExp(`statusId=${ready.id}`));
-  assert.equal((await api(`issues?statusId=${ready.id}`)).issues.length, 1);
+  assert.equal((await api(`issues?filter=status:${ready.id}`)).items.length, 1);
   await page.getByRole("button", { name: "List view", exact: true }).click();
   await page.getByRole("cell", { name: "Ready", exact: true }).waitFor();
   passed(
@@ -496,7 +485,7 @@ try {
     status: { id: quality.id, revision: archivedStatus.revision },
   });
   assert.equal(rejected.status(), 409);
-  assert.equal((await rejected.json()).code, "status_archived");
+  assert.equal((await rejected.json()).code, "conflict");
   await page.goto(`${fixture.origin}/cloud/issues/${subject.id}`);
   await page
     .getByLabel("Title", { exact: true })

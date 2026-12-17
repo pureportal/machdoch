@@ -242,14 +242,25 @@ try {
 
   const teamId = (await api("workspace")).teams[0].id;
   const key = randomUUID();
-  const retried = await Promise.all(
+  const concurrent = await Promise.all(
     Array.from({ length: 6 }, () =>
-      api("issues", "POST", { teamId, title: "Concurrent receipt" }, key),
+      fixture.ownerContext.request.post(`${fixture.origin}/api/v1/issues`, {
+        headers: { Origin: fixture.origin, "Idempotency-Key": key },
+        data: { teamId, title: "Concurrent receipt" },
+      }),
     ),
   );
-  assert.equal(new Set(retried.map((item) => item.id)).size, 1);
+  assert.ok(
+    concurrent.every((response) => [201, 409].includes(response.status())),
+  );
+  const retried = [
+    await api("issues", "POST", { teamId, title: "Concurrent receipt" }, key),
+  ];
+  for (const response of concurrent)
+    if (response.status() === 201)
+      assert.equal((await response.json()).id, retried[0].id);
   assert.equal(
-    (await api("issues?query=Concurrent%20receipt")).issues.length,
+    (await api("issues?query=Concurrent%20receipt")).items.length,
     1,
   );
   await fixture.restart();

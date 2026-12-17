@@ -21,12 +21,12 @@ import {
   createCommandSender,
   formText,
 } from "./api-client";
+import { api, call, type IssueHistoryEntry } from "@/api/client";
 import {
   collapseActivity,
   issueChangeEntries,
   relationChangeEntries,
   type ActivityEntry,
-  type IssueHistoryEntry,
 } from "./issue-activity";
 import { PersonAvatar } from "./person-avatar";
 import { RelativeTime } from "./relative-time";
@@ -102,9 +102,12 @@ export function IssueComments({
   }, [refresh]);
   useEffect(() => {
     const abort = new AbortController();
-    void cloudRequest<IssueSubscription>(`issues/${issue.id}/subscription`, {
-      signal: abort.signal,
-    })
+    void call(
+      api.GET("/issues/{issueId}/subscription", {
+        params: { path: { issueId: issue.id } },
+        signal: abort.signal,
+      }),
+    )
       .then(setSubscription)
       .catch(() => undefined);
     return () => abort.abort();
@@ -139,12 +142,11 @@ export function IssueComments({
             variant="ghost"
             size="sm"
             onClick={() =>
-              void cloudRequest<IssueSubscription>(
-                `issues/${issue.id}/subscription`,
-                {
-                  method: "POST",
+              void call(
+                api.PUT("/issues/{issueId}/subscription", {
+                  params: { path: { issueId: issue.id } },
                   body: { subscribed: !subscription.subscribed },
-                },
+                }),
               )
                 .then(setSubscription)
                 .catch((reason: Error) => setError(reason.message))

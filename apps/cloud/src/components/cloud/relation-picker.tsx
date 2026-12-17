@@ -2,10 +2,9 @@
 
 import { LoadingState } from "@machdoch/product-ui";
 import { useEffect, useState } from "react";
-import type { CloudIssue } from "@/lib/cloud-contract";
+import { api, call, type IssueSummary } from "@/api/client";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { cloudRequest } from "./api-client";
 
 export function RelationPicker({
   issueId,
@@ -13,13 +12,13 @@ export function RelationPicker({
   onSelect,
 }: {
   issueId: string;
-  selected: CloudIssue | null;
-  onSelect: (issue: CloudIssue | null) => void;
+  selected: IssueSummary | null;
+  onSelect: (issue: IssueSummary | null) => void;
 }) {
   const [query, setQuery] = useState("");
-  const [offset, setOffset] = useState(0);
-  const [choices, setChoices] = useState<CloudIssue[]>([]);
-  const [more, setMore] = useState(false);
+  const [cursor, setCursor] = useState<string>();
+  const [choices, setChoices] = useState<IssueSummary[]>([]);
+  const [nextCursor, setNextCursor] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [retry, setRetry] = useState(0);
@@ -28,23 +27,25 @@ export function RelationPicker({
     setLoading(true);
     setError("");
     const timer = setTimeout(() => {
-      void cloudRequest<{ issues: CloudIssue[] }>(
-        `issues?query=${encodeURIComponent(query)}&offset=${offset}`,
-        { signal: abort.signal },
+      void call(
+        api.GET("/issues", {
+          params: { query: { query: query || undefined, cursor, limit: 100 } },
+          signal: abort.signal,
+        }),
       )
-        .then(({ issues }) => {
+        .then((page) => {
           if (abort.signal.aborted) return;
           setChoices((previous) =>
-            offset
+            cursor
               ? [
                   ...previous,
-                  ...issues.filter(
+                  ...page.items.filter(
                     (issue) => !previous.some((entry) => entry.id === issue.id),
                   ),
                 ]
-              : issues,
+              : page.items,
           );
-          setMore(issues.length === 100);
+          setNextCursor(page.nextCursor);
         })
         .catch((reason: Error) => {
           if (!abort.signal.aborted) setError(reason.message);
@@ -57,7 +58,7 @@ export function RelationPicker({
       abort.abort();
       clearTimeout(timer);
     };
-  }, [query, offset, retry]);
+  }, [query, cursor, retry]);
   return (
     <>
       <Input
@@ -67,9 +68,9 @@ export function RelationPicker({
         maxLength={200}
         onChange={(event) => {
           setQuery(event.target.value);
-          setOffset(0);
+          setCursor(undefined);
           setChoices([]);
-          setMore(false);
+          setNextCursor(null);
           onSelect(null);
         }}
       />
@@ -120,12 +121,12 @@ export function RelationPicker({
           </Button>
         </div>
       )}
-      {more && !error && (
+      {nextCursor && !error && (
         <Button
           type="button"
           variant="outline"
           disabled={loading}
-          onClick={() => setOffset(offset + 100)}
+          onClick={() => setCursor(nextCursor)}
         >
           More issues
         </Button>

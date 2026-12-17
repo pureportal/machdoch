@@ -388,26 +388,6 @@ export class CloudPlanning {
     });
   }
 
-  listIssues(
-    actor: CloudActor,
-    filters: IssueFilters = {},
-  ): Promise<CloudIssue[]> {
-    return this.database.transaction(async (sql) => {
-      await requireMembership(sql, actor);
-      const { where, parameters } = issueFilterSql(actor, filters);
-      return (
-        await sql.query<CloudIssue & Record<string, unknown>>(
-          `SELECT ${issueColumns} FROM cloud_issues i
-        JOIN cloud_teams t ON t.organization_id=i.organization_id AND t.id=i.team_id
-        JOIN organization_members m ON m.organization_id=i.organization_id AND m.user_id=$2
-        WHERE ${where} AND ${teamVisibility}
-        ORDER BY i.updated_at DESC,i.id LIMIT 100 OFFSET $${parameters.length + 1}`,
-          [...parameters, filters.offset ?? 0],
-        )
-      ).rows;
-    });
-  }
-
   listIssueSummaries(
     actor: CloudActor,
     filters: IssueFilters = {},

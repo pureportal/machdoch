@@ -2,6 +2,7 @@ import { redirect, notFound } from "next/navigation";
 import { settingsHref } from "@/lib/settings-navigation";
 
 const pages: Record<string, (id: string) => string> = {
+  issue: (id) => `/cloud/issues/${encodeURIComponent(id)}`,
   label: () => settingsHref("issue-labels"),
   team: (id) => `/cloud/teams/${encodeURIComponent(id)}`,
 };

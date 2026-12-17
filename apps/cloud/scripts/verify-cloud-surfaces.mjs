@@ -214,8 +214,8 @@ try {
   );
   await signIn(fixture, memberContext, "member@example.test");
   const member = (await cloudApi(fixture, memberContext, "workspace")).actor;
-  await api("issues/changes", "POST", {
-    issues: [{ id: data.issues[5].id }],
+  await api("issues/batch", "POST", {
+    issueIds: [data.issues[5].id],
     changes: { assigneeId: member.id },
   });
   const memberPage = await memberContext.newPage();

@@ -1,7 +1,7 @@
 "use client";
 
 import { holderCan } from "@/lib/cloud-permissions";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Plus } from "lucide-react";
 import type { CloudIssue, CloudWorkspace } from "@/lib/cloud-contract";
@@ -12,7 +12,8 @@ import { Select } from "@/components/ui/select";
 import { MarkdownTextarea } from "./markdown-textarea";
 import { Field } from "@/components/field";
 import { FormDialog } from "@/components/form-dialog";
-import { createCommandSender, formText } from "./api-client";
+import { api, call } from "@/api/client";
+import { formText } from "./api-client";
 import { draftForTeam, IssueDraftProperties } from "./issue-draft-properties";
 import { noValue, aiAssignee } from "./issue-properties";
 
@@ -59,7 +60,6 @@ export function CreateIssue({
   const [open, setOpen] = useState(autoOpen);
   const [team, setTeam] = useState(initialTeam);
   const [draft, setDraft] = useState(initialDraft);
-  const sender = useRef(createCommandSender());
   function openDialog() {
     setTeam(initialTeam);
     setDraft(initialDraft());
@@ -111,32 +111,27 @@ export function CreateIssue({
       )}
       <FormDialog
         open={open}
-        onOpenChange={(next) => {
-          setOpen(next);
-          if (!next) sender.current = createCommandSender();
-        }}
+        onOpenChange={setOpen}
         title={parent ? "New sub-issue" : "New issue"}
         submitLabel="Create issue"
         onSubmit={async (form) => {
           const chosen = (value: string) => (value === noValue ? null : value);
-          const input = {
+          const body = {
+            ...(parent ? { parentId: parent.id } : {}),
             teamId: team,
             title: formText(form, "title"),
             description: formText(form, "description"),
             status: draft.status.startsWith("{")
               ? (JSON.parse(draft.status) as { id: string; revision: number })
               : null,
-            priority: draft.priority,
+            priority: draft.priority as CloudIssue["priority"],
             assigneeId:
               draft.assigneeId === aiAssignee ? null : chosen(draft.assigneeId),
             aiAssigned: draft.assigneeId === aiAssignee,
             projectId: chosen(draft.projectId),
             cycleId: chosen(draft.cycleId),
           };
-          const result = await sender.current<{ id: string }>(
-            parent ? `issues/${parent.id}/children` : "issues",
-            parent ? { parentRevision: parent.revision, issue: input } : input,
-          );
+          const result = await call(api.POST("/issues", { body }));
           if (onCreated) await onCreated();
           else {
             router.push(`/cloud/issues/${result.id}`);

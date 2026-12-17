@@ -3,8 +3,8 @@
 import { useState } from "react";
 import { Plus } from "lucide-react";
 import type { ChatContextKind } from "@/lib/cloud-chat-contract";
-import type { CloudIssueSummary, CloudWorkspace } from "@/lib/cloud-contract";
-import { cloudRequest } from "../api-client";
+import type { CloudWorkspace } from "@/lib/cloud-contract";
+import { api, call, type IssueSummary } from "@/api/client";
 import { PropertyMenu } from "../property-menu";
 import { contextIcons } from "./agent-turn";
 import type { AgentPageEntity } from "./agent-shell";
@@ -30,12 +30,12 @@ export function AgentContextPicker({
   disabled: boolean;
   onAdd: (entity: AgentPageEntity) => void;
 }) {
-  const [issues, setIssues] = useState<CloudIssueSummary[] | null>(null);
+  const [issues, setIssues] = useState<IssueSummary[] | null>(null);
   const load = () => {
     if (issues) return;
     setIssues([]);
-    void cloudRequest<{ issues: CloudIssueSummary[] }>("issues/search?query=")
-      .then((result) => setIssues(result.issues))
+    void call(api.GET("/issues", { params: { query: { limit: 12 } } }))
+      .then((result) => setIssues(result.items))
       .catch(() => setIssues(null));
   };
   const entities: AgentPageEntity[] = [

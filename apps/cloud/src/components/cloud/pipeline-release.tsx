@@ -9,7 +9,8 @@ import { FormDialog } from "@/components/form-dialog";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import type { CloudIssue, CloudWorkspace } from "@/lib/cloud-contract";
+import type { IssueSummary } from "@/api/client";
+import type { CloudWorkspace } from "@/lib/cloud-contract";
 import { holderCan } from "@/lib/cloud-permissions";
 import type { PipelineReleaseDetail } from "@/lib/cloud-release-pipeline-contract";
 import type { CloudProduct } from "@/lib/cloud-release-contract";
@@ -28,7 +29,7 @@ function AddIssueDialog({
   onClose: () => void;
   onAdded: () => void;
 }) {
-  const [issue, setIssue] = useState<CloudIssue | null>(null);
+  const [issue, setIssue] = useState<IssueSummary | null>(null);
   return (
     <FormDialog
       open

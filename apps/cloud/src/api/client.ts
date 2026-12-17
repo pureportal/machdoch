@@ -10,6 +10,8 @@ type Json<Operation extends keyof operations, Status extends number = 200> =
     ? Body
     : never;
 
+export type IssueSummary = Json<"search_issues">["items"][number];
+export type IssueHistoryEntry = Json<"list_issue_history">["items"][number];
 export type CloudLabel = Json<"list_labels">["items"][number];
 export type IssueLabels = Json<"get_issue_labels">;
 export type ConnectedApp = Json<"list_connected_apps">["items"][number];
@@ -21,11 +23,25 @@ export type AuthorizationRequest = Json<"get_authorization_request">;
 
 const timeoutMs = 30_000;
 
-const defaultIdempotencyKey: Middleware = {
-  onRequest({ request }) {
-    if (request.method === "POST" && !request.headers.has("idempotency-key"))
-      request.headers.set("idempotency-key", crypto.randomUUID());
+const unconfirmedKeys = new Map<string, string>();
+const requestFingerprints = new WeakMap<Request, string>();
+
+const idempotencyKeys: Middleware = {
+  async onRequest({ request }) {
+    if (request.method !== "POST" || request.headers.has("idempotency-key"))
+      return request;
+    const fingerprint = `${request.url}\n${await request.clone().text()}`;
+    const key = unconfirmedKeys.get(fingerprint) ?? crypto.randomUUID();
+    unconfirmedKeys.set(fingerprint, key);
+    requestFingerprints.set(request, fingerprint);
+    request.headers.set("idempotency-key", key);
     return request;
+  },
+  onResponse({ request, response }) {
+    const fingerprint = requestFingerprints.get(request);
+    if (fingerprint && response.status < 500)
+      unconfirmedKeys.delete(fingerprint);
+    return response;
   },
 };
 
@@ -54,7 +70,7 @@ export const api = createClient<paths>({
     });
   },
 });
-api.use(defaultIdempotencyKey);
+api.use(idempotencyKeys);
 
 interface Problem {
   detail?: string;
@@ -63,18 +79,6 @@ interface Problem {
 
 export function ifMatch(revision: number): { "If-Match": string } {
   return { "If-Match": `"r${revision}"` };
-}
-
-export function idempotencyKeys(): (body: unknown) => {
-  "Idempotency-Key": string;
-} {
-  let previous: { serialized: string; key: string } | null = null;
-  return (body) => {
-    const serialized = JSON.stringify(body);
-    if (previous?.serialized !== serialized)
-      previous = { serialized, key: crypto.randomUUID() };
-    return { "Idempotency-Key": previous.key };
-  };
 }
 
 export async function call<T>(

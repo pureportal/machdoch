@@ -112,10 +112,7 @@ try {
   assert.equal(schedule.action.issue.priority, "high");
   assert.equal(schedule.action.issue.estimate, "2");
   assert.equal((await api("schedules")).length, 1);
-  assert.equal(
-    (await api("issues")).issues?.length ?? (await api("issues")).length,
-    0,
-  );
+  assert.equal((await api("issues")).items.length, 0);
   passed(
     "Structured creation, DST preview, obsolete-result clearing and duplicate-safe retry after a lost response",
   );

@@ -28,6 +28,7 @@ import {
   SheetTitle,
   SheetTrigger,
 } from "@/components/ui/sheet";
+import { api, call } from "@/api/client";
 import { cloudRequest } from "./api-client";
 import { CloudStepUp } from "./cloud-auth";
 import { inboxChangedEvent } from "./inbox";
@@ -99,8 +100,14 @@ function useTriageCounts(
   useEffect(() => setCounts(initial), [initial]);
   useEffect(() => {
     const refresh = () =>
-      void cloudRequest<{ counts: Record<string, number> }>("triage/counts")
-        .then((result) => setCounts(result.counts))
+      void call(api.GET("/triage-counts"))
+        .then((result) =>
+          setCounts(
+            Object.fromEntries(
+              result.teams.map((entry) => [entry.teamId, entry.count]),
+            ),
+          ),
+        )
         .catch(() => undefined);
     window.addEventListener(triageChangedEvent, refresh);
     window.addEventListener("focus", refresh);

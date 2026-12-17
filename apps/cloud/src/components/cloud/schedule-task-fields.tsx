@@ -9,6 +9,8 @@ import type {
   CloudWorkspace,
 } from "@/lib/cloud-contract";
 import type { ScheduleAction } from "@/lib/cloud-schedule-contract";
+import { api, call, type IssueSummary } from "@/api/client";
+import { readIssue } from "@/api/issues";
 import { cloudRequest } from "./api-client";
 import { executionTargetLabels, profileAgentLabel } from "./execution-labels";
 import { Field } from "@/components/field";
@@ -52,7 +54,7 @@ export function ScheduleTaskFields({
   const [issueId, setIssueId] = useState(
     initial?.run.subject.kind === "issue" ? initial.run.subject.id : "",
   );
-  const [issues, setIssues] = useState<CloudIssue[]>([]);
+  const [issues, setIssues] = useState<IssueSummary[]>([]);
   const [query, setQuery] = useState("");
   const [selectedIssue, setSelectedIssue] = useState<CloudIssue | null>(null);
   const [maxRuns, setMaxRuns] = useState(String(initial?.maxRuns ?? 1));
@@ -114,22 +116,28 @@ export function ScheduleTaskFields({
           signal: abort.signal,
         }),
         scope === "issue"
-          ? cloudRequest<{ issues: CloudIssue[] }>(
-              `issues?projectId=${profile.projectId}&query=${encodeURIComponent(query)}`,
-              { signal: abort.signal },
+          ? call(
+              api.GET("/issues", {
+                params: {
+                  query: {
+                    filter: `project:${profile.projectId}`,
+                    query: query || undefined,
+                    limit: 100,
+                  },
+                },
+                signal: abort.signal,
+              }),
             )
-          : Promise.resolve({ issues: [] }),
+          : Promise.resolve({ items: [] }),
         scope === "issue" && issueId
-          ? cloudRequest<CloudIssue>(`issues/${issueId}`, {
-              signal: abort.signal,
-            })
+          ? readIssue(issueId, abort.signal)
           : Promise.resolve(null),
       ])
         .then(([currentProject, result, issue]) => {
           if (abort.signal.aborted) return;
           setProject(currentProject);
           setIssues(
-            result.issues.filter(
+            result.items.filter(
               (entry) =>
                 !entry.archived &&
                 !["complete", "canceled"].includes(entry.state),

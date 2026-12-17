@@ -142,7 +142,7 @@ it("seeds ordered team workflows and keeps defaults, custom states, reordering a
   ]);
   expect(
     (
-      await runtime.planning.listIssues(member, {
+      await runtime.planning.listIssueSummaries(member, {
         conditions: [{ field: "status", negated: false, values: [customId] }],
       })
     ).map((issue) => issue.id),

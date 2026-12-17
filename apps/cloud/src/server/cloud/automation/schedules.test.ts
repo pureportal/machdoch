@@ -93,7 +93,7 @@ it("creates paused schedules with durable idempotency and no issues", async () =
     ownerId: actor.userId,
   });
   expect(await runtime.scheduleDispatcher.tick()).toBe(0);
-  expect(await runtime.planning.listIssues(actor, {})).toHaveLength(0);
+  expect(await runtime.planning.listIssueSummaries(actor, {})).toHaveLength(0);
   await expect(
     runtime.schedules.create(actor, key, { ...data, name: "Changed" }),
   ).rejects.toHaveProperty("code", "command_conflict");
@@ -133,7 +133,7 @@ it("commits bounded catch-up issues and receipts once across dispatcher restarts
   );
   runtime = createCloudRuntime(database, "https://cloud.example.test");
   expect(await runtime.scheduleDispatcher.tick()).toBe(0);
-  expect(await runtime.planning.listIssues(actor, {})).toHaveLength(3);
+  expect(await runtime.planning.listIssueSummaries(actor, {})).toHaveLength(3);
   expect(
     (
       await database.engine.query(
@@ -156,7 +156,7 @@ it("does not dispatch an evaluated snapshot after pause or an edit", async () =>
     },
   );
   await runtime.scheduleDispatcher.tick();
-  expect(await runtime.planning.listIssues(actor, {})).toHaveLength(0);
+  expect(await runtime.planning.listIssueSummaries(actor, {})).toHaveLength(0);
   expect(await runtime.schedules.history(actor, id)).toHaveLength(0);
 });
 it("pauses when the owner's membership was revoked and restored", async () => {
@@ -174,7 +174,7 @@ it("pauses when the owner's membership was revoked and restored", async () => {
     enabled: false,
     error: expect.stringContaining("access changed"),
   });
-  expect(await runtime.planning.listIssues(actor, {})).toHaveLength(0);
+  expect(await runtime.planning.listIssueSummaries(actor, {})).toHaveLength(0);
 });
 it("rolls back the whole occurrence batch when the current issue template becomes invalid", async () => {
   const { id } = await dueSchedule();
@@ -359,7 +359,7 @@ it("pauses when the published recurrence no longer matches the evaluator", async
     enabled: false,
     error: expect.stringContaining("timezone rules changed"),
   });
-  expect(await runtime.planning.listIssues(actor, {})).toHaveLength(0);
+  expect(await runtime.planning.listIssueSummaries(actor, {})).toHaveLength(0);
   const current = await runtime.schedules.get(actor, id);
   await runtime.schedules.setEnabled(actor, randomUUID(), id, {
     revision: current.revision,

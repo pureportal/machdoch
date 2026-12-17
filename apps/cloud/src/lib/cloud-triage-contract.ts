@@ -24,7 +24,6 @@ export const triageDecisionSchema = z.discriminatedUnion("decision", [
   }),
 ]);
 export type TriageDecision = z.infer<typeof triageDecisionSchema>;
-export type TriageDecisionInput = z.input<typeof triageDecisionSchema>;
 export interface TriageIssue extends CloudIssueSummary {
   description: string;
   creator: string | null;

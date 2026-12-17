@@ -7,9 +7,13 @@ import {
   revision,
 } from "./cloud-contract";
 
-const textChanges = ["title", "description", "acceptanceCriteria"] as const;
+export const textChanges = [
+  "title",
+  "description",
+  "acceptanceCriteria",
+] as const;
 
-export const issueChangeSetSchema = z
+export const issueChangeFields = z
   .strictObject({
     title: z.string().trim().min(1).max(300),
     description: z.string().max(30_000),
@@ -26,12 +30,17 @@ export const issueChangeSetSchema = z
     dueOn: z.iso.date().nullable(),
     archived: z.boolean(),
   })
-  .partial()
+  .partial();
+
+export const singleStatusChange = {
+  check: (changes: { status?: unknown; statusCategory?: unknown }) =>
+    !(changes.status && changes.statusCategory),
+  message: "Choose either a status or a status category.",
+};
+
+export const issueChangeSetSchema = issueChangeFields
   .refine((changes) => Object.keys(changes).length > 0, "Choose a change.")
-  .refine(
-    (changes) => !(changes.status && changes.statusCategory),
-    "Choose either a status or a status category.",
-  );
+  .refine(singleStatusChange.check, singleStatusChange.message);
 
 export const issueChangesSchema = z
   .strictObject({

@@ -10,7 +10,7 @@ import {
 } from "react";
 import type { CloudIssueSummary, CloudWorkspace } from "@/lib/cloud-contract";
 import type { IssueChangeSet } from "@/lib/cloud-issue-changes-contract";
-import { cloudRequest } from "./api-client";
+import { api, call } from "@/api/client";
 import { applyIssueChanges } from "./issue-properties";
 import { mergeRefreshedIssues } from "./merge-refreshed-issues";
 import { useToast } from "./toast";
@@ -77,16 +77,16 @@ export function useIssueList<Issue extends CloudIssueSummary>(
             start < targets.length;
             start += maximumChangesPerRequest
           )
-            await cloudRequest("issues/changes", {
-              method: "POST",
-              key: crypto.randomUUID(),
-              body: {
-                issues: targets
-                  .slice(start, start + maximumChangesPerRequest)
-                  .map(({ id }) => ({ id })),
-                changes,
-              },
-            });
+            await call(
+              api.POST("/issues/batch", {
+                body: {
+                  issueIds: targets
+                    .slice(start, start + maximumChangesPerRequest)
+                    .map(({ id }) => id),
+                  changes,
+                },
+              }),
+            );
           if (targets.length > 1) toast(`${targets.length} issues updated`);
         } catch (reason) {
           setIssues((current) =>

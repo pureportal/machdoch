@@ -1,14 +1,6 @@
-import type { CloudWorkspace, IssueSnapshot } from "@/lib/cloud-contract";
+import type { IssueHistoryEntry } from "@/api/client";
+import type { CloudWorkspace } from "@/lib/cloud-contract";
 import type { CloudIssueRelation } from "@/lib/cloud-relation-contract";
-
-export interface IssueHistoryEntry {
-  revision: number;
-  actor: string;
-  automated: boolean;
-  snapshot: IssueSnapshot;
-  statusName: string;
-  createdAt: string;
-}
 
 export interface IssueChangeEntry {
   id: string;

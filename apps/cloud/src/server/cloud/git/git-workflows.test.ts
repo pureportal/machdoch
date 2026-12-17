@@ -363,7 +363,7 @@ it("runs automations for pushes on chosen branches and pull request comments", a
   const pushRuns = await runs(pushes.id);
   expect(pushRuns).toHaveLength(1);
   expect(pushRuns[0]).toMatchObject({ trigger: "push", state: "succeeded" });
-  const created = await runtime.planning.listIssues(owner, { teamId });
+  const created = await runtime.planning.listIssueSummaries(owner, { teamId });
   expect(created.map((issue) => issue.title)).toContain(
     "Pushed feature/search by ada",
   );
@@ -583,7 +583,7 @@ it("connects GitLab, syncs merge requests and accepts only verified webhooks", a
   await dispatch();
   expect((await runs(mainline.id))[0]).toMatchObject({ state: "succeeded" });
   expect(
-    (await runtime.planning.listIssues(owner, { teamId })).map(
+    (await runtime.planning.listIssueSummaries(owner, { teamId })).map(
       (issue) => issue.title,
     ),
   ).toContain(

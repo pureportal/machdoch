@@ -8,11 +8,8 @@ import type { CloudIssue } from "@/lib/cloud-contract";
 import type { CloudIssueRelation } from "@/lib/cloud-relation-contract";
 import { Button } from "@/components/ui/button";
 import { FormDialog } from "@/components/form-dialog";
-import {
-  CloudRequestError,
-  cloudRequest,
-  createCommandSender,
-} from "./api-client";
+import { allPages, api, call } from "@/api/client";
+import { CloudRequestError } from "./api-client";
 import { LinkIssueDialog } from "./link-issue-dialog";
 
 export interface IssueRelationsState {
@@ -28,12 +25,16 @@ export function useIssueRelations(issueId: string): IssueRelationsState {
   const load = useCallback(
     async (signal?: AbortSignal) => {
       const serial = ++sequence.current;
-      const result = await cloudRequest<{ relations: CloudIssueRelation[] }>(
-        `issues/${issueId}/relations`,
-        { signal },
+      const result = await allPages((cursor) =>
+        call(
+          api.GET("/issues/{issueId}/relations", {
+            params: { path: { issueId }, query: { cursor, limit: 100 } },
+            signal,
+          }),
+        ),
       );
       if (serial === sequence.current && !signal?.aborted) {
-        setRelations(result.relations);
+        setRelations(result);
         setError("");
       }
     },
@@ -77,7 +78,6 @@ export function IssueSubIssues({
   const [title, setTitle] = useState("");
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
-  const sender = useRef(createCommandSender());
   const children = state.relations.filter(
     (relation) => relation.kind === "child",
   );
@@ -125,18 +125,18 @@ export function IssueSubIssues({
               if (!value || pending) return;
               setPending(true);
               setError("");
-              void sender
-                .current(`issues/${issue.id}/children`, {
-                  parentRevision: issue.revision,
-                  issue: {
+              void call(
+                api.POST("/issues", {
+                  body: {
+                    parentId: issue.id,
                     teamId: issue.teamId,
                     title: value,
                     projectId: issue.projectId,
                     cycleId: issue.cycleId,
                   },
-                })
+                }),
+              )
                 .then(async () => {
-                  sender.current = createCommandSender();
                   setTitle("");
                   await state.refresh();
                 })
@@ -207,7 +207,6 @@ export function IssueRelationSidebar({
 }) {
   const [adding, setAdding] = useState(false);
   const [removing, setRemoving] = useState<CloudIssueRelation | null>(null);
-  const sender = useRef(createCommandSender());
   const heading = useRef<HTMLHeadingElement>(null);
   const groups = sidebarGroups
     .map(([kind, label]) => ({
@@ -259,10 +258,7 @@ export function IssueRelationSidebar({
                   <button
                     type="button"
                     aria-label={`Remove link to ${relation.issue.identifier}`}
-                    onClick={() => {
-                      sender.current = createCommandSender();
-                      setRemoving(relation);
-                    }}
+                    onClick={() => setRemoving(relation)}
                   >
                     <X size={12} />
                   </button>
@@ -288,9 +284,10 @@ export function IssueRelationSidebar({
         focusWhenOpenerRemoved={heading}
         onSubmit={async () => {
           if (!removing) return;
-          await sender.current(
-            `issues/${issue.id}/relations/${removing.id}/remove`,
-            {},
+          await call(
+            api.DELETE("/issues/{issueId}/relations/{relationId}", {
+              params: { path: { issueId: issue.id, relationId: removing.id } },
+            }),
           );
           await state.refresh();
         }}

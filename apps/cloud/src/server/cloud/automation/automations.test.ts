@@ -354,8 +354,10 @@ it("creates issues from webhooks and rejects unknown tokens", async () => {
   );
   expect(response.status).toBe(202);
   await settle();
-  const [created] = await runtime.planning.listIssues(owner, { teamId });
-  expect(created).toMatchObject({
+  const [summary] = await runtime.planning.listIssueSummaries(owner, {
+    teamId,
+  });
+  expect(await runtime.planning.getIssue(owner, summary!.id)).toMatchObject({
     title: "Alert: CPU high",
     description: "Node 3",
     priority: "high",

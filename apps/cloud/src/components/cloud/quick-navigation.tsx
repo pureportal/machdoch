@@ -15,7 +15,7 @@ import type { CloudIssueSummary } from "@/lib/cloud-contract";
 import type { SidebarAccess } from "@/lib/cloud-sidebar-contract";
 import { savedViewHref, type SavedView } from "@/lib/cloud-view-contract";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
-import { cloudRequest } from "./api-client";
+import { api, call } from "@/api/client";
 import { navigationFor } from "./navigation";
 import { useClientDevices } from "./use-client-devices";
 import { useAgentShell } from "./agent/agent-shell";
@@ -55,11 +55,13 @@ export function QuickNavigation({
     }
     const abort = new AbortController();
     const timer = setTimeout(() => {
-      void cloudRequest<{ issues: CloudIssueSummary[] }>(
-        `issues/search?query=${encodeURIComponent(trimmed)}`,
-        { signal: abort.signal },
+      void call(
+        api.GET("/issues", {
+          params: { query: { query: trimmed, limit: 12 } },
+          signal: abort.signal,
+        }),
       )
-        .then((result) => setIssues(result.issues))
+        .then((result) => setIssues(result.items))
         .catch(() => undefined);
     }, searchDelayMs);
     return () => {
@@ -72,7 +74,9 @@ export function QuickNavigation({
     { label: "Go to", items: navigationFor(access) },
     {
       label: "Personal",
-      items: [{ href: "/cloud/settings/profile", label: "Account", icon: UserRound }],
+      items: [
+        { href: "/cloud/settings/profile", label: "Account", icon: UserRound },
+      ],
     },
   ];
   function go(href: string) {
