@@ -3,6 +3,7 @@ import type {
   IntegrationDisconnectResult,
   IntegrationState,
 } from "../../../core/mcp/integrations/connections.js";
+import type { DetectedServers } from "../../../core/mcp/integrations/detected.js";
 import { assertMcpDesktopAvailable, runMcpCommand } from "../runtime";
 
 export const listIntegrations = async (
@@ -34,5 +35,21 @@ export const disconnectIntegration = (
   runMcpCommand(
     workspaceRoot,
     ["integration-disconnect", slug],
+    assertMcpDesktopAvailable,
+  );
+
+export const listDetectedServers = (
+  workspaceRoot: string | null,
+): Promise<DetectedServers> =>
+  runMcpCommand(workspaceRoot, ["detected"], assertMcpDesktopAvailable);
+
+export const connectDetectedServer = (
+  workspaceRoot: string | null,
+  slug: string,
+  fingerprint: string,
+): Promise<{ slug: string }> =>
+  runMcpCommand(
+    workspaceRoot,
+    ["detected-connect", slug, fingerprint],
     assertMcpDesktopAvailable,
   );

@@ -4,6 +4,10 @@ import {
   disconnectIntegration,
   listIntegrationStates,
 } from "../../core/mcp/integrations/connections.js";
+import {
+  connectLocalServer,
+  detectServers,
+} from "../../core/mcp/integrations/detected.js";
 import type { McpCliOptions, ParsedCliArgs } from "./cli-args-types.js";
 import { writeStdoutLine } from "./cli-io.js";
 
@@ -56,6 +60,30 @@ export const runMcpIntegrationCommand = async (
         result,
         `${result.slug} disconnected${result.revoked ? "" : `; revocation failed: ${result.revocationError}`}`,
       );
+      return;
+    }
+    case "detected": {
+      const detected = await detectServers();
+      print(
+        args,
+        detected,
+        detected.servers
+          .map((server) =>
+            server.source === "lan"
+              ? `${server.slug} lan ${server.origin}`
+              : `${server.slug} local ${server.fingerprint}`,
+          )
+          .join("\n"),
+      );
+      return;
+    }
+    case "detected-connect": {
+      if (!options.target) throw new Error("Expected the server fingerprint.");
+      const result = await connectLocalServer(
+        requireSlug(options),
+        options.target,
+      );
+      print(args, result, `${result.slug} connected`);
       return;
     }
     default:

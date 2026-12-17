@@ -109,6 +109,8 @@ export const MCP_ACTIONS: ReadonlySet<McpCliAction> = new Set([
   "integrations",
   "integration-connect",
   "integration-disconnect",
+  "detected",
+  "detected-connect",
 ]);
 export const MCP_ACTIONS_REQUIRING_SERVER: ReadonlySet<McpCliAction> = new Set([
   "discover",
@@ -122,6 +124,7 @@ export const MCP_ACTIONS_REQUIRING_SERVER: ReadonlySet<McpCliAction> = new Set([
   "proxy",
   "integration-connect",
   "integration-disconnect",
+  "detected-connect",
 ]);
 export const MCP_ACTIONS_WITH_OPTIONAL_TARGET: ReadonlySet<McpCliAction> =
   new Set(["integration-connect"]);
@@ -130,6 +133,7 @@ export const MCP_ACTIONS_REQUIRING_TARGET: ReadonlySet<McpCliAction> = new Set([
   "call-tool",
   "read-resource",
   "get-prompt",
+  "detected-connect",
 ]);
 export const PROVIDER_SYNC_ACTIONS: ReadonlySet<ProviderSyncCliAction> =
   new Set([

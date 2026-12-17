@@ -116,7 +116,9 @@ export type McpCliAction =
   | "connect"
   | "integrations"
   | "integration-connect"
-  | "integration-disconnect";
+  | "integration-disconnect"
+  | "detected"
+  | "detected-connect";
 
 export type ProviderSyncCliAction =
   | "plan"
