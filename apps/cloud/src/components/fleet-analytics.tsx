@@ -11,8 +11,8 @@ export function FleetAnalytics({ version }: { version: string }): null {
     "/cloud/sign-in",
     "/cloud/sign-in/action",
     "/cloud/security",
-    "/cloud/authorize",
     "/cloud/connect",
+    "/oauth/consent",
   ].includes(pathname);
   useEffect(() => {
     if (authenticationPage) return;

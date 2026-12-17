@@ -27,6 +27,9 @@ minimumReleaseAgeExclude:
   - "@pureportal/webhooks@0.7.2"
 nodeLinker: hoisted
 packageExtensions:
+  "@pureportal/api-style":
+    dependencies:
+      typescript: 5.9.3
   openapi-typescript:
     dependencies:
       typescript: 5.9.3

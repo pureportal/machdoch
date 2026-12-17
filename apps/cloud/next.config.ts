@@ -25,25 +25,45 @@ const nextConfig: NextConfig = {
   poweredByHeader: false,
   outputFileTracingRoot: pureportalWorkspaceRoot,
   turbopack: { root: pureportalWorkspaceRoot },
-  serverExternalPackages: ["@pureportal/auth", "@pureportal/oauth"],
+  serverExternalPackages: [
+    "@pureportal/api",
+    "@pureportal/auth",
+    "@pureportal/oauth",
+    "@pureportal/server",
+  ],
+  async rewrites() {
+    return [
+      { source: "/oauth/consent", destination: "/cloud/connect" },
+      {
+        source: "/settings/:section(connected-apps|access-tokens|connect-agent)",
+        destination: "/cloud/settings/:section",
+      },
+    ];
+  },
   async headers() {
     return [
       { source: "/:path*", headers: securityHeaders },
       ...[
-        "setup",
-        "sign-in",
-        "sign-in/action",
-        "security",
-        "authorize",
-        "connect",
+        "/cloud/setup",
+        "/cloud/sign-in",
+        "/cloud/sign-in/action",
+        "/cloud/security",
+        "/cloud/connect",
+        "/oauth/consent",
       ].map((page) => ({
-        source: `/cloud/${page}`,
+        source: page,
         headers: [
           {
             key: "Content-Security-Policy",
             value: securityHeaders
               .find((header) => header.key === "Content-Security-Policy")!
-              .value.replace(" https://swetrix.pureportal.io", ""),
+              .value.replace(" https://swetrix.pureportal.io", "")
+              .replace(
+                "img-src 'self' data: blob:",
+                page === "/cloud/connect" || page === "/oauth/consent"
+                  ? "img-src 'self' data: blob: https:"
+                  : "img-src 'self' data: blob:",
+              ),
           },
         ],
       })),

@@ -4,7 +4,7 @@ settings:
   autoInstallPeers: false
   excludeLinksFromLockfile: false
 
-packageExtensionsChecksum: sha256-ic5NwQjF6iCiBG0jLVon3v52kxDt/U6nr+XawO4hPkE=
+packageExtensionsChecksum: sha256-q7LVZh6Vw9NXb++Se42ajBKGZiA6J44wQEHL9Lkgetw=
 
 importers:
 
@@ -401,7 +401,7 @@ importers:
         version: 1.60.0
       '@pureportal/api-style':
         specifier: 0.7.2
-        version: 0.7.2(typescript@7.0.2)
+        version: 0.7.2
       '@pureportal/conformance':
         specifier: 0.7.2
         version: 0.7.2(vitest@5.1.1)
@@ -2258,8 +2258,6 @@ packages:
   '@pureportal/api-style@0.7.2':
     resolution: {integrity: sha512-jicOK2R/pw4/RlwJNkAiDwTBKgkDgFtSfX7O/cFvVKghQhbTN2jLROTrdYoKBeUynf1ql5NGxci2lyV+Ten2UQ==, tarball: https://npm.pkg.github.com/download/@pureportal/api-style/0.7.2/e062a1770e79c6ca5a1c4f8b1d409b3ded7a8e90}
     hasBin: true
-    peerDependencies:
-      typescript: ^5.0.0
 
   '@pureportal/api@0.7.2':
     resolution: {integrity: sha512-kh2IL9nJPMpB6Pt2iSIWNZJ5IOjuwUP2vNMkAycxVg6nsKgR4dw0QstHz4Xb7Pfkbs9z3HlyF7W1DvpWOzpFvA==, tarball: https://npm.pkg.github.com/download/@pureportal/api/0.7.2/e1fddb39fee1733958f3e86a3ebc3ab9b915a850}
@@ -8153,14 +8151,14 @@ snapshots:
       modern-tar: 0.8.4
       yargs: 18.1.0
 
-  '@pureportal/api-style@0.7.2(typescript@7.0.2)':
+  '@pureportal/api-style@0.7.2':
     dependencies:
       '@stoplight/spectral-core': 1.24.1
       '@stoplight/spectral-functions': 1.11.1
       '@stoplight/spectral-parsers': 1.0.5
       '@stoplight/spectral-rulesets': 1.23.1
       openapi-typescript: 7.13.0
-      typescript: 7.0.2
+      typescript: 5.9.3
     transitivePeerDependencies:
       - encoding
 

@@ -1,0 +1,16 @@
+import { redirect, notFound } from "next/navigation";
+import { settingsHref } from "@/lib/settings-navigation";
+
+const pages: Record<string, (id: string) => string> = {
+  label: () => settingsHref("issue-labels"),
+};
+
+export async function GET(
+  _request: Request,
+  { params }: { params: Promise<{ type: string; id: string }> },
+) {
+  const { type, id } = await params;
+  const page = Object.hasOwn(pages, type) ? pages[type] : undefined;
+  if (!page) notFound();
+  redirect(page(id));
+}

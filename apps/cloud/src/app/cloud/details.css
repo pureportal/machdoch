@@ -225,6 +225,35 @@
   font-size: 12px;
   color: var(--muted-foreground);
 }
+.cloud-connect-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 24px;
+}
+.cloud-connect-copy {
+  margin-bottom: 20px;
+}
+.cloud-connect-copy h2 {
+  margin-bottom: 6px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.cloud-connect-copy div {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+.cloud-connect-copy pre {
+  flex: 1;
+  min-width: 0;
+  overflow-x: auto;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--card);
+  font-size: 13px;
+}
 .cloud-consent-scopes {
   display: grid;
   gap: 14px;

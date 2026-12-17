@@ -75,10 +75,28 @@ export const settingsSections = {
       "passkey",
       "sessions",
       "sign-in",
-      "connected apps",
-      "oauth",
-      "mcp clients",
     ],
+    view: null,
+    manage: null,
+  },
+  "connected-apps": {
+    group: "account",
+    label: "Connected apps",
+    keywords: ["oauth", "mcp clients", "integrations", "revoke"],
+    view: null,
+    manage: null,
+  },
+  "access-tokens": {
+    group: "account",
+    label: "Access tokens",
+    keywords: ["personal access token", "api key", "mcp"],
+    view: null,
+    manage: null,
+  },
+  "connect-agent": {
+    group: "account",
+    label: "Connect an agent",
+    keywords: ["mcp", "claude", "chatgpt", "cursor", "codex", "machdoch"],
     view: null,
     manage: null,
   },
@@ -447,7 +465,7 @@ export function legacySettingsSection(
     case "settings":
       return (tab && administrationTabSections[tab]) || "preferences";
     case "connections":
-      return "security";
+      return "connected-apps";
     case "providers":
       return "ai";
     case "execution":

@@ -1,6 +1,7 @@
 import { AuthFrame } from "@/components/cloud/auth-frame";
-import { CloudClientConsent } from "@/components/cloud/cloud-auth";
+import { ConnectConsent } from "@/components/cloud/connect-consent";
 import { requireCloudPageSession } from "@/server/cloud/page-auth";
+import { connectableOrganizations } from "@/server/pureportal/organizations";
 
 export const dynamic = "force-dynamic";
 
@@ -10,12 +11,18 @@ export default async function ConnectPage({
   searchParams: Promise<{ request?: string }>;
 }) {
   const requestId = (await searchParams).request ?? "";
-  await requireCloudPageSession(
-    `/cloud/connect?request=${encodeURIComponent(requestId)}`,
+  const { runtime, actor } = await requireCloudPageSession(
+    `/oauth/consent?request=${encodeURIComponent(requestId)}`,
   );
   return (
     <AuthFrame>
-      <CloudClientConsent requestId={requestId} />
+      <ConnectConsent
+        requestId={requestId}
+        organizations={await connectableOrganizations(
+          runtime.database,
+          actor.userId,
+        )}
+      />
     </AuthFrame>
   );
 }

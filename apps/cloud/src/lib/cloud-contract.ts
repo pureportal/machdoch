@@ -1,3 +1,4 @@
+import type { Scope } from "@pureportal/catalog";
 import { z } from "zod";
 import type { CloudOrganization } from "./cloud-administration-contract";
 import type { CloudProjectStatus } from "./cloud-project-status-contract";
@@ -209,10 +210,7 @@ export interface CloudActor {
   userId: string;
   organizationId: string;
   automation?: string;
-  delegation?: {
-    tokenHash: string;
-    scope: "cloud:read" | "cloud:write" | "cloud:execute";
-  };
+  delegation?: { scopes: readonly Scope[] };
 }
 export interface CloudTeam extends Omit<TeamInput, "parentId"> {
   id: string;

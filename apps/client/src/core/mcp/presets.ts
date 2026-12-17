@@ -16,13 +16,12 @@ export const MCP_PRESETS: readonly McpPresetDefinition[] = [
       preset: "machdoch-cloud",
       transport: {
         type: "streamable-http",
-        url: "${env:MACHDOCH_CLOUD_ORIGIN}/api/v1/mcp",
+        url: "${env:MACHDOCH_CLOUD_ORIGIN}/mcp",
       },
       auth: {
         type: "oauth",
-        clientId: "machdoch-client",
         redirectUrl: DEFAULT_MCP_OAUTH_REDIRECT_URL,
-        scopes: ["cloud:read", "cloud:write", "cloud:execute"],
+        scopes: ["mcp:read", "mcp:write"],
       },
       exposure: { mode: "hybrid", directTools: true },
       securityProfile: "balanced",

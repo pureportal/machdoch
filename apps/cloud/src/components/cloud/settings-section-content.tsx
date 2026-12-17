@@ -10,8 +10,10 @@ import { holderCan } from "@/lib/cloud-permissions";
 import { setupChecklist } from "@/lib/setup-checklist";
 import { AppearancePreferences } from "@/components/fleet-appearance";
 import type { requireCloudPageSession } from "@/server/cloud/page-auth";
+import { AccessTokens } from "./access-tokens";
 import { AgentPersonalizationSettings } from "./agent-personalization-settings";
-import { CloudConnections } from "./connections";
+import { ConnectAgent } from "./connect-agent";
+import { ConnectedAppList } from "./connected-app-list";
 import { CustomerRequestSettings } from "./customer-request-settings";
 import { ExecutionSettings } from "./execution-settings";
 import { GitAccountSettings } from "./git-accounts";
@@ -143,15 +145,18 @@ export async function SettingsSectionContent({
           </section>
         </div>
       );
-    case "security": {
-      const connections = await runtime.authorization.connections(actor);
+    case "security":
       return (
         <div className="cloud-settings">
           <CloudSecurity />
-          <CloudConnections connections={connections} origin={runtime.origin} />
         </div>
       );
-    }
+    case "connected-apps":
+      return <ConnectedAppList />;
+    case "access-tokens":
+      return <AccessTokens />;
+    case "connect-agent":
+      return <ConnectAgent mcpUrl={`${runtime.origin}/mcp`} />;
     case "connected-accounts": {
       const personalization = await runtime.chat.personalization.get(actor);
       return (

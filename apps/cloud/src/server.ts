@@ -26,6 +26,7 @@ import { validateInstallationOrigin } from "./server/cloud/installation-storage"
 import { CloudClientMonitor } from "./server/cloud/activity/client-monitor";
 import { CloudPeriodicLoop } from "./server/cloud/periodic-loop";
 import { hostedRunnerOrigin } from "./server/cloud/execution/hosted-runners";
+import { closePurePortal } from "./server/pureportal/handler";
 
 type Command = "dev" | "serve";
 
@@ -172,6 +173,7 @@ async function runServer(
     server.close(() => {
       void clientMonitorLoop
         .close()
+        .then(() => closePurePortal(cloud))
         .then(() => closeCloudRuntime())
         .then(() => {
           clearTimeout(deadline);
@@ -244,7 +246,10 @@ async function dispatchHttpRequest(
     response.end();
     return;
   }
-  if (pathname.startsWith("/auth/") || pathname.startsWith("/oauth/")) {
+  if (
+    pathname.startsWith("/auth/") ||
+    (pathname.startsWith("/oauth/") && pathname !== "/oauth/consent")
+  ) {
     const runtime = getRuntime();
     await writeWebResponse(
       response,
@@ -262,6 +267,7 @@ async function dispatchHttpRequest(
   if (
     pathname === "/api" ||
     pathname.startsWith("/api/") ||
+    pathname === "/mcp" ||
     pathname.startsWith("/.well-known/oauth-")
   ) {
     const runtime = getRuntime();

@@ -7,8 +7,8 @@ import type {
 } from "../../lib/cloud-contract";
 import {
   cloudPermissions,
-  delegationAllows,
   isCloudPermission,
+  permissionScope,
   type CloudPermission,
   type RoleScope,
 } from "../../lib/cloud-permissions";
@@ -101,31 +101,17 @@ export async function requireMembership(
     scope: row.scope,
     permissions: new Set(row.permissions.filter(isCloudPermission)),
   };
-  if (actor.delegation) {
-    const grant = await sql.query(
-      `SELECT g.id FROM cloud_oauth_tokens t JOIN cloud_oauth_grants g ON g.id=t.grant_id
-       WHERE t.hash=$1 AND t.kind='access' AND t.expires_at>clock_timestamp() AND g.expires_at>clock_timestamp()
-       AND g.revoked_at IS NULL AND g.organization_id=$2 AND g.user_id=$3 AND $4=ANY(g.scopes)
-       AND g.authentication_epoch=(SELECT authentication_epoch FROM users WHERE id=$3)
-       AND g.membership_epoch=(SELECT authentication_epoch FROM organization_members WHERE organization_id=$2 AND user_id=$3) FOR SHARE OF g`,
-      [
-        actor.delegation.tokenHash,
-        actor.organizationId,
-        actor.userId,
-        actor.delegation.scope,
-      ],
+  if (
+    actor.delegation &&
+    (!accessCan(access, "apps.connect") ||
+      (permission &&
+        !actor.delegation.scopes.includes(permissionScope(permission))))
+  )
+    throw new CloudError(
+      403,
+      "delegation_denied",
+      "App access does not allow this action. Reconnect from the app.",
     );
-    if (
-      !grant.rows.length ||
-      !accessCan(access, "apps.connect") ||
-      !delegationAllows(permission ?? null, actor.delegation.scope)
-    )
-      throw new CloudError(
-        403,
-        "delegation_denied",
-        "App access has ended or does not allow this action. Reconnect from the app.",
-      );
-  }
   if (permission && !accessCan(access, permission))
     throw new CloudError(
       403,

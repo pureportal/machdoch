@@ -14,12 +14,14 @@ import {
   type AuthorizationServer,
 } from "@pureportal/oauth";
 import { createPgOAuthStore } from "@pureportal/oauth/pg";
+import { SLUG, TITLE } from "../../contract/shared";
 import type { CloudActor } from "../../lib/cloud-contract";
 import {
   cloudAdminRoles,
   cloudOrganizationRoles,
   cloudOwnerRole,
 } from "../../lib/cloud-organization-roles";
+import { connectableOrganizations } from "../pureportal/organizations";
 import type { SettingsCipher } from "../settings-crypto";
 import type { CloudDatabase } from "./database";
 import { smtpConnection } from "./email/email-settings";
@@ -28,8 +30,6 @@ import { sendMail } from "./email/smtp";
 export const cloudAuthSlug = "machdoch-cloud";
 export const cloudSessionCookie = `__Host-${cloudAuthSlug}_session`;
 export const cloudActionPagePath = "/cloud/sign-in/action";
-export const cloudConsentPath = "/cloud/connect";
-export const cloudEnrollmentResource = "/api/enroll";
 const legalVersions = { terms: "2026-12", privacy: "2026-12" };
 const grantEndingReasons = new Set([
   "password_changed",
@@ -106,14 +106,13 @@ export class CloudIdentity {
   get oauth(): AuthorizationServer {
     this.server ??= createAuthorizationServer({
       issuer: this.origin,
-      resourcePath: cloudEnrollmentResource,
-      resourceName: "machdoch.cloud",
-      tokenPrefix: "mchc",
+      resourceName: TITLE,
+      tokenPrefix: SLUG,
       secret: requiredSecret("AUTH_SECRET"),
       store: createPgOAuthStore(this.database.pool),
-      consentPath: cloudConsentPath,
-      tenantAllowed: (userId, organizationId) =>
-        this.activeMember(userId, organizationId),
+      tenantAllowed: async (userId, organizationId) =>
+        (await connectableOrganizations(this.database, userId, organizationId))
+          .length > 0,
     });
     return this.server;
   }
@@ -206,18 +205,6 @@ export class CloudIdentity {
        JOIN users u ON u.id=m.user_id
        WHERE i.id=1 AND m.user_id=$1 AND m.role=ANY($2) AND m.active AND u.status='active'`,
       [userId, cloudAdminRoles],
-    );
-    return found.rows.length > 0;
-  }
-
-  private async activeMember(
-    userId: string,
-    organizationId: string,
-  ): Promise<boolean> {
-    const found = await this.database.pool.query(
-      `SELECT 1 FROM organization_members m JOIN users u ON u.id=m.user_id
-       WHERE m.user_id::text=$1 AND m.organization_id::text=$2 AND m.active AND u.status='active'`,
-      [userId, organizationId],
     );
     return found.rows.length > 0;
   }
@@ -320,12 +307,6 @@ export class CloudIdentity {
           await this.database.pool.query(
             "UPDATE users SET authentication_epoch=nextval('cloud_authentication_generation') WHERE id=$1",
             [userId],
-          );
-        },
-        memberChanged: async ({ organizationId, userId }) => {
-          await this.database.pool.query(
-            "UPDATE cloud_oauth_grants SET revoked_at=now() WHERE organization_id=$1 AND user_id=$2 AND revoked_at IS NULL",
-            [organizationId, userId],
           );
         },
         userDeleting: async (user) => {

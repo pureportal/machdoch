@@ -111,6 +111,7 @@ export const cloudMigrations = [
   ...kitMigrations.keys(),
   "093-identity.sql",
   "100-label-timestamps.sql",
+  "101-drop-legacy-oauth.sql",
 ];
 
 export async function cloudMigrationSql(name: string): Promise<string> {

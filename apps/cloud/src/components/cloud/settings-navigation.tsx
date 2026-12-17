@@ -4,6 +4,7 @@ import Link from "next/link";
 import {
   Bell,
   Bot,
+  Cable,
   Clock,
   FileText,
   Flag,
@@ -54,6 +55,9 @@ const sectionIcons: Record<SettingsSectionId, LucideIcon> = {
   notifications: Bell,
   "code-reviews": GitPullRequest,
   security: LockKeyhole,
+  "connected-apps": Plug,
+  "access-tokens": KeyRound,
+  "connect-agent": Cable,
   "connected-accounts": Link2,
   "agent-personalization": Sparkles,
   "issue-labels": Tag,

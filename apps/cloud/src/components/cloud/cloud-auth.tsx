@@ -3,7 +3,6 @@
 import {
   AuthActionPage,
   AuthThemeProvider,
-  ConsentScreen,
   OrganizationSsoSettings,
   SecuritySettings,
   SetupScreen,
@@ -15,9 +14,8 @@ import {
   type Methods,
 } from "@pureportal/auth-react";
 import { useEffect, useState } from "react";
-import type { ClientConsent } from "@/lib/client-consent-contract";
 import { cloudOrganizationRoles } from "@/lib/cloud-organization-roles";
-import { cloudRequest, handleStepUp } from "./api-client";
+import { handleStepUp } from "./api-client";
 
 const legal: LegalLinks = {
   terms: "https://account.pureportal.io/legal/terms",
@@ -136,48 +134,6 @@ export function CloudOrganizationAccess({
         roles={[...cloudOrganizationRoles]}
         securityUrl="/cloud/settings/security"
         sections={["connections", "domains", "policy", "invitations", "audit"]}
-      />
-    </CloudAuth>
-  );
-}
-
-export function CloudClientConsent({ requestId }: { requestId: string }) {
-  const [consent, setConsent] = useState<ClientConsent | null>(null);
-  const [error, setError] = useState("");
-  useEffect(() => {
-    const controller = new AbortController();
-    void cloudRequest<ClientConsent>(
-      `client-consents/${encodeURIComponent(requestId)}`,
-      { signal: controller.signal },
-    )
-      .then((value) => {
-        if (value.status === "redirect") location.assign(value.location);
-        else setConsent(value);
-      })
-      .catch((reason: Error) => {
-        if (!controller.signal.aborted) setError(reason.message);
-      });
-    return () => controller.abort();
-  }, [requestId]);
-  if (error || consent?.status === "invalid")
-    return (
-      <p role="alert" className="cloud-error">
-        {error || (consent?.status === "invalid" ? consent.message : "")}
-      </p>
-    );
-  if (consent?.status !== "ready") return null;
-  return (
-    <CloudAuth>
-      <ConsentScreen
-        client={consent.client}
-        scopes={consent.scopes}
-        onDecision={async (approve) => {
-          const { redirect } = await cloudRequest<{ redirect: string }>(
-            `client-consents/${encodeURIComponent(requestId)}`,
-            { method: "POST", body: { approve } },
-          );
-          location.assign(redirect);
-        }}
       />
     </CloudAuth>
   );

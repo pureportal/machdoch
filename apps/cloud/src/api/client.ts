@@ -12,6 +12,12 @@ type Json<Operation extends keyof operations, Status extends number = 200> =
 
 export type CloudLabel = Json<"list_labels">["items"][number];
 export type IssueLabels = Json<"get_issue_labels">;
+export type ConnectedApp = Json<"list_connected_apps">["items"][number];
+export type ConnectionScope = ConnectedApp["scopes"][number];
+export type ConnectionTrust = NonNullable<ConnectedApp["trust"]>;
+export type ConnectedAppToolCall =
+  Json<"list_connected_app_tool_calls">["items"][number];
+export type AuthorizationRequest = Json<"get_authorization_request">;
 
 const timeoutMs = 30_000;
 

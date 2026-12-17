@@ -1,5 +1,3 @@
-import { CloudAuthorization } from "./oauth/authorization";
-import { CloudOAuthTokens } from "./oauth/tokens";
 import type { CloudDatabase } from "./database";
 import { CloudIdentity } from "./identity";
 import { CloudEmailSettingsService } from "./email/email-settings";
@@ -163,8 +161,6 @@ export interface CloudRuntime {
     exportLoop: CloudPeriodicLoop;
   };
   emailSettings: CloudEmailSettingsService;
-  authorization: CloudAuthorization;
-  oauthTokens: CloudOAuthTokens;
   planning: CloudPlanning;
   issueChanges: CloudIssueChanges;
   inbox: CloudInbox;
@@ -625,8 +621,6 @@ export function createCloudRuntime(
       database,
       options.credentialsCipher ?? null,
     ),
-    authorization: new CloudAuthorization(database, origin),
-    oauthTokens: new CloudOAuthTokens(database, origin),
     planning,
     issueChanges,
     inbox: new CloudInbox(database),
@@ -664,7 +658,11 @@ export function createCloudRuntime(
     relations,
     workflows: new CloudWorkflows(database),
     poker: new CloudPoker(database),
-    administration: new CloudAdministrationService(database),
+    administration: new CloudAdministrationService(
+      database,
+      (userId, organizationId) =>
+        identity.oauth.revokeUser(userId, organizationId),
+    ),
     roles: new CloudRoles(database),
     cycles,
     comments,

@@ -4,7 +4,7 @@ use serde::{Deserialize, Serialize};
 use super::{http, sign_in::SignInSecrets};
 
 const KEYCHAIN_SERVICE: &str = "machdoch.cloud";
-const ENROLLMENT_RESOURCE: &str = "/api/enroll";
+const ENROLLMENT_RESOURCE: &str = "/mcp";
 const ENROLLMENT_SCOPE: &str = "mcp:write";
 const MAX_OAUTH_RESPONSE_BYTES: usize = 16 * 1024;
 
@@ -177,7 +177,7 @@ mod tests {
         assert_eq!(parameter("state"), Some(secrets.state.clone()));
         assert_eq!(
             parameter("resource").as_deref(),
-            Some("https://cloud.example/api/enroll")
+            Some("https://cloud.example/mcp")
         );
         assert_eq!(parameter("scope").as_deref(), Some("mcp:write"));
     }

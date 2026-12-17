@@ -123,7 +123,7 @@ async function connectDesktop(
           .update(verifier)
           .digest("base64url"),
         code_challenge_method: "S256",
-        resource: `${origin}/api/enroll`,
+        resource: `${origin}/mcp`,
         scope: "mcp:write",
       })}`,
     ),

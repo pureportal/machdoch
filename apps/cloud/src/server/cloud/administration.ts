@@ -37,7 +37,13 @@ export async function lockAdministration(
 }
 
 export class CloudAdministrationService {
-  constructor(private readonly database: CloudDatabase) {}
+  constructor(
+    private readonly database: CloudDatabase,
+    private readonly revokeApps: (
+      userId: string,
+      organizationId: string,
+    ) => Promise<void>,
+  ) {}
 
   get(actor: CloudActor): Promise<CloudAdministration> {
     return this.database.transaction(async (sql) => {
@@ -127,13 +133,13 @@ export class CloudAdministrationService {
     });
   }
 
-  updateMember(
+  async updateMember(
     actor: CloudActor,
     key: string,
     userId: string,
     input: MemberUpdate,
   ): Promise<{ id: string }> {
-    return this.database.transaction(async (sql) => {
+    const updated = await this.database.transaction(async (sql) => {
       const access = await lockAdministration(sql, actor, "members.manage");
       return command(
         sql,
@@ -207,12 +213,6 @@ export class CloudAdministrationService {
             "UPDATE organization_members SET role=$3,active=$4,revision=revision+1 WHERE organization_id=$1 AND user_id=$2",
             [actor.organizationId, userId, input.role, input.active],
           );
-          if (!input.active || input.role !== target.role) {
-            await sql.query(
-              "UPDATE cloud_oauth_grants SET revoked_at=now() WHERE organization_id=$1 AND user_id=$2 AND revoked_at IS NULL",
-              [actor.organizationId, userId],
-            );
-          }
           if (!input.active)
             await sql.query(
               "UPDATE auth_sessions SET revoked_at=now() WHERE user_id=$1 AND revoked_at IS NULL",
@@ -234,6 +234,8 @@ export class CloudAdministrationService {
         },
       );
     });
+    if (!input.active) await this.revokeApps(userId, actor.organizationId);
+    return updated;
   }
 
   teamMembers(actor: CloudActor, teamId: string): Promise<string[]> {

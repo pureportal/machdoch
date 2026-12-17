@@ -1,19 +1,16 @@
 import { API_PREFIX, createApiHandler, type ApiHandler } from "@pureportal/api";
 import { createPgIdempotencyStore } from "@pureportal/api/pg";
-import {
-  createAuthorizationServer,
-  type AuthorizationServer,
-} from "@pureportal/oauth";
-import { createPgOAuthStore } from "@pureportal/oauth/pg";
+import { createConnectionsRouter, type McpEndpoint } from "@pureportal/server";
+import { createPgAuditStore } from "@pureportal/server/pg";
 import { cloudDocument } from "../../contract";
-import { SLUG, TITLE } from "../../contract/shared";
+import { TITLE } from "../../contract/shared";
 import type { CloudRuntime } from "../cloud/runtime";
 import { labelsRouter } from "../routers/labels";
+import { cloudMcpEndpoint } from "./mcp";
 
 export interface CloudPurePortal {
-  origin: string;
   api: ApiHandler;
-  authorizationServer: AuthorizationServer;
+  mcp: McpEndpoint;
   handles(request: Request): boolean;
 }
 
@@ -50,15 +47,13 @@ async function createCloudPurePortal(
 ): Promise<CloudPurePortal> {
   const document = await cloudDocument();
   const matches = routeMatcher(document);
-  const authorizationServer = createAuthorizationServer({
-    issuer: runtime.origin,
-    resourceName: TITLE,
-    tokenPrefix: SLUG,
-    secret: authSecret(),
-    store: createPgOAuthStore(runtime.database.pool),
-  });
+  const authorizationServer = runtime.identity.oauth;
+  const auditStore = createPgAuditStore(runtime.database.pool);
   const api = createApiHandler({
-    router: { labels: labelsRouter(runtime) },
+    router: {
+      labels: labelsRouter(runtime),
+      ...createConnectionsRouter({ authorizationServer, auditStore }),
+    },
     origin: runtime.origin,
     title: TITLE,
     document,
@@ -75,9 +70,15 @@ async function createCloudPurePortal(
     idempotency: createPgIdempotencyStore(runtime.database.pool),
   });
   return {
-    origin: runtime.origin,
     api,
-    authorizationServer,
+    mcp: cloudMcpEndpoint({
+      runtime,
+      document,
+      api,
+      authorizationServer,
+      auditStore,
+      stateSecret: authSecret(),
+    }),
     handles: (request) => {
       const { pathname } = new URL(request.url);
       return (
@@ -89,15 +90,21 @@ async function createCloudPurePortal(
   };
 }
 
-export async function cloudPurePortal(
+export function cloudPurePortal(
   runtime: CloudRuntime,
 ): Promise<CloudPurePortal> {
   const existing = instances.get(runtime);
-  if (existing && (await existing).origin === runtime.origin) return existing;
+  if (existing) return existing;
   const created = createCloudPurePortal(runtime);
   instances.set(runtime, created);
   created.catch(() => instances.delete(runtime));
   return created;
+}
+
+export async function closePurePortal(runtime: CloudRuntime): Promise<void> {
+  const existing = instances.get(runtime);
+  instances.delete(runtime);
+  if (existing) await (await existing).mcp.close();
 }
 
 export async function handlePurePortal(
@@ -107,6 +114,9 @@ export async function handlePurePortal(
 ): Promise<Response | null> {
   if (!runtime.origin) return null;
   const kit = await cloudPurePortal(runtime);
-  if (!kit.handles(request)) return null;
-  return kit.api.fetch(request, { clientAddress });
+  return (
+    (await kit.mcp.fetch(request)) ??
+    (await runtime.identity.oauth.handle(request, { clientAddress })) ??
+    (kit.handles(request) ? kit.api.fetch(request, { clientAddress }) : null)
+  );
 }
