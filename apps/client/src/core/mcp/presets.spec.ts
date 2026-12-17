@@ -1,7 +1,11 @@
-import { getMcpPreset, listMcpPresets, MCP_PRESETS } from "./presets.ts";
+import {
+  getMcpPreset,
+  listMcpPresets,
+  MCP_PRESETS,
+  THIRD_PARTY_MCP_PRESETS,
+} from "./presets.ts";
 
-const DEFAULT_MCP_OAUTH_REDIRECT_URL =
-  "http://127.0.0.1:43110/oauth/callback";
+const DEFAULT_MCP_OAUTH_REDIRECT_URL = "http://127.0.0.1:43110/oauth/callback";
 
 describe("getMcpPreset", () => {
   it("returns a known preset by id", () => {
@@ -64,7 +68,6 @@ describe("getMcpPreset", () => {
         "figma-remote",
         "notion-remote",
         "sentry-remote",
-        "mimorii-remote",
         "supabase-remote",
         "gitlab-remote",
       ]),
@@ -155,21 +158,6 @@ describe("getMcpPreset", () => {
         },
       },
     });
-    expect(getMcpPreset("mimorii-remote")).toMatchObject({
-      server: {
-        id: "mimorii",
-        transport: {
-          type: "streamable-http",
-          url: "https://mimorii.app/mcp",
-        },
-        auth: {
-          type: "oauth",
-          redirectUrl: DEFAULT_MCP_OAUTH_REDIRECT_URL,
-          scopes: ["mcp:read", "mcp:write"],
-        },
-      },
-    });
-    expect(getMcpPreset("mimorii-remote")?.server.auth).not.toHaveProperty("clientId");
     expect(getMcpPreset("supabase-remote")).toMatchObject({
       server: {
         id: "supabase",
@@ -210,6 +198,71 @@ describe("getMcpPreset", () => {
     expect(getMcpPreset("")).toBeUndefined();
     expect(getMcpPreset(null as unknown as string)).toBeUndefined();
     expect(getMcpPreset(undefined as unknown as string)).toBeUndefined();
+  });
+});
+
+describe("PurePortal presets", () => {
+  it("come first, generated from the catalogue", () => {
+    expect(MCP_PRESETS[0]?.id).toBe("mimorii");
+    expect(getMcpPreset("mimorii")).toMatchObject({
+      title: "Mimorii",
+      server: {
+        id: "mimorii",
+        preset: "mimorii",
+        transport: {
+          type: "streamable-http",
+          url: "https://mimorii.app/mcp",
+        },
+        auth: {
+          type: "oauth",
+          redirectUrl: DEFAULT_MCP_OAUTH_REDIRECT_URL,
+          scopes: ["mcp:read", "mcp:write"],
+        },
+        toolOverrides: {
+          search_incidents: {
+            effect: "read",
+            riskLevel: "low",
+            readOnlyInAskMode: true,
+          },
+          add_incident_note: {
+            effect: "write",
+            riskLevel: "medium",
+            readOnlyInAskMode: false,
+          },
+        },
+      },
+    });
+    expect(getMcpPreset("mimorii")?.server.auth).not.toHaveProperty("clientId");
+  });
+
+  it("take limits from the catalogue's per-tool settings", () => {
+    expect(MCP_PRESETS.slice(0, 2).map((preset) => preset.id)).toEqual([
+      "mimorii",
+      "perfect-cut",
+    ]);
+    expect(getMcpPreset("perfect-cut")).toMatchObject({
+      title: "Perfect Cut",
+      server: {
+        transport: {
+          type: "streamable-http",
+          url: "https://perfect-cut.app/mcp",
+        },
+        timeoutMs: 45_000,
+        maxResponseChars: 120_000,
+        toolOverrides: {
+          adjust_inventory_stock: { effect: "write", riskLevel: "high" },
+          show_cutting_plan: { effect: "read", readOnlyInAskMode: true },
+        },
+      },
+    });
+  });
+
+  it("stay out of the third-party presets", () => {
+    expect(
+      THIRD_PARTY_MCP_PRESETS.filter((preset) =>
+        ["mimorii", "perfect-cut"].includes(preset.id),
+      ),
+    ).toEqual([]);
   });
 });
 

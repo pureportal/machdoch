@@ -1,0 +1,101 @@
+// @vitest-environment jsdom
+
+import { cleanup, render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { createElement } from "react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import type { IntegrationState } from "../../../core/mcp/integrations/connections.js";
+import { PurePortalIntegrationList } from "./pureportal-integrations";
+import type { PurePortalIntegrations } from "./use-pureportal-integrations";
+
+afterEach(cleanup);
+
+const mimorii: IntegrationState = {
+  slug: "mimorii",
+  name: "Mimorii",
+  description: "Uptime, server health and incidents.",
+  defaultOrigin: "https://mimorii.app",
+  origin: null,
+  connected: false,
+  managed: false,
+};
+
+const renderList = (
+  integration: IntegrationState,
+  request: { slug: string; origin: string | null } | null = null,
+) => {
+  const state: PurePortalIntegrations = {
+    integrations: [integration],
+    busySlug: null,
+    loadError: null,
+    feedback: {},
+    connect: vi.fn(async () => undefined),
+    disconnect: vi.fn(async () => undefined),
+  };
+  render(createElement(PurePortalIntegrationList, { state, request }));
+  return state;
+};
+
+describe("PurePortal integrations", () => {
+  it("connects the hosted server in one click", async () => {
+    const state = renderList(mimorii);
+    expect(screen.getByRole("heading", { name: "PurePortal" })).toBeTruthy();
+    expect(screen.queryByRole("textbox")).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Connect" }));
+    expect(state.connect).toHaveBeenCalledWith("mimorii", undefined);
+  });
+
+  it("connects an own server by domain", async () => {
+    const state = renderList(mimorii);
+    await userEvent.click(
+      screen.getByRole("button", { name: "Use own server" }),
+    );
+    const connect = screen.getByRole("button", { name: "Connect" });
+    expect(connect).toHaveProperty("disabled", true);
+    await userEvent.type(
+      screen.getByRole("textbox", { name: "Mimorii domain" }),
+      "status.example.com",
+    );
+    await userEvent.click(connect);
+    expect(state.connect).toHaveBeenCalledWith("mimorii", "status.example.com");
+  });
+
+  it("pre-fills the server from a deep link", async () => {
+    const state = renderList(mimorii, {
+      slug: "mimorii",
+      origin: "http://127.0.0.1:4460",
+    });
+    expect(
+      screen.getByRole<HTMLInputElement>("textbox", { name: "Mimorii domain" })
+        .value,
+    ).toBe("http://127.0.0.1:4460");
+    const connect = screen.getByRole("button", { name: "Connect" });
+    expect(document.activeElement).toBe(connect);
+    await userEvent.click(connect);
+    expect(state.connect).toHaveBeenCalledWith(
+      "mimorii",
+      "http://127.0.0.1:4460",
+    );
+  });
+
+  it("shows the connected server with Disconnect", async () => {
+    const state = renderList({
+      ...mimorii,
+      connected: true,
+      origin: "https://status.example.com",
+    });
+    expect(screen.getByText("status.example.com")).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: "Disconnect" }));
+    expect(state.disconnect).toHaveBeenCalledWith("mimorii");
+  });
+
+  it("keeps managed connections", () => {
+    renderList({
+      ...mimorii,
+      connected: true,
+      managed: true,
+      origin: "https://mimorii.app",
+    });
+    expect(screen.queryByRole("button", { name: "Disconnect" })).toBeNull();
+  });
+});

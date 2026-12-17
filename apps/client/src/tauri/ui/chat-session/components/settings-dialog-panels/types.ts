@@ -129,6 +129,7 @@ export interface McpSettingsControls {
   message: SettingsStatusMessage | null;
   onDraftChange: (value: string) => void;
   onSave: () => Promise<void> | void;
+  onReload: () => Promise<void> | void;
   onPresetInsert: (presetId: string) => void;
   onDiscoveryServerIdChange: (serverId: string) => void;
   onDiscoverServer: (serverId?: string) => Promise<void> | void;

@@ -283,7 +283,7 @@ import type {
   WorkspaceRunLogBatch,
   WorkspaceRunSnapshot,
 } from "../../shared/workspace-run.js";
-import { MCP_PRESETS } from "../../core/mcp/presets.js";
+import { THIRD_PARTY_MCP_PRESETS } from "../../core/mcp/presets.js";
 import {
   MCP_CONFIG_SCHEMA_VERSION,
   type McpConfigFile,
@@ -445,7 +445,7 @@ export const USER_WEB_SEARCH_PROVIDER_ORDER: UserWebSearchApiKeyProvider[] = [
 ];
 
 export const MCP_PRESET_SUMMARIES: readonly McpPresetSummary[] =
-  MCP_PRESETS.map((preset) => ({
+  THIRD_PARTY_MCP_PRESETS.map((preset) => ({
     id: preset.id,
     title: preset.title,
     description: preset.description,
@@ -2529,7 +2529,7 @@ export const createMcpConfigRawWithPreset = (
   presetId: string,
 ): string => {
   const config = parseMcpConfigObject(raw);
-  const preset = MCP_PRESETS.find((candidate) => candidate.id === presetId);
+  const preset = THIRD_PARTY_MCP_PRESETS.find((candidate) => candidate.id === presetId);
 
   if (!preset) {
     throw new Error(`Unknown MCP preset \`${presetId}\`.`);
@@ -4730,7 +4730,7 @@ const assertTaskInterviewDesktopAvailable = (): never => {
   throw new Error("Task interviews are only available in the desktop app.");
 };
 
-const assertMcpDesktopAvailable = (): never => {
+export const assertMcpDesktopAvailable = (): never => {
   throw new Error("MCP management is only available in the desktop app.");
 };
 
@@ -5797,7 +5797,7 @@ export const openWorkspaceTerminalHost = async (
   }
 };
 
-const runMcpCommand = async <Result>(
+export const runMcpCommand = async <Result>(
   workspaceRoot: string | null | undefined,
   argumentsList: string[],
   fallback: () => Result,

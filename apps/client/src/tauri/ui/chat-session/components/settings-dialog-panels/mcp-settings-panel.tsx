@@ -1,6 +1,6 @@
 import { McpAppsSettings } from "@machdoch/client-ui/mcp-apps/settings";
 import { ArrowLeftRight, ChevronDown, Server } from "lucide-react";
-import { useState, type JSX } from "react";
+import { useState, type JSX, type ReactNode } from "react";
 import { EmptyState } from "@machdoch/media-studio/tauri/ui/components/ui/empty-state.js";
 import { SubmitShortcut } from "@machdoch/media-studio/tauri/ui/components/ui/submit-shortcut.js";
 import { cn } from "@machdoch/media-studio/tauri/ui/lib/utils.js";
@@ -22,6 +22,7 @@ export interface McpSettingsPanelProps {
   setup: McpSettingsControls;
   showProviderSync?: boolean;
   layout?: "card" | "page";
+  integrations?: ReactNode;
 }
 
 type PageView = "servers" | "provider-sync";
@@ -60,9 +61,11 @@ const EditorModeSwitch = ({
 const McpPageLayout = ({
   editor,
   showProviderSync,
+  integrations,
 }: {
   editor: McpServerEditor;
   showProviderSync: boolean;
+  integrations: ReactNode;
 }): JSX.Element => {
   const [view, setView] = useState<PageView>("servers");
   const [mode, setMode] = useEditorMode(editor);
@@ -109,6 +112,11 @@ const McpPageLayout = ({
         ) : (
           <div className="app-management-panes grid min-h-0 min-w-0 flex-1 grid-rows-[minmax(11rem,30vh)_minmax(0,1fr)] lg:grid-cols-[18rem_minmax(0,1fr)] lg:grid-rows-1">
             <aside className="flex min-h-0 min-w-0 flex-col overflow-y-auto border-b border-slate-900 bg-slate-950/70 lg:overflow-hidden lg:border-r lg:border-b-0">
+              {integrations ? (
+                <div className="grid shrink-0 gap-3 border-b border-slate-900 p-2 lg:max-h-[55%] lg:overflow-y-auto">
+                  {integrations}
+                </div>
+              ) : null}
               {parsed.servers.length > 0 ? (
                 <div className="shrink-0 p-2 lg:min-h-0 lg:flex-1 lg:shrink lg:overflow-y-auto">
                   <McpServerList
@@ -274,6 +282,7 @@ export const McpSettingsPanel = ({
   setup,
   showProviderSync = false,
   layout = "card",
+  integrations,
 }: McpSettingsPanelProps): JSX.Element => {
   const editor = useMcpServerEditor(setup);
 
@@ -290,7 +299,11 @@ export const McpSettingsPanel = ({
   });
 
   return layout === "page" ? (
-    <McpPageLayout editor={editor} showProviderSync={showProviderSync} />
+    <McpPageLayout
+      editor={editor}
+      showProviderSync={showProviderSync}
+      integrations={integrations}
+    />
   ) : (
     <McpCardLayout editor={editor} showProviderSync={showProviderSync} />
   );

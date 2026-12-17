@@ -104,14 +104,17 @@ importers:
         specifier: ^1.32.2
         version: 1.32.2
       '@pureportal/catalog':
-        specifier: 0.7.2
-        version: 0.7.2
+        specifier: 0.7.4
+        version: 0.7.4
       '@pureportal/discovery':
-        specifier: 0.7.2
-        version: 0.7.2
+        specifier: 0.7.4
+        version: 0.7.4
       '@tauri-apps/api':
         specifier: ^2.12.5
         version: 2.12.5
+      '@tauri-apps/plugin-deep-link':
+        specifier: ^2.6.3
+        version: 2.6.3
       '@tauri-apps/plugin-dialog':
         specifier: ^2.8.4
         version: 2.8.4
@@ -2278,14 +2281,17 @@ packages:
   '@pureportal/catalog@0.7.2':
     resolution: {integrity: sha512-Waccxg9O1tgCyNvsqNl4tElMzq5HKKiVOwvupH+y3wuddTvXEliGPrHpk8SDMy715pwE/Uw/fnXx2JaHw2z6cg==, tarball: https://npm.pkg.github.com/download/@pureportal/catalog/0.7.2/da98f2793d08bb8c014b5022b05386234f63ad5b}
 
+  '@pureportal/catalog@0.7.4':
+    resolution: {integrity: sha512-E/rhcyaSHgeLb6np+sK0S6NOjeTsQuw11yQ0iL7gyn/KnjlcC2DBRB9m9Whs1CdwScWbuQJpZUYYZKHxKc7fNw==, tarball: https://npm.pkg.github.com/download/@pureportal/catalog/0.7.4/70cfd78d74d72b60e373aab7f1b1e3499d1e98ea}
+
   '@pureportal/conformance@0.7.2':
     resolution: {integrity: sha512-x8RIXb4eF1y7oGRvuAf/r7BhMn6r9KntKWWomhN6Mo4urgb3/bvYBZ0cgVGrTkh7onzwfwTk53kCcIP8V2D7Ig==, tarball: https://npm.pkg.github.com/download/@pureportal/conformance/0.7.2/7c4acf19a83fd6fdaf36144558f356c11eb3f7c6}
     hasBin: true
     peerDependencies:
       vitest: ^5.1.2
 
-  '@pureportal/discovery@0.7.2':
-    resolution: {integrity: sha512-pEwBlqjyjgt1gkVo9EZXAHFzFi2HAAS+pavKQH8vSMxy6/B6mIOBr+D9CsFOdFw83yGT7vHBmahdFWUVcFmchA==, tarball: https://npm.pkg.github.com/download/@pureportal/discovery/0.7.2/827f93554aaa9ee2142ab5217447c86fa7c0a2c8}
+  '@pureportal/discovery@0.7.4':
+    resolution: {integrity: sha512-aR4dBicHsyvzjQokiCLSo8hQEEXc7AWBS+3OO/IFLhuU6ts5Ew/j5PfWYy5Xa3F1WSOwU6s+Qc/pP0fy4rr1tQ==, tarball: https://npm.pkg.github.com/download/@pureportal/discovery/0.7.4/9facbb7dcf444a8440c06f89b62e3039c3641bdc}
 
   '@pureportal/evals@0.7.2':
     resolution: {integrity: sha512-IW0B+XHgWRm7tStRiLZ0EeFNcuEJ/RF45HIb8vEZX9qWalfgqNYcxN3Qu5AweD8SfhNoAKvTGCEa3aCw2l2sQw==, tarball: https://npm.pkg.github.com/download/@pureportal/evals/0.7.2/52b27184c35e6daccae7e9cc9671afb90e43b780}
@@ -3491,6 +3497,9 @@ packages:
     resolution: {integrity: sha512-/cOeQgqq8PBDPODOjjT0YHs4qxKCHcQMWMiBm4rLM3JNr9mZE+PHNKOK4zAkhIUtYMNL/0fweW48VNvzD1AbqA==}
     engines: {node: '>= 10'}
     hasBin: true
+
+  '@tauri-apps/plugin-deep-link@2.6.3':
+    resolution: {integrity: sha512-L+fjyGe5RPBtfh3VUSl1HslC0/xW7frDvdsZk37d9UdqOpKwD9P0PmblSk7Q/WCiAEHZ9J9Pn7VyiecBBdiy/A==}
 
   '@tauri-apps/plugin-dialog@2.8.4':
     resolution: {integrity: sha512-+6ZOiXenOaxXwb8qCbBPdT2jX2cFPaVVHGIskrpmJLpmWj+qKRTD6X/z9x7hTdSQn7NedcoXCkWGej4a7dC4lw==}
@@ -8227,6 +8236,8 @@ snapshots:
 
   '@pureportal/catalog@0.7.2': {}
 
+  '@pureportal/catalog@0.7.4': {}
+
   '@pureportal/conformance@0.7.2(vitest@5.1.1)':
     dependencies:
       '@modelcontextprotocol/client': 2.4.0
@@ -8237,7 +8248,7 @@ snapshots:
       - '@cfworker/json-schema'
       - supports-color
 
-  '@pureportal/discovery@0.7.2':
+  '@pureportal/discovery@0.7.4':
     dependencies:
       bonjour-service: 1.4.4
 
@@ -9495,6 +9506,10 @@ snapshots:
       '@tauri-apps/cli-win32-arm64-msvc': 2.12.6
       '@tauri-apps/cli-win32-ia32-msvc': 2.12.6
       '@tauri-apps/cli-win32-x64-msvc': 2.12.6
+
+  '@tauri-apps/plugin-deep-link@2.6.3':
+    dependencies:
+      '@tauri-apps/api': 2.12.5
 
   '@tauri-apps/plugin-dialog@2.8.4':
     dependencies:

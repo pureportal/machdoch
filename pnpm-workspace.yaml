@@ -25,6 +25,8 @@ minimumReleaseAgeExclude:
   - "@pureportal/parity@0.7.2"
   - "@pureportal/server@0.7.2"
   - "@pureportal/webhooks@0.7.2"
+  - "@pureportal/catalog@0.7.4"
+  - "@pureportal/discovery@0.7.4"
 nodeLinker: hoisted
 packageExtensions:
   "@pureportal/api-style":

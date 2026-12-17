@@ -105,6 +105,8 @@ import { AppControlViewMarker } from "./app-shell/app-control-view-marker";
 import { QuickChatButton } from "./quick-chat/quick-chat-button";
 import { QuickChatPanel } from "./quick-chat/quick-chat-panel";
 import { InstallStep } from "./install/install-step";
+import type { IntegrationRequest } from "./mcp-management/integration-deep-link";
+import { useIntegrationDeepLinks } from "./mcp-management/use-integration-deep-links";
 
 const SettingsDialog = lazy(async () => {
   const module = await import("./chat-session/components/settings-dialog");
@@ -233,6 +235,8 @@ export const ChatSession = (): JSX.Element => {
   >(null);
   const [instructionDraftDirty, setInstructionDraftDirty] = useState(false);
   const [mcpDraftDirty, setMcpDraftDirty] = useState(false);
+  const [integrationRequest, setIntegrationRequest] =
+    useState<IntegrationRequest | null>(null);
   const [workspaceDraftDirty, setWorkspaceDraftDirty] = useState(false);
   const sessionSearchInputRef = useRef<HTMLInputElement | null>(null);
   const isMobile = useIsMobile(1101);
@@ -378,6 +382,9 @@ export const ChatSession = (): JSX.Element => {
     [activeApp, unsavedChangesMessage],
   );
 
+  useIntegrationDeepLinks((request) => {
+    if (selectApp("mcp")) setIntegrationRequest(request);
+  });
   useAppControlBridge();
   useAppShellControl({
     activeApp,
@@ -1556,6 +1563,7 @@ export const ChatSession = (): JSX.Element => {
                 <AppControlViewMarker id="mcp" />
                 <McpManager
                   workspaceRoot={controller.composer.activeSession.workspace}
+                  integrationRequest={integrationRequest}
                   onDirtyChange={setMcpDraftDirty}
                 />
               </Suspense>

@@ -4,6 +4,7 @@ import {
   MCP_ACTIONS,
   MCP_ACTIONS_REQUIRING_SERVER,
   MCP_ACTIONS_REQUIRING_TARGET,
+  MCP_ACTIONS_WITH_OPTIONAL_TARGET,
 } from "./cli-args-constants.js";
 import type { McpCliAction, McpCliOptions } from "./cli-args-types.js";
 import {
@@ -87,7 +88,11 @@ export const createMcpCliOptions = ({
     fail(`Command \`mcp ${action}\` does not accept a server id.`);
   }
 
-  if (!MCP_ACTIONS_REQUIRING_TARGET.has(action) && target) {
+  if (
+    !MCP_ACTIONS_REQUIRING_TARGET.has(action) &&
+    !MCP_ACTIONS_WITH_OPTIONAL_TARGET.has(action) &&
+    target
+  ) {
     fail(`Command \`mcp ${action}\` does not accept a target.`);
   }
 

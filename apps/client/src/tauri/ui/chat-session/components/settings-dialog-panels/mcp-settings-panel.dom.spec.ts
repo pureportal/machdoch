@@ -44,6 +44,7 @@ const renderSettings = (servers: Record<string, unknown>[] = []) => {
       message: null,
       onDraftChange: setDraft,
       onSave: () => onSave(draft),
+      onReload: vi.fn(),
       onPresetInsert: vi.fn(),
       onDiscoveryServerIdChange: vi.fn(),
       onDiscoverServer: vi.fn(),

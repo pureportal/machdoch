@@ -5,6 +5,7 @@ use crate::{desktop_shell, shared_cli};
 const CLI_FLAG: &str = "--cli";
 const UI_FLAG: &str = "--ui";
 const QUICK_FLAG: &str = "--quick";
+const DEEP_LINK_PREFIX: &str = "machdoch://";
 
 pub(crate) enum LaunchAction {
     Cli(Vec<String>),
@@ -50,6 +51,13 @@ pub(crate) fn resolve_launch_action() -> Result<LaunchAction, String> {
             );
         }
 
+        ensure_ui_supported()?;
+        return Ok(LaunchAction::Ui(desktop_shell::resolve_launch_context(
+            None,
+        )));
+    }
+
+    if !has_cli_flag && is_deep_link_launch(&forwarded_args) {
         ensure_ui_supported()?;
         return Ok(LaunchAction::Ui(desktop_shell::resolve_launch_context(
             None,
@@ -120,6 +128,10 @@ fn strip_launcher_mode_flags(args: &[String]) -> Vec<String> {
         })
         .cloned()
         .collect()
+}
+
+fn is_deep_link_launch(args: &[String]) -> bool {
+    matches!(args, [link] if link.starts_with(DEEP_LINK_PREFIX))
 }
 
 fn has_non_ui_startup_args(args: &[String]) -> bool {
