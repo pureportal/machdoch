@@ -106,7 +106,7 @@ try {
   await stale
     .getByRole("dialog")
     .getByRole("alert")
-    .filter({ hasText: "This item changed" })
+    .filter({ hasText: "The comment changed" })
     .waitFor();
   assert.equal(
     await stale
@@ -128,7 +128,7 @@ try {
     .click();
   await owner.getByRole("dialog").waitFor({ state: "hidden" });
   await member.getByText("Comment deleted", { exact: true }).waitFor();
-  assert.equal((await api(`issues/${issue.id}/comments`)).comments[0].body, "");
+  assert.equal((await api(`issues/${issue.id}/comments`)).items[0].body, "");
   assert.equal((await api(`issues/${issue.id}`)).revision, 1);
   passed(
     "Administrator removal hides comment content and does not invalidate issue estimates",
@@ -163,7 +163,7 @@ try {
   );
   await member.unroute(endpoint);
   assert.equal(
-    (await api(`issues/${issue.id}/comments`)).comments.filter(
+    (await api(`issues/${issue.id}/comments`)).items.filter(
       (comment) => comment.body === "Accepted before disconnect",
     ).length,
     1,

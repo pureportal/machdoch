@@ -15,13 +15,8 @@ import { FormDialog } from "@/components/form-dialog";
 import { Button } from "@/components/ui/button";
 import { MarkdownTextarea } from "./markdown-textarea";
 import { uploadAttachment } from "./attachment-upload";
-import {
-  CloudRequestError,
-  cloudRequest,
-  createCommandSender,
-  formText,
-} from "./api-client";
-import { api, call, type IssueHistoryEntry } from "@/api/client";
+import { CloudRequestError, formText } from "./api-client";
+import { api, call, ifMatch, type IssueHistoryEntry } from "@/api/client";
 import {
   collapseActivity,
   issueChangeEntries,
@@ -44,6 +39,7 @@ export function IssueComments({
 }) {
   const [comments, setComments] = useState<CloudComment[]>([]);
   const [cursor, setCursor] = useState<string | null>(null);
+  const [older, setOlder] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
@@ -55,8 +51,6 @@ export function IssueComments({
     null,
   );
   const sequence = useRef(0);
-  const sender = useRef(createCommandSender());
-  const postingSender = useRef(createCommandSender());
   const draft = useRef<HTMLTextAreaElement>(null);
   const writable =
     holderCan(workspace.actor, "comments.write") && !issue.archived;
@@ -64,12 +58,18 @@ export function IssueComments({
   const refresh = useCallback(
     async (signal?: AbortSignal) => {
       const current = ++sequence.current;
-      const result = await cloudRequest<{ comments: CloudComment[] }>(
-        `issues/${issue.id}/comments${cursor ? `?before=${cursor}` : ""}`,
-        { signal },
+      const result = await call(
+        api.GET("/issues/{issueId}/comments", {
+          params: {
+            path: { issueId: issue.id },
+            query: { cursor: cursor ?? undefined, limit: 50 },
+          },
+          signal,
+        }),
       );
       if (sequence.current === current) {
-        setComments(result.comments);
+        setComments(result.items);
+        setOlder(result.nextCursor);
         setConnectionError("");
         setLoading(false);
       }
@@ -172,12 +172,12 @@ export function IssueComments({
           </span>
         )}
       </header>
-      {comments.length === 50 && (
+      {older && (
         <Button
           variant="ghost"
           size="sm"
           disabled={loading}
-          onClick={() => setCursor(comments.at(-1)!.id)}
+          onClick={() => setCursor(older)}
         >
           Older comments
         </Button>
@@ -234,14 +234,8 @@ export function IssueComments({
               workspace={workspace}
               writable={writable}
               administrator={administrator}
-              onEdit={(comment) => {
-                sender.current = createCommandSender();
-                setEditing(comment);
-              }}
-              onDelete={(comment) => {
-                sender.current = createCommandSender();
-                setDeleting(comment);
-              }}
+              onEdit={setEditing}
+              onDelete={setDeleting}
             />
           ),
         )}
@@ -281,14 +275,14 @@ export function IssueComments({
             }
             setPending(true);
             setError("");
-            void postingSender
-              .current<{ agentError: string | null }>(
-                `issues/${issue.id}/comments`,
-                { body },
-              )
+            void call(
+              api.POST("/issues/{issueId}/comments", {
+                params: { path: { issueId: issue.id } },
+                body: { body },
+              }),
+            )
               .then(async ({ agentError }) => {
                 if (draft.current) draft.current.value = "";
-                postingSender.current = createCommandSender();
                 if (agentError) setError(agentError);
                 if (cursor) setCursor(null);
                 else await refresh();
@@ -330,15 +324,13 @@ export function IssueComments({
         submitLabel="Save comment"
         onSubmit={async (form) => {
           if (!editing) return;
-          await sender.current(
-            `comments/${editing.id}`,
-            {
-              kind: "edit",
-              revision: editing.revision,
-              body: formText(form, "body"),
-            },
-            "PATCH",
-          );
+          await call(
+            api.PATCH("/comments/{commentId}", {
+              params: { path: { commentId: editing.id } },
+              headers: ifMatch(editing.revision),
+              body: { body: formText(form, "body") },
+            }),
+          ).catch(staleComment);
           await refresh();
         }}
       >
@@ -362,11 +354,12 @@ export function IssueComments({
         submitLabel="Delete comment"
         onSubmit={async () => {
           if (!deleting) return;
-          await sender.current(
-            `comments/${deleting.id}`,
-            { kind: "delete", revision: deleting.revision },
-            "PATCH",
-          );
+          await call(
+            api.DELETE("/comments/{commentId}", {
+              params: { path: { commentId: deleting.id } },
+              headers: ifMatch(deleting.revision),
+            }),
+          ).catch(staleComment);
           await refresh();
         }}
       >
@@ -377,6 +370,15 @@ export function IssueComments({
       </FormDialog>
     </section>
   );
+}
+
+function staleComment(reason: unknown): never {
+  if (
+    reason instanceof CloudRequestError &&
+    reason.code === "precondition_failed"
+  )
+    throw new Error("The comment changed. Review the latest version first.");
+  throw reason;
 }
 
 function CommentEntry({

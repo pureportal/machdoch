@@ -1,14 +1,7 @@
-import { z } from "zod";
-import { revision } from "./cloud-contract";
+export type CommentUpdate =
+  | { kind: "edit"; body: string; revision: number }
+  | { kind: "delete"; revision: number };
 
-export const commentInputSchema = z.strictObject({
-  body: z.string().trim().min(1).max(20_000),
-});
-export const commentUpdateSchema = z.discriminatedUnion("kind", [
-  commentInputSchema.extend({ kind: z.literal("edit"), revision }),
-  z.strictObject({ kind: z.literal("delete"), revision }),
-]);
-export type CommentUpdate = z.infer<typeof commentUpdateSchema>;
 export interface CloudComment {
   id: string;
   issueId: string;

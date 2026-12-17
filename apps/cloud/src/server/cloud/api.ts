@@ -68,10 +68,6 @@ import {
 import { sidebarPreferencesSchema } from "../../lib/cloud-sidebar-contract";
 import { settingWriteSchema } from "../../lib/cloud-settings-contract";
 import {
-  commentInputSchema,
-  commentUpdateSchema,
-} from "../../lib/cloud-comment-contract";
-import {
   cloudId,
   revision,
   cycleInputSchema,
@@ -83,7 +79,6 @@ import {
 } from "../../lib/cloud-contract";
 import { CredentialValidationError } from "../crypto";
 import { CloudError, isCloudError } from "./access";
-import { relayedPrompt } from "../../lib/agent-relay";
 import type { CloudSession } from "./identity";
 import { getCloudRuntime, type CloudRuntime } from "./runtime";
 
@@ -418,19 +413,15 @@ async function route(
     return Response.json(
       await runtime.cycles.get(actor, cloudId.parse(path[1])),
     );
-  if (path[0] === "issues" && path.length === 3 && method === "GET") {
-    const id = cloudId.parse(path[1]);
-    if (path[2] === "comments")
-      return Response.json({
-        comments: await runtime.comments.list(
-          actor,
-          id,
-          cloudId.nullable().parse(url.searchParams.get("before")),
-        ),
-      });
-    if (path[2] === "poker")
-      return Response.json({ rounds: await runtime.poker.list(actor, id) });
-  }
+  if (
+    path[0] === "issues" &&
+    path.length === 3 &&
+    path[2] === "poker" &&
+    method === "GET"
+  )
+    return Response.json({
+      rounds: await runtime.poker.list(actor, cloudId.parse(path[1])),
+    });
   if (path[0] === "poker" && path.length === 2 && method === "GET")
     return Response.json(
       await runtime.poker.get(actor, cloudId.parse(path[1])),
@@ -442,38 +433,6 @@ async function route(
         400,
         "command_key_required",
         "Provide a UUID Idempotency-Key for this change.",
-      );
-    if (
-      method === "POST" &&
-      path[0] === "issues" &&
-      path.length === 3 &&
-      path[2] === "comments"
-    ) {
-      const input = await readBody(request, commentInputSchema);
-      const created = await runtime.comments.create(
-        actor,
-        key.data,
-        cloudId.parse(path[1]),
-        input.body,
-      );
-      let agentError: string | null = null;
-      if (relayedPrompt(input.body))
-        try {
-          await runtime.chat.relays.issueComment(actor, created.id);
-        } catch (error) {
-          if (!(error instanceof CloudError)) throw error;
-          agentError = error.message;
-        }
-      return Response.json({ ...created, agentError }, { status: 201 });
-    }
-    if (method === "PATCH" && path[0] === "comments" && path.length === 2)
-      return Response.json(
-        await runtime.comments.update(
-          actor,
-          key.data,
-          cloudId.parse(path[1]),
-          await readBody(request, commentUpdateSchema),
-        ),
       );
     if (
       method === "POST" &&
