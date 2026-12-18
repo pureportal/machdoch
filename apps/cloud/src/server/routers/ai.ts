@@ -28,5 +28,8 @@ export function aiRouter(runtime: CloudRuntime) {
           input,
         );
       }),
+      getBudget: api.getBudget.handler(({ input, context }) =>
+        runtime.chat.store.budget(cloudActorOf(context), input.providerId),
+      ),
     });
 }

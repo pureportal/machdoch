@@ -4,14 +4,12 @@ import type { AgentHandoff } from "./agent-handoff";
 import type { AgentRelay } from "./agent-relay";
 import type { VisualInput } from "./cloud-release-media-contract";
 import { z } from "zod";
-import { cloudId, revision, type IssueInput } from "./cloud-contract";
+import { cloudId, type IssueInput } from "./cloud-contract";
 import type { IssueChangeSet } from "./cloud-issue-changes-contract";
 import type { ProjectHealth } from "./cloud-project-update-contract";
 import type { TriageDecision } from "./cloud-triage-contract";
 import type { RelationKind } from "./cloud-relation-contract";
-import type {
-  AutomationInput,
-} from "./cloud-automation-contract";
+import type { AutomationInput } from "./cloud-automation-contract";
 import type { GitReviewInput } from "./cloud-git-contract";
 import {
   maximumChatAttachments,
@@ -52,54 +50,44 @@ export const chatContextReferenceSchema = z.strictObject({
   id: cloudId,
 });
 export type ChatContextReference = z.infer<typeof chatContextReferenceSchema>;
-export const chatMessageSchema = z
-  .strictObject({
-    chatId: cloudId.nullable(),
-    revision: revision.nullable(),
-    providerId: cloudId,
-    model: z.string().trim().min(1).max(160),
-    prompt: z.string().trim().min(1).max(20_000),
-    context: z
-      .array(chatContextReferenceSchema)
-      .max(maximumChatContext)
-      .default([])
-      .refine(
-        (entries) =>
-          new Set(entries.map((entry) => `${entry.kind}:${entry.id}`)).size ===
-          entries.length,
-        "Add each context item once.",
-      ),
-    attachmentIds: z
-      .array(cloudId)
-      .max(maximumChatAttachments)
-      .default([])
-      .refine(
-        (ids) => new Set(ids).size === ids.length,
-        "Attach each file once.",
-      ),
-  })
-  .refine((input) => (input.chatId === null) === (input.revision === null), {
-    path: ["revision"],
-    message: "Include the current conversation revision.",
-  });
-export const chatRetrySchema = z.strictObject({
-  revision,
+const chatModelFields = {
   providerId: cloudId,
   model: z.string().trim().min(1).max(160),
+};
+export const chatMessageSchema = z.strictObject({
+  ...chatModelFields,
+  prompt: z.string().trim().min(1).max(20_000),
+  context: z
+    .array(chatContextReferenceSchema)
+    .max(maximumChatContext)
+    .default([])
+    .refine(
+      (entries) =>
+        new Set(entries.map((entry) => `${entry.kind}:${entry.id}`)).size ===
+        entries.length,
+      "Add each context item once.",
+    ),
+  attachmentIds: z
+    .array(cloudId)
+    .max(maximumChatAttachments)
+    .default([])
+    .refine(
+      (ids) => new Set(ids).size === ids.length,
+      "Attach each file once.",
+    ),
 });
-export type ChatRetryInput = z.infer<typeof chatRetrySchema>;
-export const chatUpdateSchema = z
-  .strictObject({
-    revision,
-    title: z.string().trim().min(1).max(120).optional(),
-    archived: z.literal(true).optional(),
-  })
-  .refine((input) => input.title !== undefined || input.archived, {
-    message: "Rename or archive the conversation.",
-  });
-export type ChatUpdate = z.infer<typeof chatUpdateSchema>;
-export type ChatMessageInput = z.input<typeof chatMessageSchema>;
-export type ChatMessage = z.output<typeof chatMessageSchema>;
+export const chatRetrySchema = z.strictObject(chatModelFields);
+export const chatUpdateSchema = z.strictObject({
+  title: z.string().trim().min(1).max(120).optional(),
+  archived: z.literal(true).optional(),
+});
+interface ExpectedRevision {
+  revision: number | null;
+}
+export type ChatRetryInput = z.infer<typeof chatRetrySchema> & ExpectedRevision;
+export type ChatUpdate = z.infer<typeof chatUpdateSchema> & ExpectedRevision;
+export type ChatMessage = z.output<typeof chatMessageSchema> &
+  ExpectedRevision & { chatId: string | null };
 export interface ChatContextEntity {
   kind: ChatContextKind;
   id: string;
@@ -163,25 +151,27 @@ export interface AgentActionField {
   value: string;
   markdown?: true;
 }
-interface AgentActionBase {
+type AgentActionBase = {
   id: string;
   state: AgentActionState;
   title: string;
   fields: AgentActionField[];
   error: string | null;
   result: AgentActionResult | null;
-}
+};
+export const agentActionResultKinds = [
+  "issue",
+  "issues",
+  "project",
+  "release",
+  "automation",
+  "client_session",
+  "pull_request",
+  "task",
+  "filter",
+] as const;
 export interface AgentActionResult {
-  kind:
-    | "issue"
-    | "issues"
-    | "project"
-    | "release"
-    | "automation"
-    | "client_session"
-    | "pull_request"
-    | "task"
-    | "filter";
+  kind: (typeof agentActionResultKinds)[number];
   id: string;
   label: string;
   href?: string;

@@ -21,7 +21,6 @@ import { handleLoopSourceEvent } from "./loops/loop-api";
 import { handlePurePortal } from "../pureportal/handler";
 import { handleExecutionApi, handleRunnerApi } from "./execution/api";
 import { handleAiProviderApi } from "./ai/api";
-import { handleChatApi } from "./ai/chat-api";
 import {
   handleAttachmentFileApi,
   handlePublicAttachmentApi,
@@ -194,16 +193,6 @@ async function route(
     return handleAttachmentFileApi(runtime, request, actor, path);
   if (isGitHubSignInRoute(path))
     return handleGitHubSignIn(runtime, request, actor, path);
-  if (
-    [
-      "chats",
-      "chat-turns",
-      "inference-budgets",
-      "agent-sessions",
-      "agent-handoffs",
-    ].includes(path[0] ?? "")
-  )
-    return handleChatApi(runtime, request, actor);
   if (path[0] === "ai-providers")
     return handleAiProviderApi(runtime, request, actor);
   if (

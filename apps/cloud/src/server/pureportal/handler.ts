@@ -10,6 +10,7 @@ import { agentSettingsRouter } from "../routers/agent-settings";
 import { aiRouter } from "../routers/ai";
 import { attachmentsRouter } from "../routers/attachments";
 import { automationsRouter } from "../routers/automations";
+import { chatsRouter } from "../routers/chats";
 import { loopsRouter } from "../routers/loops";
 import { productsRouter } from "../routers/products";
 import { releasePipelinesRouter } from "../routers/release-pipelines";
@@ -110,6 +111,7 @@ async function createCloudPurePortal(
       releasePipelines: releasePipelinesRouter(runtime),
       git: gitRouter(runtime),
       pullRequests: pullRequestsRouter(runtime),
+      chats: chatsRouter(runtime),
       ...createConnectionsRouter({ authorizationServer, auditStore }),
     },
     origin: runtime.origin,

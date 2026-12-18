@@ -8,7 +8,7 @@ import { MessageSquare, SquarePen } from "lucide-react";
 import type { ChatDetail, CloudChat } from "@/lib/cloud-chat-contract";
 import type { CloudWorkspace } from "@/lib/cloud-contract";
 import { Button } from "@/components/ui/button";
-import { cloudRequest } from "../api-client";
+import { api, call } from "@/api/client";
 import { AgentChatTitle } from "./agent-chat-title";
 import { AgentConversation } from "./agent-conversation";
 import { useAgentShell } from "./agent-shell";
@@ -19,14 +19,17 @@ export function AgentPage({
   initial,
 }: {
   workspace: CloudWorkspace;
-  initialChats: CloudChat[];
+  initialChats: { items: CloudChat[]; nextCursor: string | null };
   initial?: ChatDetail;
 }) {
   const router = useRouter();
   const shell = useAgentShell();
-  const [chats, setChats] = useState(initialChats);
-  const [more, setMore] = useState(initialChats.length === 50);
-  useEffect(() => setChats(initialChats), [initialChats]);
+  const [chats, setChats] = useState(initialChats.items);
+  const [cursor, setCursor] = useState(initialChats.nextCursor);
+  useEffect(() => {
+    setChats(initialChats.items);
+    setCursor(initialChats.nextCursor);
+  }, [initialChats]);
   const chatId = initial?.chat.id ?? null;
   return (
     <div className="cloud-agent-page">
@@ -49,16 +52,16 @@ export function AgentPage({
             </Link>
           ))}
         </nav>
-        {more && (
+        {cursor && (
           <Button
             variant="ghost"
             size="sm"
             onClick={() =>
-              void cloudRequest<{ chats: CloudChat[] }>(
-                `chats?beforeId=${chats.at(-1)!.id}`,
+              void call(
+                api.GET("/chats", { params: { query: { cursor, limit: 50 } } }),
               ).then((result) => {
-                setChats([...chats, ...result.chats]);
-                setMore(result.chats.length === 50);
+                setChats([...chats, ...result.items]);
+                setCursor(result.nextCursor);
               })
             }
           >

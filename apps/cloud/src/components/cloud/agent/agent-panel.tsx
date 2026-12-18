@@ -6,7 +6,7 @@ import { useEffect, useState } from "react";
 import { History, Maximize2, Minus, SquarePen, X } from "lucide-react";
 import type { CloudChat } from "@/lib/cloud-chat-contract";
 import type { CloudWorkspace } from "@/lib/cloud-contract";
-import { cloudRequest } from "../api-client";
+import { api, call } from "@/api/client";
 import { PropertyMenu } from "../property-menu";
 import { AgentChatTitle } from "./agent-chat-title";
 import { AgentConversation } from "./agent-conversation";
@@ -35,8 +35,8 @@ export function AgentPanel({ workspace }: { workspace: CloudWorkspace }) {
   useEffect(() => {
     if (!shell.open) return;
     const abort = new AbortController();
-    void cloudRequest<{ chats: CloudChat[] }>("chats", { signal: abort.signal })
-      .then((result) => setChats(result.chats))
+    void call(api.GET("/chats", { signal: abort.signal }))
+      .then((result) => setChats(result.items))
       .catch(() => undefined);
     return () => abort.abort();
   }, [shell.open, shell.chatId]);

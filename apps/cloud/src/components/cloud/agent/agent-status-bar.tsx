@@ -5,7 +5,7 @@ import { History, LoaderCircle, Sparkles } from "lucide-react";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import type { AgentSession, AgentSessions } from "@/lib/cloud-chat-contract";
-import { cloudRequest } from "../api-client";
+import { api, call } from "@/api/client";
 import { PropertyMenu } from "../property-menu";
 import { useAgentShell } from "./agent-shell";
 
@@ -26,9 +26,7 @@ export function AgentStatusBar() {
     const abort = new AbortController();
     const stop = pollWhileVisible(
       () =>
-        cloudRequest<AgentSessions>("agent-sessions", {
-          signal: abort.signal,
-        })
+        call(api.GET("/agent-sessions", { signal: abort.signal }))
           .then((value) => {
             if (abort.signal.aborted) return;
             setSessions(value);

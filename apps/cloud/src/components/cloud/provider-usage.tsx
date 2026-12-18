@@ -4,7 +4,7 @@ import { useState } from "react";
 import type { ProviderBudget } from "@/lib/cloud-chat-contract";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
-import { cloudRequest } from "./api-client";
+import { api, call } from "@/api/client";
 
 export function ProviderUsage({ providerId }: { providerId: string }) {
   const [usage, setUsage] = useState<ProviderBudget | null>(null);
@@ -18,7 +18,11 @@ export function ProviderUsage({ providerId }: { providerId: string }) {
         onClick={() => {
           setPending(true);
           setError("");
-          void cloudRequest<ProviderBudget>(`inference-budgets/${providerId}`)
+          void call(
+            api.GET("/inference-budgets/{providerId}", {
+              params: { path: { providerId } },
+            }),
+          )
             .then(setUsage)
             .catch((reason: Error) => setError(reason.message))
             .finally(() => setPending(false));

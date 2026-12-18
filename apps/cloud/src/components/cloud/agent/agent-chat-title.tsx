@@ -2,8 +2,7 @@
 
 import { useState } from "react";
 import { Archive, Ellipsis, Pencil } from "lucide-react";
-import type { ChatDetail } from "@/lib/cloud-chat-contract";
-import { cloudRequest } from "../api-client";
+import { api, call } from "@/api/client";
 import { PropertyMenu } from "../property-menu";
 import { useToast } from "../toast";
 
@@ -11,12 +10,12 @@ async function updateChat(
   chatId: string,
   change: { title: string } | { archived: true },
 ) {
-  const { chat } = await cloudRequest<ChatDetail>(`chats/${chatId}`);
-  await cloudRequest(`chats/${chatId}/update`, {
-    method: "POST",
-    key: crypto.randomUUID(),
-    body: { revision: chat.revision, ...change },
-  });
+  await call(
+    api.PATCH("/chats/{chatId}", {
+      params: { path: { chatId } },
+      body: change,
+    }),
+  );
 }
 
 export function AgentChatTitle({

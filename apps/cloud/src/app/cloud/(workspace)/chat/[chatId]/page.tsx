@@ -4,6 +4,7 @@ import { cloudId } from "@/lib/cloud-contract";
 import { holderCan } from "@/lib/cloud-permissions";
 import { isCloudError } from "@/server/cloud/access";
 import { requireCloudWorkspace } from "@/server/cloud/page-auth";
+import { chatPage } from "@/server/routers/chats";
 
 export default async function AgentConversationPage({
   params,
@@ -25,7 +26,7 @@ export default async function AgentConversationPage({
     <AgentPage
       key={id.data}
       workspace={workspace}
-      initialChats={await runtime.chat.store.list(actor)}
+      initialChats={await chatPage(runtime, actor, { limit: 50 })}
       initial={initial}
     />
   );

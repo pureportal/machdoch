@@ -9,7 +9,6 @@ import type {
 import { SettingsCipher } from "../../settings-crypto";
 import { createCloudRuntime, type CloudRuntime } from "../runtime";
 import { createTestCloudDatabase } from "../test-database";
-import { handleChatApi } from "./chat-api";
 
 let database: Awaited<ReturnType<typeof createTestCloudDatabase>>;
 let runtime: CloudRuntime;
@@ -126,14 +125,6 @@ it("lists the caller's running and recent agent sessions for the session tray", 
     id: running.chatId,
     startedAt: expect.stringMatching(/Z$/),
   });
-  const response = await handleChatApi(
-    runtime,
-    new Request("https://cloud.example.test/api/v1/agent-sessions"),
-    member,
-  );
-  expect(titles((await response.json()) as AgentSessions)).toEqual(
-    titles(sessions),
-  );
 });
 
 it("keeps sessions running without an open panel and caps the recent list", async () => {

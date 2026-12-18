@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { ArrowUpRight, Send } from "lucide-react";
 import { pollWhileVisible } from "@machdoch/product-ui/view-visibility";
 import {
@@ -29,7 +29,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import { cloudRequest, createCommandSender, formText } from "../api-client";
+import { api, call } from "@/api/client";
+import { cloudRequest, formText } from "../api-client";
 import { TaskState } from "../task-state";
 import { TaskTimeline } from "../task-timeline";
 
@@ -70,16 +71,19 @@ export function AgentHandoffButton({
   const [harness, setHarness] = useState<LoopHarness>("machdoch");
   const [model, setModel] = useState("");
   const [where, setWhere] = useState("automatic");
-  const sender = useRef(createCommandSender());
   useEffect(() => {
     if (!open) return;
     const abort = new AbortController();
     setOptions(null);
     setError("");
-    cloudRequest<HandoffOptions>(`chat-turns/${turn.id}/handoff-options`, {
-      signal: abort.signal,
-    })
-      .then((next) => {
+    call(
+      api.GET("/chat-turns/{turnId}/handoff-options", {
+        params: { path: { turnId: turn.id } },
+        signal: abort.signal,
+      }),
+    )
+      .then((response) => {
+        const next = response as HandoffOptions;
         const nextHarness = next.defaults.harness ?? "machdoch";
         setOptions(next);
         setHarness(nextHarness);
@@ -125,13 +129,17 @@ export function AgentHandoffButton({
         submitDisabled={!options?.subject}
         onSubmit={async (form) => {
           if (!options) return;
-          await sender.current("agent-handoffs", {
-            turnId: turn.id,
-            ...placementOf(where, options),
-            harness,
-            model: formText(form, "model"),
-            instructions: formText(form, "instructions"),
-          });
+          await call(
+            api.POST("/agent-handoffs", {
+              body: {
+                turnId: turn.id,
+                ...placementOf(where, options),
+                harness,
+                model: formText(form, "model"),
+                instructions: formText(form, "instructions"),
+              },
+            }),
+          );
           await onStarted();
         }}
       >

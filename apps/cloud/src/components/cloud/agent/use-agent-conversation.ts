@@ -10,15 +10,25 @@ import type {
   ChatDetail,
   CloudChatTurn,
 } from "@/lib/cloud-chat-contract";
-import {
-  CloudRequestError,
-  cloudRequest,
-  createCommandSender,
-} from "../api-client";
+import { api, call, ifMatch } from "@/api/client";
+import { CloudRequestError, cloudRequest } from "../api-client";
 import { triageChangedEvent } from "../events";
 import { fetchAgentModelPreference } from "../use-agent-models";
 
 const activeStates = ["queued", "running", "cancel_requested"];
+
+async function readChat(
+  chatId: string,
+  beforeSequence?: number,
+  signal?: AbortSignal,
+): Promise<ChatDetail> {
+  return (await call(
+    api.GET("/chats/{chatId}", {
+      params: { path: { chatId }, query: { beforeSequence } },
+      signal,
+    }),
+  )) as ChatDetail;
+}
 
 function mergeTurns(
   previous: CloudChatTurn[],
@@ -75,8 +85,6 @@ export function useAgentConversation(
     initial?.turns.length === 20,
   );
   const [loadingOlder, setLoadingOlder] = useState(false);
-  const sender = useRef(createCommandSender());
-  const actions = useRef(createCommandSender());
   const sequence = useRef(0);
   const active =
     detail?.turns.some((turn) => activeStates.includes(turn.state)) ?? false;
@@ -123,9 +131,7 @@ export function useAgentConversation(
     async (signal?: AbortSignal) => {
       if (!chatId) return;
       const current = ++sequence.current;
-      const next = await cloudRequest<ChatDetail>(`chats/${chatId}`, {
-        signal,
-      });
+      const next = await readChat(chatId, undefined, signal);
       if (sequence.current !== current || signal?.aborted) return;
       setDetail((previous) => ({
         chat: next.chat,
@@ -220,9 +226,7 @@ export function useAgentConversation(
       if (!detail || !first || loadingOlder) return;
       setLoadingOlder(true);
       try {
-        const older = await cloudRequest<ChatDetail>(
-          `chats/${detail.chat.id}?beforeSequence=${first.sequence}`,
-        );
+        const older = await readChat(detail.chat.id, first.sequence);
         setOlderAvailable(older.turns.length === 20);
         setDetail((current) =>
           current?.chat.id === older.chat.id
@@ -236,16 +240,23 @@ export function useAgentConversation(
       }
     },
     async send(prompt, context, attachmentIds) {
+      const body = {
+        providerId: selection.providerId,
+        model: selection.model,
+        prompt,
+        context,
+        attachmentIds,
+      };
       const result = await run(() =>
-        sender.current<{ chatId: string }>("chats", {
-          chatId: chatId ?? null,
-          revision: chatId ? (detail?.chat.revision ?? null) : null,
-          providerId: selection.providerId,
-          model: selection.model,
-          prompt,
-          context,
-          attachmentIds,
-        }),
+        call(
+          chatId
+            ? api.POST("/chats/{chatId}/messages", {
+                params: { path: { chatId } },
+                headers: detail ? ifMatch(detail.chat.revision) : {},
+                body,
+              })
+            : api.POST("/chats", { body }),
+        ),
       );
       if (!result) return false;
       if (result.chatId !== chatId)
@@ -255,19 +266,24 @@ export function useAgentConversation(
     },
     async cancel(turn) {
       await run(() =>
-        actions.current(`chat-turns/${turn.id}/cancel`, {
-          requestId: turn.requestId,
-        }),
+        call(
+          api.POST("/chat-turns/{turnId}/cancel", {
+            params: { path: { turnId: turn.id } },
+            body: { requestId: turn.requestId },
+          }),
+        ),
       );
       await refresh().catch(() => undefined);
     },
     async retry(turn) {
       await run(() =>
-        actions.current(`chat-turns/${turn.id}/retry`, {
-          revision: turn.revision,
-          providerId: selection.providerId,
-          model: selection.model,
-        }),
+        call(
+          api.POST("/chat-turns/{turnId}/retry", {
+            params: { path: { turnId: turn.id } },
+            headers: ifMatch(turn.revision),
+            body: { providerId: selection.providerId, model: selection.model },
+          }),
+        ),
       );
       await refresh().catch(() => undefined);
     },
@@ -275,11 +291,14 @@ export function useAgentConversation(
       await refresh().catch(() => undefined);
     },
     async settleAction(turn, action, decision) {
-      const settled = await run(() =>
-        cloudRequest<AgentAction>(
-          `chat-turns/${turn.id}/actions/${action.id}/${decision}`,
-          { method: "POST", key: crypto.randomUUID(), body: {} },
-        ),
+      const settled = await run(
+        async () =>
+          (await call(
+            api.POST("/chat-turns/{turnId}/action-decisions", {
+              params: { path: { turnId: turn.id } },
+              body: { actionId: action.id, decision },
+            }),
+          )) as AgentAction,
       );
       await refresh().catch(() => undefined);
       if (settled?.state === "applied") {

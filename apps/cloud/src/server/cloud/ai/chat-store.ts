@@ -339,7 +339,8 @@ export class CloudChatStore {
         async () => {
           await reapInference(sql, actor.organizationId);
           if (chat) {
-            checkRevision(chat.revision, input.revision!);
+            if (input.revision !== null)
+              checkRevision(chat.revision, input.revision);
             return reserveMessage(sql, actor, chat.id, input, this.files);
           }
           const id = randomUUID();
@@ -425,7 +426,8 @@ export class CloudChatStore {
         { kind: "chat.retry", turnId, input },
         async () => {
           await reapInference(sql, actor.organizationId);
-          checkRevision(turn.revision, input.revision);
+          if (input.revision !== null)
+            checkRevision(turn.revision, input.revision);
           if (!["failed", "canceled", "unknown"].includes(turn.state))
             throw new CloudError(
               409,
@@ -511,15 +513,23 @@ export class CloudChatStore {
     });
   }
 
-  list(actor: CloudActor, beforeId?: string): Promise<CloudChat[]> {
+  list(
+    actor: CloudActor,
+    page: { beforeId?: string | undefined; limit: number } = { limit: 50 },
+  ): Promise<CloudChat[]> {
     return this.database.transaction(async (sql) => {
       await requireMembership(sql, actor);
       return (
         await sql.query<CloudChat & Record<string, unknown>>(
           `SELECT ${chatColumns} FROM cloud_chats ch
         WHERE ${conversationChats} AND ($3::uuid IS NULL OR (ch.updated_at,ch.id)<(SELECT updated_at,id FROM cloud_chats WHERE organization_id=$1 AND user_id=$2 AND id=$3))
-        ORDER BY ch.updated_at DESC,ch.id DESC LIMIT 50`,
-          [actor.organizationId, actor.userId, beforeId ?? null],
+        ORDER BY ch.updated_at DESC,ch.id DESC LIMIT $4`,
+          [
+            actor.organizationId,
+            actor.userId,
+            page.beforeId ?? null,
+            page.limit,
+          ],
         )
       ).rows;
     });
@@ -587,7 +597,8 @@ export class CloudChatStore {
         key,
         { kind: "chat.update", id, input },
         async () => {
-          checkRevision(chat.revision, input.revision);
+          if (input.revision !== null)
+            checkRevision(chat.revision, input.revision);
           await sql.query(
             "UPDATE cloud_chats SET title=COALESCE($3,title),archived_at=CASE WHEN $4 THEN clock_timestamp() ELSE archived_at END,revision=revision+1 WHERE organization_id=$1 AND id=$2",
             [
