@@ -8,7 +8,39 @@ import type {
   PairingResult,
   PairingTicket,
 } from "../../../core/mcp/integrations/pairing.js";
+import type { RecipeState } from "../../../core/mcp/integrations/recipes.js";
 import { assertMcpDesktopAvailable, runMcpCommand } from "../runtime";
+
+export const listRecipes = async (
+  workspaceRoot: string | null,
+): Promise<RecipeState[]> =>
+  (
+    await runMcpCommand<{ recipes: RecipeState[] }>(
+      workspaceRoot,
+      ["recipes"],
+      assertMcpDesktopAvailable,
+    )
+  ).recipes;
+
+export const enableRecipe = (
+  workspaceRoot: string | null,
+  id: string,
+): Promise<RecipeState> =>
+  runMcpCommand(
+    workspaceRoot,
+    ["recipe-enable", id],
+    assertMcpDesktopAvailable,
+  );
+
+export const disableRecipe = (
+  workspaceRoot: string | null,
+  id: string,
+): Promise<RecipeState> =>
+  runMcpCommand(
+    workspaceRoot,
+    ["recipe-disable", id],
+    assertMcpDesktopAvailable,
+  );
 
 export const listIntegrations = async (
   workspaceRoot: string | null,

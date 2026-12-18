@@ -5,6 +5,7 @@ import userEvent from "@testing-library/user-event";
 import { createElement } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { IntegrationState } from "../../../core/mcp/integrations/connections.js";
+import type { RecipeState } from "../../../core/mcp/integrations/recipes.js";
 import { PurePortalIntegrationList } from "./pureportal-integrations";
 import type { PurePortalIntegrations } from "./use-pureportal-integrations";
 
@@ -35,14 +36,18 @@ const hearth: IntegrationState = {
 const renderList = (
   integration: IntegrationState,
   request: { slug: string; origin: string | null } | null = null,
+  recipes: RecipeState[] = [],
 ) => {
   const state: PurePortalIntegrations = {
     integrations: [integration],
-    busySlug: null,
+    recipes,
+    busyId: null,
     loadError: null,
     feedback: {},
     connect: vi.fn(async () => undefined),
     disconnect: vi.fn(async () => undefined),
+    enableRecipe: vi.fn(async () => undefined),
+    disableRecipe: vi.fn(async () => undefined),
     refresh: vi.fn(async () => undefined),
   };
   render(createElement(PurePortalIntegrationList, { state, request }));
@@ -124,5 +129,30 @@ describe("PurePortal integrations", () => {
     expect(screen.getByText("192.168.1.20:8420")).toBeTruthy();
     await userEvent.click(screen.getByRole("button", { name: "Disconnect" }));
     expect(state.disconnect).toHaveBeenCalledWith("hearth");
+  });
+
+  it("offers a recipe with Enable and an enabled one with Disable", async () => {
+    const connected = {
+      ...hearth,
+      connected: true,
+      origin: "http://192.168.1.20:8420",
+    };
+    const state = renderList(connected, null, [
+      { id: "home-control", name: "Home control", enabled: false },
+    ]);
+    expect(screen.getByRole("heading", { name: "Recipes" })).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: "Enable" }));
+    expect(state.enableRecipe).toHaveBeenCalledWith("home-control");
+    cleanup();
+    const enabled = renderList(connected, null, [
+      { id: "home-control", name: "Home control", enabled: true },
+    ]);
+    await userEvent.click(screen.getByRole("button", { name: "Disable" }));
+    expect(enabled.disableRecipe).toHaveBeenCalledWith("home-control");
+  });
+
+  it("shows no recipes section without recipes", () => {
+    renderList(mimorii);
+    expect(screen.queryByRole("heading", { name: "Recipes" })).toBeNull();
   });
 });

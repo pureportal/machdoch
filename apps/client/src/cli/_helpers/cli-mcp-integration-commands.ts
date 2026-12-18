@@ -15,6 +15,11 @@ import {
   requestPairing,
   waitForPairing,
 } from "../../core/mcp/integrations/pairing.js";
+import {
+  disableRecipe,
+  enableRecipe,
+  listRecipeStates,
+} from "../../core/mcp/integrations/recipes.js";
 import type { McpCliOptions, ParsedCliArgs } from "./cli-args-types.js";
 import { writeStdoutLine } from "./cli-io.js";
 
@@ -119,6 +124,43 @@ export const runMcpIntegrationCommand = async (
     case "detected-pair-cancel": {
       const result = await cancelPairing({ ticket: requireTicket(options) });
       print(args, result, `${result.slug} cancelled`);
+      return;
+    }
+    case "recipes": {
+      const recipes = await listRecipeStates(
+        args.workspaceRoot,
+        await listIntegrationStates(),
+      );
+      print(
+        args,
+        { recipes },
+        recipes
+          .map(
+            (recipe) =>
+              `${recipe.id} ${recipe.enabled ? "enabled" : "not enabled"}`,
+          )
+          .join("\n"),
+      );
+      return;
+    }
+    case "recipe-enable": {
+      if (!options.serverId) throw new Error("Expected a recipe ID.");
+      const result = await enableRecipe({
+        workspaceRoot: args.workspaceRoot,
+        id: options.serverId,
+        integrations: await listIntegrationStates(),
+        manager: mcpClientManager,
+      });
+      print(args, result, `${result.id} enabled`);
+      return;
+    }
+    case "recipe-disable": {
+      if (!options.serverId) throw new Error("Expected a recipe ID.");
+      const result = await disableRecipe({
+        workspaceRoot: args.workspaceRoot,
+        id: options.serverId,
+      });
+      print(args, result, `${result.id} disabled`);
       return;
     }
     default:

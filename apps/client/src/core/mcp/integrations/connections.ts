@@ -11,6 +11,7 @@ import {
   resolveIntegrationMcpUrl,
 } from "./origin.js";
 import { PUREPORTAL_INTEGRATIONS, usesPairing } from "./presets.js";
+import { disableRecipesUsing } from "./recipes.js";
 import { revokeAccessToken, revokeOAuthGrant } from "./revoke.js";
 
 export interface IntegrationState {
@@ -189,6 +190,7 @@ export const disconnectIntegration = async ({
   const server = config.servers.find((candidate) => candidate.id === slug);
   if (server?.sources.includes("managed"))
     throw new Error("This integration is managed by your organization.");
+  await disableRecipesUsing(workspaceRoot, slug);
   await manager.closeServer(workspaceRoot, slug);
   const revocation = await revokeServerAccess(server, fetchFn);
   if (server?.auth?.type === "bearer" && server.auth.tokenKeychain)

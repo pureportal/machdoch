@@ -1,6 +1,7 @@
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { listRalphFlows } from "../../ralph.ts";
 import type { McpClientManager } from "../client.ts";
 import { deleteKeychainSecret, readKeychainSecret } from "../keychain.ts";
 import {
@@ -9,6 +10,7 @@ import {
   listIntegrationStates,
 } from "./connections.ts";
 import { normalizeIntegrationOrigin } from "./origin.ts";
+import { enableRecipe } from "./recipes.ts";
 
 vi.mock("../keychain.ts", () => ({
   saveKeychainSecret: vi.fn(async () => undefined),
@@ -306,6 +308,37 @@ describe("disconnectIntegration", () => {
       vi.mocked(deleteKeychainSecret).mock.invocationCallOrder[0] ?? 0,
     );
     expect(await readUserServers()).toEqual([]);
+  });
+
+  it("disables the recipes that use the app first", async () => {
+    await writePairedConfig();
+    const [hearth] = (await listIntegrationStates()).filter(
+      (state) => state.slug === "hearth",
+    );
+    const manager = {
+      ...fakeManager(),
+      callTool: vi.fn(async () => ({
+        content: [],
+        structuredContent: { items: [{ id: "bright", title: "Bright" }] },
+      })),
+    } as unknown as McpClientManager;
+    await enableRecipe({
+      workspaceRoot: directory,
+      id: "home-control",
+      integrations: hearth ? [hearth] : [],
+      manager,
+    });
+    vi.mocked(readKeychainSecret).mockResolvedValueOnce("hearth_abc");
+
+    await disconnectIntegration({
+      workspaceRoot: directory,
+      slug: "hearth",
+      manager,
+      fetchFn: vi.fn<typeof fetch>(
+        async () => new Response(null, { status: 204 }),
+      ),
+    });
+    expect(await listRalphFlows(directory, { scope: "user" })).toEqual([]);
   });
 
   it("forgets a paired app's token when the app is unreachable", async () => {

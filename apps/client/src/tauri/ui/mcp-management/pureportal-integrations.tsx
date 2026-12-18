@@ -2,6 +2,7 @@ import { useState, type JSX } from "react";
 import { Button } from "@machdoch/media-studio/tauri/ui/components/ui/button.js";
 import { Input } from "@machdoch/media-studio/tauri/ui/components/ui/input.js";
 import type { IntegrationState } from "../../../core/mcp/integrations/connections.js";
+import type { RecipeState } from "../../../core/mcp/integrations/recipes.js";
 import type { IntegrationRequest } from "./integration-deep-link";
 import type {
   IntegrationFeedback,
@@ -146,6 +147,60 @@ const IntegrationEntry = ({
   );
 };
 
+const RecipeEntry = ({
+  recipe,
+  busy,
+  disabled,
+  feedback,
+  onEnable,
+  onDisable,
+}: {
+  recipe: RecipeState;
+  busy: boolean;
+  disabled: boolean;
+  feedback: IntegrationFeedback | undefined;
+  onEnable: () => void;
+  onDisable: () => void;
+}): JSX.Element => (
+  <li className="grid gap-2 px-3 py-2">
+    <div className="flex min-w-0 items-center gap-3">
+      <p className="min-w-0 flex-1 truncate text-sm font-medium text-slate-100">
+        {recipe.name}
+      </p>
+      {recipe.enabled ? (
+        <Button
+          size="xs"
+          variant="outline"
+          disabled={disabled}
+          onClick={onDisable}
+        >
+          {busy ? "Disabling…" : "Disable"}
+        </Button>
+      ) : (
+        <Button size="xs" disabled={disabled} onClick={onEnable}>
+          {busy ? "Enabling…" : "Enable"}
+        </Button>
+      )}
+    </div>
+    <FeedbackLine feedback={feedback} />
+  </li>
+);
+
+const SectionHeading = ({
+  id,
+  children,
+}: {
+  id: string;
+  children: string;
+}): JSX.Element => (
+  <h2
+    id={id}
+    className="px-3 text-xs font-semibold tracking-wide text-slate-400 uppercase"
+  >
+    {children}
+  </h2>
+);
+
 export const PurePortalIntegrationList = ({
   state,
   request,
@@ -167,27 +222,44 @@ export const PurePortalIntegrationList = ({
   );
   if (shown.length === 0) return null;
   return (
-    <section aria-labelledby="pureportal-integrations" className="grid gap-1">
-      <h2
-        id="pureportal-integrations"
-        className="px-3 text-xs font-semibold tracking-wide text-slate-400 uppercase"
-      >
-        PurePortal
-      </h2>
-      <ul className="grid gap-0.5">
-        {shown.map((integration) => (
-          <IntegrationEntry
-            key={`${integration.slug}:${request?.slug === integration.slug ? (request.origin ?? "default") : ""}`}
-            integration={integration}
-            busy={state.busySlug === integration.slug}
-            disabled={state.busySlug !== null}
-            feedback={state.feedback[integration.slug]}
-            request={request?.slug === integration.slug ? request : undefined}
-            onConnect={(origin) => void state.connect(integration.slug, origin)}
-            onDisconnect={() => void state.disconnect(integration.slug)}
-          />
-        ))}
-      </ul>
-    </section>
+    <>
+      <section aria-labelledby="pureportal-integrations" className="grid gap-1">
+        <SectionHeading id="pureportal-integrations">PurePortal</SectionHeading>
+        <ul className="grid gap-0.5">
+          {shown.map((integration) => (
+            <IntegrationEntry
+              key={`${integration.slug}:${request?.slug === integration.slug ? (request.origin ?? "default") : ""}`}
+              integration={integration}
+              busy={state.busyId === integration.slug}
+              disabled={state.busyId !== null}
+              feedback={state.feedback[integration.slug]}
+              request={request?.slug === integration.slug ? request : undefined}
+              onConnect={(origin) =>
+                void state.connect(integration.slug, origin)
+              }
+              onDisconnect={() => void state.disconnect(integration.slug)}
+            />
+          ))}
+        </ul>
+      </section>
+      {state.recipes.length > 0 ? (
+        <section aria-labelledby="pureportal-recipes" className="grid gap-1">
+          <SectionHeading id="pureportal-recipes">Recipes</SectionHeading>
+          <ul className="grid gap-0.5">
+            {state.recipes.map((recipe) => (
+              <RecipeEntry
+                key={recipe.id}
+                recipe={recipe}
+                busy={state.busyId === recipe.id}
+                disabled={state.busyId !== null}
+                feedback={state.feedback[recipe.id]}
+                onEnable={() => void state.enableRecipe(recipe.id)}
+                onDisable={() => void state.disableRecipe(recipe.id)}
+              />
+            ))}
+          </ul>
+        </section>
+      ) : null}
+    </>
   );
 };

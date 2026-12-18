@@ -58,7 +58,7 @@ export const McpManager = ({
                   ? null
                   : integrationRequest
               }
-              disabled={integrations.busySlug !== null}
+              disabled={integrations.busyId !== null}
               onConnectIntegration={(slug, origin) =>
                 void integrations.connect(slug, origin)
               }

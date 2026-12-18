@@ -114,6 +114,9 @@ export const MCP_ACTIONS: ReadonlySet<McpCliAction> = new Set([
   "detected-pair-request",
   "detected-pair-wait",
   "detected-pair-cancel",
+  "recipes",
+  "recipe-enable",
+  "recipe-disable",
 ]);
 export const MCP_ACTIONS_REQUIRING_SERVER: ReadonlySet<McpCliAction> = new Set([
   "discover",
@@ -131,6 +134,8 @@ export const MCP_ACTIONS_REQUIRING_SERVER: ReadonlySet<McpCliAction> = new Set([
   "detected-pair-request",
   "detected-pair-wait",
   "detected-pair-cancel",
+  "recipe-enable",
+  "recipe-disable",
 ]);
 export const MCP_ACTIONS_WITH_OPTIONAL_TARGET: ReadonlySet<McpCliAction> =
   new Set(["integration-connect"]);

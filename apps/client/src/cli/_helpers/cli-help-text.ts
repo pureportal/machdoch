@@ -280,7 +280,9 @@ Usage:
   machdoch mcp detected-connect <slug> <fingerprint> [--json]
   machdoch mcp detected-pair-request <slug> <mcp-url> [--json]
   machdoch mcp detected-pair-wait <slug> <ticket-json> [--json]
-  machdoch mcp detected-pair-cancel <slug> <ticket-json> [--json]`;
+  machdoch mcp detected-pair-cancel <slug> <ticket-json> [--json]
+  machdoch mcp recipes [--json]
+  machdoch mcp recipe-enable|recipe-disable <recipe-id> [--json]`;
 
 const PROVIDER_SYNC_HELP = `machdoch provider-sync - delegated CLI-provider integration
 

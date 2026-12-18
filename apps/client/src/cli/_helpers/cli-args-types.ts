@@ -121,7 +121,10 @@ export type McpCliAction =
   | "detected-connect"
   | "detected-pair-request"
   | "detected-pair-wait"
-  | "detected-pair-cancel";
+  | "detected-pair-cancel"
+  | "recipes"
+  | "recipe-enable"
+  | "recipe-disable";
 
 export type ProviderSyncCliAction =
   | "plan"

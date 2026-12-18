@@ -1,9 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { IntegrationState } from "../../../core/mcp/integrations/connections.js";
+import type { RecipeState } from "../../../core/mcp/integrations/recipes.js";
 import {
   connectIntegration,
+  disableRecipe as disableRecipeCommand,
   disconnectIntegration,
+  enableRecipe as enableRecipeCommand,
   listIntegrations,
+  listRecipes,
 } from "./integration-runtime";
 
 export interface IntegrationFeedback {
@@ -13,11 +17,14 @@ export interface IntegrationFeedback {
 
 export interface PurePortalIntegrations {
   integrations: readonly IntegrationState[];
-  busySlug: string | null;
+  recipes: readonly RecipeState[];
+  busyId: string | null;
   loadError: string | null;
   feedback: Readonly<Record<string, IntegrationFeedback>>;
   connect: (slug: string, origin?: string) => Promise<void>;
   disconnect: (slug: string) => Promise<void>;
+  enableRecipe: (id: string) => Promise<void>;
+  disableRecipe: (id: string) => Promise<void>;
   refresh: () => Promise<void>;
 }
 
@@ -29,7 +36,8 @@ export const usePurePortalIntegrations = (
   onChanged: () => void,
 ): PurePortalIntegrations => {
   const [integrations, setIntegrations] = useState<IntegrationState[]>([]);
-  const [busySlug, setBusySlug] = useState<string | null>(null);
+  const [recipes, setRecipes] = useState<RecipeState[]>([]);
+  const [busyId, setBusyId] = useState<string | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<Record<string, IntegrationFeedback>>(
     {},
@@ -40,6 +48,7 @@ export const usePurePortalIntegrations = (
   const refresh = useCallback(async (): Promise<void> => {
     try {
       setIntegrations(await listIntegrations(workspaceRoot));
+      setRecipes(await listRecipes(workspaceRoot));
       setLoadError(null);
     } catch (error) {
       setLoadError(errorText(error));
@@ -52,23 +61,23 @@ export const usePurePortalIntegrations = (
 
   const run = useCallback(
     async (
-      slug: string,
+      id: string,
       action: () => Promise<IntegrationFeedback | null>,
     ): Promise<void> => {
-      setBusySlug(slug);
-      setFeedback(({ [slug]: _cleared, ...rest }) => rest);
+      setBusyId(id);
+      setFeedback(({ [id]: _cleared, ...rest }) => rest);
       try {
         const result = await action();
-        if (result) setFeedback((current) => ({ ...current, [slug]: result }));
+        if (result) setFeedback((current) => ({ ...current, [id]: result }));
         await refresh();
         onChangedRef.current();
       } catch (error) {
         setFeedback((current) => ({
           ...current,
-          [slug]: { tone: "error", text: errorText(error) },
+          [id]: { tone: "error", text: errorText(error) },
         }));
       } finally {
-        setBusySlug(null);
+        setBusyId(null);
       }
     },
     [refresh],
@@ -101,13 +110,34 @@ export const usePurePortalIntegrations = (
     [integrations, run, workspaceRoot],
   );
 
+  const enableRecipe = useCallback(
+    (id: string) =>
+      run(id, async () => {
+        await enableRecipeCommand(workspaceRoot, id);
+        return null;
+      }),
+    [run, workspaceRoot],
+  );
+
+  const disableRecipe = useCallback(
+    (id: string) =>
+      run(id, async () => {
+        await disableRecipeCommand(workspaceRoot, id);
+        return null;
+      }),
+    [run, workspaceRoot],
+  );
+
   return {
     integrations,
-    busySlug,
+    recipes,
+    busyId,
     loadError,
     feedback,
     connect,
     disconnect,
+    enableRecipe,
+    disableRecipe,
     refresh,
   };
 };
