@@ -1703,6 +1703,90 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/notification-settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get your notification settings
+         * @description Returns which events reach you on which channel, your snooze and quiet hours, your chat webhook and your push devices.
+         */
+        get: operations["get_notification_settings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Change your notification settings
+         * @description Turns events on or off per channel, snoozes notifications or sets quiet hours, or sets the Slack or Teams webhook. Fields left out keep their value; chatWebhookUrl null removes the webhook.
+         */
+        patch: operations["update_notification_settings"];
+        trace?: never;
+    };
+    "/push-devices/public-key": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get the push public key
+         * @description Returns the VAPID public key for browser push subscriptions.
+         */
+        get: operations["get_push_public_key"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/push-devices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add a push device
+         * @description Registers this browser for push notifications.
+         */
+        post: operations["add_push_device"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/push-devices/{deviceId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove a push device
+         * @description Stops push notifications to one of your devices.
+         */
+        delete: operations["remove_push_device"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/connected-apps": {
         parameters: {
             query?: never;
@@ -8373,6 +8457,254 @@ export interface operations {
                         }[];
                         nextCursor: string | null;
                     };
+                };
+            };
+            /** @description Problem details */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_notification_settings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        preferences: {
+                            /** @enum {string} */
+                            kind: "assigned" | "commented" | "mentioned" | "task_finished" | "status_changed" | "pull_request" | "loop_input" | "loop_approval" | "loop_message" | "sla_breached" | "project_update_due" | "project_update_drafted";
+                            /** @enum {string} */
+                            channel: "in_app" | "email" | "chat" | "mobile";
+                            enabled: boolean;
+                        }[];
+                        schedule: {
+                            snoozedUntil: string | null;
+                            quietHours: {
+                                /** @description Minutes after midnight. */
+                                start: number;
+                                /** @description Minutes after midnight. */
+                                end: number;
+                            } | null;
+                            timeZone: string;
+                        };
+                        /** @description Host of the Slack or Teams webhook, when one is set. */
+                        chatHost: string | null;
+                        emailAvailable: boolean;
+                        devices: {
+                            id: string;
+                            label: string;
+                            /** Format: date-time */
+                            createdAt: string;
+                        }[];
+                    };
+                };
+            };
+            /** @description Problem details */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    update_notification_settings: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    preferences?: {
+                        /** @enum {string} */
+                        kind: "assigned" | "commented" | "mentioned" | "task_finished" | "status_changed" | "pull_request" | "loop_input" | "loop_approval" | "loop_message" | "sla_breached" | "project_update_due" | "project_update_drafted";
+                        /** @enum {string} */
+                        channel: "in_app" | "email" | "chat" | "mobile";
+                        enabled: boolean;
+                    }[];
+                    schedule?: {
+                        snoozedUntil: string | null;
+                        quietHours: {
+                            start: number;
+                            end: number;
+                        } | null;
+                        timeZone: string;
+                    };
+                    chatWebhookUrl?: string | null;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        preferences: {
+                            /** @enum {string} */
+                            kind: "assigned" | "commented" | "mentioned" | "task_finished" | "status_changed" | "pull_request" | "loop_input" | "loop_approval" | "loop_message" | "sla_breached" | "project_update_due" | "project_update_drafted";
+                            /** @enum {string} */
+                            channel: "in_app" | "email" | "chat" | "mobile";
+                            enabled: boolean;
+                        }[];
+                        schedule: {
+                            snoozedUntil: string | null;
+                            quietHours: {
+                                /** @description Minutes after midnight. */
+                                start: number;
+                                /** @description Minutes after midnight. */
+                                end: number;
+                            } | null;
+                            timeZone: string;
+                        };
+                        /** @description Host of the Slack or Teams webhook, when one is set. */
+                        chatHost: string | null;
+                        emailAvailable: boolean;
+                        devices: {
+                            id: string;
+                            label: string;
+                            /** Format: date-time */
+                            createdAt: string;
+                        }[];
+                    };
+                };
+            };
+            /** @description Problem details */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_push_public_key: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        publicKey: string;
+                    };
+                };
+            };
+            /** @description Problem details */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    add_push_device: {
+        parameters: {
+            query?: never;
+            header?: {
+                "Idempotency-Key"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uri */
+                    endpoint: string;
+                    keys: {
+                        p256dh: string;
+                        auth: string;
+                    };
+                    label: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            201: {
+                headers: {
+                    Location?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        id: string;
+                        label: string;
+                        /** Format: date-time */
+                        createdAt: string;
+                    };
+                };
+            };
+            /** @description Problem details */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    remove_push_device: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path: {
+                deviceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown | unknown;
                 };
             };
             /** @description Problem details */

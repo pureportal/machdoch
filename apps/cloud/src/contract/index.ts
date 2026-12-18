@@ -10,6 +10,7 @@ import { inboxContract } from "./inbox";
 import { initiativesContract } from "./initiatives";
 import { issuesContract } from "./issues";
 import { labelsContract } from "./labels";
+import { notificationSettingsContract } from "./notification-settings";
 import { pokerContract } from "./poker";
 import { preferencesContract } from "./preferences";
 import { projectStatusesContract } from "./project-statuses";
@@ -37,6 +38,7 @@ export const contract = {
   slas: slasContract,
   pulse: pulseContract,
   ai: aiContract,
+  notificationSettings: notificationSettingsContract,
   ...connectionsContract,
 };
 

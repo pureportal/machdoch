@@ -13,6 +13,7 @@ import { inboxRouter } from "../routers/inbox";
 import { initiativesRouter } from "../routers/initiatives";
 import { issuesRouter } from "../routers/issues";
 import { labelsRouter } from "../routers/labels";
+import { notificationSettingsRouter } from "../routers/notification-settings";
 import { pokerRouter } from "../routers/poker";
 import { preferencesRouter } from "../routers/preferences";
 import { projectStatusesRouter } from "../routers/project-statuses";
@@ -82,6 +83,7 @@ async function createCloudPurePortal(
       slas: slasRouter(runtime),
       pulse: pulseRouter(runtime),
       ai: aiRouter(runtime),
+      notificationSettings: notificationSettingsRouter(runtime),
       ...createConnectionsRouter({ authorizationServer, auditStore }),
     },
     origin: runtime.origin,

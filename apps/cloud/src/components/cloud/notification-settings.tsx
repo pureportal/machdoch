@@ -16,7 +16,7 @@ import {
   type NotificationSchedule,
   type NotificationSettings,
 } from "@/lib/notification-preferences";
-import { cloudRequest } from "./api-client";
+import { api, call } from "@/api/client";
 import { useToast } from "./toast";
 
 const snoozeOptions = [
@@ -145,10 +145,13 @@ function PreferenceMatrix({ settings }: { settings: NotificationSettings }) {
                         onChange={(event) => {
                           const enabled = event.target.checked;
                           void run(key, () =>
-                            cloudRequest("notification-settings/preferences", {
-                              method: "PUT",
-                              body: { kind, channel, enabled },
-                            }),
+                            call(
+                              api.PATCH("/notification-settings", {
+                                body: {
+                                  preferences: [{ kind, channel, enabled }],
+                                },
+                              }),
+                            ),
                           );
                         }}
                       />
@@ -180,10 +183,7 @@ function ScheduleSettings({
     Date.parse(schedule.snoozedUntil) > now;
   function save(next: NotificationSchedule) {
     void run("schedule", () =>
-      cloudRequest("notification-settings/schedule", {
-        method: "PUT",
-        body: next,
-      }),
+      call(api.PATCH("/notification-settings", { body: { schedule: next } })),
     );
   }
   const quietHours = schedule.quietHours;
@@ -307,10 +307,11 @@ function ChatTarget({ host }: { host: string | null }) {
     const url = String(new FormData(form).get("url") ?? "").trim();
     if (
       await run("chat", () =>
-        cloudRequest("notification-settings/chat", {
-          method: "PUT",
-          body: { url },
-        }),
+        call(
+          api.PATCH("/notification-settings", {
+            body: { chatWebhookUrl: url },
+          }),
+        ),
       )
     )
       form.reset();
@@ -329,10 +330,11 @@ function ChatTarget({ host }: { host: string | null }) {
             disabled={pending === "chat"}
             onClick={() =>
               void run("chat", () =>
-                cloudRequest("notification-settings/chat", {
-                  method: "PUT",
-                  body: { url: null },
-                }),
+                call(
+                  api.PATCH("/notification-settings", {
+                    body: { chatWebhookUrl: null },
+                  }),
+                ),
               )
             }
           >
@@ -386,9 +388,7 @@ function Devices({ devices }: { devices: NotificationDevice[] }) {
       "/notification-worker.js",
     );
     await navigator.serviceWorker.ready;
-    const { publicKey } = await cloudRequest<{ publicKey: string }>(
-      "notification-settings/push-key",
-    );
+    const { publicKey } = await call(api.GET("/push-devices/public-key"));
     const subscription = await registration.pushManager.subscribe({
       userVisibleOnly: true,
       applicationServerKey: Uint8Array.from(
@@ -397,10 +397,17 @@ function Devices({ devices }: { devices: NotificationDevice[] }) {
       ),
     });
     const { endpoint, keys } = subscription.toJSON();
-    await cloudRequest("notification-settings/devices", {
-      method: "POST",
-      body: { endpoint, keys, label: deviceLabel() },
-    });
+    if (!endpoint || !keys?.p256dh || !keys.auth)
+      throw new Error("This browser did not create a push subscription.");
+    await call(
+      api.POST("/push-devices", {
+        body: {
+          endpoint,
+          keys: { p256dh: keys.p256dh, auth: keys.auth },
+          label: deviceLabel(),
+        },
+      }),
+    );
   }
   return (
     <section
@@ -442,9 +449,11 @@ function Devices({ devices }: { devices: NotificationDevice[] }) {
                 disabled={pending === device.id}
                 onClick={() =>
                   void run(device.id, () =>
-                    cloudRequest(`notification-settings/devices/${device.id}`, {
-                      method: "DELETE",
-                    }),
+                    call(
+                      api.DELETE("/push-devices/{deviceId}", {
+                        params: { path: { deviceId: device.id } },
+                      }),
+                    ),
                   )
                 }
               >
