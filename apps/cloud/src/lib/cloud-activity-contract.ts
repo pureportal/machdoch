@@ -1,5 +1,4 @@
 import { z } from "zod";
-import { revision } from "./cloud-contract";
 
 export const aiActivityKinds = [
   "agent",
@@ -26,17 +25,20 @@ export const aiActivityFilters = [
   "clients",
 ] as const;
 export type AiActivityFilter = (typeof aiActivityFilters)[number];
-export const aiActivityQuerySchema = z.strictObject({
-  filter: z.enum(aiActivityFilters).default("all"),
-  problems: z.enum(["true", "false"]).default("false"),
-  runId: z.uuid().optional(),
-  clientId: z
-    .string()
-    .regex(/^[A-Za-z0-9_-]{1,128}$/)
-    .optional(),
-  before: z.coerce.number().int().min(1).optional(),
-});
-export type AiActivityQuery = z.output<typeof aiActivityQuerySchema>;
+export const aiActivityPageSize = 50;
+export const aiActivityClientId = z
+  .string()
+  .max(128)
+  .regex(/^[A-Za-z0-9_-]{1,128}$/)
+  .describe("Client ID of a connected Machdoch app.");
+export interface AiActivityQuery {
+  filter: AiActivityFilter;
+  problems?: boolean | undefined;
+  runId?: string | undefined;
+  clientId?: string | undefined;
+  cursor?: string | undefined;
+  limit: number;
+}
 
 export interface AiActivityEntry {
   id: string;
@@ -65,9 +67,9 @@ export interface MimoriiDelivery {
   failing: boolean;
 }
 
-export interface AiActivityFeed {
-  entries: AiActivityEntry[];
-  before: number | null;
+export interface AiActivityPage {
+  items: AiActivityEntry[];
+  nextCursor: string | null;
   mimorii: MimoriiDelivery | null;
 }
 
@@ -93,6 +95,7 @@ export const mimoriiSettingsInputSchema = z.strictObject({
   token: z
     .string()
     .trim()
+    .max(208)
     .regex(
       /^mim_log_[A-Za-z0-9_-]{16,200}$/,
       "Enter a Mimorii log source token.",
@@ -101,7 +104,6 @@ export const mimoriiSettingsInputSchema = z.strictObject({
   enabled: z.boolean(),
 });
 export type MimoriiSettingsInput = z.infer<typeof mimoriiSettingsInputSchema>;
-export const mimoriiRemovalSchema = z.strictObject({ revision });
 
 export interface MimoriiSettings {
   url: string;

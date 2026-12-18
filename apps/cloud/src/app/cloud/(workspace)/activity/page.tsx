@@ -3,7 +3,10 @@ import {
   AiActivityView,
   type AiActivityScope,
 } from "@/components/cloud/ai-activity-feed";
-import { aiActivityQuerySchema } from "@/lib/cloud-activity-contract";
+import {
+  aiActivityClientId,
+  aiActivityPageSize,
+} from "@/lib/cloud-activity-contract";
 import { cloudId } from "@/lib/cloud-contract";
 import {
   requireCloudPageSession,
@@ -21,14 +24,12 @@ export default async function ActivityPage({
   const admin = holderCan(workspace.actor, "clients.manage");
   const parameters = await searchParams;
   const runId = cloudId.safeParse(parameters.run);
-  const clientId = aiActivityQuerySchema.shape.clientId.safeParse(
-    parameters.client,
-  );
+  const clientId = aiActivityClientId.safeParse(parameters.client);
   let scope: AiActivityScope | null = null;
   if (runId.success) {
     const run = await runtime.execution.runs.get(actor, runId.data);
     scope = { kind: "run", id: run.id, title: run.title };
-  } else if (admin && clientId.success && clientId.data) {
+  } else if (admin && clientId.success) {
     const instance = await getRuntime().fleetStore.getInstance(clientId.data);
     if (instance)
       scope = {
@@ -39,16 +40,12 @@ export default async function ActivityPage({
   }
   return (
     <AiActivityView
-      initial={await runtime.activity.feed.list(
-        actor,
-        aiActivityQuerySchema.parse(
-          scope?.kind === "run"
-            ? { runId: scope.id }
-            : scope
-              ? { clientId: scope.id }
-              : {},
-        ),
-      )}
+      initial={await runtime.activity.feed.list(actor, {
+        filter: "all",
+        limit: aiActivityPageSize,
+        ...(scope?.kind === "run" ? { runId: scope.id } : {}),
+        ...(scope?.kind === "client" ? { clientId: scope.id } : {}),
+      })}
       scope={scope}
       admin={admin}
     />

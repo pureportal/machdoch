@@ -1,27 +1,27 @@
 "use client";
 
 import { pollWhileVisible } from "@machdoch/product-ui/view-visibility";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { ArrowUpRight } from "lucide-react";
 import {
-  mimoriiLogsUrl,
-  type MimoriiAdministration,
-  type MimoriiSettings as MimoriiConnection,
-} from "@/lib/cloud-activity-contract";
+  api,
+  call,
+  ifMatch,
+  type MimoriiSettings as MimoriiAdministration,
+} from "@/api/client";
+import { mimoriiLogsUrl } from "@/lib/cloud-activity-contract";
 import { ConfirmButton } from "@/components/confirm-button";
 import { Field } from "@/components/field";
 import { FormDialog } from "@/components/form-dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import {
-  CloudRequestError,
-  cloudRequest,
-  createCommandSender,
-  formText,
-} from "./api-client";
+import { CloudRequestError, formText } from "./api-client";
 import { RelativeTime } from "./relative-time";
 
+type MimoriiConnection = NonNullable<MimoriiAdministration["settings"]>;
 const numberFormat = new Intl.NumberFormat("en");
+const readSettings = (signal?: AbortSignal) =>
+  call(api.GET("/mimorii-settings", { signal }));
 
 export function MimoriiSettings() {
   const [data, setData] = useState<MimoriiAdministration | null>(null);
@@ -31,16 +31,13 @@ export function MimoriiSettings() {
   const [testing, setTesting] = useState(false);
   const [tested, setTested] = useState(false);
   const [error, setError] = useState("");
-  const sender = useRef(createCommandSender());
   async function load() {
-    setData(await cloudRequest<MimoriiAdministration>("mimorii"));
+    setData(await readSettings());
   }
   useEffect(() => {
     const controller = new AbortController();
     const refresh = () =>
-      cloudRequest<MimoriiAdministration>("mimorii", {
-        signal: controller.signal,
-      })
+      readSettings(controller.signal)
         .then((value) => {
           if (!controller.signal.aborted) setData(value);
         })
@@ -65,10 +62,7 @@ export function MimoriiSettings() {
           variant="outline"
           disabled={!data?.credentialStorageAvailable}
           aria-busy={!data && !error}
-          onClick={() => {
-            sender.current = createCommandSender();
-            setEditing(settings ?? null);
-          }}
+          onClick={() => setEditing(settings ?? null)}
         >
           {!data && !error
             ? "Loading…"
@@ -132,7 +126,7 @@ export function MimoriiSettings() {
                 setTesting(true);
                 setTested(false);
                 setError("");
-                void cloudRequest("mimorii/test", { method: "POST", body: {} })
+                void call(api.POST("/mimorii-settings/check", { body: {} }))
                   .then(() => setTested(true))
                   .catch((reason: Error) => setError(reason.message))
                   .finally(() => setTesting(false));
@@ -156,10 +150,12 @@ export function MimoriiSettings() {
               description="AI activity stops being sent to Mimorii. Entries Mimorii already received stay there."
               actionLabel="Disconnect"
               onConfirm={async () => {
-                await cloudRequest("mimorii", {
-                  method: "DELETE",
-                  body: { revision: settings.revision },
-                });
+                await call(
+                  api.DELETE("/mimorii-settings", {
+                    body: {},
+                    headers: ifMatch(settings.revision),
+                  }),
+                );
                 setTested(false);
                 await load();
               }}
@@ -178,29 +174,26 @@ export function MimoriiSettings() {
         submitLabel="Save connection"
         open={editing !== undefined}
         onOpenChange={(open) => {
-          if (!open) {
-            setEditing(undefined);
-            sender.current = createCommandSender();
-          }
+          if (!open) setEditing(undefined);
         }}
         onSubmit={async (form) => {
           if (editing === undefined) return;
           const token = formText(form, "token");
           try {
-            await sender.current(
-              "mimorii",
-              {
-                revision: editing?.revision ?? 0,
-                url: formText(form, "url"),
-                ...(token ? { token } : {}),
-                enabled: form.get("enabled") === "on",
-              },
-              "PUT",
+            await call(
+              api.PUT("/mimorii-settings", {
+                body: {
+                  url: formText(form, "url"),
+                  ...(token ? { token } : {}),
+                  enabled: form.get("enabled") === "on",
+                },
+                headers: ifMatch(editing?.revision ?? 0),
+              }),
             );
           } catch (reason) {
             if (
               reason instanceof CloudRequestError &&
-              reason.code === "revision_conflict"
+              reason.code === "precondition_failed"
             ) {
               await load();
               throw new Error(

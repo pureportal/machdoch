@@ -5,14 +5,18 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowUpRight, BrainCircuit, X } from "lucide-react";
 import {
-  aiActivityFilters,
-  mimoriiLogsUrl,
+  api,
+  call,
   type AiActivityEntry,
-  type AiActivityFeed,
+  type AiActivityPage,
+} from "@/api/client";
+import {
+  aiActivityFilters,
+  aiActivityPageSize,
+  mimoriiLogsUrl,
   type AiActivityFilter,
 } from "@/lib/cloud-activity-contract";
 import { Button } from "@/components/ui/button";
-import { cloudRequest } from "./api-client";
 import { RelativeTime } from "./relative-time";
 
 export type AiActivityScope =
@@ -35,20 +39,26 @@ const dayFormat = new Intl.DateTimeFormat("en", {
 });
 const numberFormat = new Intl.NumberFormat("en");
 
-function feedPath(
+function readFeed(
   filter: AiActivityFilter,
   problems: boolean,
   scope: AiActivityScope | null,
-  before?: number,
-): string {
-  const parameters = new URLSearchParams({
-    filter,
-    problems: String(problems),
-  });
-  if (scope)
-    parameters.set(scope.kind === "run" ? "runId" : "clientId", scope.id);
-  if (before) parameters.set("before", String(before));
-  return `ai-activity?${parameters}`;
+  cursor?: string,
+) {
+  return call(
+    api.GET("/ai-activity-entries", {
+      params: {
+        query: {
+          filter,
+          problems: problems ? "true" : "false",
+          limit: aiActivityPageSize,
+          ...(scope?.kind === "run" ? { runId: scope.id } : {}),
+          ...(scope?.kind === "client" ? { clientId: scope.id } : {}),
+          ...(cursor ? { cursor } : {}),
+        },
+      },
+    }),
+  );
 }
 
 function groupByDay(entries: AiActivityEntry[]) {
@@ -116,7 +126,7 @@ export function AiActivityView({
   scope,
   admin,
 }: {
-  initial: AiActivityFeed;
+  initial: AiActivityPage;
   scope: AiActivityScope | null;
   admin: boolean;
 }) {
@@ -124,7 +134,7 @@ export function AiActivityView({
   const [problems, setProblems] = useState(false);
   const [latest, setLatest] = useState(initial);
   const [older, setOlder] = useState<AiActivityEntry[]>([]);
-  const [before, setBefore] = useState(initial.before);
+  const [cursor, setCursor] = useState(initial.nextCursor);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const selection = useRef({ filter, problems });
@@ -135,9 +145,7 @@ export function AiActivityView({
 
   const refresh = useCallback(
     async (nextFilter: AiActivityFilter, nextProblems: boolean) => {
-      const page = await cloudRequest<AiActivityFeed>(
-        feedPath(nextFilter, nextProblems, scope),
-      );
+      const page = await readFeed(nextFilter, nextProblems, scope);
       const current = selection.current;
       if (current.filter !== nextFilter || current.problems !== nextProblems)
         return null;
@@ -152,8 +160,8 @@ export function AiActivityView({
     const stop = pollWhileVisible(
       async () => {
         const current = selection.current;
-        await refresh(current.filter, current.problems).catch(
-          (reason: Error) => setError(reason.message),
+        await refresh(current.filter, current.problems).catch((reason: Error) =>
+          setError(reason.message),
         );
       },
       pollMs,
@@ -170,27 +178,27 @@ export function AiActivityView({
     setLoading(true);
     void refresh(nextFilter, nextProblems)
       .then((page) => {
-        if (page) setBefore(page.before);
+        if (page) setCursor(page.nextCursor);
       })
       .catch((reason: Error) => setError(reason.message))
       .finally(() => setLoading(false));
   }
 
   function loadMore() {
-    if (!before) return;
+    if (!cursor) return;
     setLoading(true);
-    void cloudRequest<AiActivityFeed>(feedPath(filter, problems, scope, before))
+    void readFeed(filter, problems, scope, cursor)
       .then((page) => {
-        setOlder((current) => [...current, ...page.entries]);
-        setBefore(page.before);
+        setOlder((current) => [...current, ...page.items]);
+        setCursor(page.nextCursor);
       })
       .catch((reason: Error) => setError(reason.message))
       .finally(() => setLoading(false));
   }
 
-  const shown = new Set(latest.entries.map((entry) => entry.id));
+  const shown = new Set(latest.items.map((entry) => entry.id));
   const entries = [
-    ...latest.entries,
+    ...latest.items,
     ...older.filter((entry) => !shown.has(entry.id)),
   ];
   const mimorii = latest.mimorii;
@@ -224,9 +232,7 @@ export function AiActivityView({
           {admin && (
             <>
               {" "}
-              <Link href="/cloud/settings/mimorii">
-                Review the connection
-              </Link>
+              <Link href="/cloud/settings/mimorii">Review the connection</Link>
             </>
           )}
         </p>
@@ -285,7 +291,7 @@ export function AiActivityView({
               </ol>
             </section>
           ))}
-          {before && (
+          {cursor && (
             <Button variant="outline" disabled={loading} onClick={loadMore}>
               Load older activity
             </Button>

@@ -2,7 +2,6 @@ import { randomBytes, randomUUID } from "node:crypto";
 import { afterAll, beforeAll, beforeEach, expect, it, vi } from "vitest";
 import type { HostResponse, ProductSnapshot } from "@machdoch/fleet-protocol";
 import type { CloudActor } from "../../../lib/cloud-contract";
-import { aiActivityQuerySchema } from "../../../lib/cloud-activity-contract";
 import type { FleetInstance } from "../../fleet-store";
 import { SettingsCipher } from "../../settings-crypto";
 import { createCloudRuntime, type CloudRuntime } from "../runtime";
@@ -43,10 +42,7 @@ function task(taskId: string, state: string, message = "") {
 }
 
 const feed = (actor: CloudActor) =>
-  runtime.activity.feed.list(
-    actor,
-    aiActivityQuerySchema.parse({ filter: "clients" }),
-  );
+  runtime.activity.feed.list(actor, { filter: "clients", limit: 50 });
 
 beforeAll(async () => {
   database = await createTestCloudDatabase();
@@ -139,24 +135,24 @@ it("turns client changes into admin-only activity once and sends them to Mimorii
   expect(relay).toHaveBeenCalledTimes(2);
   const visible = await feed(owner);
   expect(
-    visible.entries.map((entry) => [entry.title, entry.status, entry.detail]),
+    visible.items.map((entry) => [entry.title, entry.status, entry.detail]),
   ).toEqual([
     ["Task started", "started", ""],
     ["Task failed", "failed", "Provider rate limited"],
   ]);
-  expect(visible.entries[1]).toMatchObject({
+  expect(visible.items[1]).toMatchObject({
     kind: "client",
     actorName: "Build laptop",
     client: { id: "instance_build_laptop", name: "Build laptop" },
   });
-  expect((await feed(member)).entries).toEqual([]);
+  expect((await feed(member)).items).toEqual([]);
 
   online = false;
   clock += 300_000;
   const otherServer = new CloudClientMonitor(database, fleet, () => clock);
   expect(await monitor.tick()).toBe(1);
   expect(await otherServer.tick()).toBe(0);
-  expect((await feed(owner)).entries[0]).toMatchObject({
+  expect((await feed(owner)).items[0]).toMatchObject({
     title: "Client disconnected",
     status: "warning",
   });

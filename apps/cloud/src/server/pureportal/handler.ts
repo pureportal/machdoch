@@ -7,6 +7,7 @@ import { TITLE } from "../../contract/shared";
 import type { CloudRuntime } from "../cloud/runtime";
 import { administrationRouter } from "../routers/administration";
 import { aiRouter } from "../routers/ai";
+import { aiActivityRouter } from "../routers/ai-activity";
 import { commentsRouter } from "../routers/comments";
 import { customerRequestsRouter } from "../routers/customer-requests";
 import { cyclesRouter } from "../routers/cycles";
@@ -88,6 +89,7 @@ async function createCloudPurePortal(
       notificationSettings: notificationSettingsRouter(runtime),
       customerRequests: customerRequestsRouter(runtime),
       emailSettings: emailSettingsRouter(runtime),
+      aiActivity: aiActivityRouter(runtime),
       ...createConnectionsRouter({ authorizationServer, auditStore }),
     },
     origin: runtime.origin,

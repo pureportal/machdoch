@@ -1,6 +1,5 @@
 import { readBody } from "./request-body";
 import { requireCloudOrigin } from "./browser-auth";
-import { handleAiActivityApi } from "./activity/api";
 import {
   handleGitApi,
   handleGitHubAppCallback,
@@ -212,8 +211,6 @@ async function route(
         request.signal,
       ),
     );
-  if (path[0] === "ai-activity" || path[0] === "mimorii")
-    return handleAiActivityApi(runtime, request, actor);
   if (
     path[0] === "git" ||
     path[0] === "pull-requests" ||

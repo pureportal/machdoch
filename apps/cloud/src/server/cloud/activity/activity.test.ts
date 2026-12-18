@@ -15,7 +15,7 @@ import {
   type CloudActor,
 } from "../../../lib/cloud-contract";
 import {
-  aiActivityQuerySchema,
+  type AiActivityQuery,
   mimoriiSettingsInputSchema,
 } from "../../../lib/cloud-activity-contract";
 import { SettingsCipher } from "../../settings-crypto";
@@ -37,8 +37,8 @@ const answer: AgentModelTurn = {
   toolCalls: [],
   usage: { inputTokens: 10, outputTokens: 6, totalTokens: 16 },
 };
-const feed = (actor: CloudActor, query: Record<string, string> = {}) =>
-  runtime.activity.feed.list(actor, aiActivityQuerySchema.parse(query));
+const feed = (actor: CloudActor, query: Partial<AiActivityQuery> = {}) =>
+  runtime.activity.feed.list(actor, { filter: "all", limit: 50, ...query });
 
 beforeAll(async () => {
   database = await createTestCloudDatabase();
@@ -159,7 +159,7 @@ async function queuePrivateTask() {
 it("records Agent answers with usage and shows them only to their author and administrators", async () => {
   const submission = await askAgent(member);
   const own = await feed(member);
-  expect(own.entries).toEqual([
+  expect(own.items).toEqual([
     expect.objectContaining({
       kind: "agent",
       status: "succeeded",
@@ -172,11 +172,11 @@ it("records Agent answers with usage and shows them only to their author and adm
       run: null,
     }),
   ]);
-  expect((await feed(outsider)).entries).toEqual([]);
-  expect((await feed(owner)).entries).toEqual([
+  expect((await feed(outsider)).items).toEqual([]);
+  expect((await feed(owner)).items).toEqual([
     expect.objectContaining({ title: "Agent answered", chatId: null }),
   ]);
-  expect((await feed(member, { filter: "tasks" })).entries).toEqual([]);
+  expect((await feed(member, { filter: "tasks" })).items).toEqual([]);
 });
 
 it("records task state changes for the task's team and hides private teams from other members", async () => {
@@ -189,20 +189,27 @@ it("records task state changes for the task's team and hides private teams from 
     queued.revision,
   );
   const tasks = await feed(owner, { filter: "tasks" });
-  expect(tasks.entries.map((entry) => [entry.title, entry.status])).toEqual([
+  expect(tasks.items.map((entry) => [entry.title, entry.status])).toEqual([
     ["Task canceled", "canceled"],
     ["Task queued", "started"],
   ]);
-  expect(tasks.entries[0]).toMatchObject({
+  expect(tasks.items[0]).toMatchObject({
     run: { id: run.id, title: "Rotate signing keys" },
     issue: { identifier: "SEC-1" },
   });
-  expect((await feed(owner, { runId: run.id })).entries).toHaveLength(2);
-  expect((await feed(member, { filter: "tasks" })).entries).toEqual([]);
+  expect((await feed(owner, { runId: run.id })).items).toHaveLength(2);
+  const first = await feed(owner, { runId: run.id, limit: 1 });
+  const second = await feed(owner, {
+    runId: run.id,
+    limit: 1,
+    cursor: first.nextCursor!,
+  });
+  expect(second.items).toHaveLength(1);
+  expect(second.items[0]!.sequence).toBeLessThan(first.items[0]!.sequence);
+  expect(second.nextCursor).toBeNull();
+  expect((await feed(member, { filter: "tasks" })).items).toEqual([]);
   expect(
-    (await feed(owner, { problems: "true" })).entries.map(
-      (entry) => entry.title,
-    ),
+    (await feed(owner, { problems: true })).items.map((entry) => entry.title),
   ).toEqual([]);
 });
 

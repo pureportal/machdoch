@@ -205,7 +205,7 @@ export class CloudMimoriiConnections {
     });
   }
 
-  remove(actor: CloudActor, revision: number): Promise<{ ok: true }> {
+  remove(actor: CloudActor, revision: number): Promise<void> {
     return this.database.transaction(async (sql) => {
       await requireMembership(sql, actor, "settings.manage");
       const current = (
@@ -229,15 +229,34 @@ export class CloudMimoriiConnections {
         current.revision + 1,
         {},
       );
-      return { ok: true };
     });
   }
+
+  private readonly activeTests = new Set<string>();
 
   async test(actor: CloudActor): Promise<{ accepted: number }> {
     const connection = await this.database.transaction(async (sql) => {
       await requireMembership(sql, actor, "settings.manage");
       return mimoriiConnection(sql, this.cipher, actor.organizationId);
     });
+    if (this.activeTests.has(actor.organizationId))
+      throw new CloudError(
+        429,
+        "mimorii_test_busy",
+        "A Mimorii connection test is already running.",
+      );
+    this.activeTests.add(actor.organizationId);
+    try {
+      return await this.sendTestEntry(actor, connection);
+    } finally {
+      this.activeTests.delete(actor.organizationId);
+    }
+  }
+
+  private async sendTestEntry(
+    actor: CloudActor,
+    connection: MimoriiConnection,
+  ): Promise<{ accepted: number }> {
     const identity = await this.database.transaction(
       async (sql) =>
         (

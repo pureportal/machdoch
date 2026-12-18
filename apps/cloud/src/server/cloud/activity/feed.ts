@@ -1,13 +1,15 @@
+import { decodeCursor, encodeCursor } from "@pureportal/api";
+import * as z from "zod";
 import type { CloudActor } from "../../../lib/cloud-contract";
 import type {
   AiActivityEntry,
-  AiActivityFeed,
+  AiActivityPage,
   AiActivityQuery,
 } from "../../../lib/cloud-activity-contract";
 import { requireMembership, teamVisibility } from "../access";
 import type { CloudDatabase } from "../database";
 
-const pageSize = 50;
+const sequenceCursor = z.object({ before: z.number().int().min(1) });
 const filterKinds = {
   all: null,
   agent: ["agent"],
@@ -28,7 +30,8 @@ type ActivityRow = Omit<AiActivityEntry, "run" | "issue" | "client"> & {
 export class CloudAiActivity {
   constructor(private readonly database: CloudDatabase) {}
 
-  list(actor: CloudActor, query: AiActivityQuery): Promise<AiActivityFeed> {
+  list(actor: CloudActor, query: AiActivityQuery): Promise<AiActivityPage> {
+    const before = decodeCursor(query.cursor, sequenceCursor)?.before ?? null;
     return this.database.transaction(async (sql) => {
       await requireMembership(sql, actor);
       const kinds = filterKinds[query.filter];
@@ -52,19 +55,20 @@ export class CloudAiActivity {
           AND ($5::uuid IS NULL OR a.run_id=$5)
           AND ($6::bigint IS NULL OR a.sequence<$6)
           AND ($7::text IS NULL OR a.instance_id=$7)
-          ORDER BY a.sequence DESC LIMIT ${pageSize + 1}`,
+          ORDER BY a.sequence DESC LIMIT $8`,
           [
             actor.organizationId,
             actor.userId,
             kinds,
-            query.problems === "true",
+            query.problems ?? false,
             query.runId ?? null,
-            query.before ?? null,
+            before,
             query.clientId ?? null,
+            query.limit + 1,
           ],
         )
       ).rows;
-      const page = rows.slice(0, pageSize);
+      const page = rows.slice(0, query.limit);
       const delivery = (
         await sql.query<{
           url: string;
@@ -81,7 +85,7 @@ export class CloudAiActivity {
         )
       ).rows[0];
       return {
-        entries: page.map(
+        items: page.map(
           ({
             runId,
             runTitle,
@@ -103,7 +107,10 @@ export class CloudAiActivity {
                 : null,
           }),
         ),
-        before: rows.length > pageSize ? (page.at(-1)?.sequence ?? null) : null,
+        nextCursor:
+          rows.length > query.limit
+            ? encodeCursor({ before: page.at(-1)!.sequence })
+            : null,
         mimorii: delivery ?? null,
       };
     });
