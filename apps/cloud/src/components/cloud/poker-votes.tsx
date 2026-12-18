@@ -1,5 +1,5 @@
 import { Check, LockKeyhole, Users } from "lucide-react";
-import type { PokerRound } from "@/lib/cloud-contract";
+import type { PokerRound } from "@/api/client";
 import { PersonAvatar } from "./person-avatar";
 
 export function PokerVotes({ round }: { round: PokerRound }) {

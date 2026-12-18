@@ -11,13 +11,14 @@ import {
   checkRevision,
   CloudError,
   command,
+  isoTimestamp,
   recordEvent,
   requireMembership,
   requireTeam,
 } from "./access";
 import { readIssue, recordIssue } from "./planning";
 
-type StoredRound = Omit<PokerRound, "votes" | "stale"> &
+type StoredRound = Omit<PokerRound, "votes" | "stale" | "issueIdentifier"> &
   Record<string, unknown>;
 
 async function readRound(
@@ -46,7 +47,8 @@ async function readRound(
   const round = (
     await sql.query<StoredRound>(
       `SELECT id,issue_id AS "issueId",facilitator_id AS "facilitatorId",issue_revision AS "issueRevision",
-    scale,scale_revision AS "scaleRevision",status,generation,revision,decision,rationale FROM cloud_poker_rounds WHERE organization_id=$1 AND id=$2 FOR ${write ? "UPDATE" : "SHARE"}`,
+    scale,scale_revision AS "scaleRevision",status,generation,revision,decision,rationale,
+    ${isoTimestamp("created_at")} AS "createdAt",${isoTimestamp("updated_at")} AS "updatedAt" FROM cloud_poker_rounds WHERE organization_id=$1 AND id=$2 FOR ${write ? "UPDATE" : "SHARE"}`,
       [actor.organizationId, id],
     )
   ).rows[0]!;
@@ -154,6 +156,7 @@ export class CloudPoker {
       ).rows;
       return {
         ...round,
+        issueIdentifier: issue.identifier,
         votes,
         stale:
           ["voting", "revealed"].includes(round.status) &&

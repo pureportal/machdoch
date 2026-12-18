@@ -5,24 +5,15 @@ import { holderCan } from "@/lib/cloud-permissions";
 import { LoadingState } from "@machdoch/product-ui";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Check, Layers, RotateCcw, Eye } from "lucide-react";
-import type {
-  CloudIssue,
-  CloudWorkspace,
-  PokerCommand,
-  PokerRound,
-} from "@/lib/cloud-contract";
+import type { CloudIssue, CloudWorkspace } from "@/lib/cloud-contract";
+import { api, call, ifMatch, type PokerRound } from "@/api/client";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
 import { Field } from "@/components/field";
 import { FormDialog } from "@/components/form-dialog";
 import { PokerVotes } from "./poker-votes";
-import {
-  CloudRequestError,
-  cloudRequest,
-  createCommandSender,
-  formText,
-} from "./api-client";
+import { CloudRequestError, formText } from "./api-client";
 
 export function PokerPanel({
   issue,
@@ -42,18 +33,16 @@ export function PokerPanel({
   const [connectionError, setConnectionError] = useState("");
   const [takingOver, setTakingOver] = useState(false);
   const requestSequence = useRef(0);
-  const sender = useRef(createCommandSender());
   const refresh = useCallback(
     async (signal?: AbortSignal) => {
       const sequence = ++requestSequence.current;
-      const result = await cloudRequest<{ rounds: { id: string }[] }>(
-        `issues/${issue.id}/poker`,
-        { signal },
+      const rounds = await call(
+        api.GET("/issues/{issueId}/poker-rounds", {
+          params: { path: { issueId: issue.id }, query: { limit: 1 } },
+          signal,
+        }),
       );
-      const latest = result.rounds[0];
-      const next = latest
-        ? await cloudRequest<PokerRound>(`poker/${latest.id}`, { signal })
-        : null;
+      const next = rounds.items[0] ?? null;
       if (sequence === requestSequence.current) {
         setRound(next);
         setConnectionError("");
@@ -106,8 +95,16 @@ export function PokerPanel({
   const ownVote = round?.votes.find(
     (vote) => vote.userId === workspace.actor.id,
   )?.card;
-  function act(input: PokerCommand) {
-    return sender.current(`poker/${round!.id}/commands`, input);
+  function act(
+    action: "reveal" | "restart" | "close" | "takeover",
+    target: PokerRound,
+  ) {
+    return call(
+      api.POST(`/poker-rounds/{roundId}/${action}`, {
+        params: { path: { roundId: target.id } },
+        headers: ifMatch(target.revision),
+      }),
+    );
   }
   return (
     <section className="cloud-poker" aria-label="Planning poker">
@@ -128,10 +125,12 @@ export function PokerPanel({
             title={dirty ? "Save changes before starting poker" : undefined}
             onClick={() =>
               void perform(() =>
-                sender.current("poker", {
-                  issueId: issue.id,
-                  issueRevision: issue.revision,
-                }),
+                call(
+                  api.POST("/issues/{issueId}/poker-rounds", {
+                    params: { path: { issueId: issue.id } },
+                    headers: ifMatch(issue.revision),
+                  }),
+                ),
               )
             }
           >
@@ -169,10 +168,13 @@ export function PokerPanel({
                         disabled={unavailable || !writable || round.stale}
                         onClick={() =>
                           void perform(() =>
-                            sender.current(`poker/${round.id}/votes`, {
-                              revision: round.revision,
-                              card: card.label,
-                            }),
+                            call(
+                              api.POST("/poker-rounds/{roundId}/votes", {
+                                params: { path: { roundId: round.id } },
+                                headers: ifMatch(round.revision),
+                                body: { card: card.label },
+                              }),
+                            ),
                           )
                         }
                       >
@@ -216,11 +218,7 @@ export function PokerPanel({
                       <Button
                         variant="default"
                         disabled={unavailable || !round.votes.length}
-                        onClick={() =>
-                          void perform(() =>
-                            act({ kind: "reveal", revision: round.revision }),
-                          )
-                        }
+                        onClick={() => void perform(() => act("reveal", round))}
                       >
                         <Eye aria-hidden="true" />
                         Reveal votes
@@ -229,11 +227,7 @@ export function PokerPanel({
                     <Button
                       variant="outline"
                       disabled={unavailable}
-                      onClick={() =>
-                        void perform(() =>
-                          act({ kind: "restart", revision: round.revision }),
-                        )
-                      }
+                      onClick={() => void perform(() => act("restart", round))}
                     >
                       <RotateCcw aria-hidden="true" />
                       Restart round
@@ -241,11 +235,7 @@ export function PokerPanel({
                     <Button
                       variant="ghost"
                       disabled={pending}
-                      onClick={() =>
-                        void perform(() =>
-                          act({ kind: "close", revision: round.revision }),
-                        )
-                      }
+                      onClick={() => void perform(() => act("close", round))}
                     >
                       Close round
                     </Button>
@@ -257,13 +247,16 @@ export function PokerPanel({
                         event.preventDefault();
                         const form = new FormData(event.currentTarget);
                         void perform(async () => {
-                          await act({
-                            kind: "decide",
-                            revision: round.revision,
-                            issueRevision: issue.revision,
-                            card: formText(form, "card"),
-                            rationale: formText(form, "rationale"),
-                          });
+                          await call(
+                            api.POST("/poker-rounds/{roundId}/decision", {
+                              params: { path: { roundId: round.id } },
+                              headers: ifMatch(round.revision),
+                              body: {
+                                card: formText(form, "card"),
+                                rationale: formText(form, "rationale"),
+                              },
+                            }),
+                          );
                           await onDecision();
                         });
                       }}
@@ -339,7 +332,7 @@ export function PokerPanel({
         submitLabel="Take over round"
         onSubmit={async () => {
           if (!round) return;
-          await act({ kind: "takeover", revision: round.revision });
+          await act("takeover", round);
           await refresh();
         }}
       >

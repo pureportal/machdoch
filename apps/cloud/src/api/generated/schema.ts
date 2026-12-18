@@ -955,6 +955,170 @@ export interface paths {
         patch: operations["update_initiative"];
         trace?: never;
     };
+    "/issues/{issueId}/poker-rounds": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List an issue's poker rounds
+         * @description Lists the planning poker rounds of an issue, the active round first.
+         */
+        get: operations["list_poker_rounds"];
+        put?: never;
+        /**
+         * Start planning poker
+         * @description Starts a planning poker round for an issue with its team's estimate scale. You become the facilitator. An issue has at most one active round.
+         */
+        post: operations["start_poker_round"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/poker-rounds/{roundId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get a poker round
+         * @description Returns a planning poker round with its votes.
+         */
+        get: operations["get_poker_round"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/poker-rounds/{roundId}/votes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Vote in planning poker
+         * @description Casts or changes your vote while the round is voting. Others see it only after the facilitator reveals the votes.
+         */
+        post: operations["vote_poker_round"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/poker-rounds/{roundId}/reveal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reveal poker votes
+         * @description Shows every vote of the round. Facilitator only.
+         */
+        post: operations["reveal_poker_votes"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/poker-rounds/{roundId}/restart": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Restart a poker round
+         * @description Clears the votes and starts voting again on the issue as it is now, with the team's current scale. Facilitator only.
+         */
+        post: operations["restart_poker_round"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/poker-rounds/{roundId}/close": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Close a poker round
+         * @description Ends the round without recording an estimate. Facilitator only.
+         */
+        post: operations["close_poker_round"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/poker-rounds/{roundId}/takeover": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Take over facilitating
+         * @description Makes you the facilitator of an active round. Needs permission to manage teams.
+         */
+        post: operations["take_over_poker_round"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/poker-rounds/{roundId}/decision": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Record the poker estimate
+         * @description Sets the issue's estimate to the chosen card after the votes are revealed and ends the round. Facilitator only.
+         */
+        post: operations["decide_poker_estimate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/connected-apps": {
         parameters: {
             query?: never;
@@ -4955,6 +5119,618 @@ export interface operations {
                         completedIssues: number;
                         /** @description Worst health from its projects' latest updates. */
                         health: ("on_track" | "at_risk" | "off_track") | null;
+                        revision: number;
+                    };
+                };
+            };
+            /** @description Problem details */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    list_poker_rounds: {
+        parameters: {
+            query?: {
+                cursor?: string;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                issueId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            id: string;
+                            uri: string;
+                            /** Format: uri */
+                            webUrl: string;
+                            title: string;
+                            /** Format: date-time */
+                            createdAt: string;
+                            /** Format: date-time */
+                            updatedAt: string;
+                            issueId: string;
+                            facilitatorId: string;
+                            /** @enum {string} */
+                            status: "voting" | "revealed" | "decided" | "closed";
+                            /** @description Counts restarts. Votes belong to one generation. */
+                            generation: number;
+                            scale: {
+                                label: string;
+                                points: number | null;
+                            }[];
+                            /** @description The issue changed since voting began; restart the round. */
+                            stale: boolean;
+                            /** @description Votes of the current generation. */
+                            votes: {
+                                userId: string;
+                                name: string;
+                                /** @description Hidden until the votes are revealed, except your own. */
+                                card: string | null;
+                            }[];
+                            decision: string | null;
+                            rationale: string | null;
+                            revision: number;
+                        }[];
+                        nextCursor: string | null;
+                    };
+                };
+            };
+            /** @description Problem details */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    start_poker_round: {
+        parameters: {
+            query?: never;
+            header?: {
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                issueId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            201: {
+                headers: {
+                    Location?: string;
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        id: string;
+                        uri: string;
+                        /** Format: uri */
+                        webUrl: string;
+                        title: string;
+                        /** Format: date-time */
+                        createdAt: string;
+                        /** Format: date-time */
+                        updatedAt: string;
+                        issueId: string;
+                        facilitatorId: string;
+                        /** @enum {string} */
+                        status: "voting" | "revealed" | "decided" | "closed";
+                        /** @description Counts restarts. Votes belong to one generation. */
+                        generation: number;
+                        scale: {
+                            label: string;
+                            points: number | null;
+                        }[];
+                        /** @description The issue changed since voting began; restart the round. */
+                        stale: boolean;
+                        /** @description Votes of the current generation. */
+                        votes: {
+                            userId: string;
+                            name: string;
+                            /** @description Hidden until the votes are revealed, except your own. */
+                            card: string | null;
+                        }[];
+                        decision: string | null;
+                        rationale: string | null;
+                        revision: number;
+                    };
+                };
+            };
+            /** @description Problem details */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_poker_round: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                roundId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        id: string;
+                        uri: string;
+                        /** Format: uri */
+                        webUrl: string;
+                        title: string;
+                        /** Format: date-time */
+                        createdAt: string;
+                        /** Format: date-time */
+                        updatedAt: string;
+                        issueId: string;
+                        facilitatorId: string;
+                        /** @enum {string} */
+                        status: "voting" | "revealed" | "decided" | "closed";
+                        /** @description Counts restarts. Votes belong to one generation. */
+                        generation: number;
+                        scale: {
+                            label: string;
+                            points: number | null;
+                        }[];
+                        /** @description The issue changed since voting began; restart the round. */
+                        stale: boolean;
+                        /** @description Votes of the current generation. */
+                        votes: {
+                            userId: string;
+                            name: string;
+                            /** @description Hidden until the votes are revealed, except your own. */
+                            card: string | null;
+                        }[];
+                        decision: string | null;
+                        rationale: string | null;
+                        revision: number;
+                    };
+                };
+            };
+            /** @description Problem details */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    vote_poker_round: {
+        parameters: {
+            query?: never;
+            header?: {
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                roundId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description Card label from the round's scale. */
+                    card: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        id: string;
+                        uri: string;
+                        /** Format: uri */
+                        webUrl: string;
+                        title: string;
+                        /** Format: date-time */
+                        createdAt: string;
+                        /** Format: date-time */
+                        updatedAt: string;
+                        issueId: string;
+                        facilitatorId: string;
+                        /** @enum {string} */
+                        status: "voting" | "revealed" | "decided" | "closed";
+                        /** @description Counts restarts. Votes belong to one generation. */
+                        generation: number;
+                        scale: {
+                            label: string;
+                            points: number | null;
+                        }[];
+                        /** @description The issue changed since voting began; restart the round. */
+                        stale: boolean;
+                        /** @description Votes of the current generation. */
+                        votes: {
+                            userId: string;
+                            name: string;
+                            /** @description Hidden until the votes are revealed, except your own. */
+                            card: string | null;
+                        }[];
+                        decision: string | null;
+                        rationale: string | null;
+                        revision: number;
+                    };
+                };
+            };
+            /** @description Problem details */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    reveal_poker_votes: {
+        parameters: {
+            query?: never;
+            header?: {
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                roundId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        id: string;
+                        uri: string;
+                        /** Format: uri */
+                        webUrl: string;
+                        title: string;
+                        /** Format: date-time */
+                        createdAt: string;
+                        /** Format: date-time */
+                        updatedAt: string;
+                        issueId: string;
+                        facilitatorId: string;
+                        /** @enum {string} */
+                        status: "voting" | "revealed" | "decided" | "closed";
+                        /** @description Counts restarts. Votes belong to one generation. */
+                        generation: number;
+                        scale: {
+                            label: string;
+                            points: number | null;
+                        }[];
+                        /** @description The issue changed since voting began; restart the round. */
+                        stale: boolean;
+                        /** @description Votes of the current generation. */
+                        votes: {
+                            userId: string;
+                            name: string;
+                            /** @description Hidden until the votes are revealed, except your own. */
+                            card: string | null;
+                        }[];
+                        decision: string | null;
+                        rationale: string | null;
+                        revision: number;
+                    };
+                };
+            };
+            /** @description Problem details */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    restart_poker_round: {
+        parameters: {
+            query?: never;
+            header?: {
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                roundId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        id: string;
+                        uri: string;
+                        /** Format: uri */
+                        webUrl: string;
+                        title: string;
+                        /** Format: date-time */
+                        createdAt: string;
+                        /** Format: date-time */
+                        updatedAt: string;
+                        issueId: string;
+                        facilitatorId: string;
+                        /** @enum {string} */
+                        status: "voting" | "revealed" | "decided" | "closed";
+                        /** @description Counts restarts. Votes belong to one generation. */
+                        generation: number;
+                        scale: {
+                            label: string;
+                            points: number | null;
+                        }[];
+                        /** @description The issue changed since voting began; restart the round. */
+                        stale: boolean;
+                        /** @description Votes of the current generation. */
+                        votes: {
+                            userId: string;
+                            name: string;
+                            /** @description Hidden until the votes are revealed, except your own. */
+                            card: string | null;
+                        }[];
+                        decision: string | null;
+                        rationale: string | null;
+                        revision: number;
+                    };
+                };
+            };
+            /** @description Problem details */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    close_poker_round: {
+        parameters: {
+            query?: never;
+            header?: {
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                roundId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        id: string;
+                        uri: string;
+                        /** Format: uri */
+                        webUrl: string;
+                        title: string;
+                        /** Format: date-time */
+                        createdAt: string;
+                        /** Format: date-time */
+                        updatedAt: string;
+                        issueId: string;
+                        facilitatorId: string;
+                        /** @enum {string} */
+                        status: "voting" | "revealed" | "decided" | "closed";
+                        /** @description Counts restarts. Votes belong to one generation. */
+                        generation: number;
+                        scale: {
+                            label: string;
+                            points: number | null;
+                        }[];
+                        /** @description The issue changed since voting began; restart the round. */
+                        stale: boolean;
+                        /** @description Votes of the current generation. */
+                        votes: {
+                            userId: string;
+                            name: string;
+                            /** @description Hidden until the votes are revealed, except your own. */
+                            card: string | null;
+                        }[];
+                        decision: string | null;
+                        rationale: string | null;
+                        revision: number;
+                    };
+                };
+            };
+            /** @description Problem details */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    take_over_poker_round: {
+        parameters: {
+            query?: never;
+            header?: {
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                roundId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        id: string;
+                        uri: string;
+                        /** Format: uri */
+                        webUrl: string;
+                        title: string;
+                        /** Format: date-time */
+                        createdAt: string;
+                        /** Format: date-time */
+                        updatedAt: string;
+                        issueId: string;
+                        facilitatorId: string;
+                        /** @enum {string} */
+                        status: "voting" | "revealed" | "decided" | "closed";
+                        /** @description Counts restarts. Votes belong to one generation. */
+                        generation: number;
+                        scale: {
+                            label: string;
+                            points: number | null;
+                        }[];
+                        /** @description The issue changed since voting began; restart the round. */
+                        stale: boolean;
+                        /** @description Votes of the current generation. */
+                        votes: {
+                            userId: string;
+                            name: string;
+                            /** @description Hidden until the votes are revealed, except your own. */
+                            card: string | null;
+                        }[];
+                        decision: string | null;
+                        rationale: string | null;
+                        revision: number;
+                    };
+                };
+            };
+            /** @description Problem details */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    decide_poker_estimate: {
+        parameters: {
+            query?: never;
+            header?: {
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                roundId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description Card label from the round's scale. */
+                    card: string;
+                    /** @default  */
+                    rationale?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        id: string;
+                        uri: string;
+                        /** Format: uri */
+                        webUrl: string;
+                        title: string;
+                        /** Format: date-time */
+                        createdAt: string;
+                        /** Format: date-time */
+                        updatedAt: string;
+                        issueId: string;
+                        facilitatorId: string;
+                        /** @enum {string} */
+                        status: "voting" | "revealed" | "decided" | "closed";
+                        /** @description Counts restarts. Votes belong to one generation. */
+                        generation: number;
+                        scale: {
+                            label: string;
+                            points: number | null;
+                        }[];
+                        /** @description The issue changed since voting began; restart the round. */
+                        stale: boolean;
+                        /** @description Votes of the current generation. */
+                        votes: {
+                            userId: string;
+                            name: string;
+                            /** @description Hidden until the votes are revealed, except your own. */
+                            card: string | null;
+                        }[];
+                        decision: string | null;
+                        rationale: string | null;
                         revision: number;
                     };
                 };

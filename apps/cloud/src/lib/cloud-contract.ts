@@ -117,27 +117,6 @@ export const issueUpdateSchema = issueInputSchema
     archived: z.boolean(),
     status: issueStatusReferenceSchema,
   });
-export const pokerInputSchema = z.strictObject({
-  issueId: cloudId,
-  issueRevision: revision,
-});
-export const pokerVoteSchema = z.strictObject({
-  revision,
-  card: z.string().min(1).max(16),
-});
-export const pokerCommandSchema = z.discriminatedUnion("kind", [
-  z.strictObject({ kind: z.literal("takeover"), revision }),
-  z.strictObject({ kind: z.literal("reveal"), revision }),
-  z.strictObject({ kind: z.literal("restart"), revision }),
-  z.strictObject({ kind: z.literal("close"), revision }),
-  z.strictObject({
-    kind: z.literal("decide"),
-    revision,
-    issueRevision: revision,
-    card: z.string().min(1).max(16),
-    rationale: z.string().trim().max(4_000),
-  }),
-]);
 export type EstimateCard = z.infer<typeof estimateCardSchema>;
 export type TeamInput = z.infer<typeof teamInputSchema>;
 export type IssueInput = z.infer<typeof issueInputSchema>;
@@ -172,7 +151,18 @@ export interface ProjectUpdate {
   startsOn: string | null;
   targetOn: string | null;
 }
-export type PokerCommand = z.infer<typeof pokerCommandSchema>;
+export type PokerCommand =
+  | { kind: "takeover"; revision: number }
+  | { kind: "reveal"; revision: number }
+  | { kind: "restart"; revision: number }
+  | { kind: "close"; revision: number }
+  | {
+      kind: "decide";
+      revision: number;
+      issueRevision: number;
+      card: string;
+      rationale: string;
+    };
 export interface CloudActor {
   userId: string;
   organizationId: string;
@@ -294,6 +284,7 @@ export interface CloudWorkspace {
 export interface PokerRound {
   id: string;
   issueId: string;
+  issueIdentifier: string;
   facilitatorId: string;
   revision: number;
   generation: number;
@@ -305,4 +296,6 @@ export interface PokerRound {
   votes: { userId: string; name: string; card: string | null }[];
   decision: string | null;
   rationale: string | null;
+  createdAt: string;
+  updatedAt: string;
 }

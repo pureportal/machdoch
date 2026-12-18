@@ -56,13 +56,7 @@ import {
 } from "../../lib/cloud-view-contract";
 import { sidebarPreferencesSchema } from "../../lib/cloud-sidebar-contract";
 import { settingWriteSchema } from "../../lib/cloud-settings-contract";
-import {
-  cloudId,
-  revision,
-  pokerCommandSchema,
-  pokerInputSchema,
-  pokerVoteSchema,
-} from "../../lib/cloud-contract";
+import { cloudId, revision } from "../../lib/cloud-contract";
 import { CredentialValidationError } from "../crypto";
 import { CloudError, isCloudError } from "./access";
 import type { CloudSession } from "./identity";
@@ -327,19 +321,6 @@ async function route(
     );
     return Response.json({ ok: true });
   }
-  if (
-    path[0] === "issues" &&
-    path.length === 3 &&
-    path[2] === "poker" &&
-    method === "GET"
-  )
-    return Response.json({
-      rounds: await runtime.poker.list(actor, cloudId.parse(path[1])),
-    });
-  if (path[0] === "poker" && path.length === 2 && method === "GET")
-    return Response.json(
-      await runtime.poker.get(actor, cloudId.parse(path[1])),
-    );
   if (["POST", "PATCH", "PUT"].includes(method)) {
     const key = cloudId.safeParse(request.headers.get("idempotency-key"));
     if (!key.success)
@@ -382,18 +363,6 @@ async function route(
           await readBody(request, memberUpdateSchema),
         ),
       );
-    if (routeKey === "POST poker") {
-      const input = await readBody(request, pokerInputSchema);
-      return Response.json(
-        await runtime.poker.create(
-          actor,
-          key.data,
-          input.issueId,
-          input.issueRevision,
-        ),
-        { status: 201 },
-      );
-    }
     if (routeKey === "PUT settings") {
       const input = await readBody(request, settingWriteSchema);
       if (input.scope === "user")
@@ -466,30 +435,6 @@ async function route(
           (await readBody(request, pinnedViewsInputSchema)).viewIds,
         ),
       );
-    if (path[0] === "poker" && path.length === 3 && method === "POST") {
-      const id = cloudId.parse(path[1]);
-      if (path[2] === "votes") {
-        const input = await readBody(request, pokerVoteSchema);
-        return Response.json(
-          await runtime.poker.vote(
-            actor,
-            key.data,
-            id,
-            input.revision,
-            input.card,
-          ),
-        );
-      }
-      if (path[2] === "commands")
-        return Response.json(
-          await runtime.poker.act(
-            actor,
-            key.data,
-            id,
-            await readBody(request, pokerCommandSchema),
-          ),
-        );
-    }
   }
   throw new CloudError(404, "not_found", "This endpoint does not exist.");
 }

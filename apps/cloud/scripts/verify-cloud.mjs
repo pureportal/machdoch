@@ -163,11 +163,11 @@ try {
   await owner.getByRole("button", { name: "Start poker" }).click();
   await owner.getByRole("button", { name: "Vote 3", exact: true }).click();
   await member.getByRole("button", { name: "Vote 5", exact: true }).click();
-  const roundId = (await api(`issues/${issueId}/poker`)).rounds[0].id;
+  const roundId = (await api(`issues/${issueId}/poker-rounds`)).items[0].id;
   await assertEventually(
-    async () => (await api(`poker/${roundId}`)).votes.length === 2,
+    async () => (await api(`poker-rounds/${roundId}`)).votes.length === 2,
   );
-  const beforeReveal = await api(`poker/${roundId}`);
+  const beforeReveal = await api(`poker-rounds/${roundId}`);
   assert.equal(
     beforeReveal.votes.find((vote) => vote.name === "Member").card,
     null,
@@ -180,8 +180,9 @@ try {
     async () => (await api(`issues/${issueId}`)).estimate === "5",
   );
   assert.equal(
-    (await api(`poker/${roundId}`)).votes.find((vote) => vote.name === "Member")
-      .card,
+    (await api(`poker-rounds/${roundId}`)).votes.find(
+      (vote) => vote.name === "Member",
+    ).card,
     "5",
   );
   await owner.getByRole("status").filter({ hasText: "Estimate:" }).waitFor();

@@ -58,10 +58,7 @@ try {
     teamId: team.id,
     title: "Another issue",
   });
-  const poker = await api("poker", "POST", {
-    issueId: first.id,
-    issueRevision: 1,
-  });
+  const poker = await api(`issues/${first.id}/poker-rounds`, "POST", {});
   await page.goto(`${fixture.origin}/cloud/teams`);
   await page
     .locator("summary")
@@ -118,7 +115,7 @@ try {
     .getByRole("link", { name: "Bug", exact: true })
     .waitFor();
   assert.equal((await api(`issues/${first.id}`)).revision, 1);
-  assert.equal((await api(`poker/${poker.id}`)).stale, false);
+  assert.equal((await api(`poker-rounds/${poker.id}`)).stale, false);
   passed(
     "Assignments synchronize across users without changing issue or poker revisions",
   );
@@ -292,7 +289,7 @@ try {
     .getByRole("link", { name: "UX", exact: true })
     .waitFor();
   assert.equal((await api(`issues/${first.id}`)).estimate, "3");
-  assert.equal((await api(`poker/${poker.id}`)).stale, false);
+  assert.equal((await api(`poker-rounds/${poker.id}`)).stale, false);
   assert.deepEqual(fixture.pageErrors, []);
   passed(
     "Simultaneous PostgreSQL updates accept one revision and labels survive a server restart",
