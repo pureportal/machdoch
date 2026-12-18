@@ -6,6 +6,7 @@ import { cloudDocument } from "../../contract";
 import { TITLE } from "../../contract/shared";
 import type { CloudRuntime } from "../cloud/runtime";
 import { commentsRouter } from "../routers/comments";
+import { cyclesRouter } from "../routers/cycles";
 import { issuesRouter } from "../routers/issues";
 import { labelsRouter } from "../routers/labels";
 import { projectStatusesRouter } from "../routers/project-statuses";
@@ -62,6 +63,7 @@ async function createCloudPurePortal(
       labels: labelsRouter(runtime),
       projects: projectsRouter(runtime),
       projectStatuses: projectStatusesRouter(runtime),
+      cycles: cyclesRouter(runtime),
       ...createConnectionsRouter({ authorizationServer, auditStore }),
     },
     origin: runtime.origin,

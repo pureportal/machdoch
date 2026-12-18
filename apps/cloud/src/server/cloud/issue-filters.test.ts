@@ -1,7 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import {
-  cycleInputSchema,
   defaultEstimateScale,
   issueInputSchema,
   type CloudActor,
@@ -137,18 +136,14 @@ async function createCycle(
   status: "planned" | "active" | "closed",
   team = teamId,
 ) {
-  const { id } = await runtime.planning.createCycle(
-    owner,
-    randomUUID(),
-    cycleInputSchema.parse({
-      teamId: team,
-      name,
-      startsOn,
-      endsOn,
-      timezone: "UTC",
-      capacity: null,
-    }),
-  );
+  const { id } = await runtime.planning.createCycle(owner, randomUUID(), {
+    teamId: team,
+    name,
+    startsOn,
+    endsOn,
+    timezone: "UTC",
+    capacity: null,
+  });
   if (status !== "planned")
     await database.engine.query(
       "UPDATE cloud_cycles SET status=$2,closing_snapshot=CASE WHEN $2='closed' THEN '[]'::jsonb END,closing_status_names=CASE WHEN $2='closed' THEN '{}'::jsonb END WHERE id=$1",

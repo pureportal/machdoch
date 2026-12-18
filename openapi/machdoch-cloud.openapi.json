@@ -11038,6 +11038,1224 @@
         }
       }
     },
+    "/cycles": {
+      "get": {
+        "operationId": "list_cycles",
+        "summary": "List cycles",
+        "description": "Lists the cycles (sprints) in teams you can see, newest first. Filter by team or status.",
+        "tags": [
+          "Cycles"
+        ],
+        "parameters": [
+          {
+            "name": "teamId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64,
+              "description": "Team ID. Find teams with list_teams."
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "schema": {
+              "enum": [
+                "planned",
+                "active",
+                "closed"
+              ],
+              "type": "string"
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 25
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 64
+                          },
+                          "uri": {
+                            "type": "string",
+                            "maxLength": 300
+                          },
+                          "webUrl": {
+                            "type": "string",
+                            "maxLength": 2048,
+                            "format": "uri"
+                          },
+                          "title": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 500
+                          },
+                          "createdAt": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "updatedAt": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "teamId": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 64
+                          },
+                          "startsOn": {
+                            "type": "string",
+                            "format": "date"
+                          },
+                          "endsOn": {
+                            "type": "string",
+                            "format": "date"
+                          },
+                          "timeZone": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 64
+                          },
+                          "capacity": {
+                            "anyOf": [
+                              {
+                                "type": "number"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "status": {
+                            "enum": [
+                              "planned",
+                              "active",
+                              "closed"
+                            ],
+                            "type": "string"
+                          },
+                          "revision": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991,
+                            "exclusiveMinimum": 0
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "uri",
+                          "webUrl",
+                          "title",
+                          "createdAt",
+                          "updatedAt",
+                          "teamId",
+                          "startsOn",
+                          "endsOn",
+                          "timeZone",
+                          "capacity",
+                          "status",
+                          "revision"
+                        ]
+                      }
+                    },
+                    "nextCursor": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "items",
+                    "nextCursor"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Problem details",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": []
+          }
+        ],
+        "x-pureportal": {
+          "area": "cycles",
+          "mcp": "catalog",
+          "synonyms": [
+            "sprints",
+            "iterations"
+          ],
+          "scope": "mcp:read"
+        }
+      },
+      "post": {
+        "operationId": "create_cycle",
+        "summary": "Create a cycle",
+        "description": "Plans a cycle for a team. Add issues to it with update_issue or update_issues.",
+        "tags": [
+          "Cycles"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "teamId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64,
+                    "description": "Team ID. Find teams with list_teams."
+                  },
+                  "title": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 120
+                  },
+                  "startsOn": {
+                    "type": "string",
+                    "format": "date"
+                  },
+                  "endsOn": {
+                    "type": "string",
+                    "format": "date"
+                  },
+                  "timeZone": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64
+                  },
+                  "capacity": {
+                    "anyOf": [
+                      {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 1000000
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "default": null,
+                    "description": "Points the team expects to complete."
+                  }
+                },
+                "required": [
+                  "teamId",
+                  "title",
+                  "startsOn",
+                  "endsOn",
+                  "timeZone"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 64
+                    },
+                    "uri": {
+                      "type": "string",
+                      "maxLength": 300
+                    },
+                    "webUrl": {
+                      "type": "string",
+                      "maxLength": 2048,
+                      "format": "uri"
+                    },
+                    "title": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 500
+                    },
+                    "createdAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "updatedAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "teamId": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 64
+                    },
+                    "startsOn": {
+                      "type": "string",
+                      "format": "date"
+                    },
+                    "endsOn": {
+                      "type": "string",
+                      "format": "date"
+                    },
+                    "timeZone": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 64
+                    },
+                    "capacity": {
+                      "anyOf": [
+                        {
+                          "type": "number"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "status": {
+                      "enum": [
+                        "planned",
+                        "active",
+                        "closed"
+                      ],
+                      "type": "string"
+                    },
+                    "revision": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "exclusiveMinimum": 0
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "uri",
+                    "webUrl",
+                    "title",
+                    "createdAt",
+                    "updatedAt",
+                    "teamId",
+                    "startsOn",
+                    "endsOn",
+                    "timeZone",
+                    "capacity",
+                    "status",
+                    "revision"
+                  ]
+                }
+              }
+            },
+            "headers": {
+              "Location": {
+                "schema": {
+                  "type": "string",
+                  "maxLength": 2048
+                }
+              },
+              "ETag": {
+                "schema": {
+                  "type": "string",
+                  "maxLength": 2048
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Problem details",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 255
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": []
+          }
+        ],
+        "x-pureportal": {
+          "area": "cycles",
+          "mcp": "catalog",
+          "synonyms": [
+            "plan sprint",
+            "new sprint"
+          ],
+          "scope": "mcp:write"
+        }
+      }
+    },
+    "/cycles/{cycleId}": {
+      "get": {
+        "operationId": "get_cycle",
+        "summary": "Get a cycle",
+        "description": "Returns a cycle with its issues and totals. A closed cycle shows its issues as they were when it closed.",
+        "tags": [
+          "Cycles"
+        ],
+        "parameters": [
+          {
+            "name": "cycleId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64,
+              "description": "Cycle ID. Find cycles with list_cycles."
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 64
+                    },
+                    "uri": {
+                      "type": "string",
+                      "maxLength": 300
+                    },
+                    "webUrl": {
+                      "type": "string",
+                      "maxLength": 2048,
+                      "format": "uri"
+                    },
+                    "title": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 500
+                    },
+                    "createdAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "updatedAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "teamId": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 64
+                    },
+                    "startsOn": {
+                      "type": "string",
+                      "format": "date"
+                    },
+                    "endsOn": {
+                      "type": "string",
+                      "format": "date"
+                    },
+                    "timeZone": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 64
+                    },
+                    "capacity": {
+                      "anyOf": [
+                        {
+                          "type": "number"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "status": {
+                      "enum": [
+                        "planned",
+                        "active",
+                        "closed"
+                      ],
+                      "type": "string"
+                    },
+                    "revision": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "exclusiveMinimum": 0
+                    },
+                    "issues": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 64
+                          },
+                          "identifier": {
+                            "type": "string"
+                          },
+                          "title": {
+                            "type": "string"
+                          },
+                          "state": {
+                            "enum": [
+                              "triage",
+                              "backlog",
+                              "ready",
+                              "active",
+                              "blocked",
+                              "review",
+                              "complete",
+                              "canceled"
+                            ],
+                            "type": "string"
+                          },
+                          "estimatePoints": {
+                            "anyOf": [
+                              {
+                                "type": "number"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "identifier",
+                          "title",
+                          "state",
+                          "estimatePoints"
+                        ]
+                      }
+                    },
+                    "commitment": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 64
+                          },
+                          "identifier": {
+                            "type": "string"
+                          },
+                          "title": {
+                            "type": "string"
+                          },
+                          "state": {
+                            "enum": [
+                              "triage",
+                              "backlog",
+                              "ready",
+                              "active",
+                              "blocked",
+                              "review",
+                              "complete",
+                              "canceled"
+                            ],
+                            "type": "string"
+                          },
+                          "estimatePoints": {
+                            "anyOf": [
+                              {
+                                "type": "number"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "identifier",
+                          "title",
+                          "state",
+                          "estimatePoints"
+                        ]
+                      },
+                      "description": "Issues and estimates when the cycle started."
+                    },
+                    "totals": {
+                      "type": "object",
+                      "properties": {
+                        "issues": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "points": {
+                          "type": "number"
+                        },
+                        "completed": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "completedPoints": {
+                          "type": "number"
+                        },
+                        "unestimated": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        }
+                      },
+                      "required": [
+                        "issues",
+                        "points",
+                        "completed",
+                        "completedPoints",
+                        "unestimated"
+                      ]
+                    },
+                    "committedTotals": {
+                      "type": "object",
+                      "properties": {
+                        "issues": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "points": {
+                          "type": "number"
+                        },
+                        "completed": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "completedPoints": {
+                          "type": "number"
+                        },
+                        "unestimated": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        }
+                      },
+                      "required": [
+                        "issues",
+                        "points",
+                        "completed",
+                        "completedPoints",
+                        "unestimated"
+                      ],
+                      "description": "Scope when the cycle started. Zero until it starts."
+                    },
+                    "carriedIssueIds": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 64
+                      }
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "uri",
+                    "webUrl",
+                    "title",
+                    "createdAt",
+                    "updatedAt",
+                    "teamId",
+                    "startsOn",
+                    "endsOn",
+                    "timeZone",
+                    "capacity",
+                    "status",
+                    "revision",
+                    "issues",
+                    "commitment",
+                    "totals",
+                    "committedTotals",
+                    "carriedIssueIds"
+                  ]
+                }
+              }
+            },
+            "headers": {
+              "ETag": {
+                "schema": {
+                  "type": "string",
+                  "maxLength": 2048
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Problem details",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": []
+          }
+        ],
+        "x-pureportal": {
+          "area": "cycles",
+          "mcp": "catalog",
+          "synonyms": [
+            "sprint progress"
+          ],
+          "scope": "mcp:read"
+        }
+      }
+    },
+    "/cycles/{cycleId}/burnup": {
+      "get": {
+        "operationId": "get_cycle_burnup",
+        "summary": "Get a cycle's burn-up",
+        "description": "Returns scope and completed points for each day of a cycle up to today.",
+        "tags": [
+          "Cycles"
+        ],
+        "parameters": [
+          {
+            "name": "cycleId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64,
+              "description": "Cycle ID. Find cycles with list_cycles."
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "cycleId": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 64
+                    },
+                    "points": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "date": {
+                            "type": "string",
+                            "format": "date"
+                          },
+                          "scope": {
+                            "type": "number"
+                          },
+                          "completed": {
+                            "type": "number"
+                          },
+                          "scopeIssues": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "completedIssues": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          }
+                        },
+                        "required": [
+                          "date",
+                          "scope",
+                          "completed",
+                          "scopeIssues",
+                          "completedIssues"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "cycleId",
+                    "points"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Problem details",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": []
+          }
+        ],
+        "x-pureportal": {
+          "area": "cycles",
+          "mcp": "catalog",
+          "synonyms": [
+            "burndown",
+            "velocity"
+          ],
+          "scope": "mcp:read"
+        }
+      }
+    },
+    "/cycles/{cycleId}/start": {
+      "post": {
+        "operationId": "start_cycle",
+        "summary": "Start a cycle",
+        "description": "Starts a planned cycle. Its current issues and estimates become the commitment that progress is measured against.",
+        "tags": [
+          "Cycles"
+        ],
+        "parameters": [
+          {
+            "name": "cycleId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64,
+              "description": "Cycle ID. Find cycles with list_cycles."
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 255
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 64
+                    },
+                    "uri": {
+                      "type": "string",
+                      "maxLength": 300
+                    },
+                    "webUrl": {
+                      "type": "string",
+                      "maxLength": 2048,
+                      "format": "uri"
+                    },
+                    "title": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 500
+                    },
+                    "createdAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "updatedAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "teamId": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 64
+                    },
+                    "startsOn": {
+                      "type": "string",
+                      "format": "date"
+                    },
+                    "endsOn": {
+                      "type": "string",
+                      "format": "date"
+                    },
+                    "timeZone": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 64
+                    },
+                    "capacity": {
+                      "anyOf": [
+                        {
+                          "type": "number"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "status": {
+                      "enum": [
+                        "planned",
+                        "active",
+                        "closed"
+                      ],
+                      "type": "string"
+                    },
+                    "revision": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "exclusiveMinimum": 0
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "uri",
+                    "webUrl",
+                    "title",
+                    "createdAt",
+                    "updatedAt",
+                    "teamId",
+                    "startsOn",
+                    "endsOn",
+                    "timeZone",
+                    "capacity",
+                    "status",
+                    "revision"
+                  ]
+                }
+              }
+            },
+            "headers": {
+              "ETag": {
+                "schema": {
+                  "type": "string",
+                  "maxLength": 2048
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Problem details",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": []
+          }
+        ],
+        "x-pureportal": {
+          "area": "cycles",
+          "mcp": "catalog",
+          "synonyms": [
+            "begin sprint"
+          ],
+          "scope": "mcp:write"
+        }
+      }
+    },
+    "/cycles/{cycleId}/close": {
+      "post": {
+        "operationId": "close_cycle",
+        "summary": "Complete a cycle",
+        "description": "Closes an active cycle and freezes its issues. Unfinished issues move to carryoverCycleId, or leave the cycle when it is null.",
+        "tags": [
+          "Cycles"
+        ],
+        "parameters": [
+          {
+            "name": "cycleId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64,
+              "description": "Cycle ID. Find cycles with list_cycles."
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 255
+            }
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "carryoverCycleId": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 64
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "default": null
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 64
+                    },
+                    "uri": {
+                      "type": "string",
+                      "maxLength": 300
+                    },
+                    "webUrl": {
+                      "type": "string",
+                      "maxLength": 2048,
+                      "format": "uri"
+                    },
+                    "title": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 500
+                    },
+                    "createdAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "updatedAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "teamId": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 64
+                    },
+                    "startsOn": {
+                      "type": "string",
+                      "format": "date"
+                    },
+                    "endsOn": {
+                      "type": "string",
+                      "format": "date"
+                    },
+                    "timeZone": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 64
+                    },
+                    "capacity": {
+                      "anyOf": [
+                        {
+                          "type": "number"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "status": {
+                      "enum": [
+                        "planned",
+                        "active",
+                        "closed"
+                      ],
+                      "type": "string"
+                    },
+                    "revision": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "exclusiveMinimum": 0
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "uri",
+                    "webUrl",
+                    "title",
+                    "createdAt",
+                    "updatedAt",
+                    "teamId",
+                    "startsOn",
+                    "endsOn",
+                    "timeZone",
+                    "capacity",
+                    "status",
+                    "revision"
+                  ]
+                }
+              }
+            },
+            "headers": {
+              "ETag": {
+                "schema": {
+                  "type": "string",
+                  "maxLength": 2048
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Problem details",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": []
+          }
+        ],
+        "x-pureportal": {
+          "area": "cycles",
+          "mcp": "catalog",
+          "synonyms": [
+            "finish sprint",
+            "end sprint"
+          ],
+          "scope": "mcp:write"
+        }
+      }
+    },
     "/connected-apps": {
       "get": {
         "operationId": "list_connected_apps",

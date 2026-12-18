@@ -1,20 +1,8 @@
-import { z } from "zod";
-import {
-  cloudId,
-  revision,
-  type CloudCycle,
-  type IssueSnapshot,
-} from "./cloud-contract";
+import type { CloudCycle, IssueSnapshot } from "./cloud-contract";
 
-export const cycleCommandSchema = z.discriminatedUnion("kind", [
-  z.strictObject({ kind: z.literal("start"), revision }),
-  z.strictObject({
-    kind: z.literal("close"),
-    revision,
-    carryoverCycleId: cloudId.nullable(),
-  }),
-]);
-export type CycleCommand = z.infer<typeof cycleCommandSchema>;
+export type CycleCommand =
+  | { kind: "start"; revision: number }
+  | { kind: "close"; revision: number; carryoverCycleId: string | null };
 export interface CycleTotals {
   issues: number;
   points: number;

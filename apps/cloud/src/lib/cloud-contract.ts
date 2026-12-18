@@ -95,29 +95,6 @@ export const projectUpdateCadences = [
 ] as const;
 export type ProjectUpdateCadence = (typeof projectUpdateCadences)[number];
 const date = z.iso.date();
-export const cycleInputSchema = z
-  .strictObject({
-    teamId: cloudId,
-    name,
-    startsOn: date,
-    endsOn: date,
-    timezone: z
-      .string()
-      .max(100)
-      .refine((value) => {
-        try {
-          new Intl.DateTimeFormat("en", { timeZone: value });
-          return true;
-        } catch {
-          return false;
-        }
-      }, "Choose a valid time zone."),
-    capacity: z.number().min(0).max(1_000_000).nullable(),
-  })
-  .refine((value) => value.endsOn > value.startsOn, {
-    path: ["endsOn"],
-    message: "End date must follow start date.",
-  });
 export const issueInputSchema = z.strictObject({
   teamId: cloudId,
   title: z.string().trim().min(1).max(300),
@@ -165,7 +142,14 @@ export type EstimateCard = z.infer<typeof estimateCardSchema>;
 export type TeamInput = z.infer<typeof teamInputSchema>;
 export type IssueInput = z.infer<typeof issueInputSchema>;
 export type IssueUpdate = z.infer<typeof issueUpdateSchema>;
-export type CycleInput = z.infer<typeof cycleInputSchema>;
+export interface CycleInput {
+  teamId: string;
+  name: string;
+  startsOn: string;
+  endsOn: string;
+  timezone: string;
+  capacity: number | null;
+}
 export interface ProjectInput {
   teamId: string;
   name: string;

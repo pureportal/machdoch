@@ -3,6 +3,7 @@ import { connectionsContract } from "@pureportal/server";
 import packageJson from "../../package.json";
 import { cloudSessionCookie } from "../server/cloud/identity";
 import { commentsContract } from "./comments";
+import { cyclesContract } from "./cycles";
 import { issuesContract } from "./issues";
 import { labelsContract } from "./labels";
 import { projectStatusesContract } from "./project-statuses";
@@ -17,6 +18,7 @@ export const contract = {
   labels: labelsContract,
   projects: projectsContract,
   projectStatuses: projectStatusesContract,
+  cycles: cyclesContract,
   ...connectionsContract,
 };
 

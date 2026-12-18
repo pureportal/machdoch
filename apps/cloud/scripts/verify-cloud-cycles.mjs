@@ -32,18 +32,18 @@ try {
   });
   const current = await api("cycles", "POST", {
     teamId: team.id,
-    name: "Current cycle",
+    title: "Current cycle",
     startsOn: "2026-10-18",
     endsOn: "2026-11-01",
-    timezone: "Europe/Berlin",
+    timeZone: "Europe/Berlin",
     capacity: 20,
   });
   const future = await api("cycles", "POST", {
     teamId: team.id,
-    name: "Future cycle",
+    title: "Future cycle",
     startsOn: "2026-11-01",
     endsOn: "2026-11-15",
-    timezone: "Europe/Berlin",
+    timeZone: "Europe/Berlin",
     capacity: 30,
   });
   const unfinished = await api("issues", "POST", {
@@ -148,7 +148,7 @@ try {
     .click();
   await page.getByRole("dialog").waitFor({ state: "hidden" });
   await assertEventually(
-    async () => (await api(`cycles/${current.id}`)).cycle.status === "closed",
+    async () => (await api(`cycles/${current.id}`)).status === "closed",
   );
   await page.getByText("closed", { exact: true }).waitFor();
   assert.equal((await api(`issues/${unfinished.id}`)).cycleId, future.id);

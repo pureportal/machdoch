@@ -38,10 +38,10 @@ try {
   });
   const cycle = await api("cycles", "POST", {
     teamId: team.id,
-    name: "Private cycle",
+    title: "Private cycle",
     startsOn: "2026-10-01",
     endsOn: "2026-10-15",
-    timezone: "UTC",
+    timeZone: "UTC",
     capacity: null,
   });
   const provider = await executionProviderFixture(

@@ -16,7 +16,9 @@ import {
   CloudError,
   command,
   recordEvent,
+  requireMembership,
   requireTeam,
+  teamVisibility,
 } from "./access";
 import type { CloudDatabase, CloudSql } from "./database";
 import { readIssue, recordIssue } from "./planning";
@@ -88,6 +90,21 @@ async function cycleIssues(
 
 export class CloudCycles {
   constructor(private readonly database: CloudDatabase) {}
+
+  list(actor: CloudActor, teamId: string | null): Promise<CloudCycle[]> {
+    return this.database.transaction(async (sql) => {
+      await requireMembership(sql, actor);
+      return (
+        await sql.query<CloudCycle & Record<string, unknown>>(
+          `SELECT ${cycleColumns} FROM cloud_cycles WHERE organization_id=$1 AND ($3::uuid IS NULL OR team_id=$3)
+          AND team_id IN (SELECT t.id FROM cloud_teams t JOIN organization_members m ON m.organization_id=t.organization_id AND m.user_id=$2
+            WHERE t.organization_id=$1 AND ${teamVisibility})
+          ORDER BY starts_on DESC,id`,
+          [actor.organizationId, actor.userId, teamId],
+        )
+      ).rows;
+    });
+  }
 
   get(actor: CloudActor, id: string): Promise<CycleDetail> {
     return this.database.transaction(async (sql) => {

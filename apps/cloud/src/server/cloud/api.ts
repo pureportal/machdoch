@@ -48,7 +48,6 @@ import {
   roleKeySchema,
   roleUpdateSchema,
 } from "../../lib/cloud-administration-contract";
-import { cycleCommandSchema } from "../../lib/cloud-cycle-contract";
 import { inboxUpdateSchema } from "../../lib/cloud-inbox-contract";
 import { favoriteInputSchema } from "../../lib/cloud-favorite-contract";
 import {
@@ -64,7 +63,6 @@ import { settingWriteSchema } from "../../lib/cloud-settings-contract";
 import {
   cloudId,
   revision,
-  cycleInputSchema,
   pokerCommandSchema,
   pokerInputSchema,
   pokerVoteSchema,
@@ -327,15 +325,6 @@ async function route(
     await runtime.views.remove(actor, cloudId.parse(path[1]));
     return Response.json({ ok: true });
   }
-  if (
-    method === "GET" &&
-    path[0] === "cycles" &&
-    path.length === 3 &&
-    path[2] === "burnup"
-  )
-    return Response.json({
-      points: await runtime.cycles.burnup(actor, cloudId.parse(path[1])),
-    });
   if (routeKey === "GET administration")
     return Response.json(await runtime.administration.get(actor));
   if (routeKey === "GET roles")
@@ -350,10 +339,6 @@ async function route(
     );
     return Response.json({ ok: true });
   }
-  if (method === "GET" && path[0] === "cycles" && path.length === 2)
-    return Response.json(
-      await runtime.cycles.get(actor, cloudId.parse(path[1])),
-    );
   if (
     path[0] === "issues" &&
     path.length === 3 &&
@@ -374,20 +359,6 @@ async function route(
         400,
         "command_key_required",
         "Provide a UUID Idempotency-Key for this change.",
-      );
-    if (
-      method === "POST" &&
-      path[0] === "cycles" &&
-      path.length === 3 &&
-      path[2] === "commands"
-    )
-      return Response.json(
-        await runtime.cycles.act(
-          actor,
-          key.data,
-          cloudId.parse(path[1]),
-          await readBody(request, cycleCommandSchema),
-        ),
       );
     if (routeKey === "POST roles")
       return Response.json(
@@ -440,15 +411,6 @@ async function route(
           cloudId.parse(path[1]),
           await readBody(request, initiativeUpdateSchema),
         ),
-      );
-    if (routeKey === "POST cycles")
-      return Response.json(
-        await runtime.planning.createCycle(
-          actor,
-          key.data,
-          await readBody(request, cycleInputSchema),
-        ),
-        { status: 201 },
       );
     if (routeKey === "POST poker") {
       const input = await readBody(request, pokerInputSchema);

@@ -61,18 +61,18 @@ export async function seedCloudDesign(fixture) {
   });
   const cycle = await api("cycles", "POST", {
     teamId: team.id,
-    name: "October · Cycle 04",
+    title: "October · Cycle 04",
     startsOn: "2026-10-19",
     endsOn: "2026-11-02",
-    timezone: "Europe/Berlin",
+    timeZone: "Europe/Berlin",
     capacity: 40,
   });
   await api("cycles", "POST", {
     teamId: team.id,
-    name: "November · Cycle 05",
+    title: "November · Cycle 05",
     startsOn: "2026-11-02",
     endsOn: "2026-11-16",
-    timezone: "Europe/Berlin",
+    timeZone: "Europe/Berlin",
     capacity: 45,
   });
   const titles = [

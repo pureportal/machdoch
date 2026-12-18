@@ -258,10 +258,10 @@ try {
   });
   const cycle = await api("cycles", "POST", {
     teamId: team.id,
-    name: "Workflow cycle",
+    title: "Workflow cycle",
     startsOn: "2026-10-01",
     endsOn: "2026-11-01",
-    timezone: "UTC",
+    timeZone: "UTC",
     capacity: 10,
   });
   const subject = await api("issues", "POST", {
@@ -272,15 +272,8 @@ try {
     acceptanceCriteria: "Checks pass",
     status: { id: quality.id, revision: quality.revision },
   });
-  await api(`cycles/${cycle.id}/commands`, "POST", {
-    kind: "start",
-    revision: 1,
-  });
-  await api(`cycles/${cycle.id}/commands`, "POST", {
-    kind: "close",
-    revision: 2,
-    carryoverCycleId: null,
-  });
+  await api(`cycles/${cycle.id}/start`, "POST", {});
+  await api(`cycles/${cycle.id}/close`, "POST", { carryoverCycleId: null });
   const closed = await api(`cycles/${cycle.id}`);
   const issue = await api(`issues/${subject.id}`);
   const run = await api("runs", "POST", {

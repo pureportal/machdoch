@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   defaultEstimateScale,
@@ -12,7 +12,7 @@ import { MarkdownTextarea } from "./markdown-textarea";
 import { Field } from "@/components/field";
 import { FormDialog } from "@/components/form-dialog";
 import { api, call } from "@/api/client";
-import { createCommandSender, formText } from "./api-client";
+import { formText } from "./api-client";
 import {
   ProjectPlanningFields,
   initialProjectPlanning,
@@ -56,7 +56,6 @@ export function PlanningCreateDialog({
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
-  const sender = useRef(createCommandSender());
   const router = useRouter();
   const [planning, setPlanning] = useState(() =>
     initialProjectPlanning(workspace.projectStatuses),
@@ -87,7 +86,6 @@ export function PlanningCreateDialog({
       onOpenChange={(next) => {
         onOpenChange(next);
         if (!next) {
-          sender.current = createCommandSender();
           setPlanning(initialProjectPlanning(workspace.projectStatuses));
           setTeamName("");
           setKey(null);
@@ -128,17 +126,21 @@ export function PlanningCreateDialog({
           router.refresh();
           return;
         }
-        await sender.current(kind, {
-          name,
-          teamId: formText(form, "teamId"),
-          startsOn: start,
-          endsOn: addDays(start, length),
-          timezone: formText(form, "timezone"),
-          capacity:
-            formText(form, "capacity") === ""
-              ? null
-              : Number(formText(form, "capacity")),
-        });
+        await call(
+          api.POST("/cycles", {
+            body: {
+              title: name,
+              teamId: formText(form, "teamId"),
+              startsOn: start,
+              endsOn: addDays(start, length),
+              timeZone: formText(form, "timezone"),
+              capacity:
+                formText(form, "capacity") === ""
+                  ? null
+                  : Number(formText(form, "capacity")),
+            },
+          }),
+        );
         router.refresh();
       }}
     >

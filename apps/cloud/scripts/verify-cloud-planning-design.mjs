@@ -369,10 +369,10 @@ try {
 
   const emptyCycle = await api("cycles", "POST", {
     teamId: data.team.id,
-    name: "Unplanned capacity",
+    title: "Unplanned capacity",
     startsOn: "2026-12-01",
     endsOn: "2026-12-15",
-    timezone: "UTC",
+    timeZone: "UTC",
     capacity: 0,
   });
   await page.goto(`${fixture.origin}/cloud/cycles/${emptyCycle.id}`);

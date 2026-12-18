@@ -7,7 +7,7 @@ import { CycleOverview } from "./cycle-overview";
 import { CycleIssueView } from "./cycle-issue-view";
 import { IssueBreakdownCard } from "./issue-breakdown-card";
 import { CycleDates } from "./cycle-dates";
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 import type { CloudIssueSummary, CloudWorkspace } from "@/lib/cloud-contract";
 import type { CycleBurnupPoint, CycleDetail } from "@/lib/cloud-cycle-contract";
@@ -16,7 +16,8 @@ import { Field } from "@/components/field";
 import { FormDialog } from "@/components/form-dialog";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
-import { createCommandSender, formReference } from "./api-client";
+import { api, call, ifMatch } from "@/api/client";
+import { formReference } from "./api-client";
 import { useAgentPageEntity } from "./agent/agent-shell";
 
 export function CyclePlanning({
@@ -38,7 +39,6 @@ export function CyclePlanning({
     title: null,
   });
   const router = useRouter();
-  const sender = useRef(createCommandSender());
   const [action, setAction] = useState<"start" | "close" | null>(null);
   const writable = holderCan(workspace.actor, "planning.edit");
   const targets = workspace.cycles.filter(
@@ -47,10 +47,6 @@ export function CyclePlanning({
       candidate.status === "planned" &&
       candidate.startsOn >= cycle.endsOn,
   );
-  const open = (next: "start" | "close") => {
-    sender.current = createCommandSender();
-    setAction(next);
-  };
   return (
     <>
       <header className="cloud-page-header">
@@ -63,10 +59,10 @@ export function CyclePlanning({
         </div>
         <div className="cloud-editor-actions">
           {writable && cycle.status === "planned" && (
-            <Button onClick={() => open("start")}>Start cycle</Button>
+            <Button onClick={() => setAction("start")}>Start cycle</Button>
           )}
           {writable && cycle.status === "active" && (
-            <Button onClick={() => open("close")}>Complete cycle</Button>
+            <Button onClick={() => setAction("close")}>Complete cycle</Button>
           )}
         </div>
       </header>
@@ -117,15 +113,19 @@ export function CyclePlanning({
         title={action === "start" ? "Start cycle" : "Complete cycle"}
         submitLabel={action === "start" ? "Start cycle" : "Complete cycle"}
         onSubmit={async (form) => {
-          await sender.current(
-            `cycles/${cycle.id}/commands`,
+          const request = {
+            params: { path: { cycleId: cycle.id } },
+            headers: ifMatch(cycle.revision),
+          };
+          await call(
             action === "start"
-              ? { kind: "start", revision: cycle.revision }
-              : {
-                  kind: "close",
-                  revision: cycle.revision,
-                  carryoverCycleId: formReference(form, "carryoverCycleId"),
-                },
+              ? api.POST("/cycles/{cycleId}/start", request)
+              : api.POST("/cycles/{cycleId}/close", {
+                  ...request,
+                  body: {
+                    carryoverCycleId: formReference(form, "carryoverCycleId"),
+                  },
+                }),
           );
           router.refresh();
         }}
