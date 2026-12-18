@@ -18,6 +18,18 @@ const mimorii: IntegrationState = {
   origin: null,
   connected: false,
   managed: false,
+  pairing: false,
+};
+
+const hearth: IntegrationState = {
+  slug: "hearth",
+  name: "Hearth",
+  description: "Smart home hub with devices, scenes and dashboards.",
+  defaultOrigin: null,
+  origin: null,
+  connected: false,
+  managed: false,
+  pairing: true,
 };
 
 const renderList = (
@@ -31,6 +43,7 @@ const renderList = (
     feedback: {},
     connect: vi.fn(async () => undefined),
     disconnect: vi.fn(async () => undefined),
+    refresh: vi.fn(async () => undefined),
   };
   render(createElement(PurePortalIntegrationList, { state, request }));
   return state;
@@ -97,5 +110,19 @@ describe("PurePortal integrations", () => {
       origin: "https://mimorii.app",
     });
     expect(screen.queryByRole("button", { name: "Disconnect" })).toBeNull();
+  });
+
+  it("shows a paired app only once it is connected", async () => {
+    renderList(hearth);
+    expect(screen.queryByText("Hearth")).toBeNull();
+    cleanup();
+    const state = renderList({
+      ...hearth,
+      connected: true,
+      origin: "http://192.168.1.20:8420",
+    });
+    expect(screen.getByText("192.168.1.20:8420")).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: "Disconnect" }));
+    expect(state.disconnect).toHaveBeenCalledWith("hearth");
   });
 });

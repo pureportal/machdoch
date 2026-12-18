@@ -10,8 +10,9 @@ const hearth: LanServer = {
   name: "Hearth on kitchen",
   app: "hearth",
   host: "kitchen.local",
-  url: "http://kitchen.local:8123/mcp",
-  addresses: ["192.168.1.20"],
+  url: "http://kitchen.local:8420/mcp",
+  addresses: ["10.5.0.2", "192.168.1.20"],
+  address: "192.168.1.20",
 };
 
 const readUserServers = async (): Promise<Array<Record<string, unknown>>> =>
@@ -49,6 +50,7 @@ describe("detectServers", () => {
           app: "mimorii",
           host: "status.lan",
           url: "https://status.lan/mcp",
+          address: "192.168.1.30",
         },
       ],
     });
@@ -70,8 +72,9 @@ describe("detectServers", () => {
         slug: "hearth",
         name: "Hearth",
         host: "kitchen.local",
-        origin: "http://kitchen.local:8123",
-        integration: false,
+        origin: "http://192.168.1.20:8420",
+        url: "http://192.168.1.20:8420/mcp",
+        connect: "pairing",
       },
       {
         source: "lan",
@@ -79,9 +82,32 @@ describe("detectServers", () => {
         name: "Mimorii",
         host: "status.lan",
         origin: "https://status.lan",
-        integration: true,
+        url: "https://status.lan/mcp",
+        connect: "oauth",
       },
     ]);
+  });
+
+  it("hides a paired app that is already connected", async () => {
+    await writeFile(
+      join(directory, "mcp.json"),
+      JSON.stringify({
+        schemaVersion: 1,
+        servers: [
+          {
+            id: "hearth",
+            preset: "hearth",
+            enabled: true,
+            transport: {
+              type: "streamable-http",
+              url: "http://192.168.1.21:8420/mcp",
+            },
+          },
+        ],
+      }),
+    );
+    const detected = await detectServers({ browse: async () => [hearth] });
+    expect(detected.servers).toEqual([]);
   });
 
   it("reports an unreadable discovery file without hiding LAN servers", async () => {

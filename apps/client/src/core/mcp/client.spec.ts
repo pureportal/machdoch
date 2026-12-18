@@ -249,6 +249,54 @@ describe("McpClientManager lifecycle", () => {
     expect(manager.listConnections()).toEqual([]);
   });
 
+  it("sends a token from the system keychain without keeping it on the connection", async () => {
+    const transports: Array<{ auth: unknown }> = [];
+    const readKeychainSecret = vi.fn(async () => "hearth_abc");
+    const manager = new McpClientManager({
+      createTransport: (context) => {
+        transports.push({ auth: context.server.auth });
+        return createTransport();
+      },
+      createClient: () => createClient(),
+      loadRuntimeEnvironment: async () => ({}),
+      readKeychainSecret,
+    });
+    const auth = { type: "bearer" as const, tokenKeychain: "hearth" };
+    const connection = await manager.getConnection(
+      "C:/workspace",
+      createServer({
+        transport: {
+          type: "streamable-http",
+          url: "http://192.168.1.20:8420/mcp",
+        },
+        auth,
+      }),
+    );
+    expect(readKeychainSecret).toHaveBeenCalledWith("hearth");
+    expect(transports).toEqual([{ auth: { ...auth, token: "hearth_abc" } }]);
+    expect(connection.server.auth).toEqual(auth);
+    await manager.closeAll();
+  });
+
+  it("asks to connect again when the keychain lost the token", async () => {
+    const createTransportMock = vi.fn(createTransport);
+    const manager = new McpClientManager({
+      createTransport: createTransportMock,
+      createClient: () => createClient(),
+      loadRuntimeEnvironment: async () => ({}),
+      readKeychainSecret: async () => null,
+    });
+    await expect(
+      manager.getConnection(
+        "C:/workspace",
+        createServer({ auth: { type: "bearer", tokenKeychain: "hearth" } }),
+      ),
+    ).rejects.toThrow(
+      "Test MCP has no token in the system keychain. Connect it again.",
+    );
+    expect(createTransportMock).not.toHaveBeenCalled();
+  });
+
   it("does not register a connection that closes during its handshake", async () => {
     const transport = createTransport();
     const client = createClient();

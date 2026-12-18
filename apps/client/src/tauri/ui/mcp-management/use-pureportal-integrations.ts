@@ -18,6 +18,7 @@ export interface PurePortalIntegrations {
   feedback: Readonly<Record<string, IntegrationFeedback>>;
   connect: (slug: string, origin?: string) => Promise<void>;
   disconnect: (slug: string) => Promise<void>;
+  refresh: () => Promise<void>;
 }
 
 const errorText = (error: unknown): string =>
@@ -85,16 +86,28 @@ export const usePurePortalIntegrations = (
   const disconnect = useCallback(
     (slug: string) =>
       run(slug, async () => {
+        const integration = integrations.find(
+          (candidate) => candidate.slug === slug,
+        );
         const result = await disconnectIntegration(workspaceRoot, slug);
-        return result.revoked
-          ? null
-          : {
-              tone: "notice",
-              text: "Disconnected here, but the server could not revoke access. Revoke Machdoch under Connected apps in the app.",
-            };
+        if (result.revoked) return null;
+        return {
+          tone: "notice",
+          text: integration?.pairing
+            ? `Disconnected here. Revoke Machdoch's token under Access tokens in ${integration.name}.`
+            : "Disconnected here, but the server could not revoke access. Revoke Machdoch under Connected apps in the app.",
+        };
       }),
-    [run, workspaceRoot],
+    [integrations, run, workspaceRoot],
   );
 
-  return { integrations, busySlug, loadError, feedback, connect, disconnect };
+  return {
+    integrations,
+    busySlug,
+    loadError,
+    feedback,
+    connect,
+    disconnect,
+    refresh,
+  };
 };

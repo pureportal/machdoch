@@ -508,7 +508,8 @@ export const validateServers = (servers: ServerRecord[]): ValidationIssue[] => {
 
       if (
         !getString(auth, "token").trim() &&
-        !getString(auth, "tokenEnv").trim()
+        !getString(auth, "tokenEnv").trim() &&
+        !getString(auth, "tokenKeychain").trim()
       ) {
         issues.push({
           serverKey,

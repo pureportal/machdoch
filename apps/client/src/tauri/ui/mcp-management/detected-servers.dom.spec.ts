@@ -27,8 +27,9 @@ const hearth: DetectedServer = {
   slug: "hearth",
   name: "Hearth",
   host: "kitchen.local",
-  origin: "http://kitchen.local:8123",
-  integration: false,
+  origin: "http://192.168.1.20:8420",
+  url: "http://192.168.1.20:8420/mcp",
+  connect: "pairing",
 };
 
 const mimorii: DetectedServer = {
@@ -37,21 +38,45 @@ const mimorii: DetectedServer = {
   name: "Mimorii",
   host: "status.lan",
   origin: "https://status.lan",
-  integration: true,
+  url: "https://status.lan/mcp",
+  connect: "oauth",
 };
 
-const renderList = (servers: DetectedServer[]) => {
+const printer: DetectedServer = {
+  source: "lan",
+  slug: "printer",
+  name: "Printer",
+  host: "printer.local",
+  origin: "http://printer.local:8080",
+  url: "http://printer.local:8080/mcp",
+  connect: null,
+};
+
+const renderList = (
+  servers: DetectedServer[],
+  {
+    pairingOrigin = null,
+    request = null,
+  }: {
+    pairingOrigin?: string | null;
+    request?: { slug: string; origin: string | null } | null;
+  } = {},
+) => {
   const state: DetectedServersState = {
     servers,
-    busySlug: null,
+    busySlug: pairingOrigin ? "hearth" : null,
+    pairingOrigin,
     error: null,
     connectLocal: vi.fn(async () => undefined),
+    pair: vi.fn(async () => undefined),
+    cancelPairing: vi.fn(async () => undefined),
     refresh: vi.fn(async () => undefined),
   };
   const onConnectIntegration = vi.fn();
   render(
     createElement(DetectedServerList, {
       state,
+      request,
       disabled: false,
       onConnectIntegration,
     }),
@@ -81,15 +106,52 @@ describe("Detected servers", () => {
   });
 
   it("lists LAN servers with their host and connects catalogue apps", async () => {
-    const { onConnectIntegration } = renderList([hearth, mimorii]);
+    const { state, onConnectIntegration } = renderList([
+      hearth,
+      mimorii,
+      printer,
+    ]);
     expect(screen.getByText("kitchen.local")).toBeTruthy();
     expect(screen.getByText("status.lan")).toBeTruthy();
+    expect(screen.getByText("printer.local")).toBeTruthy();
     const buttons = screen.getAllByRole("button", { name: "Connect" });
-    expect(buttons).toHaveLength(1);
+    expect(buttons).toHaveLength(2);
     await userEvent.click(buttons[0]!);
+    expect(state.pair).toHaveBeenCalledWith(hearth);
+    await userEvent.click(buttons[1]!);
     expect(onConnectIntegration).toHaveBeenCalledWith(
       "mimorii",
       "https://status.lan",
     );
+  });
+
+  it("waits for approval with Cancel while pairing", async () => {
+    const { state } = renderList([hearth, mimorii], {
+      pairingOrigin: hearth.origin,
+    });
+    expect(screen.getByRole("status").textContent).toBe(
+      "Waiting for approval in Hearth",
+    );
+    const connect = screen.getByRole("button", { name: "Connect" });
+    expect((connect as HTMLButtonElement).disabled).toBe(true);
+    await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(state.cancelPairing).toHaveBeenCalled();
+  });
+
+  it("offers a paired app opened from its Open in Machdoch link", async () => {
+    const { state } = renderList([], {
+      request: { slug: "hearth", origin: "http://hearth.local:8420" },
+    });
+    expect(screen.getByText("hearth.local:8420")).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: "Connect" }));
+    expect(state.pair).toHaveBeenCalledWith({
+      source: "lan",
+      slug: "hearth",
+      name: "Hearth",
+      host: "hearth.local:8420",
+      origin: "http://hearth.local:8420",
+      url: "http://hearth.local:8420/mcp",
+      connect: "pairing",
+    });
   });
 });

@@ -8,6 +8,10 @@ import {
   connectLocalServer,
   detectServers,
 } from "../../core/mcp/integrations/detected.js";
+import {
+  cancelPairing,
+  pairIntegration,
+} from "../../core/mcp/integrations/pairing.js";
 import type { McpCliOptions, ParsedCliArgs } from "./cli-args-types.js";
 import { writeStdoutLine } from "./cli-io.js";
 
@@ -58,7 +62,7 @@ export const runMcpIntegrationCommand = async (
       print(
         args,
         result,
-        `${result.slug} disconnected${result.revoked ? "" : `; revocation failed: ${result.revocationError}`}`,
+        `${result.slug} disconnected${result.revocationError ? `; revocation failed: ${result.revocationError}` : ""}`,
       );
       return;
     }
@@ -70,7 +74,7 @@ export const runMcpIntegrationCommand = async (
         detected.servers
           .map((server) =>
             server.source === "lan"
-              ? `${server.slug} lan ${server.origin}`
+              ? `${server.slug} lan ${server.url}`
               : `${server.slug} local ${server.fingerprint}`,
           )
           .join("\n"),
@@ -84,6 +88,22 @@ export const runMcpIntegrationCommand = async (
         options.target,
       );
       print(args, result, `${result.slug} connected`);
+      return;
+    }
+    case "detected-pair": {
+      if (!options.target) throw new Error("Expected the MCP URL.");
+      const result = await pairIntegration({
+        workspaceRoot: args.workspaceRoot,
+        slug: requireSlug(options),
+        url: options.target,
+        manager: mcpClientManager,
+      });
+      print(args, result, `${result.slug} ${result.status} ${result.url}`);
+      return;
+    }
+    case "detected-pair-cancel": {
+      const result = await cancelPairing(requireSlug(options));
+      print(args, result, `${result.slug} cancelled`);
       return;
     }
     default:

@@ -1,10 +1,22 @@
-import { normalizeIntegrationOrigin } from "../../../core/mcp/integrations/origin.js";
-import { PUREPORTAL_INTEGRATIONS } from "../../../core/mcp/integrations/presets.js";
+import {
+  normalizeIntegrationOrigin,
+  normalizeLanUrl,
+} from "../../../core/mcp/integrations/origin.js";
+import {
+  PUREPORTAL_INTEGRATIONS,
+  usesPairing,
+} from "../../../core/mcp/integrations/presets.js";
 
 export interface IntegrationRequest {
   slug: string;
   origin: string | null;
 }
+
+const lanOrigin = (input: string): string => {
+  const url = normalizeLanUrl(input);
+  if (url.pathname !== "/") throw new Error("Enter only the address.");
+  return url.origin;
+};
 
 export const parseIntegrationDeepLink = (
   link: string,
@@ -17,17 +29,21 @@ export const parseIntegrationDeepLink = (
     url.pathname !== "/add"
   )
     return null;
-  const slug = url.searchParams.get("integration");
-  if (
-    !PUREPORTAL_INTEGRATIONS.some(
-      (integration) => integration.app.slug === slug,
-    )
-  )
-    return null;
+  const integration = PUREPORTAL_INTEGRATIONS.find(
+    (candidate) => candidate.app.slug === url.searchParams.get("integration"),
+  );
+  if (!integration) return null;
+  const slug = integration.app.slug;
   const origin = url.searchParams.get("url");
-  if (origin === null) return { slug: slug!, origin: null };
+  if (origin === null)
+    return usesPairing(integration) ? null : { slug, origin: null };
   try {
-    return { slug: slug!, origin: normalizeIntegrationOrigin(origin) };
+    return {
+      slug,
+      origin: usesPairing(integration)
+        ? lanOrigin(origin)
+        : normalizeIntegrationOrigin(origin),
+    };
   } catch {
     return null;
   }

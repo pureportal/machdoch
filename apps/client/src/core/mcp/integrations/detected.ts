@@ -8,7 +8,7 @@ import {
 } from "@pureportal/discovery";
 import { loadUserMcpConfig, updateUserMcpConfig } from "../config.js";
 import type { McpEffectiveServerConfig, McpServerOverride } from "../types.js";
-import { PUREPORTAL_INTEGRATIONS } from "./presets.js";
+import { PUREPORTAL_INTEGRATIONS, usesPairing } from "./presets.js";
 
 const LAN_BROWSE_MS = 1_500;
 
@@ -26,7 +26,8 @@ export type DetectedServer =
       name: string;
       host: string;
       origin: string;
-      integration: boolean;
+      url: string;
+      connect: "oauth" | "pairing" | null;
     };
 
 export interface DetectedServers {
@@ -69,6 +70,14 @@ const readLocal = async (): Promise<{
   }
 };
 
+const answerAddressUrl = (server: LanServer): string => {
+  const url = new URL(server.url);
+  url.hostname = server.address.includes(":")
+    ? `[${server.address}]`
+    : server.address;
+  return url.href;
+};
+
 const serverOrigin = (server: McpEffectiveServerConfig): string | null =>
   server.transport.type !== "stdio" && URL.canParse(server.transport.url)
     ? new URL(server.transport.url).origin
@@ -87,8 +96,11 @@ export const detectServers = async ({
   const enabled = config.servers.filter((server) => server.enabled);
   const configuredIds = new Set(enabled.map((server) => server.id));
   const configuredOrigins = new Set(enabled.map(serverOrigin));
-  const integrations = new Set(
-    PUREPORTAL_INTEGRATIONS.map((integration) => integration.app.slug),
+  const connectKinds = new Map(
+    PUREPORTAL_INTEGRATIONS.map((integration) => [
+      integration.app.slug,
+      usesPairing(integration) ? ("pairing" as const) : ("oauth" as const),
+    ]),
   );
   const localServers: DetectedServer[] = Object.entries(local.servers)
     .filter(([slug]) => !configuredIds.has(slug))
@@ -101,15 +113,22 @@ export const detectServers = async ({
     }));
   const lanServers = new Map<string, DetectedServer>();
   for (const server of lan) {
-    const origin = new URL(server.url).origin;
-    if (configuredOrigins.has(origin)) continue;
+    const connect = connectKinds.get(server.app) ?? null;
+    const url = connect === "pairing" ? answerAddressUrl(server) : server.url;
+    const origin = new URL(url).origin;
+    if (
+      configuredOrigins.has(origin) ||
+      (connect === "pairing" && configuredIds.has(server.app))
+    )
+      continue;
     lanServers.set(origin, {
       source: "lan",
       slug: server.app,
       name: appBySlug(server.app)?.name ?? server.name,
       host: server.host,
       origin,
-      integration: integrations.has(server.app),
+      url,
+      connect,
     });
   }
   return {

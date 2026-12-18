@@ -2,12 +2,19 @@ import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { McpClientManager } from "../client.ts";
+import { deleteKeychainSecret } from "../keychain.ts";
 import {
   connectIntegration,
   disconnectIntegration,
   listIntegrationStates,
 } from "./connections.ts";
 import { normalizeIntegrationOrigin } from "./origin.ts";
+
+vi.mock("../keychain.ts", () => ({
+  saveKeychainSecret: vi.fn(async () => undefined),
+  readKeychainSecret: vi.fn(async () => null),
+  deleteKeychainSecret: vi.fn(async () => undefined),
+}));
 
 const originalUserConfigDir = process.env.MACHDOCH_USER_CONFIG_DIR;
 let directory: string;
@@ -242,5 +249,56 @@ describe("disconnectIntegration", () => {
       revocationError: "Revocation failed with HTTP 503.",
     });
     expect(await readUserServers()).toEqual([]);
+  });
+
+  it("forgets a paired app's token, which only its dashboard can revoke", async () => {
+    await writeFile(
+      userConfigPath(),
+      JSON.stringify({
+        schemaVersion: 1,
+        servers: [
+          {
+            id: "hearth",
+            preset: "hearth",
+            enabled: true,
+            transport: {
+              type: "streamable-http",
+              url: "http://192.168.1.20:8420/mcp",
+            },
+          },
+        ],
+      }),
+    );
+    expect(
+      (await listIntegrationStates()).find((state) => state.slug === "hearth"),
+    ).toMatchObject({
+      connected: true,
+      pairing: true,
+      origin: "http://192.168.1.20:8420",
+    });
+    const fetchFn = vi.fn<typeof fetch>();
+
+    await expect(
+      disconnectIntegration({
+        workspaceRoot: directory,
+        slug: "hearth",
+        manager: fakeManager(),
+        fetchFn,
+      }),
+    ).resolves.toEqual({ slug: "hearth", revoked: false });
+    expect(deleteKeychainSecret).toHaveBeenCalledWith("hearth");
+    expect(fetchFn).not.toHaveBeenCalled();
+    expect(await readUserServers()).toEqual([]);
+  });
+
+  it("leaves connecting a paired app to Detected", async () => {
+    await expect(
+      connectIntegration({
+        workspaceRoot: directory,
+        slug: "hearth",
+        origin: "http://192.168.1.20:8420",
+        manager: fakeManager(),
+      }),
+    ).rejects.toThrow("Connect Hearth from Detected.");
   });
 });

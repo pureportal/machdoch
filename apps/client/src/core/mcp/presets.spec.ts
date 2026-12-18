@@ -257,10 +257,31 @@ describe("PurePortal presets", () => {
     });
   });
 
+  it("keep a paired LAN app's token in the keychain", () => {
+    expect(getMcpPreset("hearth")).toMatchObject({
+      title: "Hearth",
+      server: {
+        enabled: false,
+        preset: "hearth",
+        transport: {
+          type: "streamable-http",
+          url: "${env:HEARTH_ORIGIN}/mcp",
+        },
+        auth: { type: "bearer", tokenKeychain: "hearth" },
+        timeoutMs: 30_000,
+        maxResponseChars: 80_000,
+        toolOverrides: {
+          list_devices: { effect: "read", readOnlyInAskMode: true },
+          delete_device: { effect: "write", riskLevel: "high" },
+        },
+      },
+    });
+  });
+
   it("stay out of the third-party presets", () => {
     expect(
       THIRD_PARTY_MCP_PRESETS.filter((preset) =>
-        ["mimorii", "perfect-cut"].includes(preset.id),
+        ["mimorii", "perfect-cut", "hearth"].includes(preset.id),
       ),
     ).toEqual([]);
   });

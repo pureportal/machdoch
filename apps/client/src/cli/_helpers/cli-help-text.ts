@@ -277,7 +277,9 @@ Usage:
   machdoch mcp integration-connect <slug> [<domain>] [--json]
   machdoch mcp integration-disconnect <slug> [--json]
   machdoch mcp detected [--json]
-  machdoch mcp detected-connect <slug> <fingerprint> [--json]`;
+  machdoch mcp detected-connect <slug> <fingerprint> [--json]
+  machdoch mcp detected-pair <slug> <mcp-url> [--json]
+  machdoch mcp detected-pair-cancel <slug> [--json]`;
 
 const PROVIDER_SYNC_HELP = `machdoch provider-sync - delegated CLI-provider integration
 

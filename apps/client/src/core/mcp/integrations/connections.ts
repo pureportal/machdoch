@@ -4,6 +4,7 @@ import type {
   McpInteractiveOAuthOptions,
 } from "../client.js";
 import { loadUserMcpConfig, updateUserMcpConfig } from "../config.js";
+import { deleteKeychainSecret } from "../keychain.js";
 import type {
   McpEffectiveServerConfig,
   McpOAuthConfig,
@@ -13,7 +14,7 @@ import {
   normalizeIntegrationOrigin,
   resolveIntegrationMcpUrl,
 } from "./origin.js";
-import { PUREPORTAL_INTEGRATIONS } from "./presets.js";
+import { PUREPORTAL_INTEGRATIONS, usesPairing } from "./presets.js";
 import { revokeOAuthGrant } from "./revoke.js";
 
 export interface IntegrationState {
@@ -24,6 +25,7 @@ export interface IntegrationState {
   origin: string | null;
   connected: boolean;
   managed: boolean;
+  pairing: boolean;
 }
 
 export interface IntegrationConnectResult {
@@ -52,8 +54,10 @@ const hostedOrigin = (integration: Integration): string | null =>
     : null;
 
 const hasGrant = (server: McpEffectiveServerConfig): boolean =>
-  server.auth?.type === "oauth" &&
-  Boolean(server.auth.accessToken || server.auth.refreshToken);
+  server.auth?.type === "bearer"
+    ? Boolean(server.auth.tokenKeychain)
+    : server.auth?.type === "oauth" &&
+      Boolean(server.auth.accessToken || server.auth.refreshToken);
 
 const serverOrigin = (server: McpEffectiveServerConfig): string | null =>
   server.transport.type !== "stdio" && URL.canParse(server.transport.url)
@@ -77,6 +81,7 @@ export const listIntegrationStates = async (): Promise<IntegrationState[]> => {
       origin: server?.enabled ? serverOrigin(server) : null,
       connected,
       managed: Boolean(server?.sources.includes("managed")),
+      pairing: usesPairing(integration),
     };
   });
 };
@@ -114,6 +119,8 @@ export const connectIntegration = async ({
   openAuthorizationUrl?: McpInteractiveOAuthOptions["openAuthorizationUrl"];
 }): Promise<IntegrationConnectResult> => {
   const integration = findIntegration(slug);
+  if (usesPairing(integration))
+    throw new Error(`Connect ${integration.app.name} from Detected.`);
   const requestedOrigin = origin ?? hostedOrigin(integration);
   if (!requestedOrigin)
     throw new Error(`Enter the domain of your ${integration.app.name} server.`);
@@ -166,14 +173,17 @@ export const disconnectIntegration = async ({
   manager: McpClientManager;
   fetchFn?: typeof fetch;
 }): Promise<IntegrationDisconnectResult> => {
-  findIntegration(slug);
+  const integration = findIntegration(slug);
   const config = await loadUserMcpConfig();
   const server = config.servers.find((candidate) => candidate.id === slug);
   if (server?.sources.includes("managed"))
     throw new Error("This integration is managed by your organization.");
   await manager.closeServer(workspaceRoot, slug);
-  const revocation =
-    server?.auth?.type === "oauth" && hasGrant(server)
+  if (server?.auth?.type === "bearer" && server.auth.tokenKeychain)
+    await deleteKeychainSecret(server.auth.tokenKeychain);
+  const revocation = usesPairing(integration)
+    ? { revoked: false }
+    : server?.auth?.type === "oauth" && hasGrant(server)
       ? await revokeServerGrant(server.auth, fetchFn)
       : { revoked: true };
   await updateUserMcpConfig((current) => ({

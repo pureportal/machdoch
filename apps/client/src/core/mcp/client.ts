@@ -94,6 +94,7 @@ import {
   formatMcpOAuthAuthorizationFailureMessage,
   formatMcpOAuthAuthorizationRequiredMessage,
 } from "./oauth-recovery.js";
+import { readKeychainSecret } from "./keychain.js";
 import { mcpRunCacheManager } from "./run-cache.js";
 import { validateToolArguments } from "@machdoch/model-runtime/tool-argument-validation";
 import type {
@@ -155,6 +156,7 @@ export interface McpClientManagerOptions {
   createTransport?: (context: McpConnectionContext) => Transport;
   samplingHandler?: McpSamplingHandler;
   loadRuntimeEnvironment?: () => Promise<Record<string, string>>;
+  readKeychainSecret?: (account: string) => Promise<string | null>;
   now?: () => number;
   setIdleTimer?: (
     handler: () => void,
@@ -986,31 +988,29 @@ const createOAuthFlowResult = (
   };
 };
 
-const OAUTH_AUTHORIZATION_URL_PROTOCOLS = new Set(["http:", "https:"]);
+const EXTERNAL_URL_PROTOCOLS = new Set(["http:", "https:"]);
 
 const getOpenExternalUrlCommand = (
-  authorizationUrl: string,
+  url: string,
 ): { command: string; args: string[] } => {
   switch (process.platform) {
     case "darwin":
-      return { command: "open", args: [authorizationUrl] };
+      return { command: "open", args: [url] };
     case "win32":
       return {
         command: "rundll32.exe",
-        args: ["url.dll,FileProtocolHandler", authorizationUrl],
+        args: ["url.dll,FileProtocolHandler", url],
       };
     default:
-      return { command: "xdg-open", args: [authorizationUrl] };
+      return { command: "xdg-open", args: [url] };
   }
 };
 
-const openExternalAuthorizationUrl = async (
-  authorizationUrl: string,
-): Promise<void> => {
-  const parsedUrl = new URL(authorizationUrl);
+export const openExternalUrl = async (url: string): Promise<void> => {
+  const parsedUrl = new URL(url);
 
-  if (!OAUTH_AUTHORIZATION_URL_PROTOCOLS.has(parsedUrl.protocol)) {
-    throw new Error("OAuth authorization URL must use HTTP or HTTPS.");
+  if (!EXTERNAL_URL_PROTOCOLS.has(parsedUrl.protocol)) {
+    throw new Error("Machdoch opens only HTTP or HTTPS URLs.");
   }
 
   const { command, args } = getOpenExternalUrlCommand(parsedUrl.href);
@@ -1597,6 +1597,9 @@ export class McpClientManager {
   private readonly loadRuntimeEnvironmentImpl: () => Promise<
     Record<string, string>
   >;
+  private readonly readKeychainSecretImpl: (
+    account: string,
+  ) => Promise<string | null>;
   private readonly now: () => number;
   private readonly setIdleTimerImpl: (
     handler: () => void,
@@ -1613,6 +1616,8 @@ export class McpClientManager {
       options.samplingHandler ?? createProviderSamplingHandler;
     this.loadRuntimeEnvironmentImpl =
       options.loadRuntimeEnvironment ?? loadRuntimeEnvironment;
+    this.readKeychainSecretImpl =
+      options.readKeychainSecret ?? readKeychainSecret;
     this.now = options.now ?? Date.now;
     this.setIdleTimerImpl = options.setIdleTimer ?? setTimeout;
     this.clearIdleTimerImpl = options.clearIdleTimer ?? clearTimeout;
@@ -1742,6 +1747,19 @@ export class McpClientManager {
     }
   }
 
+  private async withKeychainToken(
+    server: McpEffectiveServerConfig,
+  ): Promise<McpEffectiveServerConfig> {
+    if (server.auth?.type !== "bearer" || !server.auth.tokenKeychain)
+      return server;
+    const token = await this.readKeychainSecretImpl(server.auth.tokenKeychain);
+    if (!token)
+      throw new Error(
+        `${server.title ?? server.id} has no token in the system keychain. Connect it again.`,
+      );
+    return { ...server, auth: { ...server.auth, token } };
+  }
+
   private async createConnection(
     key: string,
     workspaceRoot: string,
@@ -1759,7 +1777,15 @@ export class McpClientManager {
       signal,
     );
     signal.throwIfAborted();
-    const context: McpConnectionContext = { workspaceRoot, env, server };
+    const context: McpConnectionContext = {
+      workspaceRoot,
+      env,
+      server: await waitForConnectionStep(
+        () => this.withKeychainToken(server),
+        signal,
+      ),
+    };
+    signal.throwIfAborted();
     const transport = this.createTransportImpl(context);
     let connection: McpConnection | undefined;
     try {
@@ -2065,7 +2091,7 @@ export class McpClientManager {
   ): Promise<McpOAuthFlowResult> {
     const {
       callbackTimeoutMs,
-      openAuthorizationUrl = openExternalAuthorizationUrl,
+      openAuthorizationUrl = openExternalUrl,
       ...operationOptions
     } = options;
     const server = await resolveOperationServer(

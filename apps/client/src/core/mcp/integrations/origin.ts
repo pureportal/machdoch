@@ -1,5 +1,27 @@
 const LOOPBACK_HOSTS = new Set(["127.0.0.1", "[::1]", "localhost"]);
+const PRIVATE_IPV4 =
+  /^(?:(?:10|127)\.|192\.168\.|172\.(?:1[6-9]|2\d|3[01])\.|169\.254\.)/u;
+const PRIVATE_IPV6 = /^\[(?:::1\]|f[cd][0-9a-f]{0,2}:|fe[89ab][0-9a-f]?:)/iu;
 const DISCOVERY_TIMEOUT_MS = 10_000;
+
+const onLocalNetwork = (hostname: string): boolean =>
+  hostname === "localhost" ||
+  hostname.endsWith(".local") ||
+  PRIVATE_IPV4.test(hostname) ||
+  PRIVATE_IPV6.test(hostname);
+
+export const normalizeLanUrl = (input: string): URL => {
+  if (!URL.canParse(input)) throw new Error(`${input} is not an address.`);
+  const url = new URL(input);
+  const secure =
+    url.protocol === "https:" ||
+    (url.protocol === "http:" && onLocalNetwork(url.hostname));
+  if (!secure)
+    throw new Error("Use https://, or http:// on the local network.");
+  if (url.username || url.password || url.search || url.hash)
+    throw new Error(`${input} is not a server address.`);
+  return url;
+};
 
 export const normalizeIntegrationOrigin = (input: string): string => {
   const trimmed = input.trim();

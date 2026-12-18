@@ -4,6 +4,7 @@ import type {
   IntegrationState,
 } from "../../../core/mcp/integrations/connections.js";
 import type { DetectedServers } from "../../../core/mcp/integrations/detected.js";
+import type { PairingResult } from "../../../core/mcp/integrations/pairing.js";
 import { assertMcpDesktopAvailable, runMcpCommand } from "../runtime";
 
 export const listIntegrations = async (
@@ -51,5 +52,26 @@ export const connectDetectedServer = (
   runMcpCommand(
     workspaceRoot,
     ["detected-connect", slug, fingerprint],
+    assertMcpDesktopAvailable,
+  );
+
+export const pairDetectedServer = (
+  workspaceRoot: string | null,
+  slug: string,
+  url: string,
+): Promise<PairingResult> =>
+  runMcpCommand(
+    workspaceRoot,
+    ["detected-pair", slug, url],
+    assertMcpDesktopAvailable,
+  );
+
+export const cancelDetectedPairing = (
+  workspaceRoot: string | null,
+  slug: string,
+): Promise<{ slug: string }> =>
+  runMcpCommand(
+    workspaceRoot,
+    ["detected-pair-cancel", slug],
     assertMcpDesktopAvailable,
   );

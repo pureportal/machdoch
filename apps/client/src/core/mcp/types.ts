@@ -59,6 +59,7 @@ export interface McpBearerAuthConfig {
   type: "bearer";
   token?: string;
   tokenEnv?: string;
+  tokenKeychain?: string;
   headerName?: string;
 }
 

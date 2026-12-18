@@ -152,7 +152,7 @@ export function sanitizeMcpServerForFleet(
     }
     if (
       server.auth?.type === "bearer" &&
-      (server.auth.token || server.auth.tokenEnv)
+      (server.auth.token || server.auth.tokenEnv || server.auth.tokenKeychain)
     ) {
       const name = server.auth.headerName ?? "Authorization";
       if (headerName.test(name))

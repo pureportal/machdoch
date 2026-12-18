@@ -275,6 +275,9 @@ const coerceAuth = (value: unknown): McpAuthConfig | undefined => {
       ...(typeof value.tokenEnv === "string"
         ? { tokenEnv: value.tokenEnv }
         : {}),
+      ...(typeof value.tokenKeychain === "string"
+        ? { tokenKeychain: value.tokenKeychain }
+        : {}),
       ...(typeof value.headerName === "string"
         ? { headerName: value.headerName }
         : {}),

@@ -18,7 +18,10 @@ export const McpManager = ({
   onDirtyChange: (dirty: boolean) => void;
 }): JSX.Element => {
   const setup = useMcpConfigEditor({ scope: "user", workspaceRoot });
-  const detected = useDetectedServers(workspaceRoot, setup.onReload);
+  const detected = useDetectedServers(workspaceRoot, () => {
+    void setup.onReload();
+    void integrations.refresh();
+  });
   const integrations = usePurePortalIntegrations(workspaceRoot, () => {
     void setup.onReload();
     void detected.refresh();
@@ -46,6 +49,15 @@ export const McpManager = ({
             />
             <DetectedServerList
               state={detected}
+              request={
+                integrations.integrations.some(
+                  (integration) =>
+                    integration.slug === integrationRequest?.slug &&
+                    integration.connected,
+                )
+                  ? null
+                  : integrationRequest
+              }
               disabled={integrations.busySlug !== null}
               onConnectIntegration={(slug, origin) =>
                 void integrations.connect(slug, origin)

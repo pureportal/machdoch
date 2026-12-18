@@ -67,6 +67,7 @@ const IntegrationEntry = ({
   onConnect: (origin?: string) => void;
   onDisconnect: () => void;
 }): JSX.Element => {
+  const connectable = !integration.pairing;
   const ownServerRequired = integration.defaultOrigin === null;
   const requestedOwnServer =
     request?.origin != null && request.origin !== integration.defaultOrigin;
@@ -75,7 +76,7 @@ const IntegrationEntry = ({
     requestedOwnServer ? (request?.origin ?? "") : "",
   );
   const domainVisible =
-    !integration.connected && (ownServer || ownServerRequired);
+    connectable && !integration.connected && (ownServer || ownServerRequired);
   const connectDisabled = disabled || (domainVisible && !domain.trim());
 
   return (
@@ -106,7 +107,7 @@ const IntegrationEntry = ({
               {busy ? "Disconnecting…" : "Disconnect"}
             </Button>
           )
-        ) : (
+        ) : connectable ? (
           <Button
             size="xs"
             autoFocus={request !== undefined}
@@ -115,7 +116,7 @@ const IntegrationEntry = ({
           >
             {busy ? "Connecting…" : "Connect"}
           </Button>
-        )}
+        ) : null}
       </div>
       {domainVisible ? (
         <Input
@@ -127,7 +128,10 @@ const IntegrationEntry = ({
           className="h-8 text-sm"
         />
       ) : null}
-      {!integration.connected && !ownServerRequired && !ownServer ? (
+      {connectable &&
+      !integration.connected &&
+      !ownServerRequired &&
+      !ownServer ? (
         <button
           type="button"
           disabled={disabled}
@@ -155,7 +159,13 @@ export const PurePortalIntegrationList = ({
         {state.loadError}
       </p>
     );
-  if (state.integrations.length === 0) return null;
+  const shown = state.integrations.filter(
+    (integration) =>
+      !integration.pairing ||
+      integration.connected ||
+      state.feedback[integration.slug] !== undefined,
+  );
+  if (shown.length === 0) return null;
   return (
     <section aria-labelledby="pureportal-integrations" className="grid gap-1">
       <h2
@@ -165,7 +175,7 @@ export const PurePortalIntegrationList = ({
         PurePortal
       </h2>
       <ul className="grid gap-0.5">
-        {state.integrations.map((integration) => (
+        {shown.map((integration) => (
           <IntegrationEntry
             key={`${integration.slug}:${request?.slug === integration.slug ? (request.origin ?? "default") : ""}`}
             integration={integration}
