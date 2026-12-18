@@ -1912,7 +1912,7 @@
         ],
         "x-pureportal": {
           "area": "planning",
-          "mcp": "catalog",
+          "mcp": "tool",
           "synonyms": [
             "statuses",
             "columns"
@@ -7020,7 +7020,7 @@
         ],
         "x-pureportal": {
           "area": "issues",
-          "mcp": "catalog",
+          "mcp": "tool",
           "synonyms": [
             "discussion",
             "replies",
@@ -7207,7 +7207,7 @@
         ],
         "x-pureportal": {
           "area": "issues",
-          "mcp": "catalog",
+          "mcp": "tool",
           "synonyms": [
             "reply",
             "add comment",
@@ -8135,7 +8135,7 @@
         ],
         "x-pureportal": {
           "area": "issues",
-          "mcp": "catalog",
+          "mcp": "tool",
           "synonyms": [
             "tags",
             "categories"
@@ -8781,7 +8781,7 @@
         ],
         "x-pureportal": {
           "area": "issues",
-          "mcp": "catalog",
+          "mcp": "tool",
           "synonyms": [
             "tag issue",
             "label issue"
@@ -9030,7 +9030,7 @@
         ],
         "x-pureportal": {
           "area": "projects",
-          "mcp": "catalog",
+          "mcp": "tool",
           "synonyms": [
             "initiatives",
             "epics",
@@ -9516,7 +9516,7 @@
         ],
         "x-pureportal": {
           "area": "projects",
-          "mcp": "catalog",
+          "mcp": "tool",
           "scope": "mcp:read"
         }
       },
@@ -12178,7 +12178,7 @@
         ],
         "x-pureportal": {
           "area": "cycles",
-          "mcp": "catalog",
+          "mcp": "tool",
           "synonyms": [
             "sprints",
             "iterations"
@@ -12728,7 +12728,7 @@
         ],
         "x-pureportal": {
           "area": "cycles",
-          "mcp": "catalog",
+          "mcp": "tool",
           "synonyms": [
             "sprint progress"
           ],
@@ -18668,7 +18668,7 @@
         ],
         "x-pureportal": {
           "area": "inbox",
-          "mcp": "catalog",
+          "mcp": "tool",
           "synonyms": [
             "inbox",
             "mentions",
@@ -20847,7 +20847,7 @@
         ],
         "x-pureportal": {
           "area": "administration",
-          "mcp": "catalog",
+          "mcp": "tool",
           "synonyms": [
             "people",
             "users"
@@ -87471,7 +87471,7 @@
         ],
         "x-pureportal": {
           "area": "git",
-          "mcp": "catalog",
+          "mcp": "tool",
           "synonyms": [
             "PRs",
             "merge requests"
@@ -88668,7 +88668,7 @@
         ],
         "x-pureportal": {
           "area": "git",
-          "mcp": "catalog",
+          "mcp": "tool",
           "openWorld": true,
           "scope": "mcp:read"
         }
@@ -94856,7 +94856,7 @@
         ],
         "x-pureportal": {
           "area": "execution",
-          "mcp": "catalog",
+          "mcp": "tool",
           "synonyms": [
             "ai setup",
             "executor"
@@ -96657,7 +96657,7 @@
         ],
         "x-pureportal": {
           "area": "execution",
-          "mcp": "catalog",
+          "mcp": "tool",
           "synonyms": [
             "agent runs",
             "jobs"
@@ -96825,7 +96825,7 @@
         ],
         "x-pureportal": {
           "area": "execution",
-          "mcp": "catalog",
+          "mcp": "tool",
           "scope": "mcp:execute",
           "synonyms": [
             "delegate",
@@ -97612,7 +97612,7 @@
         ],
         "x-pureportal": {
           "area": "execution",
-          "mcp": "catalog",
+          "mcp": "tool",
           "scope": "mcp:read"
         }
       }

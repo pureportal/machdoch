@@ -27,6 +27,7 @@ export const commentsContract = {
       "Lists the comments on an issue, newest first. Deleted comments keep their place with an empty body.",
     tag: TAG,
     area: AREA,
+    mcp: "tool",
     synonyms: ["discussion", "replies", "conversation"],
   })
     .input(z.object({ issueId, ...cursorQuery }))
@@ -51,6 +52,7 @@ export const commentsContract = {
       "Adds a comment to an issue and notifies its subscribers. A comment that mentions @agent also starts an agent chat with the rest of the comment as the prompt; agentError says why that chat could not start.",
     tag: TAG,
     area: AREA,
+    mcp: "tool",
     successStatus: 201,
     synonyms: ["reply", "add comment", "discuss"],
   })

@@ -65,6 +65,7 @@ export const cyclesContract = {
       "Lists the cycles (sprints) in teams you can see, newest first. Filter by team or status.",
     tag: TAG,
     area: AREA,
+    mcp: "tool",
     synonyms: ["sprints", "iterations"],
   })
     .input(
@@ -84,6 +85,7 @@ export const cyclesContract = {
       "Returns a cycle with its issues and totals. A closed cycle shows its issues as they were when it closed.",
     tag: TAG,
     area: AREA,
+    mcp: "tool",
     synonyms: ["sprint progress"],
   })
     .input(z.object({ cycleId }))

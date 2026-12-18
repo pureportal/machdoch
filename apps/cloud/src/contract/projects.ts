@@ -89,6 +89,7 @@ export const projectsContract = {
       "Lists the projects in teams you can see, ordered by name. Filter by team or status category.",
     tag: TAG,
     area: AREA,
+    mcp: "tool",
     synonyms: ["initiatives", "epics", "roadmap"],
   })
     .input(
@@ -107,6 +108,7 @@ export const projectsContract = {
     description: "Returns one project with its status, lead and dates.",
     tag: TAG,
     area: AREA,
+    mcp: "tool",
   })
     .input(z.object({ projectId }))
     .output(project),

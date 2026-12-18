@@ -269,6 +269,7 @@ export const executionContract = {
     description:
       "Lists where tasks run for each project: repository, executor, model and limits. Pass a profile ID to create_run.",
     ...PROFILES,
+    mcp: "tool",
     synonyms: ["ai setup", "executor"],
   })
     .input(
@@ -458,6 +459,7 @@ export const executionContract = {
     description:
       "Lists agent tasks, newest first. Pass issueId for the tasks of one issue.",
     ...RUNS,
+    mcp: "tool",
     synonyms: ["agent runs", "jobs"],
   })
     .input(z.object({ issueId: issueId.optional(), ...cursorQuery }))
@@ -470,6 +472,7 @@ export const executionContract = {
     description:
       "Returns a task with its timeline, attempts, review, delivery, changed files and files it produced.",
     ...RUNS,
+    mcp: "tool",
   })
     .input(z.object({ runId }))
     .output(runDetail),
@@ -512,6 +515,7 @@ export const executionContract = {
     description:
       "Starts an agent task on an issue or project with an execution profile. The subject's revision guards against stale context.",
     ...RUNS,
+    mcp: "tool",
     scope: "mcp:execute",
     successStatus: 201,
     synonyms: ["delegate", "assign to agent"],

@@ -162,6 +162,7 @@ export const teamsContract = {
       "Lists a team's issue statuses in order, each with its category, and the status new issues start in.",
     tag: TAG,
     area: AREA,
+    mcp: "tool",
     synonyms: ["statuses", "columns"],
   })
     .input(z.object({ teamId }))

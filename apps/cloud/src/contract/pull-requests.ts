@@ -262,6 +262,7 @@ export const pullRequestsContract = {
       "Lists open pull requests and those closed in the last weeks with their linked issues. stage narrows the list.",
     tag: TAG,
     area: AREA,
+    mcp: "tool",
     synonyms: ["PRs", "merge requests"],
   })
     .input(z.object({ stage: stage.optional(), ...cursorQuery }))
@@ -295,6 +296,7 @@ export const pullRequestsContract = {
       "Returns a pull request with its description, checks, reviews, comments, commits, linked issues and what you can do with it.",
     tag: TAG,
     area: AREA,
+    mcp: "tool",
     openWorld: true,
   })
     .input(z.object({ pullRequestId }))

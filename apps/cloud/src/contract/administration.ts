@@ -140,6 +140,7 @@ export const administrationContract = {
       "Lists everyone in the organization with their role, teams and whether their access is active. Needs permission to manage members.",
     tag: TAG,
     area: AREA,
+    mcp: "tool",
     synonyms: ["people", "users"],
   })
     .input(z.object(cursorQuery))

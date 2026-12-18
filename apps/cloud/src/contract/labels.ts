@@ -26,6 +26,7 @@ export const labelsContract = {
       "Lists a team's labels, archived ones included, ordered by name. Use set_issue_labels to put labels on an issue.",
     tag: TAG,
     area: AREA,
+    mcp: "tool",
     synonyms: ["tags", "categories"],
   })
     .input(z.object({ teamId, ...cursorQuery }))
@@ -84,6 +85,7 @@ export const labelsContract = {
       "Replaces the labels on an issue with the given list. Send the full list: labels left out are removed. Labels must belong to the issue's team.",
     tag: TAG,
     area: AREA,
+    mcp: "tool",
     synonyms: ["tag issue", "label issue"],
   })
     .input(

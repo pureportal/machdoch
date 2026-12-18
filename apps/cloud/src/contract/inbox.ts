@@ -48,6 +48,7 @@ export const inboxContract = {
       "Lists your inbox, newest first: assignments, comments, mentions, finished tasks, pull requests, loop requests, SLA breaches and project update reminders.",
     tag: TAG,
     area: AREA,
+    mcp: "tool",
     synonyms: ["inbox", "mentions", "what needs my attention"],
   })
     .input(
