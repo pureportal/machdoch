@@ -1,17 +1,13 @@
 use keyring::Entry;
-use serde::{Deserialize, Serialize};
+use serde::Deserialize;
 
 use super::{http, sign_in::SignInSecrets};
 
 const KEYCHAIN_SERVICE: &str = "machdoch.cloud";
-const ENROLLMENT_RESOURCE: &str = "/mcp";
-const ENROLLMENT_SCOPE: &str = "mcp:write";
+const CLIENT_ID: &str = "machdoch-desktop";
+const ENROLLMENT_RESOURCE: &str = "/api/v1";
+const ENROLLMENT_SCOPE: &str = "app";
 const MAX_OAUTH_RESPONSE_BYTES: usize = 16 * 1024;
-
-#[derive(Deserialize)]
-struct RegisteredClient {
-    client_id: String,
-}
 
 #[derive(Deserialize)]
 pub(super) struct CloudTokens {
@@ -19,51 +15,19 @@ pub(super) struct CloudTokens {
     refresh_token: String,
 }
 
-#[derive(Serialize)]
-#[serde(rename_all = "camelCase")]
-struct StoredCredential<'a> {
-    client_id: &'a str,
-    refresh_token: &'a str,
-}
-
 pub(super) fn loopback_redirect_uri(port: u16) -> String {
     format!("http://127.0.0.1:{port}/callback")
 }
 
-pub(super) async fn register_client(
-    client: &reqwest::Client,
-    origin: &url::Url,
-    redirect_uri: &str,
-) -> Result<String, String> {
-    let endpoint = endpoint(origin, "/oauth/register")?;
-    let response = client
-        .post(endpoint)
-        .json(&serde_json::json!({
-            "client_name": "Machdoch",
-            "application_type": "native",
-            "redirect_uris": [redirect_uri],
-            "token_endpoint_auth_method": "none",
-            "grant_types": ["authorization_code", "refresh_token"],
-            "response_types": ["code"],
-        }))
-        .send()
-        .await
-        .map_err(|error| format!("machdoch.cloud sign-in failed: {error}"))?;
-    let registered: RegisteredClient =
-        read_json(response, "machdoch.cloud rejected the app registration").await?;
-    Ok(registered.client_id)
-}
-
 pub(super) fn authorize_url(
     origin: &url::Url,
-    client_id: &str,
     redirect_uri: &str,
     secrets: &SignInSecrets,
 ) -> Result<url::Url, String> {
     let mut url = endpoint(origin, "/oauth/authorize")?;
     url.query_pairs_mut()
         .append_pair("response_type", "code")
-        .append_pair("client_id", client_id)
+        .append_pair("client_id", CLIENT_ID)
         .append_pair("redirect_uri", redirect_uri)
         .append_pair("state", &secrets.state)
         .append_pair("code_challenge", &secrets.challenge)
@@ -76,7 +40,6 @@ pub(super) fn authorize_url(
 pub(super) async fn exchange_code(
     client: &reqwest::Client,
     origin: &url::Url,
-    client_id: &str,
     redirect_uri: &str,
     code: &str,
     secrets: &SignInSecrets,
@@ -85,7 +48,7 @@ pub(super) async fn exchange_code(
         .post(endpoint(origin, "/oauth/token")?)
         .form(&[
             ("grant_type", "authorization_code"),
-            ("client_id", client_id),
+            ("client_id", CLIENT_ID),
             ("redirect_uri", redirect_uri),
             ("code", code),
             ("code_verifier", secrets.verifier.as_str()),
@@ -97,18 +60,9 @@ pub(super) async fn exchange_code(
     read_json(response, "machdoch.cloud rejected the sign-in").await
 }
 
-pub(super) fn store_credential(
-    origin: &url::Url,
-    client_id: &str,
-    tokens: &CloudTokens,
-) -> Result<(), String> {
-    let credential = serde_json::to_string(&StoredCredential {
-        client_id,
-        refresh_token: &tokens.refresh_token,
-    })
-    .map_err(|error| format!("The sign-in could not be saved: {error}"))?;
+pub(super) fn store_credential(origin: &url::Url, tokens: &CloudTokens) -> Result<(), String> {
     keychain_entry(origin)?
-        .set_password(&credential)
+        .set_password(&tokens.refresh_token)
         .map_err(|_| {
             "The OS credential store could not be written. Unlock it and try again.".to_string()
         })
@@ -156,18 +110,18 @@ mod tests {
     use super::*;
 
     #[test]
-    fn authorize_url_requests_pkce_for_the_enrollment_resource() {
+    fn authorize_url_requests_the_app_scope_as_the_first_party_client() {
         let origin = url::Url::parse("https://cloud.example").unwrap();
         let secrets = SignInSecrets::new().unwrap();
         let redirect_uri = loopback_redirect_uri(4711);
-        let url = authorize_url(&origin, "dcr_client", &redirect_uri, &secrets).unwrap();
+        let url = authorize_url(&origin, &redirect_uri, &secrets).unwrap();
         let parameter = |name: &str| {
             url.query_pairs()
                 .find(|(key, _)| key == name)
                 .map(|(_, value)| value.into_owned())
         };
         assert_eq!(url.path(), "/oauth/authorize");
-        assert_eq!(parameter("client_id").as_deref(), Some("dcr_client"));
+        assert_eq!(parameter("client_id").as_deref(), Some("machdoch-desktop"));
         assert_eq!(
             parameter("redirect_uri").as_deref(),
             Some("http://127.0.0.1:4711/callback")
@@ -177,8 +131,8 @@ mod tests {
         assert_eq!(parameter("state"), Some(secrets.state.clone()));
         assert_eq!(
             parameter("resource").as_deref(),
-            Some("https://cloud.example/mcp")
+            Some("https://cloud.example/api/v1")
         );
-        assert_eq!(parameter("scope").as_deref(), Some("mcp:write"));
+        assert_eq!(parameter("scope").as_deref(), Some("app"));
     }
 }

@@ -367,8 +367,7 @@ pub async fn sign_in_cloud_server(
         .port();
     let redirect_uri = cloud_oauth::loopback_redirect_uri(port);
     let client = cloud_client(&app_handle)?;
-    let client_id = cloud_oauth::register_client(&client, &manager_url, &redirect_uri).await?;
-    let start = cloud_oauth::authorize_url(&manager_url, &client_id, &redirect_uri, &secrets)?;
+    let start = cloud_oauth::authorize_url(&manager_url, &redirect_uri, &secrets)?;
     static SIGN_IN_ATTEMPTS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
     let attempt = SIGN_IN_ATTEMPTS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
     let cancel = CancellationToken::new();
@@ -401,16 +400,10 @@ pub async fn sign_in_cloud_server(
             return Err("Sign-in was canceled.".to_string());
         };
         let enrolled = async {
-            let tokens = cloud_oauth::exchange_code(
-                &client,
-                &manager_url,
-                &client_id,
-                &redirect_uri,
-                &code,
-                &secrets,
-            )
-            .await?;
-            cloud_oauth::store_credential(&manager_url, &client_id, &tokens)?;
+            let tokens =
+                cloud_oauth::exchange_code(&client, &manager_url, &redirect_uri, &code, &secrets)
+                    .await?;
+            cloud_oauth::store_credential(&manager_url, &tokens)?;
             enroll(
                 &app_handle,
                 &state,
