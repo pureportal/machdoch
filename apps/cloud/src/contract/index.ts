@@ -2,6 +2,7 @@ import { generateOpenApiDocument } from "@pureportal/api";
 import { connectionsContract } from "@pureportal/server";
 import packageJson from "../../package.json";
 import { cloudSessionCookie } from "../server/cloud/identity";
+import { administrationContract } from "./administration";
 import { commentsContract } from "./comments";
 import { cyclesContract } from "./cycles";
 import { inboxContract } from "./inbox";
@@ -29,6 +30,7 @@ export const contract = {
   views: viewsContract,
   inbox: inboxContract,
   preferences: preferencesContract,
+  administration: administrationContract,
   ...connectionsContract,
 };
 

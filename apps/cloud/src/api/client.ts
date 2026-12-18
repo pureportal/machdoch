@@ -1,6 +1,7 @@
 import createClient, { type Middleware } from "openapi-fetch";
 import { CloudRequestError } from "../components/cloud/api-client";
 import type { operations, paths } from "./generated/schema";
+import { confirmStepUp, stepUpMethods } from "./step-up";
 
 type Json<Operation extends keyof operations, Status extends number = 200> =
   operations[Operation]["responses"] extends Record<
@@ -79,7 +80,36 @@ export const api = createClient<paths>({
     });
   },
 });
-api.use(idempotencyKeys);
+const retriedRequests = new WeakMap<Request, Request>();
+
+const stepUp: Middleware = {
+  onRequest({ request }) {
+    if (request.method !== "GET" && request.method !== "HEAD")
+      retriedRequests.set(request, request.clone());
+    return request;
+  },
+  async onResponse({ request, response }) {
+    if (response.status !== 403) return response;
+    const retry = retriedRequests.get(request);
+    const methods = stepUpMethods(
+      403,
+      await response
+        .clone()
+        .json()
+        .catch(() => null),
+    );
+    if (!retry || methods === undefined) return response;
+    if (!(await confirmStepUp(methods)))
+      throw new CloudRequestError(
+        "Verify it’s you to save this change.",
+        403,
+        "step_up_required",
+      );
+    return fetch(retry);
+  },
+};
+
+api.use(idempotencyKeys, stepUp);
 
 interface Problem {
   detail?: string;

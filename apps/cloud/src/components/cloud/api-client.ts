@@ -1,3 +1,4 @@
+import { confirmStepUp, stepUpMethods } from "@/api/step-up";
 export class CloudRequestError extends Error {
   constructor(
     message: string,
@@ -6,13 +7,6 @@ export class CloudRequestError extends Error {
   ) {
     super(message);
   }
-}
-
-type StepUpHandler = (methods: unknown) => Promise<boolean>;
-let stepUpHandler: StepUpHandler | null = null;
-
-export function handleStepUp(handler: StepUpHandler | null): void {
-  stepUpHandler = handler;
 }
 
 export async function cloudRequest<T>(
@@ -51,18 +45,10 @@ export async function cloudRequest<T>(
         "invalid_response",
       );
     });
-    if (
-      response.status === 403 &&
-      stepUpHandler &&
-      value &&
-      typeof value === "object" &&
-      "error" in value &&
-      value.error === "step_up_required" &&
-      "methods" in value
-    ) {
+    const methods = stepUpMethods(response.status, value);
+    if (methods !== undefined) {
       clearTimeout(timer);
-      if (await stepUpHandler(value.methods))
-        return cloudRequest<T>(path, options);
+      if (await confirmStepUp(methods)) return cloudRequest<T>(path, options);
       throw new CloudRequestError(
         "Verify it’s you to save this change.",
         403,

@@ -1,10 +1,6 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import {
-  cloudRequest,
-  cloudUpload,
-  createCommandSender,
-  handleStepUp,
-} from "./api-client";
+import { handleStepUp } from "@/api/step-up";
+import { cloudRequest, cloudUpload, createCommandSender } from "./api-client";
 
 beforeEach(() => {
   vi.useFakeTimers();

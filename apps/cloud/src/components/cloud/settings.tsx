@@ -6,7 +6,7 @@ import { CloudOrganizationAccess, CloudSignInSettings } from "./cloud-auth";
 import { OrganizationBranding } from "./organization-branding";
 import { RoleSettings } from "./role-settings";
 
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   type CloudAdministration,
@@ -19,7 +19,8 @@ import { FormDialog } from "@/components/form-dialog";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
 import { PersonAvatar } from "./person-avatar";
-import { createCommandSender, formText } from "./api-client";
+import { api, call, ifMatch } from "@/api/client";
+import { formText } from "./api-client";
 
 export type AdministrationSection =
   | "branding"
@@ -41,13 +42,9 @@ export function CloudSettings({
 }) {
   const grantableRoles = data.roles.filter((role) => canGrantRole(actor, role));
   const router = useRouter();
-  const sender = useRef(createCommandSender());
   const [member, setMember] = useState<ManagedMember | null>(null);
   const editable = (person: ManagedMember) =>
     grantableRoles.some((role) => role.key === person.role);
-  function resetSender() {
-    sender.current = createCommandSender();
-  }
   return (
     <div className="cloud-settings">
       {section === "branding" && (
@@ -74,10 +71,7 @@ export function CloudSettings({
                   <Button
                     variant="outline"
                     aria-label={`Edit access for ${person.name}`}
-                    onClick={() => {
-                      resetSender();
-                      setMember(person);
-                    }}
+                    onClick={() => setMember(person)}
                   >
                     Edit access
                   </Button>
@@ -103,15 +97,16 @@ export function CloudSettings({
         submitLabel="Save access"
         onSubmit={async (form) => {
           if (!member) return;
-          await sender.current(
-            `members/${member.id}`,
-            {
-              revision: member.revision,
-              role: formText(form, "role"),
-              active: formText(form, "access") === "active",
-              teamIds: form.getAll("teamIds").map(String),
-            },
-            "PATCH",
+          await call(
+            api.PATCH("/members/{memberId}", {
+              params: { path: { memberId: member.id } },
+              body: {
+                role: formText(form, "role"),
+                active: formText(form, "access") === "active",
+                teamIds: form.getAll("teamIds").map(String),
+              },
+              headers: ifMatch(member.revision),
+            }),
           );
           router.refresh();
         }}

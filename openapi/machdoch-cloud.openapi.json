@@ -18991,6 +18991,1841 @@
         }
       }
     },
+    "/me": {
+      "get": {
+        "operationId": "get_my_access",
+        "summary": "Get your access",
+        "description": "Returns your organization, role, permissions and the teams you can see.",
+        "tags": [
+          "Administration"
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "userId": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 64
+                    },
+                    "organizationId": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 64
+                    },
+                    "role": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 64,
+                      "description": "Role ID. Find roles with list_roles."
+                    },
+                    "roleName": {
+                      "type": "string"
+                    },
+                    "owner": {
+                      "type": "boolean"
+                    },
+                    "scope": {
+                      "enum": [
+                        "organization",
+                        "assigned"
+                      ],
+                      "type": "string",
+                      "description": "organization: all teams; assigned: only the member's teams."
+                    },
+                    "permissions": {
+                      "type": "array",
+                      "items": {
+                        "enum": [
+                          "issues_edit",
+                          "comments_write",
+                          "planning_edit",
+                          "members_view",
+                          "ai_chat",
+                          "ai_tasks",
+                          "automations_edit",
+                          "git_view",
+                          "git_act",
+                          "releases_view",
+                          "releases_edit",
+                          "apps_connect",
+                          "teams_view_all",
+                          "teams_manage",
+                          "members_manage",
+                          "roles_manage",
+                          "settings_manage",
+                          "ai_manage",
+                          "git_manage",
+                          "releases_manage",
+                          "clients_manage",
+                          "activity_view_all"
+                        ],
+                        "type": "string"
+                      }
+                    },
+                    "teams": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 64
+                          },
+                          "key": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "key",
+                          "name"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "userId",
+                    "organizationId",
+                    "role",
+                    "roleName",
+                    "owner",
+                    "scope",
+                    "permissions",
+                    "teams"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Problem details",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": []
+          }
+        ],
+        "x-pureportal": {
+          "area": "administration",
+          "mcp": "catalog",
+          "synonyms": [
+            "who am i",
+            "my permissions"
+          ],
+          "scope": "mcp:read"
+        }
+      }
+    },
+    "/organizations/{organizationId}": {
+      "get": {
+        "operationId": "get_organization",
+        "summary": "Get the organization",
+        "description": "Returns the organization's name and branding.",
+        "tags": [
+          "Administration"
+        ],
+        "parameters": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64,
+              "description": "Organization ID. get_my_access returns yours."
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 64
+                    },
+                    "uri": {
+                      "type": "string",
+                      "maxLength": 300
+                    },
+                    "webUrl": {
+                      "type": "string",
+                      "maxLength": 2048,
+                      "format": "uri"
+                    },
+                    "title": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 500
+                    },
+                    "createdAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "updatedAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "brand": {
+                      "type": "object",
+                      "properties": {
+                        "color": {
+                          "type": "string",
+                          "maxLength": 7,
+                          "pattern": "^#[0-9a-fA-F]{6}$"
+                        },
+                        "gradient": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "maxLength": 7,
+                              "pattern": "^#[0-9a-fA-F]{6}$"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "mark": {
+                          "enum": [
+                            "machdoch",
+                            "icon",
+                            "initials",
+                            "image"
+                          ],
+                          "type": "string"
+                        },
+                        "icon": {
+                          "enum": [
+                            "command",
+                            "sparkles",
+                            "rocket",
+                            "zap",
+                            "layers",
+                            "hexagon",
+                            "box",
+                            "compass",
+                            "globe",
+                            "leaf",
+                            "flame",
+                            "mountain",
+                            "star",
+                            "heart",
+                            "shield",
+                            "cpu",
+                            "code",
+                            "feather",
+                            "anchor",
+                            "atom",
+                            "gem",
+                            "sun",
+                            "moon",
+                            "waves",
+                            "infinity",
+                            "bird",
+                            "orbit",
+                            "target",
+                            "crown",
+                            "puzzle",
+                            "aperture",
+                            "telescope"
+                          ],
+                          "type": "string"
+                        },
+                        "initials": {
+                          "type": "string"
+                        },
+                        "shape": {
+                          "enum": [
+                            "rounded",
+                            "circle",
+                            "square"
+                          ],
+                          "type": "string"
+                        },
+                        "tintedSidebar": {
+                          "type": "boolean"
+                        },
+                        "signIn": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "color",
+                        "gradient",
+                        "mark",
+                        "icon",
+                        "initials",
+                        "shape",
+                        "tintedSidebar",
+                        "signIn"
+                      ]
+                    },
+                    "logoDark": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "logoLight": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "revision": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "uri",
+                    "webUrl",
+                    "title",
+                    "createdAt",
+                    "updatedAt",
+                    "brand",
+                    "logoDark",
+                    "logoLight",
+                    "revision"
+                  ]
+                }
+              }
+            },
+            "headers": {
+              "ETag": {
+                "schema": {
+                  "type": "string",
+                  "maxLength": 2048
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Problem details",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": []
+          }
+        ],
+        "x-pureportal": {
+          "area": "administration",
+          "mcp": "catalog",
+          "scope": "mcp:read"
+        }
+      },
+      "patch": {
+        "operationId": "update_organization",
+        "summary": "Update the organization",
+        "description": "Renames the organization or changes its branding. Fields left out keep their value. An image mark needs a logo. Needs permission to manage settings.",
+        "tags": [
+          "Administration"
+        ],
+        "parameters": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64,
+              "description": "Organization ID. get_my_access returns yours."
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 200
+            }
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "title": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 120
+                  },
+                  "brand": {
+                    "type": "object",
+                    "properties": {
+                      "color": {
+                        "type": "string",
+                        "maxLength": 7,
+                        "pattern": "^#[0-9a-fA-F]{6}$"
+                      },
+                      "gradient": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "maxLength": 7,
+                            "pattern": "^#[0-9a-fA-F]{6}$"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "mark": {
+                        "enum": [
+                          "machdoch",
+                          "icon",
+                          "initials",
+                          "image"
+                        ],
+                        "type": "string"
+                      },
+                      "icon": {
+                        "enum": [
+                          "command",
+                          "sparkles",
+                          "rocket",
+                          "zap",
+                          "layers",
+                          "hexagon",
+                          "box",
+                          "compass",
+                          "globe",
+                          "leaf",
+                          "flame",
+                          "mountain",
+                          "star",
+                          "heart",
+                          "shield",
+                          "cpu",
+                          "code",
+                          "feather",
+                          "anchor",
+                          "atom",
+                          "gem",
+                          "sun",
+                          "moon",
+                          "waves",
+                          "infinity",
+                          "bird",
+                          "orbit",
+                          "target",
+                          "crown",
+                          "puzzle",
+                          "aperture",
+                          "telescope"
+                        ],
+                        "type": "string"
+                      },
+                      "initials": {
+                        "type": "string",
+                        "maxLength": 2,
+                        "pattern": "^[\\p{L}\\p{N}]*$"
+                      },
+                      "shape": {
+                        "enum": [
+                          "rounded",
+                          "circle",
+                          "square"
+                        ],
+                        "type": "string"
+                      },
+                      "tintedSidebar": {
+                        "type": "boolean"
+                      },
+                      "signIn": {
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "color",
+                      "gradient",
+                      "mark",
+                      "icon",
+                      "initials",
+                      "shape",
+                      "tintedSidebar",
+                      "signIn"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "logoDark": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 60000
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "PNG, JPEG, WebP or SVG data URL."
+                  },
+                  "logoLight": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 60000
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "PNG, JPEG, WebP or SVG data URL."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 64
+                    },
+                    "uri": {
+                      "type": "string",
+                      "maxLength": 300
+                    },
+                    "webUrl": {
+                      "type": "string",
+                      "maxLength": 2048,
+                      "format": "uri"
+                    },
+                    "title": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 500
+                    },
+                    "createdAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "updatedAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "brand": {
+                      "type": "object",
+                      "properties": {
+                        "color": {
+                          "type": "string",
+                          "maxLength": 7,
+                          "pattern": "^#[0-9a-fA-F]{6}$"
+                        },
+                        "gradient": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "maxLength": 7,
+                              "pattern": "^#[0-9a-fA-F]{6}$"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "mark": {
+                          "enum": [
+                            "machdoch",
+                            "icon",
+                            "initials",
+                            "image"
+                          ],
+                          "type": "string"
+                        },
+                        "icon": {
+                          "enum": [
+                            "command",
+                            "sparkles",
+                            "rocket",
+                            "zap",
+                            "layers",
+                            "hexagon",
+                            "box",
+                            "compass",
+                            "globe",
+                            "leaf",
+                            "flame",
+                            "mountain",
+                            "star",
+                            "heart",
+                            "shield",
+                            "cpu",
+                            "code",
+                            "feather",
+                            "anchor",
+                            "atom",
+                            "gem",
+                            "sun",
+                            "moon",
+                            "waves",
+                            "infinity",
+                            "bird",
+                            "orbit",
+                            "target",
+                            "crown",
+                            "puzzle",
+                            "aperture",
+                            "telescope"
+                          ],
+                          "type": "string"
+                        },
+                        "initials": {
+                          "type": "string"
+                        },
+                        "shape": {
+                          "enum": [
+                            "rounded",
+                            "circle",
+                            "square"
+                          ],
+                          "type": "string"
+                        },
+                        "tintedSidebar": {
+                          "type": "boolean"
+                        },
+                        "signIn": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "color",
+                        "gradient",
+                        "mark",
+                        "icon",
+                        "initials",
+                        "shape",
+                        "tintedSidebar",
+                        "signIn"
+                      ]
+                    },
+                    "logoDark": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "logoLight": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "revision": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "uri",
+                    "webUrl",
+                    "title",
+                    "createdAt",
+                    "updatedAt",
+                    "brand",
+                    "logoDark",
+                    "logoLight",
+                    "revision"
+                  ]
+                }
+              }
+            },
+            "headers": {
+              "ETag": {
+                "schema": {
+                  "type": "string",
+                  "maxLength": 2048
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Problem details",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": []
+          }
+        ],
+        "x-pureportal": {
+          "area": "administration",
+          "mcp": "catalog",
+          "synonyms": [
+            "rename organization",
+            "change logo"
+          ],
+          "scope": "mcp:write"
+        }
+      }
+    },
+    "/members": {
+      "get": {
+        "operationId": "list_members",
+        "summary": "List members",
+        "description": "Lists everyone in the organization with their role, teams and whether their access is active. Needs permission to manage members.",
+        "tags": [
+          "Administration"
+        ],
+        "parameters": [
+          {
+            "name": "cursor",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 25
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 64
+                          },
+                          "uri": {
+                            "type": "string",
+                            "maxLength": 300
+                          },
+                          "webUrl": {
+                            "type": "string",
+                            "maxLength": 2048,
+                            "format": "uri"
+                          },
+                          "title": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 500
+                          },
+                          "createdAt": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "updatedAt": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "email": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "role": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 64,
+                            "description": "Role ID. Find roles with list_roles."
+                          },
+                          "roleName": {
+                            "type": "string"
+                          },
+                          "active": {
+                            "type": "boolean"
+                          },
+                          "teamIds": {
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 64
+                            }
+                          },
+                          "revision": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "uri",
+                          "webUrl",
+                          "title",
+                          "createdAt",
+                          "updatedAt",
+                          "email",
+                          "role",
+                          "roleName",
+                          "active",
+                          "teamIds",
+                          "revision"
+                        ]
+                      }
+                    },
+                    "nextCursor": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "items",
+                    "nextCursor"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Problem details",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": []
+          }
+        ],
+        "x-pureportal": {
+          "area": "administration",
+          "mcp": "catalog",
+          "synonyms": [
+            "people",
+            "users"
+          ],
+          "scope": "mcp:read"
+        }
+      }
+    },
+    "/members/{memberId}": {
+      "patch": {
+        "operationId": "update_member",
+        "summary": "Change a member's access",
+        "description": "Changes a member's role, suspends or restores their access, or replaces their teams. Suspending signs them out everywhere and disconnects their apps.",
+        "tags": [
+          "Administration"
+        ],
+        "parameters": [
+          {
+            "name": "memberId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Member's user ID. Find members with list_members."
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 200
+            }
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "role": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64,
+                    "description": "Role ID. Find roles with list_roles."
+                  },
+                  "active": {
+                    "type": "boolean"
+                  },
+                  "teamIds": {
+                    "type": "array",
+                    "maxItems": 500,
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 64
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 64
+                    },
+                    "uri": {
+                      "type": "string",
+                      "maxLength": 300
+                    },
+                    "webUrl": {
+                      "type": "string",
+                      "maxLength": 2048,
+                      "format": "uri"
+                    },
+                    "title": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 500
+                    },
+                    "createdAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "updatedAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "email": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "role": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 64,
+                      "description": "Role ID. Find roles with list_roles."
+                    },
+                    "roleName": {
+                      "type": "string"
+                    },
+                    "active": {
+                      "type": "boolean"
+                    },
+                    "teamIds": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 64
+                      }
+                    },
+                    "revision": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "uri",
+                    "webUrl",
+                    "title",
+                    "createdAt",
+                    "updatedAt",
+                    "email",
+                    "role",
+                    "roleName",
+                    "active",
+                    "teamIds",
+                    "revision"
+                  ]
+                }
+              }
+            },
+            "headers": {
+              "ETag": {
+                "schema": {
+                  "type": "string",
+                  "maxLength": 2048
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Problem details",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": []
+          }
+        ],
+        "x-pureportal": {
+          "area": "administration",
+          "mcp": "catalog",
+          "synonyms": [
+            "suspend member",
+            "change role"
+          ],
+          "scope": "mcp:write"
+        }
+      }
+    },
+    "/roles": {
+      "get": {
+        "operationId": "list_roles",
+        "summary": "List roles",
+        "description": "Lists built-in and custom roles with their permissions and member counts.",
+        "tags": [
+          "Administration"
+        ],
+        "parameters": [
+          {
+            "name": "cursor",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 25
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 64
+                          },
+                          "uri": {
+                            "type": "string",
+                            "maxLength": 300
+                          },
+                          "webUrl": {
+                            "type": "string",
+                            "maxLength": 2048,
+                            "format": "uri"
+                          },
+                          "title": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 500
+                          },
+                          "createdAt": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "updatedAt": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "description": {
+                            "type": "string"
+                          },
+                          "scope": {
+                            "enum": [
+                              "organization",
+                              "assigned"
+                            ],
+                            "type": "string",
+                            "description": "organization: all teams; assigned: only the member's teams."
+                          },
+                          "permissions": {
+                            "type": "array",
+                            "items": {
+                              "enum": [
+                                "issues_edit",
+                                "comments_write",
+                                "planning_edit",
+                                "members_view",
+                                "ai_chat",
+                                "ai_tasks",
+                                "automations_edit",
+                                "git_view",
+                                "git_act",
+                                "releases_view",
+                                "releases_edit",
+                                "apps_connect",
+                                "teams_view_all",
+                                "teams_manage",
+                                "members_manage",
+                                "roles_manage",
+                                "settings_manage",
+                                "ai_manage",
+                                "git_manage",
+                                "releases_manage",
+                                "clients_manage",
+                                "activity_view_all"
+                              ],
+                              "type": "string"
+                            }
+                          },
+                          "builtin": {
+                            "type": "boolean"
+                          },
+                          "memberCount": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "revision": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "uri",
+                          "webUrl",
+                          "title",
+                          "createdAt",
+                          "updatedAt",
+                          "description",
+                          "scope",
+                          "permissions",
+                          "builtin",
+                          "memberCount",
+                          "revision"
+                        ]
+                      }
+                    },
+                    "nextCursor": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "items",
+                    "nextCursor"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Problem details",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": []
+          }
+        ],
+        "x-pureportal": {
+          "area": "administration",
+          "mcp": "catalog",
+          "synonyms": [
+            "permissions"
+          ],
+          "scope": "mcp:read"
+        }
+      },
+      "post": {
+        "operationId": "create_role",
+        "summary": "Create a role",
+        "description": "Creates a custom role. Role names are unique; you can only grant permissions you hold.",
+        "tags": [
+          "Administration"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "title": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 60
+                  },
+                  "description": {
+                    "type": "string",
+                    "maxLength": 300,
+                    "default": ""
+                  },
+                  "scope": {
+                    "enum": [
+                      "organization",
+                      "assigned"
+                    ],
+                    "type": "string",
+                    "description": "organization: all teams; assigned: only the member's teams."
+                  },
+                  "permissions": {
+                    "type": "array",
+                    "maxItems": 22,
+                    "items": {
+                      "enum": [
+                        "issues_edit",
+                        "comments_write",
+                        "planning_edit",
+                        "members_view",
+                        "ai_chat",
+                        "ai_tasks",
+                        "automations_edit",
+                        "git_view",
+                        "git_act",
+                        "releases_view",
+                        "releases_edit",
+                        "apps_connect",
+                        "teams_view_all",
+                        "teams_manage",
+                        "members_manage",
+                        "roles_manage",
+                        "settings_manage",
+                        "ai_manage",
+                        "git_manage",
+                        "releases_manage",
+                        "clients_manage",
+                        "activity_view_all"
+                      ],
+                      "type": "string"
+                    }
+                  }
+                },
+                "required": [
+                  "title",
+                  "scope",
+                  "permissions"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 64
+                    },
+                    "uri": {
+                      "type": "string",
+                      "maxLength": 300
+                    },
+                    "webUrl": {
+                      "type": "string",
+                      "maxLength": 2048,
+                      "format": "uri"
+                    },
+                    "title": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 500
+                    },
+                    "createdAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "updatedAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "description": {
+                      "type": "string"
+                    },
+                    "scope": {
+                      "enum": [
+                        "organization",
+                        "assigned"
+                      ],
+                      "type": "string",
+                      "description": "organization: all teams; assigned: only the member's teams."
+                    },
+                    "permissions": {
+                      "type": "array",
+                      "items": {
+                        "enum": [
+                          "issues_edit",
+                          "comments_write",
+                          "planning_edit",
+                          "members_view",
+                          "ai_chat",
+                          "ai_tasks",
+                          "automations_edit",
+                          "git_view",
+                          "git_act",
+                          "releases_view",
+                          "releases_edit",
+                          "apps_connect",
+                          "teams_view_all",
+                          "teams_manage",
+                          "members_manage",
+                          "roles_manage",
+                          "settings_manage",
+                          "ai_manage",
+                          "git_manage",
+                          "releases_manage",
+                          "clients_manage",
+                          "activity_view_all"
+                        ],
+                        "type": "string"
+                      }
+                    },
+                    "builtin": {
+                      "type": "boolean"
+                    },
+                    "memberCount": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "revision": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "uri",
+                    "webUrl",
+                    "title",
+                    "createdAt",
+                    "updatedAt",
+                    "description",
+                    "scope",
+                    "permissions",
+                    "builtin",
+                    "memberCount",
+                    "revision"
+                  ]
+                }
+              }
+            },
+            "headers": {
+              "Location": {
+                "schema": {
+                  "type": "string",
+                  "maxLength": 2048
+                }
+              },
+              "ETag": {
+                "schema": {
+                  "type": "string",
+                  "maxLength": 2048
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Problem details",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 255
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": []
+          }
+        ],
+        "x-pureportal": {
+          "area": "administration",
+          "mcp": "catalog",
+          "scope": "mcp:write"
+        }
+      }
+    },
+    "/roles/{roleId}": {
+      "patch": {
+        "operationId": "update_role",
+        "summary": "Update a role",
+        "description": "Renames a role or changes its team access or permissions. Fields left out keep their value. The owner role cannot be changed.",
+        "tags": [
+          "Administration"
+        ],
+        "parameters": [
+          {
+            "name": "roleId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64,
+              "description": "Role ID. Find roles with list_roles."
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 200
+            }
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "title": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 60
+                  },
+                  "description": {
+                    "type": "string",
+                    "maxLength": 300
+                  },
+                  "scope": {
+                    "enum": [
+                      "organization",
+                      "assigned"
+                    ],
+                    "type": "string",
+                    "description": "organization: all teams; assigned: only the member's teams."
+                  },
+                  "permissions": {
+                    "type": "array",
+                    "maxItems": 22,
+                    "items": {
+                      "enum": [
+                        "issues_edit",
+                        "comments_write",
+                        "planning_edit",
+                        "members_view",
+                        "ai_chat",
+                        "ai_tasks",
+                        "automations_edit",
+                        "git_view",
+                        "git_act",
+                        "releases_view",
+                        "releases_edit",
+                        "apps_connect",
+                        "teams_view_all",
+                        "teams_manage",
+                        "members_manage",
+                        "roles_manage",
+                        "settings_manage",
+                        "ai_manage",
+                        "git_manage",
+                        "releases_manage",
+                        "clients_manage",
+                        "activity_view_all"
+                      ],
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 64
+                    },
+                    "uri": {
+                      "type": "string",
+                      "maxLength": 300
+                    },
+                    "webUrl": {
+                      "type": "string",
+                      "maxLength": 2048,
+                      "format": "uri"
+                    },
+                    "title": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 500
+                    },
+                    "createdAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "updatedAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "description": {
+                      "type": "string"
+                    },
+                    "scope": {
+                      "enum": [
+                        "organization",
+                        "assigned"
+                      ],
+                      "type": "string",
+                      "description": "organization: all teams; assigned: only the member's teams."
+                    },
+                    "permissions": {
+                      "type": "array",
+                      "items": {
+                        "enum": [
+                          "issues_edit",
+                          "comments_write",
+                          "planning_edit",
+                          "members_view",
+                          "ai_chat",
+                          "ai_tasks",
+                          "automations_edit",
+                          "git_view",
+                          "git_act",
+                          "releases_view",
+                          "releases_edit",
+                          "apps_connect",
+                          "teams_view_all",
+                          "teams_manage",
+                          "members_manage",
+                          "roles_manage",
+                          "settings_manage",
+                          "ai_manage",
+                          "git_manage",
+                          "releases_manage",
+                          "clients_manage",
+                          "activity_view_all"
+                        ],
+                        "type": "string"
+                      }
+                    },
+                    "builtin": {
+                      "type": "boolean"
+                    },
+                    "memberCount": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "revision": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "uri",
+                    "webUrl",
+                    "title",
+                    "createdAt",
+                    "updatedAt",
+                    "description",
+                    "scope",
+                    "permissions",
+                    "builtin",
+                    "memberCount",
+                    "revision"
+                  ]
+                }
+              }
+            },
+            "headers": {
+              "ETag": {
+                "schema": {
+                  "type": "string",
+                  "maxLength": 2048
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Problem details",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": []
+          }
+        ],
+        "x-pureportal": {
+          "area": "administration",
+          "mcp": "catalog",
+          "scope": "mcp:write"
+        }
+      },
+      "delete": {
+        "operationId": "delete_role",
+        "summary": "Delete a role",
+        "description": "Deletes a custom role. Move its members and pending invitations to another role first.",
+        "tags": [
+          "Administration"
+        ],
+        "parameters": [
+          {
+            "name": "roleId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64,
+              "description": "Role ID. Find roles with list_roles."
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 200
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "not": {}
+                    },
+                    {
+                      "not": {}
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Problem details",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": []
+          }
+        ],
+        "x-pureportal": {
+          "area": "administration",
+          "mcp": "catalog",
+          "scope": "mcp:write"
+        }
+      }
+    },
     "/connected-apps": {
       "get": {
         "operationId": "list_connected_apps",

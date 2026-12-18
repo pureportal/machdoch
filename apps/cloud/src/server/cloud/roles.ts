@@ -17,6 +17,7 @@ import {
   checkRevision,
   CloudError,
   command,
+  isoTimestamp,
   recordEvent,
   requireMembership,
   teamVisibility,
@@ -34,7 +35,8 @@ export interface CloudAccessSummary {
 }
 
 const roleColumns = `r.key,r.name,r.description,r.scope,r.permissions,r.builtin,r.revision,
-  (SELECT count(*)::integer FROM organization_members m WHERE m.organization_id=r.organization_id AND m.role=r.key AND m.active) AS "memberCount"`;
+  (SELECT count(*)::integer FROM organization_members m WHERE m.organization_id=r.organization_id AND m.role=r.key AND m.active) AS "memberCount",
+  ${isoTimestamp("r.created_at")} AS "createdAt",${isoTimestamp("r.updated_at")} AS "updatedAt"`;
 
 export async function readRoles(
   sql: CloudSql,

@@ -15,7 +15,7 @@ import {
 } from "@pureportal/auth-react";
 import { useEffect, useState } from "react";
 import { cloudOrganizationRoles } from "@/lib/cloud-organization-roles";
-import { handleStepUp } from "./api-client";
+import { handleStepUp } from "@/api/step-up";
 
 const legal: LegalLinks = {
   terms: "https://account.pureportal.io/legal/terms",

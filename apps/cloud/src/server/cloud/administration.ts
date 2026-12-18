@@ -1,8 +1,8 @@
 import type { CloudActor } from "../../lib/cloud-contract";
 import type {
   CloudAdministration,
-  CloudOrganization,
   ManagedMember,
+  ManagedOrganization,
   MemberUpdate,
   OrganizationUpdate,
   TeamUpdate,
@@ -13,6 +13,7 @@ import {
   checkRevision,
   CloudError,
   command,
+  isoTimestamp,
   recordEvent,
   requireMembership,
   requireRole,
@@ -36,6 +37,38 @@ export async function lockAdministration(
   return requireMembership(sql, actor, permission);
 }
 
+const memberColumns = `u.id,u.display_name AS name,u.email,m.role,r.name AS "roleName",m.active,m.revision,
+  COALESCE((SELECT array_agg(tm.team_id ORDER BY tm.team_id) FROM cloud_team_memberships tm WHERE tm.organization_id=m.organization_id AND tm.user_id=m.user_id),'{}') AS "teamIds",
+  ${isoTimestamp("m.created_at")} AS "createdAt",${isoTimestamp("m.updated_at")} AS "updatedAt"`;
+
+async function readMembers(
+  sql: CloudSql,
+  organizationId: string,
+  userId: string | null,
+): Promise<ManagedMember[]> {
+  return (
+    await sql.query<ManagedMember & Record<string, unknown>>(
+      `SELECT ${memberColumns}
+      FROM organization_members m JOIN users u ON u.id=m.user_id JOIN cloud_roles r ON r.organization_id=m.organization_id AND r.key=m.role
+      WHERE m.organization_id=$1 AND ($2::uuid IS NULL OR m.user_id=$2) ORDER BY m.active DESC,u.display_name,u.id`,
+      [organizationId, userId],
+    )
+  ).rows;
+}
+
+async function readOrganization(
+  sql: CloudSql,
+  organizationId: string,
+): Promise<ManagedOrganization> {
+  return (
+    await sql.query<ManagedOrganization & Record<string, unknown>>(
+      `SELECT ${organizationColumns},${isoTimestamp("created_at")} AS "createdAt",${isoTimestamp("updated_at")} AS "updatedAt"
+      FROM organizations WHERE id=$1`,
+      [organizationId],
+    )
+  ).rows[0]!;
+}
+
 export class CloudAdministrationService {
   constructor(
     private readonly database: CloudDatabase,
@@ -56,22 +89,9 @@ export class CloudAdministrationService {
           accessCan(access, permission),
         ) ?? "members.manage",
       );
-      const organization = (
-        await sql.query<CloudOrganization & Record<string, unknown>>(
-          `SELECT ${organizationColumns} FROM organizations WHERE id=$1`,
-          [actor.organizationId],
-        )
-      ).rows[0]!;
+      const organization = await readOrganization(sql, actor.organizationId);
       const members = manageMembers
-        ? (
-            await sql.query<ManagedMember & Record<string, unknown>>(
-              `SELECT u.id,u.display_name AS name,u.email,m.role,r.name AS "roleName",m.active,m.revision,
-              COALESCE((SELECT array_agg(tm.team_id ORDER BY tm.team_id) FROM cloud_team_memberships tm WHERE tm.organization_id=m.organization_id AND tm.user_id=m.user_id),'{}') AS "teamIds"
-              FROM organization_members m JOIN users u ON u.id=m.user_id JOIN cloud_roles r ON r.organization_id=m.organization_id AND r.key=m.role
-              WHERE m.organization_id=$1 ORDER BY m.active DESC,u.display_name,u.id`,
-              [actor.organizationId],
-            )
-          ).rows
+        ? await readMembers(sql, actor.organizationId, null)
         : [];
       const roles =
         manageMembers || accessCan(access, "roles.manage")
@@ -87,6 +107,30 @@ export class CloudAdministrationService {
         : [];
       return { organization, members, roles, teams };
     });
+  }
+
+  organization(actor: CloudActor): Promise<ManagedOrganization> {
+    return this.database.transaction(async (sql) => {
+      await requireMembership(sql, actor);
+      return readOrganization(sql, actor.organizationId);
+    });
+  }
+
+  members(actor: CloudActor): Promise<ManagedMember[]> {
+    return this.database.transaction(async (sql) => {
+      await requireMembership(sql, actor, "members.manage");
+      return readMembers(sql, actor.organizationId, null);
+    });
+  }
+
+  async member(actor: CloudActor, userId: string): Promise<ManagedMember> {
+    const [member] = await this.database.transaction(async (sql) => {
+      await requireMembership(sql, actor, "members.manage");
+      return readMembers(sql, actor.organizationId, userId);
+    });
+    if (!member)
+      throw new CloudError(404, "not_found", "Member is unavailable.");
+    return member;
   }
 
   updateOrganization(

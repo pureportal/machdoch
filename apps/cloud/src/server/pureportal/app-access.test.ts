@@ -1,6 +1,9 @@
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { afterAll, beforeAll, expect, it } from "vitest";
-import { defaultEstimateScale, type CloudActor } from "../../lib/cloud-contract";
+import {
+  defaultEstimateScale,
+  type CloudActor,
+} from "../../lib/cloud-contract";
 import { handleCloudApi } from "../cloud/api";
 import { createCloudRuntime, type CloudRuntime } from "../cloud/runtime";
 import {
@@ -163,18 +166,26 @@ it("serves MCP and the API to access tokens with annotated tools", async () => {
     annotations?: object;
     outputSchema?: object;
   }[] = listed.body.result.tools;
-  expect(tools.map((tool) => tool.name)).toContain("list_labels");
+  expect(tools.map((tool) => tool.name)).toEqual(
+    expect.arrayContaining([
+      "search_issues",
+      "search_operations",
+      "run_read_operation",
+      "run_write_operation",
+      "run_script",
+    ]),
+  );
   for (const tool of tools) {
     expect(tool.annotations, tool.name).toBeDefined();
     expect(tool.outputSchema, tool.name).toBeDefined();
   }
   expect((await createLabel(token, "Agent")).status).toBe(201);
   const called = await mcp(token, "tools/call", {
-    name: "list_labels",
-    arguments: { teamId },
+    name: "run_read_operation",
+    arguments: { operation: "list_labels", input: { teamId } },
   });
   expect(called.body.result.isError).toBeFalsy();
-  expect(called.body.result.structuredContent.items).toMatchObject([
+  expect(called.body.result.structuredContent.result.items).toMatchObject([
     { title: "Agent" },
   ]);
 });
@@ -258,7 +269,11 @@ it("binds consent to an organization the person may connect", async () => {
     send(`/api/v1/authorization-requests/${requestId}/decide`, {
       method: "POST",
       headers: { ...session, "idempotency-key": randomUUID() },
-      body: JSON.stringify({ decision: "allow", scopes: ["mcp:read"], tenantId }),
+      body: JSON.stringify({
+        decision: "allow",
+        scopes: ["mcp:read"],
+        tenantId,
+      }),
     });
   expect((await decide(randomUUID())).status).toBe(403);
   const allowed = await decide(owner.organizationId);

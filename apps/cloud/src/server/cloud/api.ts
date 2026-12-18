@@ -41,14 +41,6 @@ import {
   isPublicAttachmentRoute,
 } from "./attachments/attachment-api";
 import { z } from "zod";
-import {
-  memberUpdateSchema,
-  organizationUpdateSchema,
-  roleInputSchema,
-  roleKeySchema,
-  roleUpdateSchema,
-} from "../../lib/cloud-administration-contract";
-import { cloudId, revision } from "../../lib/cloud-contract";
 import { CredentialValidationError } from "../crypto";
 import { CloudError, isCloudError } from "./access";
 import type { CloudSession } from "./identity";
@@ -122,12 +114,25 @@ export async function handleCloudApi(
   return response;
 }
 
-const stepUpRoutes = new Set([
-  "members",
-  "roles",
-  "organization",
-  "email-settings",
-]);
+const stepUpPaths =
+  /^\/api\/v1\/(?:organizations|members|roles|email-settings)(?:\/|$)/u;
+
+async function stepUpRefusal(
+  runtime: CloudRuntime,
+  request: Request,
+  address: string,
+): Promise<Response | null> {
+  if (
+    ["GET", "HEAD"].includes(request.method) ||
+    request.headers.has("authorization") ||
+    !stepUpPaths.test(new URL(request.url).pathname)
+  )
+    return null;
+  const session = await runtime.identity.session(request, { ip: address });
+  return session && !session.mfaRequired && !session.stepUpFresh
+    ? runtime.identity.stepUpRequired(session.user)
+    : null;
+}
 
 async function sessionForRequest(
   runtime: CloudRuntime,
@@ -157,6 +162,8 @@ async function route(
   request: Request,
   address: string,
 ): Promise<Response> {
+  const refusal = await stepUpRefusal(runtime, request, address);
+  if (refusal) return refusal;
   const kit = await handlePurePortal(runtime, request, address);
   if (kit) return kit;
   const url = new URL(request.url);
@@ -193,12 +200,6 @@ async function route(
     return handlePublicAttachmentApi(runtime, request, path);
   const session = await sessionForRequest(runtime, request, address);
   const actor = session.actor;
-  if (
-    method !== "GET" &&
-    stepUpRoutes.has(path[0] ?? "") &&
-    !session.stepUpFresh
-  )
-    return runtime.identity.stepUpRequired(session.user);
   if (path[0] === "schedules")
     return handleScheduleApi(runtime, request, actor);
   if (path[0] === "automations")
@@ -261,62 +262,5 @@ async function route(
     return handleExecutionApi(runtime, request, actor);
   if (routeKey === "GET workspace")
     return Response.json(await runtime.planning.workspace(actor));
-  if (routeKey === "GET administration")
-    return Response.json(await runtime.administration.get(actor));
-  if (routeKey === "GET roles")
-    return Response.json(await runtime.roles.list(actor));
-  if (routeKey === "GET me/access")
-    return Response.json(await runtime.roles.mine(actor));
-  if (method === "DELETE" && path[0] === "roles" && path.length === 2) {
-    await runtime.roles.remove(
-      actor,
-      roleKeySchema.parse(path[1]),
-      (await readBody(request, z.strictObject({ revision }))).revision,
-    );
-    return Response.json({ ok: true });
-  }
-  if (["POST", "PATCH", "PUT"].includes(method)) {
-    const key = cloudId.safeParse(request.headers.get("idempotency-key"));
-    if (!key.success)
-      throw new CloudError(
-        400,
-        "command_key_required",
-        "Provide a UUID Idempotency-Key for this change.",
-      );
-    if (routeKey === "POST roles")
-      return Response.json(
-        await runtime.roles.create(
-          actor,
-          key.data,
-          await readBody(request, roleInputSchema),
-        ),
-      );
-    if (method === "PATCH" && path[0] === "roles" && path.length === 2)
-      return Response.json(
-        await runtime.roles.update(
-          actor,
-          key.data,
-          roleKeySchema.parse(path[1]),
-          await readBody(request, roleUpdateSchema),
-        ),
-      );
-    if (routeKey === "PATCH organization")
-      return Response.json(
-        await runtime.administration.updateOrganization(
-          actor,
-          key.data,
-          await readBody(request, organizationUpdateSchema),
-        ),
-      );
-    if (method === "PATCH" && path[0] === "members" && path.length === 2)
-      return Response.json(
-        await runtime.administration.updateMember(
-          actor,
-          key.data,
-          cloudId.parse(path[1]),
-          await readBody(request, memberUpdateSchema),
-        ),
-      );
-  }
   throw new CloudError(404, "not_found", "This endpoint does not exist.");
 }

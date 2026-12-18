@@ -124,6 +124,28 @@ export const cloudPermissions = Object.keys(
   permissionCatalog,
 ) as CloudPermission[];
 
+type SnakeCase<Key extends string> = Key extends `${infer Head}.${infer Tail}`
+  ? `${Head}_${Tail}`
+  : Key;
+export type ApiPermission = SnakeCase<CloudPermission>;
+
+export function apiPermission(permission: CloudPermission): ApiPermission {
+  return permission.replace(".", "_") as ApiPermission;
+}
+
+export const apiPermissions = cloudPermissions.map(apiPermission) as [
+  ApiPermission,
+  ...ApiPermission[],
+];
+
+const permissionsByApiName = new Map(
+  cloudPermissions.map((permission) => [apiPermission(permission), permission]),
+);
+
+export function permissionOfApi(permission: ApiPermission): CloudPermission {
+  return permissionsByApiName.get(permission)!;
+}
+
 export const roleScopes = ["organization", "assigned"] as const;
 export type RoleScope = (typeof roleScopes)[number];
 

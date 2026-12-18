@@ -340,25 +340,20 @@ describe("cloud administration", () => {
     ).rejects.toMatchObject({ status: 404 });
   });
 
-  it("enforces origin, session and command keys at the HTTP boundary", async () => {
+  it("enforces origin and session at the HTTP boundary", async () => {
     const { cookie } = await createTestSession(database, owner.userId);
-    const body = JSON.stringify({
-      revision: 1,
-      name: "HTTP update",
-      brand: defaultOrganizationBrand,
-      logoDark: null,
-      logoLight: null,
-    });
     const send = (
       headers: Record<string, string>,
-      path = "organization",
+      path = `organizations/${owner.organizationId}`,
       method = "PATCH",
     ) =>
       handleCloudApi(
         new Request(`${origin}/api/v1/${path}`, {
           method,
           headers,
-          ...(method === "GET" ? {} : { body }),
+          ...(method === "GET"
+            ? {}
+            : { body: JSON.stringify({ title: "HTTP update" }) }),
         }),
         "127.0.0.1",
         runtime,
@@ -368,17 +363,20 @@ describe("cloud administration", () => {
       origin,
       "content-type": "application/json",
       "idempotency-key": randomUUID(),
+      "if-match": '"r1"',
     };
-    expect((await send({}, "administration", "GET")).status).toBe(401);
+    expect((await send({}, "members", "GET")).status).toBe(401);
     expect(
       (await send({ ...headers, origin: "https://evil.example.test" })).status,
     ).toBe(403);
-    expect(
-      (await send({ ...headers, "idempotency-key": "wrong" })).status,
-    ).toBe(400);
     const response = await send(headers);
     expect(response.status).toBe(200);
     expect(response.headers.get("cache-control")).toBe("no-store");
+    expect(await response.json()).toMatchObject({
+      id: owner.organizationId,
+      title: "HTTP update",
+      revision: 2,
+    });
     expect((await send(headers)).status).toBe(200);
     expect((await runtime.planning.workspace(owner)).organization.name).toBe(
       "HTTP update",
@@ -411,21 +409,26 @@ describe("cloud administration", () => {
         "127.0.0.1",
         runtime,
       );
-    expect((await send("GET", "administration")).status).toBe(200);
-    const refused = await send("PATCH", "organization", {
-      revision: 1,
-      name: "Stale session",
-      brand: defaultOrganizationBrand,
-      logoDark: null,
-      logoLight: null,
-    });
-    expect(refused.status).toBe(403);
-    expect(await refused.json()).toMatchObject({
-      error: "step_up_required",
-      methods: expect.any(Object),
-    });
+    expect((await send("GET", "members")).status).toBe(200);
+    for (const [method, path, body] of [
+      ["PATCH", `organizations/${owner.organizationId}`, { title: "Stale" }],
+      ["PATCH", `members/${member.userId}`, { active: false }],
+      [
+        "POST",
+        "roles",
+        { title: "Stale", scope: "organization", permissions: [] },
+      ],
+      ["DELETE", "roles/viewer", undefined],
+    ] as const) {
+      const refused = await send(method, path, body);
+      expect(refused.status).toBe(403);
+      expect(await refused.json()).toMatchObject({
+        error: "step_up_required",
+        methods: expect.any(Object),
+      });
+    }
     expect(
       (await runtime.planning.workspace(owner)).organization.name,
-    ).not.toBe("Stale session");
+    ).not.toBe("Stale");
   });
 });

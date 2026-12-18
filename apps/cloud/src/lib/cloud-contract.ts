@@ -13,6 +13,7 @@ export const cloudId = z.uuid();
 export const revision = z.number().int().min(1).max(2_147_483_646);
 export const hexColor = z
   .string()
+  .max(7)
   .regex(/^#[0-9a-fA-F]{6}$/, "Use a hex color such as #6356cf.");
 export const issueStatusReferenceSchema = z.strictObject({
   id: cloudId,

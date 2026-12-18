@@ -1,10 +1,11 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 import type { CloudRoleRecord } from "@/lib/cloud-administration-contract";
 import type { CloudActorMember } from "@/lib/cloud-contract";
 import {
+  apiPermission,
   canEditRole,
   canGrantPermissions,
   cloudPermissions,
@@ -19,7 +20,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import { createCommandSender, formText } from "./api-client";
+import { api, call, ifMatch } from "@/api/client";
+import { formText } from "./api-client";
 
 export const roleScopeLabels: Record<RoleScope, string> = {
   organization: "All teams",
@@ -43,14 +45,9 @@ export function RoleSettings({
   actor: CloudActorMember;
 }) {
   const router = useRouter();
-  const sender = useRef(createCommandSender());
   const [editing, setEditing] = useState<CloudRoleRecord | "new" | null>(null);
   const [removing, setRemoving] = useState<CloudRoleRecord | null>(null);
   const manage = holderCan(actor, "roles.manage");
-  function open(next: CloudRoleRecord | "new") {
-    sender.current = createCommandSender();
-    setEditing(next);
-  }
   const role = editing === "new" ? null : editing;
   return (
     <>
@@ -60,7 +57,9 @@ export function RoleSettings({
       >
         <header>
           <h2 id="roles-heading">Roles</h2>
-          {manage && <Button onClick={() => open("new")}>Create role</Button>}
+          {manage && (
+            <Button onClick={() => setEditing("new")}>Create role</Button>
+          )}
         </header>
         <ul className="cloud-member-list">
           {roles.map((entry) => (
@@ -79,7 +78,7 @@ export function RoleSettings({
                 <Button
                   variant="outline"
                   aria-label={`Edit role ${entry.name}`}
-                  onClick={() => open(entry)}
+                  onClick={() => setEditing(entry)}
                 >
                   Edit
                 </Button>
@@ -88,10 +87,7 @@ export function RoleSettings({
                 <Button
                   variant="outline"
                   aria-label={`Delete role ${entry.name}`}
-                  onClick={() => {
-                    sender.current = createCommandSender();
-                    setRemoving(entry);
-                  }}
+                  onClick={() => setRemoving(entry)}
                 >
                   Delete
                 </Button>
@@ -109,21 +105,27 @@ export function RoleSettings({
         submitLabel={role ? "Save role" : "Create role"}
         onSubmit={async (form) => {
           const input = {
-            name: formText(form, "name"),
+            title: formText(form, "name"),
             description: formText(form, "description"),
-            scope: formText(form, "scope"),
+            scope:
+              formText(form, "scope") === "assigned"
+                ? ("assigned" as const)
+                : ("organization" as const),
             permissions: form
               .getAll("permissions")
               .map(String)
-              .filter(isCloudPermission),
+              .filter(isCloudPermission)
+              .map(apiPermission),
           };
           if (role)
-            await sender.current(
-              `roles/${role.key}`,
-              { ...input, revision: role.revision },
-              "PATCH",
+            await call(
+              api.PATCH("/roles/{roleId}", {
+                params: { path: { roleId: role.key } },
+                body: input,
+                headers: ifMatch(role.revision),
+              }),
             );
-          else await sender.current("roles", input);
+          else await call(api.POST("/roles", { body: input }));
           setEditing(null);
           router.refresh();
         }}
@@ -187,10 +189,11 @@ export function RoleSettings({
         submitLabel="Delete role"
         onSubmit={async () => {
           if (!removing) return;
-          await sender.current(
-            `roles/${removing.key}`,
-            { revision: removing.revision },
-            "DELETE",
+          await call(
+            api.DELETE("/roles/{roleId}", {
+              params: { path: { roleId: removing.key } },
+              headers: ifMatch(removing.revision),
+            }),
           );
           setRemoving(null);
           router.refresh();

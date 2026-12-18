@@ -5,6 +5,7 @@ import { createPgAuditStore } from "@pureportal/server/pg";
 import { cloudDocument } from "../../contract";
 import { TITLE } from "../../contract/shared";
 import type { CloudRuntime } from "../cloud/runtime";
+import { administrationRouter } from "../routers/administration";
 import { commentsRouter } from "../routers/comments";
 import { cyclesRouter } from "../routers/cycles";
 import { inboxRouter } from "../routers/inbox";
@@ -74,6 +75,7 @@ async function createCloudPurePortal(
       views: viewsRouter(runtime),
       inbox: inboxRouter(runtime),
       preferences: preferencesRouter(runtime),
+      administration: administrationRouter(runtime),
       ...createConnectionsRouter({ authorizationServer, auditStore }),
     },
     origin: runtime.origin,

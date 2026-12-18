@@ -11,7 +11,8 @@ import {
 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { MachdochLogo } from "@machdoch/product-ui/machdoch-logo";
-import { useRef, useState } from "react";
+import { useState } from "react";
+import { api, call, ifMatch } from "@/api/client";
 import { Field } from "@/components/field";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -22,7 +23,6 @@ import {
   organizationInitials,
   type OrganizationBrand,
 } from "@/lib/organization-brand";
-import { createCommandSender } from "./api-client";
 import {
   BrandColorField,
   BrandSegmented,
@@ -69,7 +69,6 @@ export function OrganizationBranding({
 }) {
   const router = useRouter();
   const toast = useToast();
-  const sender = useRef(createCommandSender());
   const [draft, setDraft] = useState(() => draftOf(organization));
   const [savedRevision, setSavedRevision] = useState(organization.revision);
   const [gradientColor, setGradientColor] = useState(
@@ -97,18 +96,18 @@ export function OrganizationBranding({
   const save = () => {
     setSaving(true);
     setError("");
-    void sender
-      .current(
-        "organization",
-        {
-          revision: organization.revision,
-          name: draft.name.trim(),
+    void call(
+      api.PATCH("/organizations/{organizationId}", {
+        params: { path: { organizationId: organization.id } },
+        body: {
+          title: draft.name.trim(),
           brand: draft.brand,
           logoDark: draft.logoDark,
           logoLight: draft.logoLight,
         },
-        "PATCH",
-      )
+        headers: ifMatch(organization.revision),
+      }),
+    )
       .then(() => {
         toast("Organization saved.");
         router.refresh();

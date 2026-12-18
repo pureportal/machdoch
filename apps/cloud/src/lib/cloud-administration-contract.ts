@@ -1,11 +1,6 @@
 import { z } from "zod";
 import { cloudId, revision, type CloudMember } from "./cloud-contract";
-import {
-  cloudPermissions,
-  roleScopes,
-  type CloudPermission,
-  type RoleScope,
-} from "./cloud-permissions";
+import type { CloudPermission, RoleScope } from "./cloud-permissions";
 import {
   brandLogoSchema,
   organizationBrandSchema,
@@ -30,34 +25,15 @@ export const organizationUpdateSchema = z
       message: "Upload an image or choose another mark.",
     },
   );
-export const roleKeySchema = z
-  .string()
-  .regex(/^[a-z][a-z0-9-]{1,63}$/u, "Choose an existing role.");
-const teamIdList = z
-  .array(cloudId)
-  .max(500)
-  .refine((ids) => new Set(ids).size === ids.length, "Choose each team once.");
-export const memberUpdateSchema = z.strictObject({
-  revision,
-  role: roleKeySchema,
-  active: z.boolean(),
-  teamIds: teamIdList.optional(),
-});
-export const roleInputSchema = z.strictObject({
-  name: z.string().trim().min(1).max(60),
-  description: z.string().trim().max(300).default(""),
-  scope: z.enum(roleScopes),
-  permissions: z
-    .array(z.enum(cloudPermissions as [CloudPermission, ...CloudPermission[]]))
-    .max(cloudPermissions.length)
-    .refine(
-      (permissions) => new Set(permissions).size === permissions.length,
-      "Choose each permission once.",
-    ),
-});
-export type RoleInput = z.output<typeof roleInputSchema>;
-export const roleUpdateSchema = roleInputSchema.extend({ revision });
-export type RoleUpdate = z.output<typeof roleUpdateSchema>;
+export interface RoleInput {
+  name: string;
+  description: string;
+  scope: RoleScope;
+  permissions: CloudPermission[];
+}
+export interface RoleUpdate extends RoleInput {
+  revision: number;
+}
 export interface CloudRoleRecord {
   key: string;
   name: string;
@@ -67,6 +43,8 @@ export interface CloudRoleRecord {
   builtin: boolean;
   revision: number;
   memberCount: number;
+  createdAt: string;
+  updatedAt: string;
 }
 export const teamUpdateSchema = z.strictObject({
   revision,
@@ -89,18 +67,29 @@ export interface CloudOrganization {
   logoLight: string | null;
   revision: number;
 }
+export interface ManagedOrganization extends CloudOrganization {
+  createdAt: string;
+  updatedAt: string;
+}
 export interface ManagedMember extends CloudMember {
   email: string | null;
   active: boolean;
   revision: number;
   teamIds: string[];
+  createdAt: string;
+  updatedAt: string;
 }
 export interface CloudAdministration {
-  organization: CloudOrganization;
+  organization: ManagedOrganization;
   members: ManagedMember[];
   roles: CloudRoleRecord[];
   teams: { id: string; key: string; name: string }[];
 }
 export type OrganizationUpdate = z.infer<typeof organizationUpdateSchema>;
-export type MemberUpdate = z.infer<typeof memberUpdateSchema>;
+export interface MemberUpdate {
+  revision: number;
+  role: string;
+  active: boolean;
+  teamIds?: string[];
+}
 export type TeamUpdate = z.infer<typeof teamUpdateSchema>;

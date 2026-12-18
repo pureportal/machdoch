@@ -7,10 +7,13 @@ const pages: Record<string, (id: string) => string> = {
   initiative: (id) => `/cloud/initiatives/${encodeURIComponent(id)}`,
   issue: (id) => `/cloud/issues/${encodeURIComponent(id)}`,
   label: () => settingsHref("issue-labels"),
+  member: () => settingsHref("members"),
   milestone: (id) => `/cloud/milestones/${encodeURIComponent(id)}`,
+  organization: () => settingsHref("branding"),
   poker_round: (id) => `/cloud/poker-rounds/${encodeURIComponent(id)}`,
   project: (id) => `/cloud/projects/${encodeURIComponent(id)}`,
   project_update: (id) => `/cloud/project-updates/${encodeURIComponent(id)}`,
+  role: () => settingsHref("roles"),
   team: (id) => `/cloud/teams/${encodeURIComponent(id)}`,
   view: (id) => `/cloud/views/${encodeURIComponent(id)}`,
 };

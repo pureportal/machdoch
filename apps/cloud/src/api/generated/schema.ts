@@ -1435,6 +1435,138 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get your access
+         * @description Returns your organization, role, permissions and the teams you can see.
+         */
+        get: operations["get_my_access"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/organizations/{organizationId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get the organization
+         * @description Returns the organization's name and branding.
+         */
+        get: operations["get_organization"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Update the organization
+         * @description Renames the organization or changes its branding. Fields left out keep their value. An image mark needs a logo. Needs permission to manage settings.
+         */
+        patch: operations["update_organization"];
+        trace?: never;
+    };
+    "/members": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List members
+         * @description Lists everyone in the organization with their role, teams and whether their access is active. Needs permission to manage members.
+         */
+        get: operations["list_members"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/members/{memberId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Change a member's access
+         * @description Changes a member's role, suspends or restores their access, or replaces their teams. Suspending signs them out everywhere and disconnects their apps.
+         */
+        patch: operations["update_member"];
+        trace?: never;
+    };
+    "/roles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List roles
+         * @description Lists built-in and custom roles with their permissions and member counts.
+         */
+        get: operations["list_roles"];
+        put?: never;
+        /**
+         * Create a role
+         * @description Creates a custom role. Role names are unique; you can only grant permissions you hold.
+         */
+        post: operations["create_role"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/roles/{roleId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete a role
+         * @description Deletes a custom role. Move its members and pending invitations to another role first.
+         */
+        delete: operations["delete_role"];
+        options?: never;
+        head?: never;
+        /**
+         * Update a role
+         * @description Renames a role or changes its team access or permissions. Fields left out keep their value. The owner role cannot be changed.
+         */
+        patch: operations["update_role"];
+        trace?: never;
+    };
     "/connected-apps": {
         parameters: {
             query?: never;
@@ -7147,6 +7279,528 @@ export interface operations {
                         }[];
                         hiddenSections: ("favorites" | "teams" | "devices")[];
                         hiddenTeamIds: string[];
+                    };
+                };
+            };
+            /** @description Problem details */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_my_access: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        userId: string;
+                        organizationId: string;
+                        /** @description Role ID. Find roles with list_roles. */
+                        role: string;
+                        roleName: string;
+                        owner: boolean;
+                        /**
+                         * @description organization: all teams; assigned: only the member's teams.
+                         * @enum {string}
+                         */
+                        scope: "organization" | "assigned";
+                        permissions: ("issues_edit" | "comments_write" | "planning_edit" | "members_view" | "ai_chat" | "ai_tasks" | "automations_edit" | "git_view" | "git_act" | "releases_view" | "releases_edit" | "apps_connect" | "teams_view_all" | "teams_manage" | "members_manage" | "roles_manage" | "settings_manage" | "ai_manage" | "git_manage" | "releases_manage" | "clients_manage" | "activity_view_all")[];
+                        teams: {
+                            id: string;
+                            key: string;
+                            name: string;
+                        }[];
+                    };
+                };
+            };
+            /** @description Problem details */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_organization: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        id: string;
+                        uri: string;
+                        /** Format: uri */
+                        webUrl: string;
+                        title: string;
+                        /** Format: date-time */
+                        createdAt: string;
+                        /** Format: date-time */
+                        updatedAt: string;
+                        brand: {
+                            color: string;
+                            gradient: string | null;
+                            /** @enum {string} */
+                            mark: "machdoch" | "icon" | "initials" | "image";
+                            /** @enum {string} */
+                            icon: "command" | "sparkles" | "rocket" | "zap" | "layers" | "hexagon" | "box" | "compass" | "globe" | "leaf" | "flame" | "mountain" | "star" | "heart" | "shield" | "cpu" | "code" | "feather" | "anchor" | "atom" | "gem" | "sun" | "moon" | "waves" | "infinity" | "bird" | "orbit" | "target" | "crown" | "puzzle" | "aperture" | "telescope";
+                            initials: string;
+                            /** @enum {string} */
+                            shape: "rounded" | "circle" | "square";
+                            tintedSidebar: boolean;
+                            signIn: boolean;
+                        };
+                        logoDark: string | null;
+                        logoLight: string | null;
+                        revision: number;
+                    };
+                };
+            };
+            /** @description Problem details */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    update_organization: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path: {
+                organizationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    title?: string;
+                    brand?: {
+                        color: string;
+                        gradient: string | null;
+                        /** @enum {string} */
+                        mark: "machdoch" | "icon" | "initials" | "image";
+                        /** @enum {string} */
+                        icon: "command" | "sparkles" | "rocket" | "zap" | "layers" | "hexagon" | "box" | "compass" | "globe" | "leaf" | "flame" | "mountain" | "star" | "heart" | "shield" | "cpu" | "code" | "feather" | "anchor" | "atom" | "gem" | "sun" | "moon" | "waves" | "infinity" | "bird" | "orbit" | "target" | "crown" | "puzzle" | "aperture" | "telescope";
+                        initials: string;
+                        /** @enum {string} */
+                        shape: "rounded" | "circle" | "square";
+                        tintedSidebar: boolean;
+                        signIn: boolean;
+                    };
+                    /** @description PNG, JPEG, WebP or SVG data URL. */
+                    logoDark?: string | null;
+                    /** @description PNG, JPEG, WebP or SVG data URL. */
+                    logoLight?: string | null;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        id: string;
+                        uri: string;
+                        /** Format: uri */
+                        webUrl: string;
+                        title: string;
+                        /** Format: date-time */
+                        createdAt: string;
+                        /** Format: date-time */
+                        updatedAt: string;
+                        brand: {
+                            color: string;
+                            gradient: string | null;
+                            /** @enum {string} */
+                            mark: "machdoch" | "icon" | "initials" | "image";
+                            /** @enum {string} */
+                            icon: "command" | "sparkles" | "rocket" | "zap" | "layers" | "hexagon" | "box" | "compass" | "globe" | "leaf" | "flame" | "mountain" | "star" | "heart" | "shield" | "cpu" | "code" | "feather" | "anchor" | "atom" | "gem" | "sun" | "moon" | "waves" | "infinity" | "bird" | "orbit" | "target" | "crown" | "puzzle" | "aperture" | "telescope";
+                            initials: string;
+                            /** @enum {string} */
+                            shape: "rounded" | "circle" | "square";
+                            tintedSidebar: boolean;
+                            signIn: boolean;
+                        };
+                        logoDark: string | null;
+                        logoLight: string | null;
+                        revision: number;
+                    };
+                };
+            };
+            /** @description Problem details */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    list_members: {
+        parameters: {
+            query?: {
+                cursor?: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            id: string;
+                            uri: string;
+                            /** Format: uri */
+                            webUrl: string;
+                            title: string;
+                            /** Format: date-time */
+                            createdAt: string;
+                            /** Format: date-time */
+                            updatedAt: string;
+                            email: string | null;
+                            /** @description Role ID. Find roles with list_roles. */
+                            role: string;
+                            roleName: string;
+                            active: boolean;
+                            teamIds: string[];
+                            revision: number;
+                        }[];
+                        nextCursor: string | null;
+                    };
+                };
+            };
+            /** @description Problem details */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    update_member: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path: {
+                memberId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    /** @description Role ID. Find roles with list_roles. */
+                    role?: string;
+                    active?: boolean;
+                    teamIds?: string[];
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        id: string;
+                        uri: string;
+                        /** Format: uri */
+                        webUrl: string;
+                        title: string;
+                        /** Format: date-time */
+                        createdAt: string;
+                        /** Format: date-time */
+                        updatedAt: string;
+                        email: string | null;
+                        /** @description Role ID. Find roles with list_roles. */
+                        role: string;
+                        roleName: string;
+                        active: boolean;
+                        teamIds: string[];
+                        revision: number;
+                    };
+                };
+            };
+            /** @description Problem details */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    list_roles: {
+        parameters: {
+            query?: {
+                cursor?: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            id: string;
+                            uri: string;
+                            /** Format: uri */
+                            webUrl: string;
+                            title: string;
+                            /** Format: date-time */
+                            createdAt: string;
+                            /** Format: date-time */
+                            updatedAt: string;
+                            description: string;
+                            /**
+                             * @description organization: all teams; assigned: only the member's teams.
+                             * @enum {string}
+                             */
+                            scope: "organization" | "assigned";
+                            permissions: ("issues_edit" | "comments_write" | "planning_edit" | "members_view" | "ai_chat" | "ai_tasks" | "automations_edit" | "git_view" | "git_act" | "releases_view" | "releases_edit" | "apps_connect" | "teams_view_all" | "teams_manage" | "members_manage" | "roles_manage" | "settings_manage" | "ai_manage" | "git_manage" | "releases_manage" | "clients_manage" | "activity_view_all")[];
+                            builtin: boolean;
+                            memberCount: number;
+                            revision: number;
+                        }[];
+                        nextCursor: string | null;
+                    };
+                };
+            };
+            /** @description Problem details */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    create_role: {
+        parameters: {
+            query?: never;
+            header?: {
+                "Idempotency-Key"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    title: string;
+                    /** @default  */
+                    description?: string;
+                    /**
+                     * @description organization: all teams; assigned: only the member's teams.
+                     * @enum {string}
+                     */
+                    scope: "organization" | "assigned";
+                    permissions: ("issues_edit" | "comments_write" | "planning_edit" | "members_view" | "ai_chat" | "ai_tasks" | "automations_edit" | "git_view" | "git_act" | "releases_view" | "releases_edit" | "apps_connect" | "teams_view_all" | "teams_manage" | "members_manage" | "roles_manage" | "settings_manage" | "ai_manage" | "git_manage" | "releases_manage" | "clients_manage" | "activity_view_all")[];
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            201: {
+                headers: {
+                    Location?: string;
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        id: string;
+                        uri: string;
+                        /** Format: uri */
+                        webUrl: string;
+                        title: string;
+                        /** Format: date-time */
+                        createdAt: string;
+                        /** Format: date-time */
+                        updatedAt: string;
+                        description: string;
+                        /**
+                         * @description organization: all teams; assigned: only the member's teams.
+                         * @enum {string}
+                         */
+                        scope: "organization" | "assigned";
+                        permissions: ("issues_edit" | "comments_write" | "planning_edit" | "members_view" | "ai_chat" | "ai_tasks" | "automations_edit" | "git_view" | "git_act" | "releases_view" | "releases_edit" | "apps_connect" | "teams_view_all" | "teams_manage" | "members_manage" | "roles_manage" | "settings_manage" | "ai_manage" | "git_manage" | "releases_manage" | "clients_manage" | "activity_view_all")[];
+                        builtin: boolean;
+                        memberCount: number;
+                        revision: number;
+                    };
+                };
+            };
+            /** @description Problem details */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    delete_role: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path: {
+                roleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown | unknown;
+                };
+            };
+            /** @description Problem details */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    update_role: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path: {
+                roleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    title?: string;
+                    description?: string;
+                    /**
+                     * @description organization: all teams; assigned: only the member's teams.
+                     * @enum {string}
+                     */
+                    scope?: "organization" | "assigned";
+                    permissions?: ("issues_edit" | "comments_write" | "planning_edit" | "members_view" | "ai_chat" | "ai_tasks" | "automations_edit" | "git_view" | "git_act" | "releases_view" | "releases_edit" | "apps_connect" | "teams_view_all" | "teams_manage" | "members_manage" | "roles_manage" | "settings_manage" | "ai_manage" | "git_manage" | "releases_manage" | "clients_manage" | "activity_view_all")[];
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        id: string;
+                        uri: string;
+                        /** Format: uri */
+                        webUrl: string;
+                        title: string;
+                        /** Format: date-time */
+                        createdAt: string;
+                        /** Format: date-time */
+                        updatedAt: string;
+                        description: string;
+                        /**
+                         * @description organization: all teams; assigned: only the member's teams.
+                         * @enum {string}
+                         */
+                        scope: "organization" | "assigned";
+                        permissions: ("issues_edit" | "comments_write" | "planning_edit" | "members_view" | "ai_chat" | "ai_tasks" | "automations_edit" | "git_view" | "git_act" | "releases_view" | "releases_edit" | "apps_connect" | "teams_view_all" | "teams_manage" | "members_manage" | "roles_manage" | "settings_manage" | "ai_manage" | "git_manage" | "releases_manage" | "clients_manage" | "activity_view_all")[];
+                        builtin: boolean;
+                        memberCount: number;
+                        revision: number;
                     };
                 };
             };
