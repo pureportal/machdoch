@@ -22,7 +22,7 @@ import {
 } from "@/lib/inbox-entries";
 import { Button } from "@/components/ui/button";
 import { readIssue } from "@/api/issues";
-import { cloudRequest } from "./api-client";
+import { allPages, api, call } from "@/api/client";
 import { IssuePriority } from "./issue-priority";
 import { priorityNames } from "./issue-properties";
 import { PersonAvatar } from "./person-avatar";
@@ -121,10 +121,13 @@ export function Inbox({ initial }: { initial: InboxEntry[] }) {
   const latest = useRef(entries);
   latest.current = entries;
   const refresh = useCallback(async (signal?: AbortSignal) => {
-    const result = await cloudRequest<{ entries: InboxEntry[] }>("inbox", {
-      signal,
-    });
-    setEntries(result.entries);
+    setEntries(
+      await allPages((cursor) =>
+        call(
+          api.GET("/notifications", { params: { query: { cursor } }, signal }),
+        ),
+      ),
+    );
   }, []);
   useEffect(() => {
     const abort = new AbortController();
@@ -145,7 +148,15 @@ export function Inbox({ initial }: { initial: InboxEntry[] }) {
     ) => {
       const previous = latest.current;
       setEntries(optimistic(previous));
-      void cloudRequest("inbox/update", { method: "POST", body: input })
+      void call(
+        input.kind === "read"
+          ? api.POST("/notifications/mark-read", {
+              body: { ids: input.ids, read: input.read },
+            })
+          : input.kind === "dismiss"
+            ? api.POST("/notifications/dismiss", { body: { ids: input.ids } })
+            : api.POST("/notifications/mark-all-read", { body: {} }),
+      )
         .then(() => window.dispatchEvent(new Event(inboxChangedEvent)))
         .catch((reason: Error) => {
           setEntries(previous);

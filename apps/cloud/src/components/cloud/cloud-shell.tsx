@@ -29,7 +29,6 @@ import {
   SheetTrigger,
 } from "@/components/ui/sheet";
 import { allPages, api, call } from "@/api/client";
-import { cloudRequest } from "./api-client";
 import { CloudStepUp } from "./cloud-auth";
 import { inboxChangedEvent } from "./inbox";
 import {
@@ -63,7 +62,7 @@ function useUnreadCount(initial: number): number {
   useEffect(() => {
     const refresh = () => {
       if (document.hidden) return;
-      void cloudRequest<{ unread: number }>("inbox/unread")
+      void call(api.GET("/notifications/unread-count"))
         .then((result) => setUnread(result.unread))
         .catch(() => undefined);
     };

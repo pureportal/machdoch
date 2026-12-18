@@ -48,7 +48,6 @@ import {
   roleKeySchema,
   roleUpdateSchema,
 } from "../../lib/cloud-administration-contract";
-import { inboxUpdateSchema } from "../../lib/cloud-inbox-contract";
 import { sidebarPreferencesSchema } from "../../lib/cloud-sidebar-contract";
 import { settingWriteSchema } from "../../lib/cloud-settings-contract";
 import { cloudId, revision } from "../../lib/cloud-contract";
@@ -264,17 +263,6 @@ async function route(
     return handleExecutionApi(runtime, request, actor);
   if (routeKey === "GET workspace")
     return Response.json(await runtime.planning.workspace(actor));
-  if (routeKey === "GET inbox")
-    return Response.json({ entries: await runtime.inbox.list(actor) });
-  if (routeKey === "GET inbox/unread")
-    return Response.json({ unread: await runtime.inbox.unread(actor) });
-  if (routeKey === "POST inbox/update") {
-    await runtime.inbox.update(
-      actor,
-      await readBody(request, inboxUpdateSchema),
-    );
-    return Response.json({ ok: true });
-  }
   if (routeKey === "GET sidebar")
     return Response.json({ preferences: await runtime.sidebar.get(actor) });
   if (routeKey === "GET settings") {

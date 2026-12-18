@@ -7,6 +7,7 @@ import { TITLE } from "../../contract/shared";
 import type { CloudRuntime } from "../cloud/runtime";
 import { commentsRouter } from "../routers/comments";
 import { cyclesRouter } from "../routers/cycles";
+import { inboxRouter } from "../routers/inbox";
 import { initiativesRouter } from "../routers/initiatives";
 import { issuesRouter } from "../routers/issues";
 import { labelsRouter } from "../routers/labels";
@@ -70,6 +71,7 @@ async function createCloudPurePortal(
       initiatives: initiativesRouter(runtime),
       poker: pokerRouter(runtime),
       views: viewsRouter(runtime),
+      inbox: inboxRouter(runtime),
       ...createConnectionsRouter({ authorizationServer, auditStore }),
     },
     origin: runtime.origin,

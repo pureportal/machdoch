@@ -1,6 +1,5 @@
-import { z } from "zod";
 import type { RunState } from "@machdoch/fleet-protocol/cloud-execution";
-import { cloudId } from "./cloud-contract";
+import type { CloudIssue } from "./cloud-contract";
 
 export const inboxKinds = [
   "assigned",
@@ -18,19 +17,10 @@ export const inboxKinds = [
 ] as const;
 export type InboxKind = (typeof inboxKinds)[number];
 
-export const inboxUpdateSchema = z.discriminatedUnion("kind", [
-  z.strictObject({
-    kind: z.literal("read"),
-    ids: z.array(cloudId).min(1).max(100),
-    read: z.boolean(),
-  }),
-  z.strictObject({ kind: z.literal("read-all") }),
-  z.strictObject({
-    kind: z.literal("dismiss"),
-    ids: z.array(cloudId).min(1).max(100),
-  }),
-]);
-export type InboxUpdate = z.infer<typeof inboxUpdateSchema>;
+export type InboxUpdate =
+  | { kind: "read"; ids: string[]; read: boolean }
+  | { kind: "read-all" }
+  | { kind: "dismiss"; ids: string[] };
 
 export interface InboxEntry {
   id: string;
@@ -42,7 +32,7 @@ export interface InboxEntry {
   issueId: string | null;
   issueIdentifier: string | null;
   issueTitle: string | null;
-  issueState: string | null;
+  issueState: CloudIssue["state"] | null;
   runId: string | null;
   runTitle: string | null;
   runState: RunState | null;
