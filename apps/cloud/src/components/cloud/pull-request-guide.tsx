@@ -3,14 +3,14 @@
 import { pollWhileVisible } from "@machdoch/product-ui/view-visibility";
 import { LoadingState } from "@machdoch/product-ui";
 import { LoaderCircle, Sparkles } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import type {
   GitReviewGuide,
   GitReviewGuideState,
 } from "@/lib/cloud-git-contract";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
-import { cloudRequest, createCommandSender } from "./api-client";
+import { api, call } from "@/api/client";
 import { parseAgentModelValue, useAgentModels } from "./use-agent-models";
 
 const pollMs = 3_000;
@@ -29,11 +29,11 @@ export function useReviewGuide(
   const [error, setError] = useState("");
   const load = useCallback(
     (signal?: AbortSignal) =>
-      cloudRequest<GitReviewGuideState>(
-        `pull-requests/${pullRequestId}/guide`,
-        {
+      call(
+        api.GET("/pull-requests/{pullRequestId}/review-guide", {
+          params: { path: { pullRequestId } },
           signal,
-        },
+        }),
       )
         .then((value) => {
           if (signal?.aborted) return;
@@ -73,7 +73,6 @@ function GuideRequest({
   onStarted: (guide: GitReviewGuide) => void;
 }) {
   const models = useAgentModels(true);
-  const sender = useRef(createCommandSender());
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
   if (models.loaded && !models.choices.length)
@@ -93,15 +92,13 @@ function GuideRequest({
         if (!choice) return;
         setPending(true);
         setError("");
-        sender
-          .current<GitReviewGuide>(
-            `pull-requests/${pullRequestId}/guide`,
-            choice,
-          )
-          .then((guide) => {
-            sender.current = createCommandSender();
-            onStarted(guide);
-          })
+        call(
+          api.POST("/pull-requests/{pullRequestId}/review-guide", {
+            params: { path: { pullRequestId } },
+            body: choice,
+          }),
+        )
+          .then(onStarted)
           .catch((reason: Error) => setError(reason.message))
           .finally(() => setPending(false));
       }}

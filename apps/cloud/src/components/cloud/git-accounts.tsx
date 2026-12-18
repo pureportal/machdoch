@@ -17,7 +17,8 @@ import { Field } from "@/components/field";
 import { FormDialog } from "@/components/form-dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { cloudRequest, formText } from "./api-client";
+import { api, call, ifMatch } from "@/api/client";
+import { formText } from "./api-client";
 import { useToast } from "./toast";
 import { RelativeTime } from "./relative-time";
 import { CliSignInDialog, useCliLogin } from "./provider-sign-in";
@@ -67,9 +68,10 @@ function AccountSection({
               aria-busy={signingIn}
               onClick={() => {
                 setSigningIn(true);
-                void cloudRequest<{ url: string }>(
-                  `git/accounts/${provider}/authorize`,
-                  { method: "POST", body: {} },
+                void call(
+                  api.POST("/git-accounts/{provider}/authorize", {
+                    params: { path: { provider } },
+                  }),
                 )
                   .then((result) => location.assign(result.url))
                   .catch((reason: Error) => {
@@ -158,10 +160,12 @@ function AccountSection({
               description={`Pull request actions, agent tasks and automations you own stop acting on ${label} until you connect again.`}
               actionLabel="Disconnect"
               onConfirm={async () => {
-                await cloudRequest(`git/accounts/${provider}`, {
-                  method: "DELETE",
-                  body: { revision: account.revision },
-                });
+                await call(
+                  api.DELETE("/git-accounts/{provider}", {
+                    params: { path: { provider } },
+                    headers: ifMatch(account.revision),
+                  }),
+                );
                 await onChanged();
               }}
             />
@@ -174,14 +178,15 @@ function AccountSection({
         open={editing}
         onOpenChange={setEditing}
         onSubmit={async (form) => {
-          await cloudRequest(`git/accounts/${provider}`, {
-            method: "PUT",
-            body: {
-              revision: account?.revision ?? 0,
-              apiUrl: formText(form, "apiUrl"),
-              token: formText(form, "token"),
-            },
-          });
+          await call(
+            api.POST("/git-accounts", {
+              body: {
+                provider,
+                apiUrl: formText(form, "apiUrl"),
+                token: formText(form, "token"),
+              },
+            }),
+          );
           await onChanged();
         }}
       >
@@ -243,7 +248,7 @@ export function GitAccountSettings({ canManage }: { canManage: boolean }) {
   const [data, setData] = useState<GitAccounts | null>(null);
   const [error, setError] = useState("");
   const load = useCallback(async (signal?: AbortSignal) => {
-    const value = await cloudRequest<GitAccounts>("git/accounts", { signal });
+    const value = await call(api.GET("/git-accounts", { signal }));
     if (!signal?.aborted) setData(value);
   }, []);
   useEffect(() => {

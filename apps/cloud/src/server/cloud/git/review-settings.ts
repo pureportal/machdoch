@@ -34,6 +34,13 @@ export async function gitReviewSettings(
 export class CloudGitReviewSettings {
   constructor(private readonly database: CloudDatabase) {}
 
+  get(actor: CloudActor): Promise<GitReviewSettings> {
+    return this.database.transaction(async (sql) => {
+      await requireMembership(sql, actor, "git.manage");
+      return gitReviewSettings(sql, actor.organizationId);
+    });
+  }
+
   set(
     actor: CloudActor,
     input: GitReviewSettingsInput,

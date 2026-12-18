@@ -10,7 +10,7 @@ import { pullRequestStages, type PullRequestStage } from "@/lib/git-automation";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { useAgentPageEntity } from "./agent/agent-shell";
-import { cloudRequest } from "./api-client";
+import { allPages, api, call } from "@/api/client";
 import { PullRequestRow } from "./pull-request-row";
 import {
   PullRequestStageIcon,
@@ -47,9 +47,17 @@ export function PullRequestList({
   const [query, setQuery] = useState("");
   const load = useCallback(
     (signal?: AbortSignal) =>
-      cloudRequest<CloudPullRequestList>("pull-requests", { signal })
-        .then((value) => {
-          if (!signal?.aborted) setData(value);
+      allPages((cursor) =>
+        call(
+          api.GET("/pull-requests", {
+            params: { query: { cursor, limit: 100 } },
+            signal,
+          }),
+        ),
+      )
+        .then((pullRequests) => {
+          if (!signal?.aborted)
+            setData((current) => ({ ...current, pullRequests }));
         })
         .catch(() => undefined),
     [],

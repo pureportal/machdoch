@@ -10,7 +10,7 @@ import {
   reviewGroupLabels,
   reviewGroups,
 } from "@/lib/pull-request-reviews";
-import { cloudRequest } from "./api-client";
+import { api, call } from "@/api/client";
 import { PullRequestRow } from "./pull-request-row";
 
 const pollMs = 30_000;
@@ -19,7 +19,7 @@ export function ReviewList({ initial }: { initial: CloudReviewInbox }) {
   const [data, setData] = useState(initial);
   const load = useCallback(
     (signal?: AbortSignal) =>
-      cloudRequest<CloudReviewInbox>("pull-requests/reviews", { signal })
+      call(api.GET("/pull-request-reviews", { signal }))
         .then((value) => {
           if (!signal?.aborted) setData(value);
         })
@@ -28,11 +28,9 @@ export function ReviewList({ initial }: { initial: CloudReviewInbox }) {
   );
   useEffect(() => {
     const abort = new AbortController();
-    const stop = pollWhileVisible(
-      () => load(abort.signal),
-      pollMs,
-      { immediate: false },
-    );
+    const stop = pollWhileVisible(() => load(abort.signal), pollMs, {
+      immediate: false,
+    });
     return () => {
       abort.abort();
       stop();

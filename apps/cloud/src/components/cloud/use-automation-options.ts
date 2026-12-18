@@ -88,7 +88,14 @@ export function useAutomationOptions(
         ? api<FleetStatus>("/api/fleet/status", { signal })
         : Promise.resolve(null),
       git
-        ? cloudRequest<GitRepositoryOption[]>("git/repositories", { signal })
+        ? allPages((cursor) =>
+            call(
+              cloudApi.GET("/git-repositories", {
+                params: { query: { cursor, limit: 100 } },
+                signal,
+              }),
+            ),
+          )
         : Promise.resolve([]),
       allPages((cursor) =>
         call(

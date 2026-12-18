@@ -73,6 +73,13 @@ export async function readStatusRules(
 export class CloudGitStatusRules {
   constructor(private readonly database: CloudDatabase) {}
 
+  list(actor: CloudActor): Promise<GitTeamStatusRules[]> {
+    return this.database.transaction(async (sql) => {
+      await requireMembership(sql, actor, "git.manage");
+      return readStatusRules(sql, actor.organizationId);
+    });
+  }
+
   set(actor: CloudActor, input: GitStatusRuleInput): Promise<void> {
     return this.database.transaction(async (sql) => {
       await requireMembership(sql, actor, "git.manage");

@@ -4,7 +4,7 @@ import { useState } from "react";
 import type { GitTeamStatusRules } from "@/lib/cloud-git-contract";
 import { gitStatusEvents, type GitStatusEvent } from "@/lib/git-automation";
 import { Select } from "@/components/ui/select";
-import { cloudRequest } from "./api-client";
+import { api, call } from "@/api/client";
 import { useToast } from "./toast";
 
 const eventLabels: Record<GitStatusEvent, string> = {
@@ -49,14 +49,12 @@ export function GitStatusRules({
                     aria-busy={saving === id}
                     onChange={(change) => {
                       setSaving(id);
-                      void cloudRequest("git/status-rules", {
-                        method: "PUT",
-                        body: {
-                          teamId: automation.team.id,
-                          event,
-                          statusId: change.target.value || null,
-                        },
-                      })
+                      void call(
+                        api.PATCH("/teams/{teamId}/git-status-rules", {
+                          params: { path: { teamId: automation.team.id } },
+                          body: { [event]: change.target.value || null },
+                        }),
+                      )
                         .then(onChanged)
                         .catch((reason: Error) =>
                           toast(reason.message, "error"),

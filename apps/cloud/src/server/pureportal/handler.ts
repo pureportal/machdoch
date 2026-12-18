@@ -19,6 +19,7 @@ import { commentsRouter } from "../routers/comments";
 import { customerRequestsRouter } from "../routers/customer-requests";
 import { cyclesRouter } from "../routers/cycles";
 import { emailSettingsRouter } from "../routers/email-settings";
+import { gitRouter } from "../routers/git";
 import { inboxRouter } from "../routers/inbox";
 import { initiativesRouter } from "../routers/initiatives";
 import { issuesRouter } from "../routers/issues";
@@ -28,6 +29,7 @@ import { pokerRouter } from "../routers/poker";
 import { preferencesRouter } from "../routers/preferences";
 import { projectStatusesRouter } from "../routers/project-statuses";
 import { projectsRouter } from "../routers/projects";
+import { pullRequestsRouter } from "../routers/pull-requests";
 import { pulseRouter } from "../routers/pulse";
 import { schedulesRouter } from "../routers/schedules";
 import { slasRouter } from "../routers/slas";
@@ -106,6 +108,8 @@ async function createCloudPurePortal(
       products: productsRouter(runtime),
       releases: releasesRouter(runtime),
       releasePipelines: releasePipelinesRouter(runtime),
+      git: gitRouter(runtime),
+      pullRequests: pullRequestsRouter(runtime),
       ...createConnectionsRouter({ authorizationServer, auditStore }),
     },
     origin: runtime.origin,

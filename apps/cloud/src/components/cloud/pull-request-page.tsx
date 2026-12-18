@@ -10,7 +10,7 @@ import type {
 import { pullRequestHeader } from "@/lib/pull-request-header";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useAgentPageEntity } from "./agent/agent-shell";
-import { cloudRequest } from "./api-client";
+import { api, call } from "@/api/client";
 import { PullRequestActions } from "./pull-request-actions";
 import { PullRequestComposer } from "./pull-request-composer";
 import { PullRequestFiles } from "./pull-request-files";
@@ -52,7 +52,12 @@ export function PullRequestPage({
   });
   const load = useCallback(
     (signal?: AbortSignal) =>
-      cloudRequest<CloudPullRequestDetails>(`pull-requests/${id}`, { signal })
+      call(
+        api.GET("/pull-requests/{pullRequestId}", {
+          params: { path: { pullRequestId: id } },
+          signal,
+        }),
+      )
         .then((value) => {
           if (!signal?.aborted) {
             setDetails(value);

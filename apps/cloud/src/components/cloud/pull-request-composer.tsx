@@ -3,7 +3,7 @@
 import { useState } from "react";
 import type { GitReviewInput } from "@/lib/cloud-git-contract";
 import { Button } from "@/components/ui/button";
-import { cloudRequest } from "./api-client";
+import { api, call } from "@/api/client";
 import { MarkdownTextarea } from "./markdown-textarea";
 import { useToast } from "./toast";
 
@@ -24,14 +24,18 @@ export function PullRequestComposer({
     setPending(decision);
     const request =
       decision === "comment"
-        ? cloudRequest(`pull-requests/${pullRequestId}/comments`, {
-            method: "POST",
-            body: { body: text },
-          })
-        : cloudRequest(`pull-requests/${pullRequestId}/reviews`, {
-            method: "POST",
-            body: { decision, body: text },
-          });
+        ? call(
+            api.POST("/pull-requests/{pullRequestId}/comments", {
+              params: { path: { pullRequestId } },
+              body: { body: text },
+            }),
+          )
+        : call(
+            api.POST("/pull-requests/{pullRequestId}/reviews", {
+              params: { path: { pullRequestId } },
+              body: { decision, body: text },
+            }),
+          );
     void request
       .then(() => {
         setBody("");

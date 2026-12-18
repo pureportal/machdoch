@@ -10,7 +10,7 @@ import type {
   GitIssueCommit,
   GitPullRequestFile,
 } from "@/lib/cloud-git-contract";
-import { cloudRequest } from "./api-client";
+import { allPages, api, call } from "@/api/client";
 import {
   PullRequestStageIcon,
   pullRequestStageLabels,
@@ -24,11 +24,18 @@ function ChangedFiles({ pullRequest }: { pullRequest: CloudPullRequest }) {
   const [error, setError] = useState("");
   useEffect(() => {
     const abort = new AbortController();
-    cloudRequest<{ files: GitPullRequestFile[] }>(
-      `pull-requests/${pullRequest.id}/files`,
-      { signal: abort.signal },
+    allPages((cursor) =>
+      call(
+        api.GET("/pull-requests/{pullRequestId}/files", {
+          params: {
+            path: { pullRequestId: pullRequest.id },
+            query: { cursor, limit: 100 },
+          },
+          signal: abort.signal,
+        }),
+      ),
     )
-      .then((result) => setFiles(result.files))
+      .then(setFiles)
       .catch((reason: Error) => {
         if (!abort.signal.aborted) setError(reason.message);
       });
@@ -108,9 +115,12 @@ export function IssuePullRequests({ issueId }: { issueId: string }) {
   });
   const load = useCallback(
     (signal?: AbortSignal) =>
-      cloudRequest<CloudIssueGitActivity>(`issues/${issueId}/pull-requests`, {
-        signal,
-      })
+      call(
+        api.GET("/issues/{issueId}/git-activity", {
+          params: { path: { issueId } },
+          signal,
+        }),
+      )
         .then((result) => {
           if (!signal?.aborted) setActivity(result);
         })

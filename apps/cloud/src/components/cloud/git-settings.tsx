@@ -20,12 +20,8 @@ import { Field } from "@/components/field";
 import { FormDialog } from "@/components/form-dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import {
-  CloudRequestError,
-  cloudRequest,
-  createCommandSender,
-  formText,
-} from "./api-client";
+import { api, call, ifMatch } from "@/api/client";
+import { CloudRequestError, formText } from "./api-client";
 import { GitConnectionCard } from "./git-connection-card";
 import { GitReviewSettingsSection } from "./git-review-settings";
 import { GitStatusRules } from "./git-status-rules";
@@ -62,13 +58,14 @@ function GitHubAppDialog({
       open={open}
       onOpenChange={onOpenChange}
       onSubmit={async (form) => {
-        const { url } = await cloudRequest<{ url: string }>("git/github/app", {
-          method: "POST",
-          body: {
-            apiUrl: formText(form, "apiUrl"),
-            owner: owner === "organization" ? formText(form, "owner") : null,
-          },
-        });
+        const { url } = await call(
+          api.POST("/github-app-setups", {
+            body: {
+              apiUrl: formText(form, "apiUrl"),
+              owner: owner === "organization" ? formText(form, "owner") : null,
+            },
+          }),
+        );
         location.assign(url);
       }}
     >
@@ -152,7 +149,6 @@ function ProviderSection({
   }, [editing, provider]);
   const tokenUrl = gitTokenUrl(provider, apiUrl, "connection");
   const app = provider === "github";
-  const sender = useRef(createCommandSender());
   const heading = `${provider}-heading`;
   const unavailable = loading || !credentialStorageAvailable;
   return (
@@ -169,10 +165,7 @@ function ProviderSection({
             variant={app ? "ghost" : "outline"}
             disabled={unavailable}
             aria-busy={loading}
-            onClick={() => {
-              sender.current = createCommandSender();
-              setEditing(null);
-            }}
+            onClick={() => setEditing(null)}
           >
             {loading ? "Loading…" : app ? "Use a token" : `Connect ${label}`}
           </Button>
@@ -193,10 +186,7 @@ function ProviderSection({
           onAddingRepositoryChange={(open) =>
             onAddingToChange(open ? connection.id : null)
           }
-          onReconnect={() => {
-            sender.current = createCommandSender();
-            setEditing(connection);
-          }}
+          onReconnect={() => setEditing(connection)}
           onChanged={onChanged}
         />
       ))}
@@ -205,36 +195,41 @@ function ProviderSection({
         submitLabel="Save connection"
         open={editing !== undefined}
         onOpenChange={(open) => {
-          if (!open) {
-            setEditing(undefined);
-            sender.current = createCommandSender();
-          }
+          if (!open) setEditing(undefined);
         }}
         onSubmit={async (form) => {
           if (editing === undefined) return;
           const token = formText(form, "token");
           const oauthClientSecret = formText(form, "oauthClientSecret");
+          const fields = {
+            apiUrl: formText(form, "apiUrl"),
+            ...(token ? { token } : {}),
+            automate: form.get("automate") === "on",
+            codeAccess: form.get("codeAccess") === "on",
+            oauthClientId: formText(form, "oauthClientId") || null,
+            ...(oauthClientSecret ? { oauthClientSecret } : {}),
+          };
           try {
-            const saved = await sender.current<{ id: string }>(
-              `git/${provider}`,
-              {
-                ...(editing ? { connectionId: editing.id } : {}),
-                revision: editing?.revision ?? 0,
-                apiUrl: formText(form, "apiUrl"),
-                ...(token ? { token } : {}),
-                automate: form.get("automate") === "on",
-                codeAccess: form.get("codeAccess") === "on",
-                oauthClientId: formText(form, "oauthClientId") || null,
-                ...(oauthClientSecret ? { oauthClientSecret } : {}),
-              },
-              "PUT",
-            );
-            if (!editing) onAddingToChange(saved.id);
+            if (editing)
+              await call(
+                api.PATCH("/git-connections/{connectionId}", {
+                  params: { path: { connectionId: editing.id } },
+                  headers: ifMatch(editing.revision),
+                  body: fields,
+                }),
+              );
+            else
+              onAddingToChange(
+                (
+                  await call(
+                    api.POST("/git-connections", {
+                      body: { provider, ...fields },
+                    }),
+                  )
+                ).id,
+              );
           } catch (reason) {
-            if (
-              reason instanceof CloudRequestError &&
-              reason.code === "revision_conflict"
-            ) {
+            if (reason instanceof CloudRequestError && reason.status === 412) {
               await onChanged();
               throw new Error(
                 "The connection changed. Close and reopen it to review the latest version.",
@@ -377,7 +372,7 @@ export function GitSettings() {
       router.replace(pathname);
   }, [params, pathname, router]);
   const load = useCallback(async (signal?: AbortSignal) => {
-    const value = await cloudRequest<GitAdministration>("git", { signal });
+    const value = await call(api.GET("/git-settings", { signal }));
     if (!signal?.aborted) setData(value);
   }, []);
   useEffect(() => {

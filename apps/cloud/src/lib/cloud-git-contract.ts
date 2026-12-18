@@ -53,6 +53,7 @@ export const gitHubAppSetupInputSchema = z.strictObject({
   owner: z
     .string()
     .trim()
+    .max(39)
     .regex(/^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$/u, "Enter a GitHub login.")
     .nullable(),
 });
@@ -84,7 +85,10 @@ export const gitMergeMethods = ["merge", "squash", "rebase"] as const;
 export type GitMergeMethod = (typeof gitMergeMethods)[number];
 export const gitMergeInputSchema = z.strictObject({
   method: z.enum(gitMergeMethods),
-  headSha: z.string().regex(/^[0-9a-f]{40}$/u),
+  headSha: z
+    .string()
+    .length(40)
+    .regex(/^[0-9a-f]{40}$/u),
 });
 export type GitMergeInput = z.infer<typeof gitMergeInputSchema>;
 
@@ -300,7 +304,10 @@ export interface GitPullRequestFile {
 }
 
 export const gitUpdateBranchInputSchema = z.strictObject({
-  headSha: z.string().regex(/^[0-9a-f]{40}$/u),
+  headSha: z
+    .string()
+    .length(40)
+    .regex(/^[0-9a-f]{40}$/u),
 });
 
 export interface GitReviewComment {

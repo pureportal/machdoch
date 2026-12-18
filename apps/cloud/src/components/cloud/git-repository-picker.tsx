@@ -9,7 +9,8 @@ import type {
 import { Field } from "@/components/field";
 import { FormDialog } from "@/components/form-dialog";
 import { Select } from "@/components/ui/select";
-import { cloudRequest, formText } from "./api-client";
+import { allPages, api, call } from "@/api/client";
+import { formText } from "./api-client";
 
 export function GitRepositoryPicker({
   connection,
@@ -31,12 +32,19 @@ export function GitRepositoryPicker({
     const abort = new AbortController();
     setAvailable(null);
     setError("");
-    cloudRequest<{ repositories: GitAvailableRepository[] }>(
-      `git/connections/${connection.id}/repositories/available`,
-      { signal: abort.signal },
+    allPages((cursor) =>
+      call(
+        api.GET("/git-connections/{connectionId}/available-repositories", {
+          params: {
+            path: { connectionId: connection.id },
+            query: { cursor, limit: 100 },
+          },
+          signal: abort.signal,
+        }),
+      ),
     )
-      .then((result) => {
-        if (!abort.signal.aborted) setAvailable(result.repositories);
+      .then((repositories) => {
+        if (!abort.signal.aborted) setAvailable(repositories);
       })
       .catch((reason: Error) => {
         if (!abort.signal.aborted) setError(reason.message);
@@ -61,10 +69,12 @@ export function GitRepositoryPicker({
       onOpenChange={onOpenChange}
       submitDisabled={!options.length}
       onSubmit={async (form) => {
-        await cloudRequest(`git/connections/${connection.id}/repositories`, {
-          method: "POST",
-          body: { fullName: formText(form, "fullName") },
-        });
+        await call(
+          api.POST("/git-connections/{connectionId}/repositories", {
+            params: { path: { connectionId: connection.id } },
+            body: { fullName: formText(form, "fullName") },
+          }),
+        );
         await onAdded();
       }}
     >

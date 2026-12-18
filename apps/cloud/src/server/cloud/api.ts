@@ -1,9 +1,10 @@
 import { requireCloudOrigin } from "./browser-auth";
 import {
-  handleGitApi,
   handleGitHubAppCallback,
+  handleGitHubSignIn,
   handleGitOAuthCallback,
   handleGitWebhook,
+  isGitHubSignInRoute,
 } from "./git/api";
 import {
   handleCustomerRequestIntake,
@@ -191,14 +192,8 @@ async function route(
     return handleReleaseFileApi(runtime, request, actor, path);
   if (isAttachmentFileRoute(path, method))
     return handleAttachmentFileApi(runtime, request, actor, path);
-  if (
-    path[0] === "git" ||
-    path[0] === "pull-requests" ||
-    (path[0] === "issues" &&
-      (path[2] === "pull-requests" || path[2] === "delivery") &&
-      path.length === 3)
-  )
-    return handleGitApi(runtime, request, actor);
+  if (isGitHubSignInRoute(path))
+    return handleGitHubSignIn(runtime, request, actor, path);
   if (
     [
       "chats",

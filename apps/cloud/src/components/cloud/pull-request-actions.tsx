@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useRef, useState } from "react";
+import { useState } from "react";
 import {
   CirclePlus,
   GitPullRequestClosed,
@@ -27,7 +27,7 @@ import type { PullRequestFixTask } from "@/lib/pull-request-fixes";
 import { ConfirmButton } from "@/components/confirm-button";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
-import { cloudRequest, createCommandSender } from "./api-client";
+import { api, call } from "@/api/client";
 import { ClientLaunch } from "./client-launch";
 import { hasConflicts } from "./pull-request-overview";
 import { useToast } from "./toast";
@@ -66,7 +66,6 @@ export function PullRequestActions({
   const [startingFix, setStartingFix] = useState<PullRequestFixTask | null>(
     null,
   );
-  const fixSender = useRef(createCommandSender());
   const [method, setMethod] = useState<GitMergeMethod>(
     details.mergeMethods[0] ?? "squash",
   );
@@ -107,8 +106,13 @@ export function PullRequestActions({
   ].filter((entry) => entry !== false);
   const startFix = (task: PullRequestFixTask) => {
     setStartingFix(task);
-    void fixSender
-      .current<{ id: string }>(`pull-requests/${pullRequest.id}/fix`, { task })
+    const pullRequestId = pullRequest.id;
+    void call(
+      api.POST("/pull-requests/{pullRequestId}/fix", {
+        params: { path: { pullRequestId } },
+        body: { task },
+      }),
+    )
       .then(({ id }) => router.push(`/cloud/tasks/${id}`))
       .catch((reason: Error) => {
         toast(reason.message, "error");
@@ -138,10 +142,11 @@ export function PullRequestActions({
           disabled={creatingIssue}
           onClick={() => {
             setCreatingIssue(true);
-            void cloudRequest(`pull-requests/${pullRequest.id}/issue`, {
-              method: "POST",
-              body: {},
-            })
+            void call(
+              api.POST("/pull-requests/{pullRequestId}/issues", {
+                params: { path: { pullRequestId: pullRequest.id } },
+              }),
+            )
               .then(onUpdated)
               .catch((reason: Error) => toast(reason.message, "error"))
               .finally(() => setCreatingIssue(false));
@@ -186,10 +191,12 @@ export function PullRequestActions({
           disabled={updating}
           onClick={() => {
             setUpdating(true);
-            void cloudRequest(`pull-requests/${pullRequest.id}/update-branch`, {
-              method: "POST",
-              body: { headSha: pullRequest.headSha },
-            })
+            void call(
+              api.POST("/pull-requests/{pullRequestId}/update-branch", {
+                params: { path: { pullRequestId: pullRequest.id } },
+                body: { headSha: pullRequest.headSha },
+              }),
+            )
               .then(() => {
                 setUpdateRequested(true);
                 toast(
@@ -213,9 +220,11 @@ export function PullRequestActions({
           disabled={retargeting}
           onClick={() => {
             setRetargeting(true);
-            void cloudRequest<CloudPullRequest>(
-              `pull-requests/${pullRequest.id}/retarget`,
-              { method: "POST", body: { baseRef: retargetTo } },
+            void call(
+              api.POST("/pull-requests/{pullRequestId}/retarget", {
+                params: { path: { pullRequestId: pullRequest.id } },
+                body: { baseRef: retargetTo },
+              }),
             )
               .then((retargeted) => {
                 toast(`Retargeted onto ${retargetTo}`);
@@ -264,12 +273,11 @@ export function PullRequestActions({
             destructive={false}
             onConfirm={async () => {
               onFinished(
-                await cloudRequest<CloudPullRequest>(
-                  `pull-requests/${pullRequest.id}/merge`,
-                  {
-                    method: "POST",
+                await call(
+                  api.POST("/pull-requests/{pullRequestId}/merge", {
+                    params: { path: { pullRequestId: pullRequest.id } },
                     body: { method, headSha: pullRequest.headSha },
-                  },
+                  }),
                 ),
               );
             }}
@@ -286,12 +294,11 @@ export function PullRequestActions({
               onClick={() => {
                 const enabled = !autoMerge;
                 setChangingAutoMerge(true);
-                void cloudRequest(
-                  `pull-requests/${pullRequest.id}/auto-merge`,
-                  {
-                    method: "PUT",
+                void call(
+                  api.PUT("/pull-requests/{pullRequestId}/auto-merge", {
+                    params: { path: { pullRequestId: pullRequest.id } },
                     body: { enabled, method },
-                  },
+                  }),
                 )
                   .then(() => setAutoMerge(enabled))
                   .catch((reason: Error) => toast(reason.message, "error"))
@@ -311,9 +318,10 @@ export function PullRequestActions({
             actionLabel="Close"
             onConfirm={async () => {
               onFinished(
-                await cloudRequest<CloudPullRequest>(
-                  `pull-requests/${pullRequest.id}/close`,
-                  { method: "POST", body: {} },
+                await call(
+                  api.POST("/pull-requests/{pullRequestId}/close", {
+                    params: { path: { pullRequestId: pullRequest.id } },
+                  }),
                 ),
               );
             }}

@@ -2,28 +2,10 @@ import { randomBytes } from "node:crypto";
 import { z } from "zod";
 import { cloudId, type CloudActor } from "../../../lib/cloud-contract";
 import {
-  gitAccountInputSchema,
-  type CloudIssueGitActivity,
-  gitCommentInputSchema,
-  gitAutoMergeInputSchema,
-  gitConnectionInputSchema,
-  gitHubAppSetupInputSchema,
-  gitMergeInputSchema,
   gitProviderSchema,
-  gitRepositoryInputSchema,
-  gitRepositorySettingsInputSchema,
-  gitRetargetInputSchema,
-  gitReviewGuideInputSchema,
-  gitReviewInputSchema,
-  gitReviewSettingsInputSchema,
-  gitRevisionSchema,
-  gitStatusRuleInputSchema,
-  gitUpdateBranchInputSchema,
   maximumGitWebhookBytes,
-  pullRequestListQuerySchema,
 } from "../../../lib/cloud-git-contract";
 import type { GitProvider } from "../../../lib/git-providers";
-import { pullRequestFixInputSchema } from "../../../lib/pull-request-fixes";
 import { CloudError } from "../access";
 import { readBody, readRawBody } from "../request-body";
 import type { CloudRuntime } from "../runtime";
@@ -186,298 +168,29 @@ export async function handleGitOAuthCallback(
   });
 }
 
-function idempotencyKey(request: Request): string {
-  return cloudId.parse(request.headers.get("idempotency-key"));
+export function isGitHubSignInRoute(path: string[]): boolean {
+  return (
+    path[0] === "git" &&
+    path[1] === "accounts" &&
+    path[2] === "github" &&
+    path[3] === "sign-in" &&
+    path.length <= 5
+  );
 }
 
-async function gitHubSignIn(
+export async function handleGitHubSignIn(
   runtime: CloudRuntime,
   request: Request,
   actor: CloudActor,
-  rest: string[],
-): Promise<Response | null> {
+  path: string[],
+): Promise<Response> {
   const signIn = runtime.git.gitHubSignIn;
-  const route = `${request.method} ${rest.join("/")}`;
+  const route = `${request.method} ${path.slice(4).join("/")}`;
   if (route === "GET ") return Response.json(await signIn.get(actor));
-  if (route !== "POST " && route !== "POST cancel") return null;
+  if (route !== "POST " && route !== "POST cancel")
+    throw new CloudError(404, "not_found", "This endpoint does not exist.");
   await readBody(request, z.strictObject({}));
   return Response.json(
     route === "POST " ? await signIn.start(actor) : await signIn.cancel(actor),
-  );
-}
-
-async function handleGitSettings(
-  runtime: CloudRuntime,
-  request: Request,
-  actor: CloudActor,
-  path: string[],
-): Promise<Response | null> {
-  const { connections, accounts, statusRules } = runtime.git;
-  const method = request.method;
-  if (path.length === 1 && method === "GET")
-    return Response.json(await connections.get(actor));
-  if (path[1] === "accounts") {
-    if (path.length === 2 && method === "GET")
-      return Response.json(await accounts.get(actor));
-    if (path.length === 4 && path[3] === "authorize" && method === "POST")
-      return Response.json(
-        await runtime.git.oauth.start(actor, gitProviderSchema.parse(path[2])),
-      );
-    if (path[2] === "github" && path[3] === "sign-in")
-      return gitHubSignIn(runtime, request, actor, path.slice(4));
-    if (path.length !== 3) return null;
-    const provider = gitProviderSchema.parse(path[2]);
-    if (method === "PUT")
-      return Response.json(
-        await accounts.connect(
-          actor,
-          provider,
-          await readBody(request, gitAccountInputSchema),
-        ),
-      );
-    if (method === "DELETE") {
-      await accounts.disconnect(
-        actor,
-        provider,
-        (await readBody(request, gitRevisionSchema)).revision,
-      );
-      return Response.json({ ok: true });
-    }
-    return null;
-  }
-  if (path.length === 2 && path[1] === "repositories" && method === "GET")
-    return Response.json(await connections.repositories(actor));
-  if (path.length === 2 && path[1] === "settings" && method === "PUT")
-    return Response.json(
-      await runtime.git.reviewSettings.set(
-        actor,
-        await readBody(request, gitReviewSettingsInputSchema),
-      ),
-    );
-  if (
-    path.length === 4 &&
-    path[1] === "repositories" &&
-    path[3] === "settings" &&
-    method === "PUT"
-  ) {
-    await runtime.git.reviewSettings.setRepositorySettings(
-      actor,
-      cloudId.parse(path[2]),
-      await readBody(request, gitRepositorySettingsInputSchema),
-    );
-    return Response.json({ ok: true });
-  }
-  if (path.length === 2 && path[1] === "status-rules" && method === "PUT") {
-    await statusRules.set(
-      actor,
-      await readBody(request, gitStatusRuleInputSchema),
-    );
-    return Response.json({ ok: true });
-  }
-  if (
-    path.length === 4 &&
-    path[1] === "repositories" &&
-    path[3] === "remove" &&
-    method === "POST"
-  ) {
-    await connections.removeRepository(actor, cloudId.parse(path[2]));
-    return Response.json({ ok: true });
-  }
-  if (
-    path.length === 3 &&
-    path[1] === "github" &&
-    path[2] === "app" &&
-    method === "POST"
-  )
-    return Response.json(
-      await runtime.git.apps.start(
-        actor,
-        await readBody(request, gitHubAppSetupInputSchema),
-      ),
-    );
-  if (path[1] === "connections" && path.length >= 3) {
-    const connectionId = cloudId.parse(path[2]);
-    const route = `${method} ${path.slice(3).join("/")}`;
-    if (route === "DELETE ") {
-      await connections.disconnect(
-        actor,
-        connectionId,
-        (await readBody(request, gitRevisionSchema)).revision,
-      );
-      return Response.json({ ok: true });
-    }
-    if (route === "POST sync") {
-      await connections.requestSync(actor, connectionId);
-      return Response.json({ ok: true });
-    }
-    if (route === "GET repositories/available")
-      return Response.json({
-        repositories: await connections.available(actor, connectionId),
-      });
-    if (route === "POST repositories")
-      return Response.json(
-        await connections.addRepository(
-          actor,
-          connectionId,
-          (await readBody(request, gitRepositoryInputSchema)).fullName,
-        ),
-      );
-    return null;
-  }
-  if (path.length !== 2 || method !== "PUT") return null;
-  return Response.json(
-    await connections.connect(
-      actor,
-      idempotencyKey(request),
-      gitProviderSchema.parse(path[1]),
-      await readBody(request, gitConnectionInputSchema),
-    ),
-  );
-}
-
-async function handlePullRequests(
-  runtime: CloudRuntime,
-  request: Request,
-  actor: CloudActor,
-  path: string[],
-): Promise<Response | null> {
-  const pullRequests = runtime.git.pullRequests;
-  const method = request.method;
-  if (path.length === 1 && method === "GET")
-    return Response.json(
-      await pullRequests.list(
-        actor,
-        pullRequestListQuerySchema.parse(
-          Object.fromEntries(new URL(request.url).searchParams),
-        ).stage,
-      ),
-    );
-  if (path.length === 2 && path[1] === "reviews" && method === "GET")
-    return Response.json(await pullRequests.reviews(actor));
-  const id = cloudId.parse(path[1]);
-  const route = `${method} ${path.slice(2).join("/")}`;
-  if (route === "GET ")
-    return Response.json(await pullRequests.details(actor, id));
-  if (route === "GET files")
-    return Response.json({ files: await pullRequests.files(actor, id) });
-  if (route === "GET guide")
-    return Response.json(await runtime.git.reviewGuides.get(actor, id));
-  if (route === "POST guide")
-    return Response.json(
-      await runtime.git.reviewGuides.start(
-        actor,
-        cloudId.parse(request.headers.get("idempotency-key")),
-        id,
-        await readBody(request, gitReviewGuideInputSchema),
-      ),
-    );
-  if (route === "POST fix")
-    return Response.json(
-      await runtime.execution.pullRequestFixes.start(
-        actor,
-        cloudId.parse(request.headers.get("idempotency-key")),
-        id,
-        (await readBody(request, pullRequestFixInputSchema)).task,
-      ),
-    );
-  if (route === "POST merge")
-    return Response.json(
-      await pullRequests.merge(
-        actor,
-        id,
-        await readBody(request, gitMergeInputSchema),
-      ),
-    );
-  if (route === "POST close") {
-    await readBody(request, z.strictObject({}));
-    return Response.json(await pullRequests.close(actor, id));
-  }
-  if (route === "PUT auto-merge") {
-    await pullRequests.setAutoMerge(
-      actor,
-      id,
-      await readBody(request, gitAutoMergeInputSchema),
-    );
-    return Response.json({ ok: true });
-  }
-  if (route === "POST update-branch") {
-    await pullRequests.updateBranch(
-      actor,
-      id,
-      (await readBody(request, gitUpdateBranchInputSchema)).headSha,
-    );
-    return Response.json({ ok: true });
-  }
-  if (route === "POST retarget")
-    return Response.json(
-      await pullRequests.retarget(
-        actor,
-        id,
-        (await readBody(request, gitRetargetInputSchema)).baseRef,
-      ),
-    );
-  if (route === "POST issue") {
-    await readBody(request, z.strictObject({}));
-    return Response.json(await pullRequests.createIssue(actor, id));
-  }
-  if (route === "POST comments")
-    return Response.json(
-      await pullRequests.comment(
-        actor,
-        id,
-        (await readBody(request, gitCommentInputSchema)).body,
-      ),
-    );
-  if (route === "POST reviews")
-    return Response.json(
-      await pullRequests.review(
-        actor,
-        id,
-        await readBody(request, gitReviewInputSchema),
-      ),
-    );
-  return null;
-}
-
-export async function handleGitApi(
-  runtime: CloudRuntime,
-  request: Request,
-  actor: CloudActor,
-): Promise<Response> {
-  const path = new URL(request.url).pathname
-    .slice("/api/v1/".length)
-    .split("/");
-  const response =
-    path[0] === "git"
-      ? await handleGitSettings(runtime, request, actor, path)
-      : path[0] === "pull-requests"
-        ? await handlePullRequests(runtime, request, actor, path)
-        : path[0] === "issues" &&
-            path[2] === "pull-requests" &&
-            path.length === 3 &&
-            request.method === "GET"
-          ? Response.json({
-              pullRequests: await runtime.git.pullRequests.forIssue(
-                actor,
-                cloudId.parse(path[1]),
-              ),
-              commits: await runtime.git.pullRequests.issueCommits(
-                actor,
-                cloudId.parse(path[1]),
-              ),
-            } satisfies CloudIssueGitActivity)
-          : path[0] === "issues" &&
-              path[2] === "delivery" &&
-              path.length === 3 &&
-              request.method === "GET"
-            ? Response.json(
-                await runtime.git.delivery.read(actor, cloudId.parse(path[1])),
-              )
-            : null;
-  if (response) return response;
-  throw new CloudError(
-    404,
-    "not_found",
-    "The requested resource is unavailable.",
   );
 }

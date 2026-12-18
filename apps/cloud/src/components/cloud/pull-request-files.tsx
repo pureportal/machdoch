@@ -5,7 +5,7 @@ import { LoadingState } from "@machdoch/product-ui";
 import { useEffect, useState } from "react";
 import { ArrowUpRight } from "lucide-react";
 import type { GitPullRequestFile } from "@/lib/cloud-git-contract";
-import { cloudRequest } from "./api-client";
+import { allPages, api, call } from "@/api/client";
 
 const expandedFileLimit = 3;
 const statusLetters: Record<string, string> = {
@@ -48,12 +48,19 @@ export function PullRequestFiles({
   const [error, setError] = useState("");
   useEffect(() => {
     const abort = new AbortController();
-    cloudRequest<{ files: GitPullRequestFile[] }>(
-      `pull-requests/${pullRequestId}/files`,
-      { signal: abort.signal },
+    allPages((cursor) =>
+      call(
+        api.GET("/pull-requests/{pullRequestId}/files", {
+          params: {
+            path: { pullRequestId: pullRequestId },
+            query: { cursor, limit: 100 },
+          },
+          signal: abort.signal,
+        }),
+      ),
     )
       .then((result) => {
-        if (!abort.signal.aborted) setFiles(result.files);
+        if (!abort.signal.aborted) setFiles(result);
       })
       .catch((reason: Error) => {
         if (!abort.signal.aborted) setError(reason.message);

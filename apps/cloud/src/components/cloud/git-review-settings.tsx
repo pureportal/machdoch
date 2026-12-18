@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import type { GitReviewSettings } from "@/lib/cloud-git-contract";
-import { cloudRequest } from "./api-client";
+import { api, call, ifMatch } from "@/api/client";
 
 type ReviewToggleKey = keyof Omit<GitReviewSettings, "revision">;
 
@@ -62,13 +62,16 @@ export function GitReviewSettingsSection({
                   onClick={() => {
                     setPending(true);
                     setError("");
-                    void cloudRequest("git/settings", {
-                      method: "PUT",
-                      body: {
-                        ...settings,
-                        [toggle.key]: !settings[toggle.key],
-                      },
-                    })
+                    const { revision, ...toggles } = settings;
+                    void call(
+                      api.PUT("/git-review-settings", {
+                        headers: ifMatch(revision),
+                        body: {
+                          ...toggles,
+                          [toggle.key]: !toggles[toggle.key],
+                        },
+                      }),
+                    )
                       .then(onChanged)
                       .catch((reason: Error) => setError(reason.message))
                       .finally(() => setPending(false));

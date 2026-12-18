@@ -16,6 +16,7 @@ import { commentsContract } from "./comments";
 import { customerRequestsContract } from "./customer-requests";
 import { cyclesContract } from "./cycles";
 import { emailSettingsContract } from "./email-settings";
+import { gitContract } from "./git";
 import { inboxContract } from "./inbox";
 import { initiativesContract } from "./initiatives";
 import { issuesContract } from "./issues";
@@ -25,6 +26,7 @@ import { pokerContract } from "./poker";
 import { preferencesContract } from "./preferences";
 import { projectStatusesContract } from "./project-statuses";
 import { pulseContract } from "./pulse";
+import { pullRequestsContract } from "./pull-requests";
 import { projectsContract } from "./projects";
 import { TITLE } from "./shared";
 import { schedulesContract } from "./schedules";
@@ -61,6 +63,8 @@ export const contract = {
   products: productsContract,
   releases: releasesContract,
   releasePipelines: releasePipelinesContract,
+  git: gitContract,
+  pullRequests: pullRequestsContract,
   ...connectionsContract,
 };
 

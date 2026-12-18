@@ -21,7 +21,7 @@ import type {
   IssueDelivery,
 } from "@/lib/cloud-issue-delivery";
 import { formatAge } from "@/lib/format";
-import { cloudRequest } from "./api-client";
+import { api, call } from "@/api/client";
 import { CloudMarkdown } from "./cloud-markdown";
 
 const pollMs = 15_000;
@@ -191,9 +191,12 @@ export function IssueDeliveryTimeline({ issueId }: { issueId: string }) {
   useEffect(() => {
     const abort = new AbortController();
     const load = () =>
-      cloudRequest<IssueDelivery>(`issues/${issueId}/delivery`, {
-        signal: abort.signal,
-      })
+      call(
+        api.GET("/issues/{issueId}/delivery", {
+          params: { path: { issueId } },
+          signal: abort.signal,
+        }),
+      )
         .then((value) => {
           setDelivery(value);
           setError("");

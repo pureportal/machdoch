@@ -1,7 +1,7 @@
 "use client";
 
 import { DropdownMenu } from "radix-ui";
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { ChevronDown, Lock, Trash2 } from "lucide-react";
 import type {
   GitConnection,
@@ -16,7 +16,7 @@ import { ConfirmButton } from "@/components/confirm-button";
 import { CopyField } from "@/components/copy-field";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
-import { cloudRequest, createCommandSender } from "./api-client";
+import { api, call, ifMatch } from "@/api/client";
 import { GitRepositoryPicker } from "./git-repository-picker";
 import { RelativeTime } from "./relative-time";
 
@@ -31,10 +31,12 @@ function updateRepository(
   repositoryId: string,
   settings: GitRepositorySettingsInput,
 ) {
-  return cloudRequest(`git/repositories/${repositoryId}/settings`, {
-    method: "PUT",
-    body: settings,
-  });
+  return call(
+    api.PUT("/git-repositories/{repositoryId}/settings", {
+      params: { path: { repositoryId } },
+      body: settings,
+    }),
+  );
 }
 
 export function GitConnectionCard({
@@ -56,7 +58,6 @@ export function GitConnectionCard({
   const [pending, setPending] = useState(false);
   const [disconnecting, setDisconnecting] = useState(false);
   const [error, setError] = useState("");
-  const sender = useRef(createCommandSender());
   const withoutWebhook = connection.repositories.filter(
     (repository) => !repository.webhook,
   );
@@ -101,17 +102,12 @@ export function GitConnectionCard({
             disabled={pending}
             onClick={() =>
               perform(() =>
-                sender.current(
-                  `git/${connection.provider}`,
-                  {
-                    connectionId: connection.id,
-                    revision: connection.revision,
-                    apiUrl: connection.apiUrl,
-                    automate: connection.automate,
-                    codeAccess: !connection.codeAccess,
-                    oauthClientId: connection.oauthClientId,
-                  },
-                  "PUT",
+                call(
+                  api.PATCH("/git-connections/{connectionId}", {
+                    params: { path: { connectionId: connection.id } },
+                    headers: ifMatch(connection.revision),
+                    body: { codeAccess: !connection.codeAccess },
+                  }),
                 ),
               )
             }
@@ -158,10 +154,11 @@ export function GitConnectionCard({
                 disabled={pending}
                 onSelect={() =>
                   perform(() =>
-                    cloudRequest(`git/connections/${connection.id}/sync`, {
-                      method: "POST",
-                      body: {},
-                    }),
+                    call(
+                      api.POST("/git-connections/{connectionId}/sync", {
+                        params: { path: { connectionId: connection.id } },
+                      }),
+                    ),
                   )
                 }
               >
@@ -194,10 +191,12 @@ export function GitConnectionCard({
         }
         actionLabel="Disconnect"
         onConfirm={async () => {
-          await cloudRequest(`git/connections/${connection.id}`, {
-            method: "DELETE",
-            body: { revision: connection.revision },
-          });
+          await call(
+            api.DELETE("/git-connections/{connectionId}", {
+              params: { path: { connectionId: connection.id } },
+              headers: ifMatch(connection.revision),
+            }),
+          );
           await onChanged();
         }}
       />
@@ -280,9 +279,10 @@ export function GitConnectionCard({
                   description="Its pull requests are unlinked from issues."
                   actionLabel="Remove"
                   onConfirm={async () => {
-                    await cloudRequest(
-                      `git/repositories/${repository.id}/remove`,
-                      { method: "POST", body: {} },
+                    await call(
+                      api.DELETE("/git-repositories/{repositoryId}", {
+                        params: { path: { repositoryId: repository.id } },
+                      }),
                     );
                     await onChanged();
                   }}
