@@ -8,7 +8,6 @@ import { expect, it } from "vitest";
 import { automationInputSchema } from "../../../lib/cloud-automation-contract";
 import {
   loopConfigSchema,
-  loopConfigUpdateSchema,
   type LoopConfig,
 } from "../../../lib/cloud-loop-contract";
 import {
@@ -97,26 +96,17 @@ async function notifyRun(runId: string, kind: string) {
   );
 }
 
-it("validates and defaults change reasons at the API boundary", () => {
-  const config = loopConfigSchema.parse({
-    executor: {},
-    guardrails: {},
-  });
-  expect(loopConfigUpdateSchema.parse({ revision: 1, config }).change).toEqual(
-    noRevisionChange,
-  );
+it("validates change reasons at the API boundary", () => {
   expect(
-    loopConfigUpdateSchema.parse({
-      revision: 1,
-      config,
-      change: { reason: "  Fix timeouts  ", expectedEffect: "   " },
-    }).change,
+    revisionChangeSchema.parse({
+      reason: "  Fix timeouts  ",
+      expectedEffect: "   ",
+    }),
   ).toEqual({ reason: "Fix timeouts", expectedEffect: "" });
   expect(() =>
-    loopConfigUpdateSchema.parse({
-      revision: 1,
-      config,
-      change: { reason: "x".repeat(1001), expectedEffect: "" },
+    revisionChangeSchema.parse({
+      reason: "x".repeat(1001),
+      expectedEffect: "",
     }),
   ).toThrow();
   expect(() =>

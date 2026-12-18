@@ -26,14 +26,18 @@ import { LoopLessons } from "./loop-lessons";
 import { LoopTrials } from "./loop-trials";
 import type { AutomationOptions } from "./use-automation-options";
 
-const { send, request, patch } = vi.hoisted(() => ({
-  send: vi.fn(async () => ({})),
-  request: vi.fn(),
-  patch: vi.fn(async () => ({
-    data: { id: "automation-1", webhookUrl: null },
-    response: { ok: true, status: 200 },
-  })),
-}));
+const { send, request, client } = vi.hoisted(() => {
+  const respond = () =>
+    vi.fn(async () => ({
+      data: { id: "automation-1", webhookUrl: null },
+      response: { ok: true, status: 200 },
+    }));
+  return {
+    send: vi.fn(async () => ({})),
+    request: vi.fn(),
+    client: { PATCH: respond(), POST: respond(), PUT: respond() },
+  };
+});
 
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ refresh: vi.fn() }),
@@ -45,13 +49,13 @@ vi.mock("./api-client", async (original) => ({
 }));
 vi.mock("@/api/client", async (original) => ({
   ...(await original<typeof import("@/api/client")>()),
-  api: { PATCH: patch },
+  api: client,
 }));
 
 afterEach(() => {
   cleanup();
   send.mockClear();
-  patch.mockClear();
+  for (const method of Object.values(client)) method.mockClear();
   request.mockReset();
 });
 
@@ -110,19 +114,18 @@ it("asks for a change reason only after the loop configuration is edited and sen
   });
   fireEvent.click(screen.getByRole("button", { name: "Save" }));
 
-  await waitFor(() => expect(send).toHaveBeenCalledTimes(1));
-  expect(send).toHaveBeenCalledWith(
-    "loops/loop-1/config",
-    expect.objectContaining({
-      revision: 4,
+  await waitFor(() => expect(client.PUT).toHaveBeenCalledTimes(1));
+  expect(client.PUT).toHaveBeenCalledWith("/loops/{loopId}/config", {
+    params: { path: { loopId: "loop-1" } },
+    headers: { "If-Match": '"r4"' },
+    body: expect.objectContaining({
       config: expect.objectContaining({ description: "Triage new issues" }),
       change: {
         reason: "Runs missed context",
         expectedEffect: "Fewer retries",
       },
     }),
-    "PUT",
-  );
+  });
 });
 
 it("never shows change fields on a read-only loop configuration", () => {
@@ -157,8 +160,8 @@ it("sends the change reason when an existing automation is edited", async () => 
   });
   fireEvent.click(screen.getByRole("button", { name: "Save" }));
 
-  await waitFor(() => expect(patch).toHaveBeenCalledTimes(1));
-  expect(patch).toHaveBeenCalledWith("/automations/{automationId}", {
+  await waitFor(() => expect(client.PATCH).toHaveBeenCalledTimes(1));
+  expect(client.PATCH).toHaveBeenCalledWith("/automations/{automationId}", {
     params: { path: { automationId: "automation-1" } },
     headers: { "If-Match": '"r7"' },
     body: {
@@ -227,11 +230,14 @@ it("adds, edits and retires lessons with the expected requests", async () => {
   });
   fireEvent.click(screen.getByRole("button", { name: "Save" }));
   await waitFor(() =>
-    expect(send).toHaveBeenCalledWith("loops/loop-1/lessons", {
-      version: null,
-      title: "Check logs",
-      content: "Read the failing step first.",
-      reason: "Runs 2 and 3",
+    expect(client.POST).toHaveBeenCalledWith("/loops/{loopId}/lessons", {
+      params: { path: { loopId: "loop-1" } },
+      body: {
+        version: null,
+        title: "Check logs",
+        content: "Read the failing step first.",
+        reason: "Runs 2 and 3",
+      },
     }),
   );
   await waitFor(() => expect(screen.queryByLabelText("Title")).toBeNull());
@@ -247,20 +253,26 @@ it("adds, edits and retires lessons with the expected requests", async () => {
   });
   fireEvent.click(screen.getByRole("button", { name: "Save" }));
   await waitFor(() =>
-    expect(send).toHaveBeenLastCalledWith("loops/loop-1/lessons", {
-      version: 2,
-      title: "Pin versions",
-      content: "Pin tool versions in setup.",
-      reason: "",
+    expect(client.POST).toHaveBeenLastCalledWith("/loops/{loopId}/lessons", {
+      params: { path: { loopId: "loop-1" } },
+      body: {
+        version: 2,
+        title: "Pin versions",
+        content: "Pin tool versions in setup.",
+        reason: "",
+      },
     }),
   );
   await waitFor(() => expect(screen.queryByLabelText("Title")).toBeNull());
 
   fireEvent.click(screen.getByRole("button", { name: "Retire Pin versions" }));
   await waitFor(() =>
-    expect(send).toHaveBeenLastCalledWith(
-      "loops/loop-1/lessons/lesson-1/retire",
-      { version: 2, retired: true },
+    expect(client.PATCH).toHaveBeenLastCalledWith(
+      "/loops/{loopId}/lessons/{lessonId}",
+      {
+        params: { path: { loopId: "loop-1", lessonId: "lesson-1" } },
+        body: { version: 2, retired: true },
+      },
     ),
   );
 });
@@ -403,11 +415,14 @@ it("starts a trial instead of saving when the owner tries the change first", asy
   expect(submit).toHaveProperty("disabled", false);
   fireEvent.click(submit);
   await waitFor(() => expect(onSaved).toHaveBeenCalledTimes(1));
-  expect(send).toHaveBeenCalledWith("loops/automation-1/trials", {
-    revision: 7,
-    automation: { ...initial, name: "Loop v2" },
-    reason: "Clearer name",
-    expectedEffect: "",
+  expect(client.POST).toHaveBeenCalledWith("/loops/{loopId}/trials", {
+    params: { path: { loopId: "automation-1" } },
+    headers: { "If-Match": '"r7"' },
+    body: {
+      automation: { ...initial, name: "Loop v2" },
+      reason: "Clearer name",
+      expectedEffect: "",
+    },
   });
 });
 
@@ -479,23 +494,30 @@ it("compares trial runs and publishes only finished trials after confirmation", 
   const row = screen.getByRole("link", { name: "TM-1" }).closest("tr")!;
   expect(row.textContent).toBe("TM-1FailedSucceeded1");
   fireEvent.click(screen.getByRole("button", { name: "Publish" }));
-  expect(send).not.toHaveBeenCalled();
+  expect(client.PATCH).not.toHaveBeenCalled();
   fireEvent.click(
     within(screen.getByRole("alertdialog")).getByRole("button", {
       name: "Publish",
     }),
   );
   await waitFor(() =>
-    expect(send).toHaveBeenCalledWith("loops/loop-1/trials/trial-1/decision", {
-      publish: true,
-    }),
+    expect(client.PATCH).toHaveBeenCalledWith(
+      "/loops/{loopId}/trials/{trialId}",
+      {
+        params: { path: { loopId: "loop-1", trialId: "trial-1" } },
+        body: { state: "published" },
+      },
+    ),
   );
 
   fireEvent.click(screen.getByRole("button", { name: "Discard" }));
   await waitFor(() =>
-    expect(send).toHaveBeenLastCalledWith(
-      "loops/loop-1/trials/trial-1/decision",
-      { publish: false },
+    expect(client.PATCH).toHaveBeenLastCalledWith(
+      "/loops/{loopId}/trials/{trialId}",
+      {
+        params: { path: { loopId: "loop-1", trialId: "trial-1" } },
+        body: { state: "discarded" },
+      },
     ),
   );
 });

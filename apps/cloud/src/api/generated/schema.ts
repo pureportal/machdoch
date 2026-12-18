@@ -2459,6 +2459,458 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/loops": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List automations and schedules with their results
+         * @description Lists automations and schedules with run counts, cost and when they run next.
+         */
+        get: operations["list_loops"];
+        put?: never;
+        /**
+         * Install an automation template
+         * @description Creates an automation from a template.
+         */
+        post: operations["install_loop_template"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/loops/{loopId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get an automation's configuration and history
+         * @description Returns an automation or schedule with its configuration, memory, lessons, trials and revisions.
+         */
+        get: operations["get_loop"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/loops/{loopId}/config": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Change where and how an automation runs
+         * @description Replaces an automation's executor, guardrails, context and trusted sources. change records why.
+         */
+        put: operations["update_loop_config"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/loops/{loopId}/memory": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Remember a value for an automation
+         * @description Stores a value the automation reads on every run. An existing key is replaced.
+         */
+        post: operations["set_loop_memory"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/loops/{loopId}/memory/{key}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Forget an automation's value
+         * @description Removes a remembered value.
+         */
+        delete: operations["delete_loop_memory"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/loops/{loopId}/lessons": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Teach an automation a lesson
+         * @description Adds a lesson the automation follows on every run. Pass the current version to replace a lesson's content.
+         */
+        post: operations["save_loop_lesson"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/loops/{loopId}/lessons/{lessonId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Retire or restore a lesson
+         * @description Retires a lesson so the automation stops using it, or restores a retired one.
+         */
+        patch: operations["update_loop_lesson"];
+        trace?: never;
+    };
+    "/loops/{loopId}/trials": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Try an automation change on past runs
+         * @description Replays recent runs with a changed automation without publishing the change.
+         */
+        post: operations["start_loop_trial"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/loops/{loopId}/trials/{trialId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Publish or discard a trial
+         * @description Publishing makes the trial's automation the current version. Discarding keeps the current one.
+         */
+        patch: operations["decide_loop_trial"];
+        trace?: never;
+    };
+    "/loops/{loopId}/kill": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Stop an automation immediately
+         * @description Stops its runs. No new runs start until it is revived.
+         */
+        post: operations["kill_loop"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/loops/{loopId}/revive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Revive a killed automation
+         * @description Lets a killed automation start runs again.
+         */
+        post: operations["revive_loop"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/loops/{loopId}/dry-run": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Dry-run an automation
+         * @description Runs the automation without changing anything. Pass runId to repeat a past run's input.
+         */
+        post: operations["start_loop_dry_run"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/loop-runs/{runId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get an automation run with its transcript
+         * @description Returns a run with its input, context, agent transcript and whether it waits for approval or an answer.
+         */
+        get: operations["get_loop_run"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/loop-runs/{runId}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Approve a waiting run
+         * @description Lets a run that waits for approval continue.
+         */
+        post: operations["approve_loop_run"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/loop-runs/{runId}/answer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Answer a run's question
+         * @description Sends the answer a waiting run asked for.
+         */
+        post: operations["answer_loop_run"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/loop-runs/{runId}/replay": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Replay a run
+         * @description Starts a new run with the same input.
+         */
+        post: operations["replay_loop_run"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/loop-settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get automation settings
+         * @description Returns whether automations may run, their code access, default placement, budgets, retention and this month's usage.
+         */
+        get: operations["get_loop_settings"];
+        /**
+         * Change automation settings
+         * @description Replaces the organization's automation settings.
+         */
+        put: operations["update_loop_settings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/loop-sources": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List event sources
+         * @description Lists the sources that can start automations, whether they are on and their last rejected event.
+         */
+        get: operations["list_loop_sources"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/loop-sources/{source}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Turn an event source on or off
+         * @description Turns an event source on or off for the organization.
+         */
+        patch: operations["update_loop_source"];
+        trace?: never;
+    };
+    "/loop-sources/{source}/rotate-secret": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Replace an event source's address
+         * @description Creates a new secret address for an event source. The old address stops working.
+         */
+        post: operations["rotate_loop_source_secret"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/documents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List documents
+         * @description Lists the documents automations write to.
+         */
+        get: operations["list_documents"];
+        put?: never;
+        /**
+         * Create a document
+         * @description Creates an empty document automations can write to.
+         */
+        post: operations["create_document"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/documents/{documentId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read a document
+         * @description Returns a document with its sections.
+         */
+        get: operations["get_document"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/connected-apps": {
         parameters: {
             query?: never;
@@ -16546,6 +16998,3376 @@ export interface operations {
                 content: {
                     "application/json": {
                         runIds: string[];
+                    };
+                };
+            };
+            /** @description Problem details */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    list_loops: {
+        parameters: {
+            query?: {
+                cursor?: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            id: string;
+                            /** @enum {string} */
+                            kind: "automation" | "schedule";
+                            name: string;
+                            description: string;
+                            teamId: string;
+                            ownerId: string;
+                            ownerName: string;
+                            enabled: boolean;
+                            killed: boolean;
+                            trigger: string;
+                            executor: {
+                                /**
+                                 * @default automatic
+                                 * @enum {string}
+                                 */
+                                placement: "automatic" | "sandbox" | "client" | "runner_pool";
+                                /** @default null */
+                                targetId: string | null;
+                                /**
+                                 * @default machdoch
+                                 * @enum {string}
+                                 */
+                                harness: "machdoch" | "codex" | "claude" | "copilot";
+                                /** @default  */
+                                model: string;
+                                /** @default [] */
+                                capabilities: ("repository" | "shell" | "browser" | "desktop" | "local_files" | "gpu")[];
+                            };
+                            runs: number;
+                            succeededRuns: number;
+                            finishedRuns: number;
+                            costCents: number;
+                            lastRunAt: string | null;
+                            nextRunAt: string | null;
+                        }[];
+                        nextCursor: string | null;
+                    };
+                };
+            };
+            /** @description Problem details */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    install_loop_template: {
+        parameters: {
+            query?: never;
+            header?: {
+                "Idempotency-Key"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    templateId: string;
+                    /** Format: uuid */
+                    teamId: string;
+                    executor: {
+                        /**
+                         * @default automatic
+                         * @enum {string}
+                         */
+                        placement?: "automatic" | "sandbox" | "client" | "runner_pool";
+                        /** @default null */
+                        targetId?: string | null;
+                        /**
+                         * @default machdoch
+                         * @enum {string}
+                         */
+                        harness?: "machdoch" | "codex" | "claude" | "copilot";
+                        /** @default  */
+                        model?: string;
+                        /** @default [] */
+                        capabilities?: ("repository" | "shell" | "browser" | "desktop" | "local_files" | "gpu")[];
+                    };
+                    /** Format: uuid */
+                    providerId: string;
+                    model: string;
+                    /** @default null */
+                    documentId?: string | null;
+                    /** @default UTC */
+                    timeZone?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            201: {
+                headers: {
+                    Location?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        id: string;
+                        /** @enum {string} */
+                        kind: "automation" | "schedule";
+                        name: string;
+                        description: string;
+                        teamId: string;
+                        ownerId: string;
+                        ownerName: string;
+                        enabled: boolean;
+                        killed: boolean;
+                        trigger: string;
+                        executor: {
+                            /**
+                             * @default automatic
+                             * @enum {string}
+                             */
+                            placement: "automatic" | "sandbox" | "client" | "runner_pool";
+                            /** @default null */
+                            targetId: string | null;
+                            /**
+                             * @default machdoch
+                             * @enum {string}
+                             */
+                            harness: "machdoch" | "codex" | "claude" | "copilot";
+                            /** @default  */
+                            model: string;
+                            /** @default [] */
+                            capabilities: ("repository" | "shell" | "browser" | "desktop" | "local_files" | "gpu")[];
+                        };
+                        runs: number;
+                        succeededRuns: number;
+                        finishedRuns: number;
+                        costCents: number;
+                        lastRunAt: string | null;
+                        nextRunAt: string | null;
+                        revision: number;
+                        config: {
+                            /** @default  */
+                            description: string;
+                            executor: {
+                                /**
+                                 * @default automatic
+                                 * @enum {string}
+                                 */
+                                placement: "automatic" | "sandbox" | "client" | "runner_pool";
+                                /** @default null */
+                                targetId: string | null;
+                                /**
+                                 * @default machdoch
+                                 * @enum {string}
+                                 */
+                                harness: "machdoch" | "codex" | "claude" | "copilot";
+                                /** @default  */
+                                model: string;
+                                /** @default [] */
+                                capabilities: ("repository" | "shell" | "browser" | "desktop" | "local_files" | "gpu")[];
+                            };
+                            guardrails: {
+                                /** @default null */
+                                runBudgetCents: number | null;
+                                /** @default null */
+                                monthBudgetCents: number | null;
+                                /** @default 60 */
+                                maxDurationMinutes: number;
+                                /**
+                                 * @default allow
+                                 * @enum {string}
+                                 */
+                                overlap: "allow" | "skip" | "queue" | "cancel_previous";
+                                /**
+                                 * @default latest
+                                 * @enum {string}
+                                 */
+                                missed: "skip" | "latest";
+                                /** @default false */
+                                approvalRequired: boolean;
+                                /** @default null */
+                                pauseAfterFailures: number | null;
+                            };
+                            /** @default [] */
+                            contextSources: ({
+                                /** @constant */
+                                kind: "saved_view";
+                                /** Format: uuid */
+                                savedViewId: string;
+                            } | {
+                                /** @constant */
+                                kind: "filter";
+                                conditions: {
+                                    /** @enum {string} */
+                                    field: "status" | "assignee" | "creator" | "priority" | "label" | "project" | "cycle" | "estimate" | "due" | "created" | "updated" | "pull_request" | "team" | "milestone" | "initiative" | "delegate" | "blocked" | "blocking" | "has_parent" | "has_sub_issues" | "duplicate" | "automated" | "released_in" | "sla";
+                                    negated: boolean;
+                                    /** @enum {string} */
+                                    operator?: "all" | "empty" | "before" | "after" | "within";
+                                    values: string[];
+                                }[];
+                            } | {
+                                /** @constant */
+                                kind: "team_projects";
+                                /** Format: uuid */
+                                teamId: string;
+                            } | {
+                                /** @constant */
+                                kind: "document";
+                                /** Format: uuid */
+                                documentId: string;
+                            } | {
+                                /** @constant */
+                                kind: "repository";
+                                /** Format: uuid */
+                                repositoryId: string;
+                            } | {
+                                /** @constant */
+                                kind: "trigger_payload";
+                            } | {
+                                /** @constant */
+                                kind: "previous_runs";
+                                runCount: number;
+                            })[];
+                            /** @default [] */
+                            trustedSources: ("webhook" | "email" | "github" | "gitlab" | "sentry" | "grafana" | "teams" | "slack")[];
+                        };
+                        memory: {
+                            key: string;
+                            value: string;
+                        }[];
+                        lessons: {
+                            id: string;
+                            title: string;
+                            version: number;
+                            retired: boolean;
+                            retiredReason: string;
+                            versions: {
+                                version: number;
+                                content: string;
+                                reason: string;
+                                /** Format: date-time */
+                                createdAt: string;
+                                attempts: {
+                                    /** @enum {string} */
+                                    harness: "machdoch" | "codex" | "claude" | "copilot";
+                                    model: string;
+                                    runs: number;
+                                    succeededRuns: number;
+                                    finishedRuns: number;
+                                }[];
+                            }[];
+                        }[];
+                        trials: {
+                            id: string;
+                            /** @enum {string} */
+                            state: "running" | "published" | "discarded";
+                            publishedRevision: number | null;
+                            reason: string;
+                            expectedEffect: string;
+                            changes: string[];
+                            /** Format: date-time */
+                            createdAt: string;
+                            createdByName: string;
+                            decidedByName: string | null;
+                            runs: {
+                                runId: string;
+                                heldOutRunId: string | null;
+                                issueIdentifier: string | null;
+                                /** @enum {string} */
+                                before: "pending" | "succeeded" | "failed" | "skipped";
+                                /** @enum {string} */
+                                after: "pending" | "succeeded" | "failed" | "skipped";
+                                heldSteps: number;
+                            }[];
+                        }[];
+                        revisions: {
+                            revision: number;
+                            /** Format: date-time */
+                            createdAt: string;
+                            reason: string;
+                            expectedEffect: string;
+                            executorChanged: boolean;
+                            successDropped: boolean;
+                            runs: number;
+                            succeededRuns: number;
+                            finishedRuns: number;
+                            costCents: number;
+                            attentionRuns: number;
+                        }[];
+                        consecutiveFailures: number;
+                    };
+                };
+            };
+            /** @description Problem details */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_loop: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                loopId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        id: string;
+                        /** @enum {string} */
+                        kind: "automation" | "schedule";
+                        name: string;
+                        description: string;
+                        teamId: string;
+                        ownerId: string;
+                        ownerName: string;
+                        enabled: boolean;
+                        killed: boolean;
+                        trigger: string;
+                        executor: {
+                            /**
+                             * @default automatic
+                             * @enum {string}
+                             */
+                            placement: "automatic" | "sandbox" | "client" | "runner_pool";
+                            /** @default null */
+                            targetId: string | null;
+                            /**
+                             * @default machdoch
+                             * @enum {string}
+                             */
+                            harness: "machdoch" | "codex" | "claude" | "copilot";
+                            /** @default  */
+                            model: string;
+                            /** @default [] */
+                            capabilities: ("repository" | "shell" | "browser" | "desktop" | "local_files" | "gpu")[];
+                        };
+                        runs: number;
+                        succeededRuns: number;
+                        finishedRuns: number;
+                        costCents: number;
+                        lastRunAt: string | null;
+                        nextRunAt: string | null;
+                        revision: number;
+                        config: {
+                            /** @default  */
+                            description: string;
+                            executor: {
+                                /**
+                                 * @default automatic
+                                 * @enum {string}
+                                 */
+                                placement: "automatic" | "sandbox" | "client" | "runner_pool";
+                                /** @default null */
+                                targetId: string | null;
+                                /**
+                                 * @default machdoch
+                                 * @enum {string}
+                                 */
+                                harness: "machdoch" | "codex" | "claude" | "copilot";
+                                /** @default  */
+                                model: string;
+                                /** @default [] */
+                                capabilities: ("repository" | "shell" | "browser" | "desktop" | "local_files" | "gpu")[];
+                            };
+                            guardrails: {
+                                /** @default null */
+                                runBudgetCents: number | null;
+                                /** @default null */
+                                monthBudgetCents: number | null;
+                                /** @default 60 */
+                                maxDurationMinutes: number;
+                                /**
+                                 * @default allow
+                                 * @enum {string}
+                                 */
+                                overlap: "allow" | "skip" | "queue" | "cancel_previous";
+                                /**
+                                 * @default latest
+                                 * @enum {string}
+                                 */
+                                missed: "skip" | "latest";
+                                /** @default false */
+                                approvalRequired: boolean;
+                                /** @default null */
+                                pauseAfterFailures: number | null;
+                            };
+                            /** @default [] */
+                            contextSources: ({
+                                /** @constant */
+                                kind: "saved_view";
+                                /** Format: uuid */
+                                savedViewId: string;
+                            } | {
+                                /** @constant */
+                                kind: "filter";
+                                conditions: {
+                                    /** @enum {string} */
+                                    field: "status" | "assignee" | "creator" | "priority" | "label" | "project" | "cycle" | "estimate" | "due" | "created" | "updated" | "pull_request" | "team" | "milestone" | "initiative" | "delegate" | "blocked" | "blocking" | "has_parent" | "has_sub_issues" | "duplicate" | "automated" | "released_in" | "sla";
+                                    negated: boolean;
+                                    /** @enum {string} */
+                                    operator?: "all" | "empty" | "before" | "after" | "within";
+                                    values: string[];
+                                }[];
+                            } | {
+                                /** @constant */
+                                kind: "team_projects";
+                                /** Format: uuid */
+                                teamId: string;
+                            } | {
+                                /** @constant */
+                                kind: "document";
+                                /** Format: uuid */
+                                documentId: string;
+                            } | {
+                                /** @constant */
+                                kind: "repository";
+                                /** Format: uuid */
+                                repositoryId: string;
+                            } | {
+                                /** @constant */
+                                kind: "trigger_payload";
+                            } | {
+                                /** @constant */
+                                kind: "previous_runs";
+                                runCount: number;
+                            })[];
+                            /** @default [] */
+                            trustedSources: ("webhook" | "email" | "github" | "gitlab" | "sentry" | "grafana" | "teams" | "slack")[];
+                        };
+                        memory: {
+                            key: string;
+                            value: string;
+                        }[];
+                        lessons: {
+                            id: string;
+                            title: string;
+                            version: number;
+                            retired: boolean;
+                            retiredReason: string;
+                            versions: {
+                                version: number;
+                                content: string;
+                                reason: string;
+                                /** Format: date-time */
+                                createdAt: string;
+                                attempts: {
+                                    /** @enum {string} */
+                                    harness: "machdoch" | "codex" | "claude" | "copilot";
+                                    model: string;
+                                    runs: number;
+                                    succeededRuns: number;
+                                    finishedRuns: number;
+                                }[];
+                            }[];
+                        }[];
+                        trials: {
+                            id: string;
+                            /** @enum {string} */
+                            state: "running" | "published" | "discarded";
+                            publishedRevision: number | null;
+                            reason: string;
+                            expectedEffect: string;
+                            changes: string[];
+                            /** Format: date-time */
+                            createdAt: string;
+                            createdByName: string;
+                            decidedByName: string | null;
+                            runs: {
+                                runId: string;
+                                heldOutRunId: string | null;
+                                issueIdentifier: string | null;
+                                /** @enum {string} */
+                                before: "pending" | "succeeded" | "failed" | "skipped";
+                                /** @enum {string} */
+                                after: "pending" | "succeeded" | "failed" | "skipped";
+                                heldSteps: number;
+                            }[];
+                        }[];
+                        revisions: {
+                            revision: number;
+                            /** Format: date-time */
+                            createdAt: string;
+                            reason: string;
+                            expectedEffect: string;
+                            executorChanged: boolean;
+                            successDropped: boolean;
+                            runs: number;
+                            succeededRuns: number;
+                            finishedRuns: number;
+                            costCents: number;
+                            attentionRuns: number;
+                        }[];
+                        consecutiveFailures: number;
+                    };
+                };
+            };
+            /** @description Problem details */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    update_loop_config: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                loopId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    config: {
+                        /** @default  */
+                        description?: string;
+                        executor: {
+                            /**
+                             * @default automatic
+                             * @enum {string}
+                             */
+                            placement?: "automatic" | "sandbox" | "client" | "runner_pool";
+                            /** @default null */
+                            targetId?: string | null;
+                            /**
+                             * @default machdoch
+                             * @enum {string}
+                             */
+                            harness?: "machdoch" | "codex" | "claude" | "copilot";
+                            /** @default  */
+                            model?: string;
+                            /** @default [] */
+                            capabilities?: ("repository" | "shell" | "browser" | "desktop" | "local_files" | "gpu")[];
+                        };
+                        guardrails: {
+                            /** @default null */
+                            runBudgetCents?: number | null;
+                            /** @default null */
+                            monthBudgetCents?: number | null;
+                            /** @default 60 */
+                            maxDurationMinutes?: number;
+                            /**
+                             * @default allow
+                             * @enum {string}
+                             */
+                            overlap?: "allow" | "skip" | "queue" | "cancel_previous";
+                            /**
+                             * @default latest
+                             * @enum {string}
+                             */
+                            missed?: "skip" | "latest";
+                            /** @default false */
+                            approvalRequired?: boolean;
+                            /** @default null */
+                            pauseAfterFailures?: number | null;
+                        };
+                        /** @default [] */
+                        contextSources?: ({
+                            /** @constant */
+                            kind: "saved_view";
+                            /** Format: uuid */
+                            savedViewId: string;
+                        } | {
+                            /** @constant */
+                            kind: "filter";
+                            conditions: {
+                                /** @enum {string} */
+                                field: "status" | "assignee" | "creator" | "priority" | "label" | "project" | "cycle" | "estimate" | "due" | "created" | "updated" | "pull_request" | "team" | "milestone" | "initiative" | "delegate" | "blocked" | "blocking" | "has_parent" | "has_sub_issues" | "duplicate" | "automated" | "released_in" | "sla";
+                                negated: boolean;
+                                /** @enum {string} */
+                                operator?: "all" | "empty" | "before" | "after" | "within";
+                                values: string[];
+                            }[];
+                        } | {
+                            /** @constant */
+                            kind: "team_projects";
+                            /** Format: uuid */
+                            teamId: string;
+                        } | {
+                            /** @constant */
+                            kind: "document";
+                            /** Format: uuid */
+                            documentId: string;
+                        } | {
+                            /** @constant */
+                            kind: "repository";
+                            /** Format: uuid */
+                            repositoryId: string;
+                        } | {
+                            /** @constant */
+                            kind: "trigger_payload";
+                        } | {
+                            /** @constant */
+                            kind: "previous_runs";
+                            runCount: number;
+                        })[];
+                        /** @default [] */
+                        trustedSources?: ("webhook" | "email" | "github" | "gitlab" | "sentry" | "grafana" | "teams" | "slack")[];
+                    };
+                    change?: {
+                        /** @default  */
+                        reason?: string;
+                        /** @default  */
+                        expectedEffect?: string;
+                    };
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        id: string;
+                        /** @enum {string} */
+                        kind: "automation" | "schedule";
+                        name: string;
+                        description: string;
+                        teamId: string;
+                        ownerId: string;
+                        ownerName: string;
+                        enabled: boolean;
+                        killed: boolean;
+                        trigger: string;
+                        executor: {
+                            /**
+                             * @default automatic
+                             * @enum {string}
+                             */
+                            placement: "automatic" | "sandbox" | "client" | "runner_pool";
+                            /** @default null */
+                            targetId: string | null;
+                            /**
+                             * @default machdoch
+                             * @enum {string}
+                             */
+                            harness: "machdoch" | "codex" | "claude" | "copilot";
+                            /** @default  */
+                            model: string;
+                            /** @default [] */
+                            capabilities: ("repository" | "shell" | "browser" | "desktop" | "local_files" | "gpu")[];
+                        };
+                        runs: number;
+                        succeededRuns: number;
+                        finishedRuns: number;
+                        costCents: number;
+                        lastRunAt: string | null;
+                        nextRunAt: string | null;
+                        revision: number;
+                        config: {
+                            /** @default  */
+                            description: string;
+                            executor: {
+                                /**
+                                 * @default automatic
+                                 * @enum {string}
+                                 */
+                                placement: "automatic" | "sandbox" | "client" | "runner_pool";
+                                /** @default null */
+                                targetId: string | null;
+                                /**
+                                 * @default machdoch
+                                 * @enum {string}
+                                 */
+                                harness: "machdoch" | "codex" | "claude" | "copilot";
+                                /** @default  */
+                                model: string;
+                                /** @default [] */
+                                capabilities: ("repository" | "shell" | "browser" | "desktop" | "local_files" | "gpu")[];
+                            };
+                            guardrails: {
+                                /** @default null */
+                                runBudgetCents: number | null;
+                                /** @default null */
+                                monthBudgetCents: number | null;
+                                /** @default 60 */
+                                maxDurationMinutes: number;
+                                /**
+                                 * @default allow
+                                 * @enum {string}
+                                 */
+                                overlap: "allow" | "skip" | "queue" | "cancel_previous";
+                                /**
+                                 * @default latest
+                                 * @enum {string}
+                                 */
+                                missed: "skip" | "latest";
+                                /** @default false */
+                                approvalRequired: boolean;
+                                /** @default null */
+                                pauseAfterFailures: number | null;
+                            };
+                            /** @default [] */
+                            contextSources: ({
+                                /** @constant */
+                                kind: "saved_view";
+                                /** Format: uuid */
+                                savedViewId: string;
+                            } | {
+                                /** @constant */
+                                kind: "filter";
+                                conditions: {
+                                    /** @enum {string} */
+                                    field: "status" | "assignee" | "creator" | "priority" | "label" | "project" | "cycle" | "estimate" | "due" | "created" | "updated" | "pull_request" | "team" | "milestone" | "initiative" | "delegate" | "blocked" | "blocking" | "has_parent" | "has_sub_issues" | "duplicate" | "automated" | "released_in" | "sla";
+                                    negated: boolean;
+                                    /** @enum {string} */
+                                    operator?: "all" | "empty" | "before" | "after" | "within";
+                                    values: string[];
+                                }[];
+                            } | {
+                                /** @constant */
+                                kind: "team_projects";
+                                /** Format: uuid */
+                                teamId: string;
+                            } | {
+                                /** @constant */
+                                kind: "document";
+                                /** Format: uuid */
+                                documentId: string;
+                            } | {
+                                /** @constant */
+                                kind: "repository";
+                                /** Format: uuid */
+                                repositoryId: string;
+                            } | {
+                                /** @constant */
+                                kind: "trigger_payload";
+                            } | {
+                                /** @constant */
+                                kind: "previous_runs";
+                                runCount: number;
+                            })[];
+                            /** @default [] */
+                            trustedSources: ("webhook" | "email" | "github" | "gitlab" | "sentry" | "grafana" | "teams" | "slack")[];
+                        };
+                        memory: {
+                            key: string;
+                            value: string;
+                        }[];
+                        lessons: {
+                            id: string;
+                            title: string;
+                            version: number;
+                            retired: boolean;
+                            retiredReason: string;
+                            versions: {
+                                version: number;
+                                content: string;
+                                reason: string;
+                                /** Format: date-time */
+                                createdAt: string;
+                                attempts: {
+                                    /** @enum {string} */
+                                    harness: "machdoch" | "codex" | "claude" | "copilot";
+                                    model: string;
+                                    runs: number;
+                                    succeededRuns: number;
+                                    finishedRuns: number;
+                                }[];
+                            }[];
+                        }[];
+                        trials: {
+                            id: string;
+                            /** @enum {string} */
+                            state: "running" | "published" | "discarded";
+                            publishedRevision: number | null;
+                            reason: string;
+                            expectedEffect: string;
+                            changes: string[];
+                            /** Format: date-time */
+                            createdAt: string;
+                            createdByName: string;
+                            decidedByName: string | null;
+                            runs: {
+                                runId: string;
+                                heldOutRunId: string | null;
+                                issueIdentifier: string | null;
+                                /** @enum {string} */
+                                before: "pending" | "succeeded" | "failed" | "skipped";
+                                /** @enum {string} */
+                                after: "pending" | "succeeded" | "failed" | "skipped";
+                                heldSteps: number;
+                            }[];
+                        }[];
+                        revisions: {
+                            revision: number;
+                            /** Format: date-time */
+                            createdAt: string;
+                            reason: string;
+                            expectedEffect: string;
+                            executorChanged: boolean;
+                            successDropped: boolean;
+                            runs: number;
+                            succeededRuns: number;
+                            finishedRuns: number;
+                            costCents: number;
+                            attentionRuns: number;
+                        }[];
+                        consecutiveFailures: number;
+                    };
+                };
+            };
+            /** @description Problem details */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    set_loop_memory: {
+        parameters: {
+            query?: never;
+            header?: {
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                loopId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    key: string;
+                    value: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        id: string;
+                        /** @enum {string} */
+                        kind: "automation" | "schedule";
+                        name: string;
+                        description: string;
+                        teamId: string;
+                        ownerId: string;
+                        ownerName: string;
+                        enabled: boolean;
+                        killed: boolean;
+                        trigger: string;
+                        executor: {
+                            /**
+                             * @default automatic
+                             * @enum {string}
+                             */
+                            placement: "automatic" | "sandbox" | "client" | "runner_pool";
+                            /** @default null */
+                            targetId: string | null;
+                            /**
+                             * @default machdoch
+                             * @enum {string}
+                             */
+                            harness: "machdoch" | "codex" | "claude" | "copilot";
+                            /** @default  */
+                            model: string;
+                            /** @default [] */
+                            capabilities: ("repository" | "shell" | "browser" | "desktop" | "local_files" | "gpu")[];
+                        };
+                        runs: number;
+                        succeededRuns: number;
+                        finishedRuns: number;
+                        costCents: number;
+                        lastRunAt: string | null;
+                        nextRunAt: string | null;
+                        revision: number;
+                        config: {
+                            /** @default  */
+                            description: string;
+                            executor: {
+                                /**
+                                 * @default automatic
+                                 * @enum {string}
+                                 */
+                                placement: "automatic" | "sandbox" | "client" | "runner_pool";
+                                /** @default null */
+                                targetId: string | null;
+                                /**
+                                 * @default machdoch
+                                 * @enum {string}
+                                 */
+                                harness: "machdoch" | "codex" | "claude" | "copilot";
+                                /** @default  */
+                                model: string;
+                                /** @default [] */
+                                capabilities: ("repository" | "shell" | "browser" | "desktop" | "local_files" | "gpu")[];
+                            };
+                            guardrails: {
+                                /** @default null */
+                                runBudgetCents: number | null;
+                                /** @default null */
+                                monthBudgetCents: number | null;
+                                /** @default 60 */
+                                maxDurationMinutes: number;
+                                /**
+                                 * @default allow
+                                 * @enum {string}
+                                 */
+                                overlap: "allow" | "skip" | "queue" | "cancel_previous";
+                                /**
+                                 * @default latest
+                                 * @enum {string}
+                                 */
+                                missed: "skip" | "latest";
+                                /** @default false */
+                                approvalRequired: boolean;
+                                /** @default null */
+                                pauseAfterFailures: number | null;
+                            };
+                            /** @default [] */
+                            contextSources: ({
+                                /** @constant */
+                                kind: "saved_view";
+                                /** Format: uuid */
+                                savedViewId: string;
+                            } | {
+                                /** @constant */
+                                kind: "filter";
+                                conditions: {
+                                    /** @enum {string} */
+                                    field: "status" | "assignee" | "creator" | "priority" | "label" | "project" | "cycle" | "estimate" | "due" | "created" | "updated" | "pull_request" | "team" | "milestone" | "initiative" | "delegate" | "blocked" | "blocking" | "has_parent" | "has_sub_issues" | "duplicate" | "automated" | "released_in" | "sla";
+                                    negated: boolean;
+                                    /** @enum {string} */
+                                    operator?: "all" | "empty" | "before" | "after" | "within";
+                                    values: string[];
+                                }[];
+                            } | {
+                                /** @constant */
+                                kind: "team_projects";
+                                /** Format: uuid */
+                                teamId: string;
+                            } | {
+                                /** @constant */
+                                kind: "document";
+                                /** Format: uuid */
+                                documentId: string;
+                            } | {
+                                /** @constant */
+                                kind: "repository";
+                                /** Format: uuid */
+                                repositoryId: string;
+                            } | {
+                                /** @constant */
+                                kind: "trigger_payload";
+                            } | {
+                                /** @constant */
+                                kind: "previous_runs";
+                                runCount: number;
+                            })[];
+                            /** @default [] */
+                            trustedSources: ("webhook" | "email" | "github" | "gitlab" | "sentry" | "grafana" | "teams" | "slack")[];
+                        };
+                        memory: {
+                            key: string;
+                            value: string;
+                        }[];
+                        lessons: {
+                            id: string;
+                            title: string;
+                            version: number;
+                            retired: boolean;
+                            retiredReason: string;
+                            versions: {
+                                version: number;
+                                content: string;
+                                reason: string;
+                                /** Format: date-time */
+                                createdAt: string;
+                                attempts: {
+                                    /** @enum {string} */
+                                    harness: "machdoch" | "codex" | "claude" | "copilot";
+                                    model: string;
+                                    runs: number;
+                                    succeededRuns: number;
+                                    finishedRuns: number;
+                                }[];
+                            }[];
+                        }[];
+                        trials: {
+                            id: string;
+                            /** @enum {string} */
+                            state: "running" | "published" | "discarded";
+                            publishedRevision: number | null;
+                            reason: string;
+                            expectedEffect: string;
+                            changes: string[];
+                            /** Format: date-time */
+                            createdAt: string;
+                            createdByName: string;
+                            decidedByName: string | null;
+                            runs: {
+                                runId: string;
+                                heldOutRunId: string | null;
+                                issueIdentifier: string | null;
+                                /** @enum {string} */
+                                before: "pending" | "succeeded" | "failed" | "skipped";
+                                /** @enum {string} */
+                                after: "pending" | "succeeded" | "failed" | "skipped";
+                                heldSteps: number;
+                            }[];
+                        }[];
+                        revisions: {
+                            revision: number;
+                            /** Format: date-time */
+                            createdAt: string;
+                            reason: string;
+                            expectedEffect: string;
+                            executorChanged: boolean;
+                            successDropped: boolean;
+                            runs: number;
+                            succeededRuns: number;
+                            finishedRuns: number;
+                            costCents: number;
+                            attentionRuns: number;
+                        }[];
+                        consecutiveFailures: number;
+                    };
+                };
+            };
+            /** @description Problem details */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    delete_loop_memory: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path: {
+                loopId: string;
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown | unknown;
+                };
+            };
+            /** @description Problem details */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    save_loop_lesson: {
+        parameters: {
+            query?: never;
+            header?: {
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                loopId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    version: number | null;
+                    title: string;
+                    content: string;
+                    /** @default  */
+                    reason?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        id: string;
+                        /** @enum {string} */
+                        kind: "automation" | "schedule";
+                        name: string;
+                        description: string;
+                        teamId: string;
+                        ownerId: string;
+                        ownerName: string;
+                        enabled: boolean;
+                        killed: boolean;
+                        trigger: string;
+                        executor: {
+                            /**
+                             * @default automatic
+                             * @enum {string}
+                             */
+                            placement: "automatic" | "sandbox" | "client" | "runner_pool";
+                            /** @default null */
+                            targetId: string | null;
+                            /**
+                             * @default machdoch
+                             * @enum {string}
+                             */
+                            harness: "machdoch" | "codex" | "claude" | "copilot";
+                            /** @default  */
+                            model: string;
+                            /** @default [] */
+                            capabilities: ("repository" | "shell" | "browser" | "desktop" | "local_files" | "gpu")[];
+                        };
+                        runs: number;
+                        succeededRuns: number;
+                        finishedRuns: number;
+                        costCents: number;
+                        lastRunAt: string | null;
+                        nextRunAt: string | null;
+                        revision: number;
+                        config: {
+                            /** @default  */
+                            description: string;
+                            executor: {
+                                /**
+                                 * @default automatic
+                                 * @enum {string}
+                                 */
+                                placement: "automatic" | "sandbox" | "client" | "runner_pool";
+                                /** @default null */
+                                targetId: string | null;
+                                /**
+                                 * @default machdoch
+                                 * @enum {string}
+                                 */
+                                harness: "machdoch" | "codex" | "claude" | "copilot";
+                                /** @default  */
+                                model: string;
+                                /** @default [] */
+                                capabilities: ("repository" | "shell" | "browser" | "desktop" | "local_files" | "gpu")[];
+                            };
+                            guardrails: {
+                                /** @default null */
+                                runBudgetCents: number | null;
+                                /** @default null */
+                                monthBudgetCents: number | null;
+                                /** @default 60 */
+                                maxDurationMinutes: number;
+                                /**
+                                 * @default allow
+                                 * @enum {string}
+                                 */
+                                overlap: "allow" | "skip" | "queue" | "cancel_previous";
+                                /**
+                                 * @default latest
+                                 * @enum {string}
+                                 */
+                                missed: "skip" | "latest";
+                                /** @default false */
+                                approvalRequired: boolean;
+                                /** @default null */
+                                pauseAfterFailures: number | null;
+                            };
+                            /** @default [] */
+                            contextSources: ({
+                                /** @constant */
+                                kind: "saved_view";
+                                /** Format: uuid */
+                                savedViewId: string;
+                            } | {
+                                /** @constant */
+                                kind: "filter";
+                                conditions: {
+                                    /** @enum {string} */
+                                    field: "status" | "assignee" | "creator" | "priority" | "label" | "project" | "cycle" | "estimate" | "due" | "created" | "updated" | "pull_request" | "team" | "milestone" | "initiative" | "delegate" | "blocked" | "blocking" | "has_parent" | "has_sub_issues" | "duplicate" | "automated" | "released_in" | "sla";
+                                    negated: boolean;
+                                    /** @enum {string} */
+                                    operator?: "all" | "empty" | "before" | "after" | "within";
+                                    values: string[];
+                                }[];
+                            } | {
+                                /** @constant */
+                                kind: "team_projects";
+                                /** Format: uuid */
+                                teamId: string;
+                            } | {
+                                /** @constant */
+                                kind: "document";
+                                /** Format: uuid */
+                                documentId: string;
+                            } | {
+                                /** @constant */
+                                kind: "repository";
+                                /** Format: uuid */
+                                repositoryId: string;
+                            } | {
+                                /** @constant */
+                                kind: "trigger_payload";
+                            } | {
+                                /** @constant */
+                                kind: "previous_runs";
+                                runCount: number;
+                            })[];
+                            /** @default [] */
+                            trustedSources: ("webhook" | "email" | "github" | "gitlab" | "sentry" | "grafana" | "teams" | "slack")[];
+                        };
+                        memory: {
+                            key: string;
+                            value: string;
+                        }[];
+                        lessons: {
+                            id: string;
+                            title: string;
+                            version: number;
+                            retired: boolean;
+                            retiredReason: string;
+                            versions: {
+                                version: number;
+                                content: string;
+                                reason: string;
+                                /** Format: date-time */
+                                createdAt: string;
+                                attempts: {
+                                    /** @enum {string} */
+                                    harness: "machdoch" | "codex" | "claude" | "copilot";
+                                    model: string;
+                                    runs: number;
+                                    succeededRuns: number;
+                                    finishedRuns: number;
+                                }[];
+                            }[];
+                        }[];
+                        trials: {
+                            id: string;
+                            /** @enum {string} */
+                            state: "running" | "published" | "discarded";
+                            publishedRevision: number | null;
+                            reason: string;
+                            expectedEffect: string;
+                            changes: string[];
+                            /** Format: date-time */
+                            createdAt: string;
+                            createdByName: string;
+                            decidedByName: string | null;
+                            runs: {
+                                runId: string;
+                                heldOutRunId: string | null;
+                                issueIdentifier: string | null;
+                                /** @enum {string} */
+                                before: "pending" | "succeeded" | "failed" | "skipped";
+                                /** @enum {string} */
+                                after: "pending" | "succeeded" | "failed" | "skipped";
+                                heldSteps: number;
+                            }[];
+                        }[];
+                        revisions: {
+                            revision: number;
+                            /** Format: date-time */
+                            createdAt: string;
+                            reason: string;
+                            expectedEffect: string;
+                            executorChanged: boolean;
+                            successDropped: boolean;
+                            runs: number;
+                            succeededRuns: number;
+                            finishedRuns: number;
+                            costCents: number;
+                            attentionRuns: number;
+                        }[];
+                        consecutiveFailures: number;
+                    };
+                };
+            };
+            /** @description Problem details */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    update_loop_lesson: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path: {
+                loopId: string;
+                lessonId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    version: number;
+                    retired: boolean;
+                    /** @default  */
+                    reason?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        id: string;
+                        /** @enum {string} */
+                        kind: "automation" | "schedule";
+                        name: string;
+                        description: string;
+                        teamId: string;
+                        ownerId: string;
+                        ownerName: string;
+                        enabled: boolean;
+                        killed: boolean;
+                        trigger: string;
+                        executor: {
+                            /**
+                             * @default automatic
+                             * @enum {string}
+                             */
+                            placement: "automatic" | "sandbox" | "client" | "runner_pool";
+                            /** @default null */
+                            targetId: string | null;
+                            /**
+                             * @default machdoch
+                             * @enum {string}
+                             */
+                            harness: "machdoch" | "codex" | "claude" | "copilot";
+                            /** @default  */
+                            model: string;
+                            /** @default [] */
+                            capabilities: ("repository" | "shell" | "browser" | "desktop" | "local_files" | "gpu")[];
+                        };
+                        runs: number;
+                        succeededRuns: number;
+                        finishedRuns: number;
+                        costCents: number;
+                        lastRunAt: string | null;
+                        nextRunAt: string | null;
+                        revision: number;
+                        config: {
+                            /** @default  */
+                            description: string;
+                            executor: {
+                                /**
+                                 * @default automatic
+                                 * @enum {string}
+                                 */
+                                placement: "automatic" | "sandbox" | "client" | "runner_pool";
+                                /** @default null */
+                                targetId: string | null;
+                                /**
+                                 * @default machdoch
+                                 * @enum {string}
+                                 */
+                                harness: "machdoch" | "codex" | "claude" | "copilot";
+                                /** @default  */
+                                model: string;
+                                /** @default [] */
+                                capabilities: ("repository" | "shell" | "browser" | "desktop" | "local_files" | "gpu")[];
+                            };
+                            guardrails: {
+                                /** @default null */
+                                runBudgetCents: number | null;
+                                /** @default null */
+                                monthBudgetCents: number | null;
+                                /** @default 60 */
+                                maxDurationMinutes: number;
+                                /**
+                                 * @default allow
+                                 * @enum {string}
+                                 */
+                                overlap: "allow" | "skip" | "queue" | "cancel_previous";
+                                /**
+                                 * @default latest
+                                 * @enum {string}
+                                 */
+                                missed: "skip" | "latest";
+                                /** @default false */
+                                approvalRequired: boolean;
+                                /** @default null */
+                                pauseAfterFailures: number | null;
+                            };
+                            /** @default [] */
+                            contextSources: ({
+                                /** @constant */
+                                kind: "saved_view";
+                                /** Format: uuid */
+                                savedViewId: string;
+                            } | {
+                                /** @constant */
+                                kind: "filter";
+                                conditions: {
+                                    /** @enum {string} */
+                                    field: "status" | "assignee" | "creator" | "priority" | "label" | "project" | "cycle" | "estimate" | "due" | "created" | "updated" | "pull_request" | "team" | "milestone" | "initiative" | "delegate" | "blocked" | "blocking" | "has_parent" | "has_sub_issues" | "duplicate" | "automated" | "released_in" | "sla";
+                                    negated: boolean;
+                                    /** @enum {string} */
+                                    operator?: "all" | "empty" | "before" | "after" | "within";
+                                    values: string[];
+                                }[];
+                            } | {
+                                /** @constant */
+                                kind: "team_projects";
+                                /** Format: uuid */
+                                teamId: string;
+                            } | {
+                                /** @constant */
+                                kind: "document";
+                                /** Format: uuid */
+                                documentId: string;
+                            } | {
+                                /** @constant */
+                                kind: "repository";
+                                /** Format: uuid */
+                                repositoryId: string;
+                            } | {
+                                /** @constant */
+                                kind: "trigger_payload";
+                            } | {
+                                /** @constant */
+                                kind: "previous_runs";
+                                runCount: number;
+                            })[];
+                            /** @default [] */
+                            trustedSources: ("webhook" | "email" | "github" | "gitlab" | "sentry" | "grafana" | "teams" | "slack")[];
+                        };
+                        memory: {
+                            key: string;
+                            value: string;
+                        }[];
+                        lessons: {
+                            id: string;
+                            title: string;
+                            version: number;
+                            retired: boolean;
+                            retiredReason: string;
+                            versions: {
+                                version: number;
+                                content: string;
+                                reason: string;
+                                /** Format: date-time */
+                                createdAt: string;
+                                attempts: {
+                                    /** @enum {string} */
+                                    harness: "machdoch" | "codex" | "claude" | "copilot";
+                                    model: string;
+                                    runs: number;
+                                    succeededRuns: number;
+                                    finishedRuns: number;
+                                }[];
+                            }[];
+                        }[];
+                        trials: {
+                            id: string;
+                            /** @enum {string} */
+                            state: "running" | "published" | "discarded";
+                            publishedRevision: number | null;
+                            reason: string;
+                            expectedEffect: string;
+                            changes: string[];
+                            /** Format: date-time */
+                            createdAt: string;
+                            createdByName: string;
+                            decidedByName: string | null;
+                            runs: {
+                                runId: string;
+                                heldOutRunId: string | null;
+                                issueIdentifier: string | null;
+                                /** @enum {string} */
+                                before: "pending" | "succeeded" | "failed" | "skipped";
+                                /** @enum {string} */
+                                after: "pending" | "succeeded" | "failed" | "skipped";
+                                heldSteps: number;
+                            }[];
+                        }[];
+                        revisions: {
+                            revision: number;
+                            /** Format: date-time */
+                            createdAt: string;
+                            reason: string;
+                            expectedEffect: string;
+                            executorChanged: boolean;
+                            successDropped: boolean;
+                            runs: number;
+                            succeededRuns: number;
+                            finishedRuns: number;
+                            costCents: number;
+                            attentionRuns: number;
+                        }[];
+                        consecutiveFailures: number;
+                    };
+                };
+            };
+            /** @description Problem details */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    start_loop_trial: {
+        parameters: {
+            query?: never;
+            header?: {
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                loopId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    automation: {
+                        name: string;
+                        /** Format: uuid */
+                        teamId: string;
+                        trigger: {
+                            /** @constant */
+                            kind: "issue_created";
+                        } | {
+                            /** @constant */
+                            kind: "status_changed";
+                            /** @default [] */
+                            statusIds?: string[];
+                        } | {
+                            /** @constant */
+                            kind: "priority_changed";
+                            /** @default [] */
+                            priorities?: ("none" | "urgent" | "high" | "normal" | "low")[];
+                        } | {
+                            /** @constant */
+                            kind: "assignee_changed";
+                        } | {
+                            /** @constant */
+                            kind: "label_added";
+                            /** @default [] */
+                            labelIds?: string[];
+                        } | {
+                            /** @constant */
+                            kind: "comment_created";
+                            /** @default  */
+                            contains?: string;
+                        } | {
+                            /** @constant */
+                            kind: "pull_request_changed";
+                            /** @default [] */
+                            stages?: ("attention" | "ready" | "review" | "draft" | "merged" | "closed")[];
+                        } | {
+                            /** @constant */
+                            kind: "schedule";
+                            /** @enum {string} */
+                            frequency: "hourly" | "daily" | "weekdays" | "weekly" | "monthly" | "quarterly";
+                            time: string;
+                            /** @default 1 */
+                            weekday?: number;
+                            timeZone: string;
+                            /** @default false */
+                            forEachIssue?: boolean;
+                        } | {
+                            /** @constant */
+                            kind: "git_event";
+                            events: ("push" | "branch_created" | "branch_deleted" | "tag_created" | "pull_request_opened" | "pull_request_updated" | "pull_request_ready" | "pull_request_draft" | "pull_request_merged" | "pull_request_closed" | "pull_request_reopened" | "review_approved" | "review_changes_requested" | "review_commented" | "review_dismissed" | "comment_created" | "checks_passed" | "checks_failed" | "sandbox_check_passed" | "sandbox_check_failed" | "merge_conflict" | "stack_base_merged")[];
+                            /** @default [] */
+                            repositoryIds?: string[];
+                            /** @default [] */
+                            branches?: string[];
+                            /** @default [] */
+                            headBranches?: string[];
+                            /** @default [] */
+                            actors?: string[];
+                            /** @default  */
+                            contains?: string;
+                        } | {
+                            /** @constant */
+                            kind: "release_created";
+                            /** @default [] */
+                            productIds?: string[];
+                        } | {
+                            /** @constant */
+                            kind: "automation_finished";
+                            /** @default [] */
+                            automationIds?: string[];
+                            /**
+                             * @default [
+                             *       "failed"
+                             *     ]
+                             */
+                            outcomes?: ("succeeded" | "failed" | "skipped")[];
+                        } | {
+                            /** @constant */
+                            kind: "webhook";
+                        } | {
+                            /** @constant */
+                            kind: "manual";
+                        } | {
+                            /** @constant */
+                            kind: "issue_triaged";
+                        } | {
+                            /** @constant */
+                            kind: "project_event";
+                            events: ("created" | "updated" | "completed")[];
+                        } | {
+                            /** @constant */
+                            kind: "cycle_event";
+                            events: ("started" | "closed")[];
+                        } | {
+                            /** @constant */
+                            kind: "source_event";
+                            /** @enum {string} */
+                            source: "email" | "sentry" | "grafana" | "teams" | "slack";
+                            /** @default  */
+                            contains?: string;
+                        } | {
+                            /** @constant */
+                            kind: "client_event";
+                            events: ("file_changed" | "device_online")[];
+                            /** @default [] */
+                            instanceIds?: string[];
+                        } | {
+                            /** @constant */
+                            kind: "release_event";
+                            /** @default [] */
+                            pipelineIds?: string[];
+                        };
+                        /** @default [] */
+                        conditions?: {
+                            /** @enum {string} */
+                            field: "status" | "assignee" | "creator" | "priority" | "label" | "project" | "cycle" | "estimate" | "due" | "created" | "updated" | "pull_request" | "team" | "milestone" | "initiative" | "delegate" | "blocked" | "blocking" | "has_parent" | "has_sub_issues" | "duplicate" | "automated" | "released_in" | "sla";
+                            negated: boolean;
+                            /** @enum {string} */
+                            operator?: "all" | "empty" | "before" | "after" | "within";
+                            values: string[];
+                        }[];
+                        actions: ({
+                            /** @constant */
+                            kind: "set_status";
+                            /** Format: uuid */
+                            statusId: string;
+                        } | {
+                            /** @constant */
+                            kind: "set_priority";
+                            /** @enum {string} */
+                            priority: "none" | "urgent" | "high" | "normal" | "low";
+                        } | {
+                            /** @constant */
+                            kind: "assign";
+                            assignee: ("trigger_actor" | "unassigned" | "ai") | string;
+                        } | {
+                            /** @constant */
+                            kind: "add_labels";
+                            labelIds: string[];
+                        } | {
+                            /** @constant */
+                            kind: "remove_labels";
+                            labelIds: string[];
+                        } | {
+                            /** @constant */
+                            kind: "comment";
+                            body: string;
+                        } | {
+                            /** @constant */
+                            kind: "create_issue";
+                            title: string;
+                            /** @default  */
+                            description?: string;
+                            /** @default null */
+                            statusId?: string | null;
+                            /**
+                             * @default none
+                             * @enum {string}
+                             */
+                            priority?: "none" | "urgent" | "high" | "normal" | "low";
+                            /** @default null */
+                            assigneeId?: string | null;
+                            /** @default [] */
+                            labelIds?: string[];
+                            /** @default false */
+                            subIssue?: boolean;
+                        } | {
+                            /** @constant */
+                            kind: "ask_agent";
+                            prompt: string;
+                            /** Format: uuid */
+                            providerId: string;
+                            model: string;
+                            /** @default true */
+                            postAnswer?: boolean;
+                            /** @default false */
+                            applyProposals?: boolean;
+                        } | {
+                            /** @constant */
+                            kind: "delegate";
+                            /** Format: uuid */
+                            profileId: string;
+                            /**
+                             * @default fix
+                             * @enum {string}
+                             */
+                            task?: "fix" | "check" | "resolve";
+                            /** @default  */
+                            instructions?: string;
+                            /** @default  */
+                            acceptanceCriteria?: string;
+                        } | {
+                            /** @constant */
+                            kind: "prepare_release";
+                            /** Format: uuid */
+                            productId: string;
+                            version: string;
+                            /** @default  */
+                            name?: string;
+                            /** @default null */
+                            providerId?: string | null;
+                            /** @default  */
+                            model?: string;
+                            /** @default  */
+                            instructions?: string;
+                        } | {
+                            /** @constant */
+                            kind: "write_release_posts";
+                            /** @default [] */
+                            channelKinds?: ("linkedin" | "reddit" | "webhook")[];
+                            /** Format: uuid */
+                            providerId: string;
+                            model: string;
+                            /** @default  */
+                            instructions?: string;
+                            /**
+                             * @default issues
+                             * @enum {string}
+                             */
+                            measure?: "issues" | "points";
+                            /** @default 0 */
+                            minimumChanges?: number;
+                        } | {
+                            /** @constant */
+                            kind: "start_client_session";
+                            instanceId: string;
+                            workspace: string;
+                            title: string;
+                            prompt: string;
+                            /** @default false */
+                            goal?: boolean;
+                        } | {
+                            /** @constant */
+                            kind: "git_comment";
+                            body: string;
+                        } | {
+                            /** @constant */
+                            kind: "git_review";
+                            /** @enum {string} */
+                            decision: "approve" | "request_changes" | "comment";
+                            /** @default  */
+                            body?: string;
+                        } | {
+                            /** @constant */
+                            kind: "git_merge";
+                            /**
+                             * @default squash
+                             * @enum {string}
+                             */
+                            method?: "merge" | "squash" | "rebase";
+                        } | {
+                            /** @constant */
+                            kind: "git_update_branch";
+                        } | {
+                            /** @constant */
+                            kind: "git_retarget";
+                        } | {
+                            /** @constant */
+                            kind: "write_project_updates";
+                            /** @default [] */
+                            projectIds?: string[];
+                            /** Format: uuid */
+                            providerId: string;
+                            model: string;
+                        } | {
+                            /** @constant */
+                            kind: "run_automation";
+                            /** Format: uuid */
+                            automationId: string;
+                        } | {
+                            /** @constant */
+                            kind: "set_automation_enabled";
+                            /** Format: uuid */
+                            automationId: string;
+                            enabled: boolean;
+                        } | {
+                            /** @constant */
+                            kind: "send_webhook";
+                            /** Format: uri */
+                            url: string;
+                            /** @default  */
+                            body?: string;
+                        } | {
+                            /** @constant */
+                            kind: "request_input";
+                            prompt: string;
+                            key: string;
+                        } | {
+                            /** @constant */
+                            kind: "goal";
+                            objective: string;
+                            successCriteria: string;
+                            /** Format: uuid */
+                            providerId: string;
+                            model: string;
+                            /** @default 3 */
+                            maxIterations?: number;
+                        } | {
+                            /** @constant */
+                            kind: "fan_out";
+                            /** Format: uuid */
+                            automationId: string;
+                            /** @default [] */
+                            conditions?: {
+                                /** @enum {string} */
+                                field: "status" | "assignee" | "creator" | "priority" | "label" | "project" | "cycle" | "estimate" | "due" | "created" | "updated" | "pull_request" | "team" | "milestone" | "initiative" | "delegate" | "blocked" | "blocking" | "has_parent" | "has_sub_issues" | "duplicate" | "automated" | "released_in" | "sla";
+                                negated: boolean;
+                                /** @enum {string} */
+                                operator?: "all" | "empty" | "before" | "after" | "within";
+                                values: string[];
+                            }[];
+                            /** @default 3 */
+                            concurrency?: number;
+                        } | {
+                            /** @constant */
+                            kind: "remember";
+                            key: string;
+                            value: string;
+                        } | {
+                            /** @constant */
+                            kind: "append_document_section";
+                            /** Format: uuid */
+                            documentId: string;
+                            heading: string;
+                            body: string;
+                        } | {
+                            /** @constant */
+                            kind: "notify";
+                            /** @enum {string} */
+                            channel: "slack" | "teams" | "email";
+                            target: string;
+                            /** @default  */
+                            subject?: string;
+                            body: string;
+                        })[];
+                        /** @default 100 */
+                        dailyLimit?: number;
+                    };
+                    reason: string;
+                    /** @default  */
+                    expectedEffect?: string;
+                    /** @default [] */
+                    evidenceRunIds?: string[];
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            201: {
+                headers: {
+                    Location?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        trialId: string;
+                    };
+                };
+            };
+            /** @description Problem details */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    decide_loop_trial: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path: {
+                loopId: string;
+                trialId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    state: "published" | "discarded";
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        id: string;
+                        /** @enum {string} */
+                        kind: "automation" | "schedule";
+                        name: string;
+                        description: string;
+                        teamId: string;
+                        ownerId: string;
+                        ownerName: string;
+                        enabled: boolean;
+                        killed: boolean;
+                        trigger: string;
+                        executor: {
+                            /**
+                             * @default automatic
+                             * @enum {string}
+                             */
+                            placement: "automatic" | "sandbox" | "client" | "runner_pool";
+                            /** @default null */
+                            targetId: string | null;
+                            /**
+                             * @default machdoch
+                             * @enum {string}
+                             */
+                            harness: "machdoch" | "codex" | "claude" | "copilot";
+                            /** @default  */
+                            model: string;
+                            /** @default [] */
+                            capabilities: ("repository" | "shell" | "browser" | "desktop" | "local_files" | "gpu")[];
+                        };
+                        runs: number;
+                        succeededRuns: number;
+                        finishedRuns: number;
+                        costCents: number;
+                        lastRunAt: string | null;
+                        nextRunAt: string | null;
+                        revision: number;
+                        config: {
+                            /** @default  */
+                            description: string;
+                            executor: {
+                                /**
+                                 * @default automatic
+                                 * @enum {string}
+                                 */
+                                placement: "automatic" | "sandbox" | "client" | "runner_pool";
+                                /** @default null */
+                                targetId: string | null;
+                                /**
+                                 * @default machdoch
+                                 * @enum {string}
+                                 */
+                                harness: "machdoch" | "codex" | "claude" | "copilot";
+                                /** @default  */
+                                model: string;
+                                /** @default [] */
+                                capabilities: ("repository" | "shell" | "browser" | "desktop" | "local_files" | "gpu")[];
+                            };
+                            guardrails: {
+                                /** @default null */
+                                runBudgetCents: number | null;
+                                /** @default null */
+                                monthBudgetCents: number | null;
+                                /** @default 60 */
+                                maxDurationMinutes: number;
+                                /**
+                                 * @default allow
+                                 * @enum {string}
+                                 */
+                                overlap: "allow" | "skip" | "queue" | "cancel_previous";
+                                /**
+                                 * @default latest
+                                 * @enum {string}
+                                 */
+                                missed: "skip" | "latest";
+                                /** @default false */
+                                approvalRequired: boolean;
+                                /** @default null */
+                                pauseAfterFailures: number | null;
+                            };
+                            /** @default [] */
+                            contextSources: ({
+                                /** @constant */
+                                kind: "saved_view";
+                                /** Format: uuid */
+                                savedViewId: string;
+                            } | {
+                                /** @constant */
+                                kind: "filter";
+                                conditions: {
+                                    /** @enum {string} */
+                                    field: "status" | "assignee" | "creator" | "priority" | "label" | "project" | "cycle" | "estimate" | "due" | "created" | "updated" | "pull_request" | "team" | "milestone" | "initiative" | "delegate" | "blocked" | "blocking" | "has_parent" | "has_sub_issues" | "duplicate" | "automated" | "released_in" | "sla";
+                                    negated: boolean;
+                                    /** @enum {string} */
+                                    operator?: "all" | "empty" | "before" | "after" | "within";
+                                    values: string[];
+                                }[];
+                            } | {
+                                /** @constant */
+                                kind: "team_projects";
+                                /** Format: uuid */
+                                teamId: string;
+                            } | {
+                                /** @constant */
+                                kind: "document";
+                                /** Format: uuid */
+                                documentId: string;
+                            } | {
+                                /** @constant */
+                                kind: "repository";
+                                /** Format: uuid */
+                                repositoryId: string;
+                            } | {
+                                /** @constant */
+                                kind: "trigger_payload";
+                            } | {
+                                /** @constant */
+                                kind: "previous_runs";
+                                runCount: number;
+                            })[];
+                            /** @default [] */
+                            trustedSources: ("webhook" | "email" | "github" | "gitlab" | "sentry" | "grafana" | "teams" | "slack")[];
+                        };
+                        memory: {
+                            key: string;
+                            value: string;
+                        }[];
+                        lessons: {
+                            id: string;
+                            title: string;
+                            version: number;
+                            retired: boolean;
+                            retiredReason: string;
+                            versions: {
+                                version: number;
+                                content: string;
+                                reason: string;
+                                /** Format: date-time */
+                                createdAt: string;
+                                attempts: {
+                                    /** @enum {string} */
+                                    harness: "machdoch" | "codex" | "claude" | "copilot";
+                                    model: string;
+                                    runs: number;
+                                    succeededRuns: number;
+                                    finishedRuns: number;
+                                }[];
+                            }[];
+                        }[];
+                        trials: {
+                            id: string;
+                            /** @enum {string} */
+                            state: "running" | "published" | "discarded";
+                            publishedRevision: number | null;
+                            reason: string;
+                            expectedEffect: string;
+                            changes: string[];
+                            /** Format: date-time */
+                            createdAt: string;
+                            createdByName: string;
+                            decidedByName: string | null;
+                            runs: {
+                                runId: string;
+                                heldOutRunId: string | null;
+                                issueIdentifier: string | null;
+                                /** @enum {string} */
+                                before: "pending" | "succeeded" | "failed" | "skipped";
+                                /** @enum {string} */
+                                after: "pending" | "succeeded" | "failed" | "skipped";
+                                heldSteps: number;
+                            }[];
+                        }[];
+                        revisions: {
+                            revision: number;
+                            /** Format: date-time */
+                            createdAt: string;
+                            reason: string;
+                            expectedEffect: string;
+                            executorChanged: boolean;
+                            successDropped: boolean;
+                            runs: number;
+                            succeededRuns: number;
+                            finishedRuns: number;
+                            costCents: number;
+                            attentionRuns: number;
+                        }[];
+                        consecutiveFailures: number;
+                    };
+                };
+            };
+            /** @description Problem details */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    kill_loop: {
+        parameters: {
+            query?: never;
+            header?: {
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                loopId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        id: string;
+                        /** @enum {string} */
+                        kind: "automation" | "schedule";
+                        name: string;
+                        description: string;
+                        teamId: string;
+                        ownerId: string;
+                        ownerName: string;
+                        enabled: boolean;
+                        killed: boolean;
+                        trigger: string;
+                        executor: {
+                            /**
+                             * @default automatic
+                             * @enum {string}
+                             */
+                            placement: "automatic" | "sandbox" | "client" | "runner_pool";
+                            /** @default null */
+                            targetId: string | null;
+                            /**
+                             * @default machdoch
+                             * @enum {string}
+                             */
+                            harness: "machdoch" | "codex" | "claude" | "copilot";
+                            /** @default  */
+                            model: string;
+                            /** @default [] */
+                            capabilities: ("repository" | "shell" | "browser" | "desktop" | "local_files" | "gpu")[];
+                        };
+                        runs: number;
+                        succeededRuns: number;
+                        finishedRuns: number;
+                        costCents: number;
+                        lastRunAt: string | null;
+                        nextRunAt: string | null;
+                        revision: number;
+                        config: {
+                            /** @default  */
+                            description: string;
+                            executor: {
+                                /**
+                                 * @default automatic
+                                 * @enum {string}
+                                 */
+                                placement: "automatic" | "sandbox" | "client" | "runner_pool";
+                                /** @default null */
+                                targetId: string | null;
+                                /**
+                                 * @default machdoch
+                                 * @enum {string}
+                                 */
+                                harness: "machdoch" | "codex" | "claude" | "copilot";
+                                /** @default  */
+                                model: string;
+                                /** @default [] */
+                                capabilities: ("repository" | "shell" | "browser" | "desktop" | "local_files" | "gpu")[];
+                            };
+                            guardrails: {
+                                /** @default null */
+                                runBudgetCents: number | null;
+                                /** @default null */
+                                monthBudgetCents: number | null;
+                                /** @default 60 */
+                                maxDurationMinutes: number;
+                                /**
+                                 * @default allow
+                                 * @enum {string}
+                                 */
+                                overlap: "allow" | "skip" | "queue" | "cancel_previous";
+                                /**
+                                 * @default latest
+                                 * @enum {string}
+                                 */
+                                missed: "skip" | "latest";
+                                /** @default false */
+                                approvalRequired: boolean;
+                                /** @default null */
+                                pauseAfterFailures: number | null;
+                            };
+                            /** @default [] */
+                            contextSources: ({
+                                /** @constant */
+                                kind: "saved_view";
+                                /** Format: uuid */
+                                savedViewId: string;
+                            } | {
+                                /** @constant */
+                                kind: "filter";
+                                conditions: {
+                                    /** @enum {string} */
+                                    field: "status" | "assignee" | "creator" | "priority" | "label" | "project" | "cycle" | "estimate" | "due" | "created" | "updated" | "pull_request" | "team" | "milestone" | "initiative" | "delegate" | "blocked" | "blocking" | "has_parent" | "has_sub_issues" | "duplicate" | "automated" | "released_in" | "sla";
+                                    negated: boolean;
+                                    /** @enum {string} */
+                                    operator?: "all" | "empty" | "before" | "after" | "within";
+                                    values: string[];
+                                }[];
+                            } | {
+                                /** @constant */
+                                kind: "team_projects";
+                                /** Format: uuid */
+                                teamId: string;
+                            } | {
+                                /** @constant */
+                                kind: "document";
+                                /** Format: uuid */
+                                documentId: string;
+                            } | {
+                                /** @constant */
+                                kind: "repository";
+                                /** Format: uuid */
+                                repositoryId: string;
+                            } | {
+                                /** @constant */
+                                kind: "trigger_payload";
+                            } | {
+                                /** @constant */
+                                kind: "previous_runs";
+                                runCount: number;
+                            })[];
+                            /** @default [] */
+                            trustedSources: ("webhook" | "email" | "github" | "gitlab" | "sentry" | "grafana" | "teams" | "slack")[];
+                        };
+                        memory: {
+                            key: string;
+                            value: string;
+                        }[];
+                        lessons: {
+                            id: string;
+                            title: string;
+                            version: number;
+                            retired: boolean;
+                            retiredReason: string;
+                            versions: {
+                                version: number;
+                                content: string;
+                                reason: string;
+                                /** Format: date-time */
+                                createdAt: string;
+                                attempts: {
+                                    /** @enum {string} */
+                                    harness: "machdoch" | "codex" | "claude" | "copilot";
+                                    model: string;
+                                    runs: number;
+                                    succeededRuns: number;
+                                    finishedRuns: number;
+                                }[];
+                            }[];
+                        }[];
+                        trials: {
+                            id: string;
+                            /** @enum {string} */
+                            state: "running" | "published" | "discarded";
+                            publishedRevision: number | null;
+                            reason: string;
+                            expectedEffect: string;
+                            changes: string[];
+                            /** Format: date-time */
+                            createdAt: string;
+                            createdByName: string;
+                            decidedByName: string | null;
+                            runs: {
+                                runId: string;
+                                heldOutRunId: string | null;
+                                issueIdentifier: string | null;
+                                /** @enum {string} */
+                                before: "pending" | "succeeded" | "failed" | "skipped";
+                                /** @enum {string} */
+                                after: "pending" | "succeeded" | "failed" | "skipped";
+                                heldSteps: number;
+                            }[];
+                        }[];
+                        revisions: {
+                            revision: number;
+                            /** Format: date-time */
+                            createdAt: string;
+                            reason: string;
+                            expectedEffect: string;
+                            executorChanged: boolean;
+                            successDropped: boolean;
+                            runs: number;
+                            succeededRuns: number;
+                            finishedRuns: number;
+                            costCents: number;
+                            attentionRuns: number;
+                        }[];
+                        consecutiveFailures: number;
+                    };
+                };
+            };
+            /** @description Problem details */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    revive_loop: {
+        parameters: {
+            query?: never;
+            header?: {
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                loopId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        id: string;
+                        /** @enum {string} */
+                        kind: "automation" | "schedule";
+                        name: string;
+                        description: string;
+                        teamId: string;
+                        ownerId: string;
+                        ownerName: string;
+                        enabled: boolean;
+                        killed: boolean;
+                        trigger: string;
+                        executor: {
+                            /**
+                             * @default automatic
+                             * @enum {string}
+                             */
+                            placement: "automatic" | "sandbox" | "client" | "runner_pool";
+                            /** @default null */
+                            targetId: string | null;
+                            /**
+                             * @default machdoch
+                             * @enum {string}
+                             */
+                            harness: "machdoch" | "codex" | "claude" | "copilot";
+                            /** @default  */
+                            model: string;
+                            /** @default [] */
+                            capabilities: ("repository" | "shell" | "browser" | "desktop" | "local_files" | "gpu")[];
+                        };
+                        runs: number;
+                        succeededRuns: number;
+                        finishedRuns: number;
+                        costCents: number;
+                        lastRunAt: string | null;
+                        nextRunAt: string | null;
+                        revision: number;
+                        config: {
+                            /** @default  */
+                            description: string;
+                            executor: {
+                                /**
+                                 * @default automatic
+                                 * @enum {string}
+                                 */
+                                placement: "automatic" | "sandbox" | "client" | "runner_pool";
+                                /** @default null */
+                                targetId: string | null;
+                                /**
+                                 * @default machdoch
+                                 * @enum {string}
+                                 */
+                                harness: "machdoch" | "codex" | "claude" | "copilot";
+                                /** @default  */
+                                model: string;
+                                /** @default [] */
+                                capabilities: ("repository" | "shell" | "browser" | "desktop" | "local_files" | "gpu")[];
+                            };
+                            guardrails: {
+                                /** @default null */
+                                runBudgetCents: number | null;
+                                /** @default null */
+                                monthBudgetCents: number | null;
+                                /** @default 60 */
+                                maxDurationMinutes: number;
+                                /**
+                                 * @default allow
+                                 * @enum {string}
+                                 */
+                                overlap: "allow" | "skip" | "queue" | "cancel_previous";
+                                /**
+                                 * @default latest
+                                 * @enum {string}
+                                 */
+                                missed: "skip" | "latest";
+                                /** @default false */
+                                approvalRequired: boolean;
+                                /** @default null */
+                                pauseAfterFailures: number | null;
+                            };
+                            /** @default [] */
+                            contextSources: ({
+                                /** @constant */
+                                kind: "saved_view";
+                                /** Format: uuid */
+                                savedViewId: string;
+                            } | {
+                                /** @constant */
+                                kind: "filter";
+                                conditions: {
+                                    /** @enum {string} */
+                                    field: "status" | "assignee" | "creator" | "priority" | "label" | "project" | "cycle" | "estimate" | "due" | "created" | "updated" | "pull_request" | "team" | "milestone" | "initiative" | "delegate" | "blocked" | "blocking" | "has_parent" | "has_sub_issues" | "duplicate" | "automated" | "released_in" | "sla";
+                                    negated: boolean;
+                                    /** @enum {string} */
+                                    operator?: "all" | "empty" | "before" | "after" | "within";
+                                    values: string[];
+                                }[];
+                            } | {
+                                /** @constant */
+                                kind: "team_projects";
+                                /** Format: uuid */
+                                teamId: string;
+                            } | {
+                                /** @constant */
+                                kind: "document";
+                                /** Format: uuid */
+                                documentId: string;
+                            } | {
+                                /** @constant */
+                                kind: "repository";
+                                /** Format: uuid */
+                                repositoryId: string;
+                            } | {
+                                /** @constant */
+                                kind: "trigger_payload";
+                            } | {
+                                /** @constant */
+                                kind: "previous_runs";
+                                runCount: number;
+                            })[];
+                            /** @default [] */
+                            trustedSources: ("webhook" | "email" | "github" | "gitlab" | "sentry" | "grafana" | "teams" | "slack")[];
+                        };
+                        memory: {
+                            key: string;
+                            value: string;
+                        }[];
+                        lessons: {
+                            id: string;
+                            title: string;
+                            version: number;
+                            retired: boolean;
+                            retiredReason: string;
+                            versions: {
+                                version: number;
+                                content: string;
+                                reason: string;
+                                /** Format: date-time */
+                                createdAt: string;
+                                attempts: {
+                                    /** @enum {string} */
+                                    harness: "machdoch" | "codex" | "claude" | "copilot";
+                                    model: string;
+                                    runs: number;
+                                    succeededRuns: number;
+                                    finishedRuns: number;
+                                }[];
+                            }[];
+                        }[];
+                        trials: {
+                            id: string;
+                            /** @enum {string} */
+                            state: "running" | "published" | "discarded";
+                            publishedRevision: number | null;
+                            reason: string;
+                            expectedEffect: string;
+                            changes: string[];
+                            /** Format: date-time */
+                            createdAt: string;
+                            createdByName: string;
+                            decidedByName: string | null;
+                            runs: {
+                                runId: string;
+                                heldOutRunId: string | null;
+                                issueIdentifier: string | null;
+                                /** @enum {string} */
+                                before: "pending" | "succeeded" | "failed" | "skipped";
+                                /** @enum {string} */
+                                after: "pending" | "succeeded" | "failed" | "skipped";
+                                heldSteps: number;
+                            }[];
+                        }[];
+                        revisions: {
+                            revision: number;
+                            /** Format: date-time */
+                            createdAt: string;
+                            reason: string;
+                            expectedEffect: string;
+                            executorChanged: boolean;
+                            successDropped: boolean;
+                            runs: number;
+                            succeededRuns: number;
+                            finishedRuns: number;
+                            costCents: number;
+                            attentionRuns: number;
+                        }[];
+                        consecutiveFailures: number;
+                    };
+                };
+            };
+            /** @description Problem details */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    start_loop_dry_run: {
+        parameters: {
+            query?: never;
+            header?: {
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                loopId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    /** @default null */
+                    runId?: string | null;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        runId: string;
+                    };
+                };
+            };
+            /** @description Problem details */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_loop_run: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                runId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        id: string;
+                        automationId: string;
+                        automationName: string;
+                        trigger: string;
+                        /** @enum {string} */
+                        state: "queued" | "running" | "waiting" | "succeeded" | "failed" | "skipped";
+                        issueId: string | null;
+                        issueIdentifier: string | null;
+                        actorName: string | null;
+                        steps: {
+                            /** @enum {string} */
+                            kind: "set_status" | "set_priority" | "assign" | "add_labels" | "remove_labels" | "comment" | "create_issue" | "ask_agent" | "delegate" | "prepare_release" | "write_release_posts" | "start_client_session" | "git_comment" | "git_review" | "git_merge" | "git_update_branch" | "git_retarget" | "write_project_updates" | "run_automation" | "set_automation_enabled" | "send_webhook" | "request_input" | "goal" | "fan_out" | "remember" | "append_document_section" | "notify";
+                            /** @enum {string} */
+                            state: "succeeded" | "failed" | "skipped";
+                            detail: string;
+                            link: string | null;
+                        }[];
+                        chatId: string | null;
+                        error: string | null;
+                        loopRevision: number | null;
+                        tokens: number;
+                        costCents: number;
+                        dryRun: boolean;
+                        trial: boolean;
+                        replayOf: string | null;
+                        parentRunId: string | null;
+                        /** Format: date-time */
+                        createdAt: string;
+                        finishedAt: string | null;
+                        payload: {
+                            [key: string]: unknown;
+                        };
+                        resolvedContext: {
+                            /** @enum {string} */
+                            kind: "lessons" | "saved_view" | "filter" | "team_projects" | "document" | "repository" | "trigger_payload" | "previous_runs";
+                            title: string;
+                            items: string[];
+                        }[] | null;
+                        transcript: {
+                            prompt: string;
+                            answer: string;
+                            steps: {
+                                id: string;
+                                tool: string;
+                                label: string;
+                                failed: boolean;
+                                entities?: {
+                                    /** @enum {string} */
+                                    kind: "issue" | "project" | "initiative" | "cycle" | "team" | "pull_request" | "release" | "loop";
+                                    id: string;
+                                    label: string;
+                                }[];
+                            }[];
+                        }[];
+                        awaitingApproval: boolean;
+                        awaitingInput: string | null;
+                        approvedByName: string | null;
+                    };
+                };
+            };
+            /** @description Problem details */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    approve_loop_run: {
+        parameters: {
+            query?: never;
+            header?: {
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                runId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        id: string;
+                        automationId: string;
+                        automationName: string;
+                        trigger: string;
+                        /** @enum {string} */
+                        state: "queued" | "running" | "waiting" | "succeeded" | "failed" | "skipped";
+                        issueId: string | null;
+                        issueIdentifier: string | null;
+                        actorName: string | null;
+                        steps: {
+                            /** @enum {string} */
+                            kind: "set_status" | "set_priority" | "assign" | "add_labels" | "remove_labels" | "comment" | "create_issue" | "ask_agent" | "delegate" | "prepare_release" | "write_release_posts" | "start_client_session" | "git_comment" | "git_review" | "git_merge" | "git_update_branch" | "git_retarget" | "write_project_updates" | "run_automation" | "set_automation_enabled" | "send_webhook" | "request_input" | "goal" | "fan_out" | "remember" | "append_document_section" | "notify";
+                            /** @enum {string} */
+                            state: "succeeded" | "failed" | "skipped";
+                            detail: string;
+                            link: string | null;
+                        }[];
+                        chatId: string | null;
+                        error: string | null;
+                        loopRevision: number | null;
+                        tokens: number;
+                        costCents: number;
+                        dryRun: boolean;
+                        trial: boolean;
+                        replayOf: string | null;
+                        parentRunId: string | null;
+                        /** Format: date-time */
+                        createdAt: string;
+                        finishedAt: string | null;
+                        payload: {
+                            [key: string]: unknown;
+                        };
+                        resolvedContext: {
+                            /** @enum {string} */
+                            kind: "lessons" | "saved_view" | "filter" | "team_projects" | "document" | "repository" | "trigger_payload" | "previous_runs";
+                            title: string;
+                            items: string[];
+                        }[] | null;
+                        transcript: {
+                            prompt: string;
+                            answer: string;
+                            steps: {
+                                id: string;
+                                tool: string;
+                                label: string;
+                                failed: boolean;
+                                entities?: {
+                                    /** @enum {string} */
+                                    kind: "issue" | "project" | "initiative" | "cycle" | "team" | "pull_request" | "release" | "loop";
+                                    id: string;
+                                    label: string;
+                                }[];
+                            }[];
+                        }[];
+                        awaitingApproval: boolean;
+                        awaitingInput: string | null;
+                        approvedByName: string | null;
+                    };
+                };
+            };
+            /** @description Problem details */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    answer_loop_run: {
+        parameters: {
+            query?: never;
+            header?: {
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                runId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    value: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        id: string;
+                        automationId: string;
+                        automationName: string;
+                        trigger: string;
+                        /** @enum {string} */
+                        state: "queued" | "running" | "waiting" | "succeeded" | "failed" | "skipped";
+                        issueId: string | null;
+                        issueIdentifier: string | null;
+                        actorName: string | null;
+                        steps: {
+                            /** @enum {string} */
+                            kind: "set_status" | "set_priority" | "assign" | "add_labels" | "remove_labels" | "comment" | "create_issue" | "ask_agent" | "delegate" | "prepare_release" | "write_release_posts" | "start_client_session" | "git_comment" | "git_review" | "git_merge" | "git_update_branch" | "git_retarget" | "write_project_updates" | "run_automation" | "set_automation_enabled" | "send_webhook" | "request_input" | "goal" | "fan_out" | "remember" | "append_document_section" | "notify";
+                            /** @enum {string} */
+                            state: "succeeded" | "failed" | "skipped";
+                            detail: string;
+                            link: string | null;
+                        }[];
+                        chatId: string | null;
+                        error: string | null;
+                        loopRevision: number | null;
+                        tokens: number;
+                        costCents: number;
+                        dryRun: boolean;
+                        trial: boolean;
+                        replayOf: string | null;
+                        parentRunId: string | null;
+                        /** Format: date-time */
+                        createdAt: string;
+                        finishedAt: string | null;
+                        payload: {
+                            [key: string]: unknown;
+                        };
+                        resolvedContext: {
+                            /** @enum {string} */
+                            kind: "lessons" | "saved_view" | "filter" | "team_projects" | "document" | "repository" | "trigger_payload" | "previous_runs";
+                            title: string;
+                            items: string[];
+                        }[] | null;
+                        transcript: {
+                            prompt: string;
+                            answer: string;
+                            steps: {
+                                id: string;
+                                tool: string;
+                                label: string;
+                                failed: boolean;
+                                entities?: {
+                                    /** @enum {string} */
+                                    kind: "issue" | "project" | "initiative" | "cycle" | "team" | "pull_request" | "release" | "loop";
+                                    id: string;
+                                    label: string;
+                                }[];
+                            }[];
+                        }[];
+                        awaitingApproval: boolean;
+                        awaitingInput: string | null;
+                        approvedByName: string | null;
+                    };
+                };
+            };
+            /** @description Problem details */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    replay_loop_run: {
+        parameters: {
+            query?: never;
+            header?: {
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                runId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        runId: string;
+                    };
+                };
+            };
+            /** @description Problem details */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_loop_settings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        enabled: boolean;
+                        /** @enum {string} */
+                        codeAccess: "all" | "selected";
+                        /** @default [] */
+                        repositoryIds: string[];
+                        /** @enum {string} */
+                        defaultPlacement: "automatic" | "sandbox" | "client" | "runner_pool";
+                        /** @default null */
+                        defaultTargetId: string | null;
+                        /** @default null */
+                        runBudgetCapCents: number | null;
+                        /** @default null */
+                        monthBudgetCapCents: number | null;
+                        retentionDays: number;
+                        revision: number;
+                        centsPerThousandTokens: number;
+                        usage: {
+                            runs: number;
+                            tokens: number;
+                            costCents: number;
+                        };
+                    };
+                };
+            };
+            /** @description Problem details */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    update_loop_settings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    enabled: boolean;
+                    /** @enum {string} */
+                    codeAccess: "all" | "selected";
+                    /** @default [] */
+                    repositoryIds?: string[];
+                    /** @enum {string} */
+                    defaultPlacement: "automatic" | "sandbox" | "client" | "runner_pool";
+                    /** @default null */
+                    defaultTargetId?: string | null;
+                    /** @default null */
+                    runBudgetCapCents?: number | null;
+                    /** @default null */
+                    monthBudgetCapCents?: number | null;
+                    retentionDays: number;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        enabled: boolean;
+                        /** @enum {string} */
+                        codeAccess: "all" | "selected";
+                        /** @default [] */
+                        repositoryIds: string[];
+                        /** @enum {string} */
+                        defaultPlacement: "automatic" | "sandbox" | "client" | "runner_pool";
+                        /** @default null */
+                        defaultTargetId: string | null;
+                        /** @default null */
+                        runBudgetCapCents: number | null;
+                        /** @default null */
+                        monthBudgetCapCents: number | null;
+                        retentionDays: number;
+                        revision: number;
+                        centsPerThousandTokens: number;
+                        usage: {
+                            runs: number;
+                            tokens: number;
+                            costCents: number;
+                        };
+                    };
+                };
+            };
+            /** @description Problem details */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    list_loop_sources: {
+        parameters: {
+            query?: {
+                cursor?: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            /** @enum {string} */
+                            source: "webhook" | "email" | "github" | "gitlab" | "sentry" | "grafana" | "teams" | "slack";
+                            enabled: boolean;
+                            trustedBy: number;
+                            configured: boolean;
+                            rotatedAt: string | null;
+                            lastRejection: {
+                                /** @enum {string} */
+                                reason: "source_disabled" | "invalid_secret" | "untrusted" | "loops_disabled" | "killed";
+                                /** Format: date-time */
+                                at: string;
+                            } | null;
+                        }[];
+                        nextCursor: string | null;
+                    };
+                };
+            };
+            /** @description Problem details */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    update_loop_source: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path: {
+                source: "webhook" | "email" | "github" | "gitlab" | "sentry" | "grafana" | "teams" | "slack";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    enabled: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        source: "webhook" | "email" | "github" | "gitlab" | "sentry" | "grafana" | "teams" | "slack";
+                        enabled: boolean;
+                        trustedBy: number;
+                        configured: boolean;
+                        rotatedAt: string | null;
+                        lastRejection: {
+                            /** @enum {string} */
+                            reason: "source_disabled" | "invalid_secret" | "untrusted" | "loops_disabled" | "killed";
+                            /** Format: date-time */
+                            at: string;
+                        } | null;
+                    };
+                };
+            };
+            /** @description Problem details */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    rotate_loop_source_secret: {
+        parameters: {
+            query?: never;
+            header?: {
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                source: "webhook" | "email" | "github" | "gitlab" | "sentry" | "grafana" | "teams" | "slack";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        source: "webhook" | "email" | "github" | "gitlab" | "sentry" | "grafana" | "teams" | "slack";
+                        url: string;
+                        secret: string;
+                    };
+                };
+            };
+            /** @description Problem details */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    list_documents: {
+        parameters: {
+            query?: {
+                teamId?: string;
+                cursor?: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            id: string;
+                            title: string;
+                            teamId: string;
+                        }[];
+                        nextCursor: string | null;
+                    };
+                };
+            };
+            /** @description Problem details */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    create_document: {
+        parameters: {
+            query?: never;
+            header?: {
+                "Idempotency-Key"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    teamId: string;
+                    title: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            201: {
+                headers: {
+                    Location?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        id: string;
+                        title: string;
+                        teamId: string;
+                    };
+                };
+            };
+            /** @description Problem details */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_document: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                documentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        id: string;
+                        title: string;
+                        teamId: string;
+                        sections: {
+                            id: string;
+                            position: number;
+                            heading: string;
+                            body: string;
+                            automationRunId: string | null;
+                            /** Format: date-time */
+                            createdAt: string;
+                        }[];
                     };
                 };
             };

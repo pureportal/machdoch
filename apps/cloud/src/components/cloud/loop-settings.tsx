@@ -2,7 +2,7 @@
 
 import { RefreshCw } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { CopyField } from "@/components/copy-field";
 import { Field } from "@/components/field";
 import { Button } from "@/components/ui/button";
@@ -28,7 +28,7 @@ import {
   loopSourceLabels,
   rejectionLabels,
 } from "@/lib/loop-labels";
-import { cloudRequest, createCommandSender } from "./api-client";
+import { api, call, ifMatch } from "@/api/client";
 import { targetOptions } from "./loop-executor-fields";
 import { RelativeTime } from "./relative-time";
 import { useToast } from "./toast";
@@ -74,7 +74,6 @@ function LoopSettingsForm({
   const router = useRouter();
   const toast = useToast();
   const options = useAutomationOptions(workspace);
-  const sender = useRef(createCommandSender());
   const [draft, setDraft] = useState<LoopSettingsInput>({
     enabled: settings.enabled,
     codeAccess: settings.codeAccess,
@@ -99,19 +98,17 @@ function LoopSettingsForm({
     setPending(true);
     setError("");
     try {
-      await sender.current(
-        "loops/settings",
-        {
-          revision: settings.revision,
-          settings: {
+      await call(
+        api.PUT("/loop-settings", {
+          headers: ifMatch(settings.revision),
+          body: {
             ...draft,
             repositoryIds:
               draft.codeAccess === "selected" ? draft.repositoryIds : [],
             runBudgetCapCents: dollarsToCents(runCap),
             monthBudgetCapCents: dollarsToCents(monthCap),
           },
-        },
-        "PUT",
+        }),
       );
       router.refresh();
       toast("Saved");
@@ -364,9 +361,10 @@ function LoopSourceList({ sources }: { sources: LoopSourceState[] }) {
               onClick={() =>
                 void run(state.source, async () => {
                   setSecret(
-                    await cloudRequest<LoopSourceSecret>(
-                      `loops/sources/${state.source}/secret`,
-                      { method: "POST" },
+                    await call(
+                      api.POST("/loop-sources/{source}/rotate-secret", {
+                        params: { path: { source: state.source } },
+                      }),
                     ),
                   );
                 })
@@ -385,10 +383,12 @@ function LoopSourceList({ sources }: { sources: LoopSourceState[] }) {
               onClick={() => {
                 const enabled = !state.enabled;
                 void run(state.source, () =>
-                  cloudRequest(`loops/sources/${state.source}`, {
-                    method: "PATCH",
-                    body: { enabled },
-                  }).then(() => undefined),
+                  call(
+                    api.PATCH("/loop-sources/{source}", {
+                      params: { path: { source: state.source } },
+                      body: { enabled },
+                    }),
+                  ).then(() => undefined),
                 );
               }}
             />

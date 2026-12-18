@@ -1,8 +1,11 @@
 "use client";
 
-import { noRevisionChange, type RevisionChange } from "@machdoch/fleet-protocol/cloud-execution";
+import {
+  noRevisionChange,
+  type RevisionChange,
+} from "@machdoch/fleet-protocol/cloud-execution";
 import { useRouter } from "next/navigation";
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { Field } from "@/components/field";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -25,7 +28,7 @@ import {
   missedLabels,
   overlapLabels,
 } from "@/lib/loop-labels";
-import { createCommandSender } from "./api-client";
+import { api, call, ifMatch } from "@/api/client";
 import { RevisionChangeFields } from "./revision-change-fields";
 import { LoopExecutorFields } from "./loop-executor-fields";
 import { useToast } from "./toast";
@@ -42,7 +45,6 @@ export function LoopConfigForm({
 }) {
   const router = useRouter();
   const toast = useToast();
-  const sender = useRef(createCommandSender());
   const [config, setConfig] = useState<LoopConfig>(loop.config);
   const [runBudget, setRunBudget] = useState(
     centsToDollars(loop.config.guardrails.runBudgetCents),
@@ -65,21 +67,22 @@ export function LoopConfigForm({
     setPending(true);
     setError("");
     try {
-      await sender.current(
-        `loops/${loop.id}/config`,
-        {
-          revision: loop.revision,
-          config: {
-            ...config,
-            guardrails: {
-              ...guardrails,
-              runBudgetCents: dollarsToCents(runBudget),
-              monthBudgetCents: dollarsToCents(monthBudget),
+      await call(
+        api.PUT("/loops/{loopId}/config", {
+          params: { path: { loopId: loop.id } },
+          headers: ifMatch(loop.revision),
+          body: {
+            config: {
+              ...config,
+              guardrails: {
+                ...guardrails,
+                runBudgetCents: dollarsToCents(runBudget),
+                monthBudgetCents: dollarsToCents(monthBudget),
+              },
             },
+            change,
           },
-          change,
-        },
-        "PUT",
+        }),
       );
       router.refresh();
       toast("Saved");

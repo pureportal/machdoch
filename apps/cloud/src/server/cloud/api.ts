@@ -16,7 +16,7 @@ import {
   releaseRoutePrefixes,
 } from "./releases/release-api";
 import { handleAutomationWebhook } from "./automation/automation-api";
-import { handleLoopApi, handleLoopSourceEvent } from "./loops/loop-api";
+import { handleLoopSourceEvent } from "./loops/loop-api";
 import { handlePurePortal } from "../pureportal/handler";
 import { handleExecutionApi, handleRunnerApi } from "./execution/api";
 import { handleAiProviderApi } from "./ai/api";
@@ -187,7 +187,6 @@ async function route(
     return handlePublicAttachmentApi(runtime, request, path);
   const session = await sessionForRequest(runtime, request, address);
   const actor = session.actor;
-  if (path[0] === "loops") return handleLoopApi(runtime, request, actor);
   if (releaseRoutePrefixes.has(path[0] ?? ""))
     return handleReleaseApi(runtime, request, actor);
   if (isAttachmentRoute(path))

@@ -73,9 +73,9 @@ export class CloudLoopSources {
       await requireMembership(sql, actor, "ai.manage");
       return (
         await sql.query<LoopSourceState & Record<string, unknown>>(
-          `SELECT s.source,s.enabled,s.secret_hash IS NOT NULL AS configured,s.rotated_at AS "rotatedAt",
+          `SELECT s.source,s.enabled,s.secret_hash IS NOT NULL AS configured,to_char(s.rotated_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS "rotatedAt",
             (SELECT count(*)::integer FROM cloud_loop_trusted_sources t WHERE t.organization_id=s.organization_id AND t.source=s.source) AS "trustedBy",
-            (SELECT jsonb_build_object('reason',r.reason,'at',r.received_at) FROM cloud_loop_source_rejections r
+            (SELECT jsonb_build_object('reason',r.reason,'at',to_char(r.received_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')) FROM cloud_loop_source_rejections r
               WHERE r.organization_id=s.organization_id AND r.source=s.source ORDER BY r.received_at DESC LIMIT 1) AS "lastRejection"
           FROM cloud_loop_sources s WHERE s.organization_id=$1
           ORDER BY array_position(ARRAY['webhook','email','github','gitlab','sentry','grafana','teams','slack'],s.source)`,

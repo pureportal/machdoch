@@ -9,6 +9,7 @@ import { administrationRouter } from "../routers/administration";
 import { agentSettingsRouter } from "../routers/agent-settings";
 import { aiRouter } from "../routers/ai";
 import { automationsRouter } from "../routers/automations";
+import { loopsRouter } from "../routers/loops";
 import { aiActivityRouter } from "../routers/ai-activity";
 import { commentsRouter } from "../routers/comments";
 import { customerRequestsRouter } from "../routers/customer-requests";
@@ -96,6 +97,7 @@ async function createCloudPurePortal(
       agentSettings: agentSettingsRouter(runtime),
       schedules: schedulesRouter(runtime),
       automations: automationsRouter(runtime),
+      loops: loopsRouter(runtime),
       ...createConnectionsRouter({ authorizationServer, auditStore }),
     },
     origin: runtime.origin,

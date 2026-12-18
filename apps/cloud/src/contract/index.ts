@@ -6,6 +6,7 @@ import { administrationContract } from "./administration";
 import { aiContract } from "./ai";
 import { agentSettingsContract } from "./agent-settings";
 import { automationsContract } from "./automations";
+import { loopsContract } from "./loops";
 import { aiActivityContract } from "./ai-activity";
 import { commentsContract } from "./comments";
 import { customerRequestsContract } from "./customer-requests";
@@ -51,6 +52,7 @@ export const contract = {
   agentSettings: agentSettingsContract,
   schedules: schedulesContract,
   automations: automationsContract,
+  loops: loopsContract,
   ...connectionsContract,
 };
 

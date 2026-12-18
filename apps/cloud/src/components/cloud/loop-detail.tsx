@@ -3,7 +3,7 @@
 import { ArrowLeft, OctagonX, Play } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { ConfirmButton } from "@/components/confirm-button";
 import { Button } from "@/components/ui/button";
 import type { CloudAutomation } from "@/lib/cloud-automation-contract";
@@ -12,7 +12,7 @@ import type { CloudLoop } from "@/lib/cloud-loop-contract";
 import { holderCan } from "@/lib/cloud-permissions";
 import type { CloudSchedule } from "@/lib/cloud-schedule-contract";
 import { useAgentPageEntity } from "./agent/agent-shell";
-import { createCommandSender } from "./api-client";
+import { api, call } from "@/api/client";
 import { LoopAutomationControls } from "./loop-automation-controls";
 import { LoopConfigForm } from "./loop-config-form";
 import { LoopLessons } from "./loop-lessons";
@@ -40,7 +40,6 @@ export function LoopDetail({
   const router = useRouter();
   const toast = useToast();
   const options = useAutomationOptions(workspace);
-  const sender = useRef(createCommandSender());
   const [pending, setPending] = useState(false);
   const owned = loop.ownerId === workspace.actor.id;
   const canEdit = holderCan(workspace.actor, "automations.edit");
@@ -55,8 +54,11 @@ export function LoopDetail({
   async function setKilled(killed: boolean) {
     setPending(true);
     try {
-      await sender.current(`loops/${loop.id}/kill`, { killed });
-      sender.current = createCommandSender();
+      await call(
+        api.POST(killed ? "/loops/{loopId}/kill" : "/loops/{loopId}/revive", {
+          params: { path: { loopId: loop.id } },
+        }),
+      );
       router.refresh();
     } catch (reason) {
       toast(reason instanceof Error ? reason.message : "Try again.", "error");

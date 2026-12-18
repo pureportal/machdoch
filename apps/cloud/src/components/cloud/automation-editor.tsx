@@ -6,7 +6,7 @@ import {
 } from "@machdoch/fleet-protocol/cloud-execution";
 import { holderCan } from "@/lib/cloud-permissions";
 import { Plus } from "lucide-react";
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { Field } from "@/components/field";
 import { FormDialog } from "@/components/form-dialog";
 import { Button } from "@/components/ui/button";
@@ -32,7 +32,6 @@ import { isPullRequestEvent } from "@/lib/git-events";
 import type { CloudWorkspace } from "@/lib/cloud-contract";
 import { automationVariableNames } from "@/lib/automation-text";
 import { api, call, ifMatch } from "@/api/client";
-import { createCommandSender } from "./api-client";
 import {
   ActionCard,
   actionIncomplete,
@@ -124,7 +123,6 @@ export function AutomationEditor({
   const [input, setInput] = useState(initial);
   const [change, setChange] = useState<RevisionChange>(noRevisionChange);
   const [trial, setTrial] = useState(false);
-  const sender = useRef(createCommandSender());
   const update = (patch: Partial<AutomationInput>) =>
     setInput((current) => ({ ...current, ...patch }));
   const statuses =
@@ -208,12 +206,17 @@ export function AutomationEditor({
       submitDisabled={invalid || (trying && !change.reason.trim())}
       onSubmit={async () => {
         if (trying) {
-          await sender.current(`loops/${automation!.id}/trials`, {
-            revision: automation!.revision,
-            automation: input,
-            reason: change.reason,
-            expectedEffect: change.expectedEffect,
-          });
+          await call(
+            api.POST("/loops/{loopId}/trials", {
+              params: { path: { loopId: automation!.id } },
+              headers: ifMatch(automation!.revision),
+              body: {
+                automation: input,
+                reason: change.reason,
+                expectedEffect: change.expectedEffect,
+              },
+            }),
+          );
           await onSaved({ id: automation!.id, webhookUrl: null });
           return;
         }

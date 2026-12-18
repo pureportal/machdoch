@@ -3,14 +3,11 @@
 import { pollWhileVisible } from "@machdoch/product-ui/view-visibility";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { ConfirmButton } from "@/components/confirm-button";
 import { Button } from "@/components/ui/button";
-import type {
-  LoopTrial,
-  LoopTrialOutcome,
-} from "@/lib/cloud-loop-contract";
-import { createCommandSender } from "./api-client";
+import type { LoopTrial, LoopTrialOutcome } from "@/lib/cloud-loop-contract";
+import { api, call } from "@/api/client";
 import { Timestamp } from "./timestamp";
 import { useToast } from "./toast";
 
@@ -56,7 +53,6 @@ export function LoopTrials({
 }) {
   const router = useRouter();
   const toast = useToast();
-  const sender = useRef(createCommandSender());
   const [pending, setPending] = useState(false);
   const replaying = trials.some(
     (trial) =>
@@ -71,9 +67,12 @@ export function LoopTrials({
   }, [replaying, router]);
 
   async function decide(trial: LoopTrial, publish: boolean) {
-    await sender.current(`loops/${loopId}/trials/${trial.id}/decision`, {
-      publish,
-    });
+    await call(
+      api.PATCH("/loops/{loopId}/trials/{trialId}", {
+        params: { path: { loopId, trialId: trial.id } },
+        body: { state: publish ? "published" : "discarded" },
+      }),
+    );
     router.refresh();
   }
 

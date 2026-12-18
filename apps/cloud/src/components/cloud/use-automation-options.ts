@@ -91,7 +91,14 @@ export function useAutomationOptions(
           }),
         ),
       ),
-      cloudRequest<CloudDocumentSummary[]>("loops/documents", { signal }),
+      allPages((cursor) =>
+        call(
+          cloudApi.GET("/documents", {
+            params: { query: { cursor, limit: 100 } },
+            signal,
+          }),
+        ),
+      ),
     ])
       .then(
         ([

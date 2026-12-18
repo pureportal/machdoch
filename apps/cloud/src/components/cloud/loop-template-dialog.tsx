@@ -1,18 +1,14 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { Field } from "@/components/field";
 import { FormDialog } from "@/components/form-dialog";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import type { CloudWorkspace } from "@/lib/cloud-contract";
-import type {
-  CloudDocumentSummary,
-  CloudLoop,
-  LoopExecutor,
-} from "@/lib/cloud-loop-contract";
+import type { CloudLoop, LoopExecutor } from "@/lib/cloud-loop-contract";
 import { loopTemplateProblem, loopTemplates } from "@/lib/loop-templates";
-import { createCommandSender } from "./api-client";
+import { api, call } from "@/api/client";
 import { LoopExecutorFields, targetOptions } from "./loop-executor-fields";
 import type { AutomationOptions } from "./use-automation-options";
 
@@ -39,7 +35,6 @@ export function LoopTemplateDialog({
   onClose: () => void;
   onInstalled: (loop: CloudLoop) => void;
 }) {
-  const sender = useRef(createCommandSender());
   const [teamId, setTeamId] = useState(initialTeamId);
   const [templateId, setTemplateId] = useState(loopTemplates[0]?.id ?? "");
   const [executor, setExecutor] = useState(automaticExecutor);
@@ -60,10 +55,11 @@ export function LoopTemplateDialog({
       chosenDocument =
         selectedDocument === newDocument
           ? (
-              await sender.current<CloudDocumentSummary>("loops/documents", {
-                teamId,
-                title: documentTitle,
-              })
+              await call(
+                api.POST("/documents", {
+                  body: { teamId, title: documentTitle },
+                }),
+              )
             ).id
           : selectedDocument;
     }
@@ -78,7 +74,7 @@ export function LoopTemplateDialog({
     };
     const problem = loopTemplateProblem(template, input);
     if (problem) throw new Error(problem);
-    onInstalled(await sender.current<CloudLoop>("loops/templates", input));
+    onInstalled(await call(api.POST("/loops", { body: input })));
   }
 
   return (

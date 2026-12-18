@@ -2,14 +2,14 @@
 
 import { Pencil, Plus, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { Field } from "@/components/field";
 import { FormDialog } from "@/components/form-dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import type { LoopMemoryEntry } from "@/lib/cloud-loop-contract";
-import { createCommandSender } from "./api-client";
+import { api, call } from "@/api/client";
 import { useToast } from "./toast";
 
 export function LoopMemory({
@@ -23,17 +23,16 @@ export function LoopMemory({
 }) {
   const router = useRouter();
   const toast = useToast();
-  const sender = useRef(createCommandSender());
   const [editing, setEditing] = useState<LoopMemoryEntry | null>(null);
   const [pending, setPending] = useState(false);
 
   async function remove(key: string) {
     setPending(true);
     try {
-      await sender.current(
-        `loops/${loopId}/memory/${encodeURIComponent(key)}`,
-        undefined,
-        "DELETE",
+      await call(
+        api.DELETE("/loops/{loopId}/memory/{key}", {
+          params: { path: { loopId, key } },
+        }),
       );
       router.refresh();
     } catch (reason) {
@@ -101,13 +100,14 @@ export function LoopMemory({
           title={editing.key ? "Edit memory" : "Add memory"}
           submitLabel="Save"
           onSubmit={async (form) => {
-            await sender.current(
-              `loops/${loopId}/memory`,
-              {
-                key: String(form.get("key") ?? ""),
-                value: String(form.get("value") ?? ""),
-              },
-              "PUT",
+            await call(
+              api.POST("/loops/{loopId}/memory", {
+                params: { path: { loopId } },
+                body: {
+                  key: String(form.get("key") ?? ""),
+                  value: String(form.get("value") ?? ""),
+                },
+              }),
             );
             router.refresh();
           }}

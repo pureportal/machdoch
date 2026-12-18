@@ -2,7 +2,7 @@
 
 import { Archive, ArchiveRestore, Pencil, Plus } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { Field } from "@/components/field";
 import { FormDialog } from "@/components/form-dialog";
 import { Button } from "@/components/ui/button";
@@ -13,7 +13,7 @@ import type {
   LoopLessonAttempt,
   LoopLessonVersion,
 } from "@/lib/cloud-loop-contract";
-import { createCommandSender } from "./api-client";
+import { api, call } from "@/api/client";
 import { useToast } from "./toast";
 
 function attemptLabel(attempt: LoopLessonAttempt): string {
@@ -47,17 +47,18 @@ export function LoopLessons({
 }) {
   const router = useRouter();
   const toast = useToast();
-  const sender = useRef(createCommandSender());
   const [editing, setEditing] = useState<LoopLesson | "new" | null>(null);
   const [pending, setPending] = useState(false);
 
   async function setRetired(lesson: LoopLesson, retired: boolean) {
     setPending(true);
     try {
-      await sender.current(`loops/${loopId}/lessons/${lesson.id}/retire`, {
-        version: lesson.version,
-        retired,
-      });
+      await call(
+        api.PATCH("/loops/{loopId}/lessons/{lessonId}", {
+          params: { path: { loopId, lessonId: lesson.id } },
+          body: { version: lesson.version, retired },
+        }),
+      );
       router.refresh();
     } catch (reason) {
       toast(reason instanceof Error ? reason.message : "Try again.", "error");
@@ -153,12 +154,17 @@ export function LoopLessons({
           title={current ? "Edit lesson" : "Add lesson"}
           submitLabel="Save"
           onSubmit={async (form) => {
-            await sender.current(`loops/${loopId}/lessons`, {
-              version: current?.version ?? null,
-              title: String(form.get("title") ?? ""),
-              content: String(form.get("content") ?? ""),
-              reason: String(form.get("reason") ?? ""),
-            });
+            await call(
+              api.POST("/loops/{loopId}/lessons", {
+                params: { path: { loopId } },
+                body: {
+                  version: current?.version ?? null,
+                  title: String(form.get("title") ?? ""),
+                  content: String(form.get("content") ?? ""),
+                  reason: String(form.get("reason") ?? ""),
+                },
+              }),
+            );
             router.refresh();
           }}
         >

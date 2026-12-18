@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { pollWhileVisible } from "@machdoch/product-ui/view-visibility";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -10,7 +10,6 @@ import type { CloudAutomationRun } from "@/lib/cloud-automation-contract";
 import type { CloudLoopRunDetail } from "@/lib/cloud-loop-contract";
 import { formatLoopCost } from "@/lib/loop-list";
 import { api, call } from "@/api/client";
-import { cloudRequest, createCommandSender } from "./api-client";
 import { AutomationRuns, runStateLabels } from "./automation-runs";
 import { useToast } from "./toast";
 
@@ -31,13 +30,15 @@ function RunDetailDialog({
   onChanged: () => Promise<void>;
 }) {
   const toast = useToast();
-  const sender = useRef(createCommandSender());
   const [run, setRun] = useState<CloudLoopRunDetail | null>(null);
   const [answer, setAnswer] = useState("");
   const [pending, setPending] = useState(false);
 
   const load = useCallback(
-    () => cloudRequest<CloudLoopRunDetail>(`loops/runs/${runId}`).then(setRun),
+    () =>
+      call(api.GET("/loop-runs/{runId}", { params: { path: { runId } } })).then(
+        setRun,
+      ),
     [runId],
   );
   useEffect(() => {
@@ -99,9 +100,11 @@ function RunDetailDialog({
                 onClick={() =>
                   void perform(
                     () =>
-                      sender.current(`loops/runs/${run.id}/approval`, {
-                        approved: true,
-                      }),
+                      call(
+                        api.POST("/loop-runs/{runId}/approve", {
+                          params: { path: { runId: run.id } },
+                        }),
+                      ),
                     "Approved",
                   )
                 }
@@ -116,9 +119,12 @@ function RunDetailDialog({
                   event.preventDefault();
                   void perform(
                     () =>
-                      sender.current(`loops/runs/${run.id}/input`, {
-                        value: answer,
-                      }),
+                      call(
+                        api.POST("/loop-runs/{runId}/answer", {
+                          params: { path: { runId: run.id } },
+                          body: { value: answer },
+                        }),
+                      ),
                     "Answer sent",
                   );
                 }}
@@ -202,7 +208,12 @@ function RunDetailDialog({
                   disabled={pending}
                   onClick={() =>
                     void perform(
-                      () => sender.current(`loops/runs/${run.id}/replay`, {}),
+                      () =>
+                        call(
+                          api.POST("/loop-runs/{runId}/replay", {
+                            params: { path: { runId: run.id } },
+                          }),
+                        ),
                       "Replay started",
                     )
                   }
@@ -228,7 +239,6 @@ export function LoopRuns({
   canAct: boolean;
 }) {
   const toast = useToast();
-  const sender = useRef(createCommandSender());
   const [runs, setRuns] = useState<CloudAutomationRun[]>([]);
   const [openRunId, setOpenRunId] = useState<string | null>(null);
   const [starting, setStarting] = useState(false);
@@ -250,11 +260,12 @@ export function LoopRuns({
   async function dryRun() {
     setStarting(true);
     try {
-      const { runId } = await sender.current<{ runId: string }>(
-        `loops/${loopId}/dry-run`,
-        { runId: null },
+      const { runId } = await call(
+        api.POST("/loops/{loopId}/dry-run", {
+          params: { path: { loopId } },
+          body: { runId: null },
+        }),
       );
-      sender.current = createCommandSender();
       await load();
       setOpenRunId(runId);
     } catch (reason) {

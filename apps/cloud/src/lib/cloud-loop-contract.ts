@@ -1,7 +1,3 @@
-import {
-  noRevisionChange,
-  revisionChangeSchema,
-} from "@machdoch/fleet-protocol/cloud-execution";
 import { z } from "zod";
 import { cloudId, revision } from "./cloud-contract";
 import { issueFilterConditionSchema } from "./issue-filter-model";
@@ -133,11 +129,6 @@ export const loopConfigSchema = z.strictObject({
     .default([]),
 });
 export type LoopConfig = z.output<typeof loopConfigSchema>;
-export const loopConfigUpdateSchema = z.strictObject({
-  revision,
-  config: loopConfigSchema,
-  change: revisionChangeSchema.default(noRevisionChange),
-});
 
 export const loopMemoryEntrySchema = z.strictObject({
   key: memoryKeySchema,
@@ -162,18 +153,12 @@ export const loopSettingsSchema = z
     { path: ["defaultTargetId"], message: "Choose where automations run." },
   );
 export type LoopSettingsInput = z.output<typeof loopSettingsSchema>;
-export const loopSettingsUpdateSchema = z.strictObject({
-  revision,
-  settings: loopSettingsSchema,
-});
 
 export interface LoopSettings extends LoopSettingsInput {
   revision: number;
   centsPerThousandTokens: number;
   usage: { runs: number; tokens: number; costCents: number };
 }
-
-export const loopSourceUpdateSchema = z.strictObject({ enabled: z.boolean() });
 
 export interface LoopSourceState {
   source: LoopSource;
@@ -292,11 +277,6 @@ export const loopTrialStartSchema = z.strictObject({
 });
 export type LoopTrialStart = z.output<typeof loopTrialStartSchema>;
 
-export const loopTrialDecisionSchema = z.strictObject({
-  publish: z.boolean(),
-});
-export type LoopTrialDecision = z.output<typeof loopTrialDecisionSchema>;
-
 export type LoopTrialOutcome = "pending" | "succeeded" | "failed" | "skipped";
 
 export interface LoopTrialRun {
@@ -341,18 +321,6 @@ export const loopTemplateInstallSchema = z.strictObject({
   timeZone: z.string().trim().min(1).max(80).default("UTC"),
 });
 export type LoopTemplateInstall = z.output<typeof loopTemplateInstallSchema>;
-
-export const loopDryRunSchema = z.strictObject({
-  runId: cloudId.nullable().default(null),
-});
-
-export const loopKillSchema = z.strictObject({ killed: z.boolean() });
-
-export const loopApprovalSchema = z.strictObject({ approved: z.literal(true) });
-
-export const loopInputAnswerSchema = z.strictObject({
-  value: z.string().trim().min(1).max(4_000),
-});
 
 export interface LoopTranscriptTurn {
   prompt: string;
