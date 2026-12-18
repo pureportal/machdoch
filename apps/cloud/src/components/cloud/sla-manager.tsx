@@ -2,28 +2,25 @@
 
 import { LoadingState } from "@machdoch/product-ui";
 import { Plus, Trash2 } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
-import type { CloudLabel } from "@/api/client";
-import { teamLabels } from "./team-labels";
+import { useCallback, useEffect, useState } from "react";
 import {
-  slaDuration,
-  slaPriorities,
-  type CloudSlaPolicy,
-} from "@/lib/issue-sla";
+  allPages,
+  api,
+  call,
+  type CloudLabel,
+  type SlaPolicy,
+} from "@/api/client";
+import { teamLabels } from "./team-labels";
+import { slaDuration, slaPriorities } from "@/lib/issue-sla";
 import { Field } from "@/components/field";
 import { FormDialog } from "@/components/form-dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
-import {
-  cloudRequest,
-  createCommandSender,
-  formReference,
-  formText,
-} from "./api-client";
+import { formReference, formText } from "./api-client";
 import { priorityNames } from "./issue-properties";
 
-function policyScope(policy: CloudSlaPolicy) {
+function policyScope(policy: SlaPolicy) {
   return (
     [policy.priority && priorityNames[policy.priority], policy.labelName]
       .filter(Boolean)
@@ -37,7 +34,7 @@ interface SlaTeam {
 }
 
 type Editing =
-  | { team: SlaTeam; policy: CloudSlaPolicy; labels: null }
+  | { team: SlaTeam; policy: SlaPolicy; labels: null }
   | { team: SlaTeam; policy: null; labels: CloudLabel[] };
 
 export function SlaSettings({
@@ -47,16 +44,20 @@ export function SlaSettings({
   teams: readonly SlaTeam[];
   writable: boolean;
 }) {
-  const [policies, setPolicies] = useState<CloudSlaPolicy[] | null>(null);
+  const [policies, setPolicies] = useState<SlaPolicy[] | null>(null);
   const [editing, setEditing] = useState<Editing | null>(null);
   const [error, setError] = useState("");
-  const sender = useRef(createCommandSender());
   const refresh = useCallback(async (signal?: AbortSignal) => {
-    const result = await cloudRequest<{ policies: CloudSlaPolicy[] }>("slas", {
-      signal,
-    });
+    const result = await allPages((cursor) =>
+      call(
+        api.GET("/sla-policies", {
+          params: { query: { cursor, limit: 100 } },
+          signal,
+        }),
+      ),
+    );
     if (signal?.aborted) return;
-    setPolicies(result.policies);
+    setPolicies(result);
     setError("");
   }, []);
   useEffect(() => {
@@ -66,9 +67,13 @@ export function SlaSettings({
     });
     return () => controller.abort();
   }, [refresh]);
-  async function remove(policy: CloudSlaPolicy) {
+  async function remove(policy: SlaPolicy) {
     try {
-      await cloudRequest(`slas/${policy.id}`, { method: "DELETE" });
+      await call(
+        api.DELETE("/sla-policies/{policyId}", {
+          params: { path: { policyId: policy.id } },
+        }),
+      );
       await refresh();
     } catch (reason) {
       setError((reason as Error).message);
@@ -77,7 +82,6 @@ export function SlaSettings({
   async function create(team: SlaTeam) {
     try {
       const labels = await teamLabels(team.id);
-      sender.current = createCommandSender();
       setEditing({
         team,
         policy: null,
@@ -128,10 +132,9 @@ export function SlaSettings({
                       <button
                         type="button"
                         aria-label={`Edit SLA ${policyScope(policy)}`}
-                        onClick={() => {
-                          sender.current = createCommandSender();
-                          setEditing({ team, policy, labels: null });
-                        }}
+                        onClick={() =>
+                          setEditing({ team, policy, labels: null })
+                        }
                       >
                         <span>{policyScope(policy)}</span>
                         <strong>{slaDuration(policy.hours)}</strong>
@@ -174,18 +177,26 @@ export function SlaSettings({
           if (!editing) return;
           const hours = Number(formText(form, "hours"));
           if (editing.policy)
-            await sender.current(
-              `slas/${editing.policy.id}`,
-              { hours },
-              "PATCH",
+            await call(
+              api.PATCH("/sla-policies/{policyId}", {
+                params: { path: { policyId: editing.policy.id } },
+                body: { hours },
+              }),
             );
-          else
-            await sender.current("slas", {
-              teamId: editing.team.id,
-              priority: formReference(form, "priority"),
-              labelId: formReference(form, "labelId"),
-              hours,
-            });
+          else {
+            const priority = formReference(form, "priority");
+            await call(
+              api.POST("/sla-policies", {
+                body: {
+                  teamId: editing.team.id,
+                  priority:
+                    slaPriorities.find((value) => value === priority) ?? null,
+                  labelId: formReference(form, "labelId"),
+                  hours,
+                },
+              }),
+            );
+          }
           await refresh();
         }}
       >

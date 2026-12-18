@@ -17,7 +17,6 @@ import {
   isCustomerRequestIntakeRoute,
 } from "./customer-request-api";
 import { handleNotificationSettingsApi } from "./notification-settings-api";
-import { handleSlaApi } from "./sla-api";
 import {
   handlePublicReleaseApi,
   handleReleaseApi,
@@ -206,7 +205,6 @@ async function route(
     return handleAutomationApi(runtime, request, actor);
   if (path[0] === "loops") return handleLoopApi(runtime, request, actor);
   if (path[0] === "pulse") return handlePulseApi(runtime, request, actor);
-  if (path[0] === "slas") return handleSlaApi(runtime, request, actor);
   if (path[0] === "customers" || path[0] === "customer-requests")
     return handleCustomerRequestApi(runtime, request, actor, path);
   if (path[0] === "notification-settings")

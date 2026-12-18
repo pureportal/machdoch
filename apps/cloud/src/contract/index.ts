@@ -14,6 +14,7 @@ import { preferencesContract } from "./preferences";
 import { projectStatusesContract } from "./project-statuses";
 import { projectsContract } from "./projects";
 import { TITLE } from "./shared";
+import { slasContract } from "./slas";
 import { teamsContract } from "./teams";
 import { viewsContract } from "./views";
 
@@ -31,6 +32,7 @@ export const contract = {
   inbox: inboxContract,
   preferences: preferencesContract,
   administration: administrationContract,
+  slas: slasContract,
   ...connectionsContract,
 };
 

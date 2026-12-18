@@ -16,6 +16,7 @@ import { pokerRouter } from "../routers/poker";
 import { preferencesRouter } from "../routers/preferences";
 import { projectStatusesRouter } from "../routers/project-statuses";
 import { projectsRouter } from "../routers/projects";
+import { slasRouter } from "../routers/slas";
 import { teamsRouter } from "../routers/teams";
 import { viewsRouter } from "../routers/views";
 import { cloudMcpEndpoint } from "./mcp";
@@ -76,6 +77,7 @@ async function createCloudPurePortal(
       inbox: inboxRouter(runtime),
       preferences: preferencesRouter(runtime),
       administration: administrationRouter(runtime),
+      slas: slasRouter(runtime),
       ...createConnectionsRouter({ authorizationServer, auditStore }),
     },
     origin: runtime.origin,

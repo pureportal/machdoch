@@ -14,21 +14,26 @@ export const slaPriorities = issuePriorities.filter(
   (priority) => priority !== "none",
 );
 
+export const slaHours = z
+  .number()
+  .int()
+  .min(1)
+  .max(8760)
+  .describe("Hours from creation until the issue is due.");
 export const slaPolicyInputSchema = z
   .strictObject({
-    teamId: cloudId,
-    priority: z.enum(slaPriorities).nullable(),
-    labelId: cloudId.nullable(),
-    hours: z.number().int().min(1).max(8760),
+    teamId: cloudId.describe("Team ID. Find teams with list_teams."),
+    priority: z.enum(slaPriorities).nullable().default(null),
+    labelId: cloudId
+      .nullable()
+      .default(null)
+      .describe("Label ID. Find labels with list_labels."),
+    hours: slaHours,
   })
   .refine((input) => input.priority !== null || input.labelId !== null, {
     message: "Choose a priority or a label.",
   });
 export type SlaPolicyInput = z.infer<typeof slaPolicyInputSchema>;
-export const slaPolicyUpdateSchema = z.strictObject({
-  hours: z.number().int().min(1).max(8760),
-});
-
 export interface CloudSlaPolicy {
   id: string;
   teamId: string;

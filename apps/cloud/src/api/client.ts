@@ -20,6 +20,7 @@ export type ProjectUpdate = Json<"get_project_update">;
 export type ProjectStatus = Json<"list_project_statuses">["items"][number];
 export type IssueLabels = Json<"get_issue_labels">;
 export type PokerRound = Json<"get_poker_round">;
+export type SlaPolicy = Json<"list_sla_policies">["items"][number];
 export type ConnectedApp = Json<"list_connected_apps">["items"][number];
 export type ConnectionScope = ConnectedApp["scopes"][number];
 export type ConnectionTrust = NonNullable<ConnectedApp["trust"]>;
