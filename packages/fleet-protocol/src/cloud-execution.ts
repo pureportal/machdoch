@@ -181,11 +181,6 @@ export const runSubjectSchema = z.discriminatedUnion("kind", [
   pullRequestRunSubjectSchema,
 ]);
 export type RunSubject = z.infer<typeof runSubjectSchema>;
-export const runCancelSchema = z.strictObject({ revision });
-export const workerInputSchema = z.strictObject({
-  profileId: cloudId,
-  name: z.string().trim().min(1).max(120),
-});
 export const clientWorkspaceBindingSchema = z.strictObject({
   workspaceId: cloudId,
   name: z.string().trim().min(1).max(120),

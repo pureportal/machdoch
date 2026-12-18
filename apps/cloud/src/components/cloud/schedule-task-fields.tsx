@@ -7,7 +7,7 @@ import type { CloudIssue, CloudWorkspace } from "@/lib/cloud-contract";
 import type { ScheduleAction } from "@/lib/cloud-schedule-contract";
 import { api, call, type IssueSummary, type Project } from "@/api/client";
 import { readIssue } from "@/api/issues";
-import { cloudRequest } from "./api-client";
+import { listExecutionProfiles } from "./execution-client";
 import { executionTargetLabels, profileAgentLabel } from "./execution-labels";
 import { Field } from "@/components/field";
 import { Button } from "@/components/ui/button";
@@ -78,14 +78,10 @@ export function ScheduleTaskFields({
     const abort = new AbortController();
     setLoading(true);
     setError("");
-    void cloudRequest<{ profiles: ExecutionProfile[] }>("execution-profiles", {
-      signal: abort.signal,
-    })
+    void listExecutionProfiles(abort.signal)
       .then((result) => {
         if (!abort.signal.aborted)
-          setProfiles(
-            result.profiles.filter((entry) => entry.teamId === teamId),
-          );
+          setProfiles(result.filter((entry) => entry.teamId === teamId));
       })
       .catch((reason: Error) => {
         if (!abort.signal.aborted) setError(reason.message);

@@ -19,7 +19,11 @@ import {
 import { handleAutomationWebhook } from "./automation/automation-api";
 import { handleLoopSourceEvent } from "./loops/loop-api";
 import { handlePurePortal } from "../pureportal/handler";
-import { handleExecutionApi, handleRunnerApi } from "./execution/api";
+import {
+  handleRunArtifactDownload,
+  handleRunnerApi,
+  isRunArtifactRoute,
+} from "./execution/api";
 import { handleAiProviderApi } from "./ai/api";
 import {
   handleAttachmentFileApi,
@@ -195,17 +199,8 @@ async function route(
     return handleGitHubSignIn(runtime, request, actor, path);
   if (path[0] === "ai-providers")
     return handleAiProviderApi(runtime, request, actor);
-  if (
-    [
-      "execution-profiles",
-      "execution-workers",
-      "execution-repositories",
-      "execution-checks",
-      "execution-sandbox",
-      "runs",
-    ].includes(path[0] ?? "")
-  )
-    return handleExecutionApi(runtime, request, actor);
+  if (isRunArtifactRoute(path, method))
+    return handleRunArtifactDownload(runtime, request, actor, path);
   if (routeKey === "GET workspace")
     return Response.json(await runtime.planning.workspace(actor));
   throw new CloudError(404, "not_found", "This endpoint does not exist.");

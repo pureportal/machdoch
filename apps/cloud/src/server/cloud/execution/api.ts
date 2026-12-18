@@ -8,14 +8,9 @@ import { workerRepositorySchema } from "../../../lib/cloud-repository-contract";
 import { cloudId, type CloudActor } from "../../../lib/cloud-contract";
 import {
   attemptIdentitySchema,
-  executionProfileInputSchema,
-  executionProfileUpdateSchema,
-  runCancelSchema,
-  runInputSchema,
   workerAcceptSchema,
   workerClaimSchema,
   workerFinishSchema,
-  workerInputSchema,
   workerActivitySchema,
   workerProgressSchema,
   clientWorkspaceBindingSchema,
@@ -199,215 +194,25 @@ export async function handleRunnerApi(
   throw new CloudError(404, "not_found", "Runner endpoint does not exist.");
 }
 
-export async function handleExecutionApi(
+export function isRunArtifactRoute(path: string[], method: string): boolean {
+  return (
+    method === "GET" &&
+    path[0] === "runs" &&
+    path[2] === "artifacts" &&
+    path.length === 4
+  );
+}
+
+export function handleRunArtifactDownload(
   runtime: CloudRuntime,
   request: Request,
   actor: CloudActor,
+  path: string[],
 ): Promise<Response> {
-  const url = new URL(request.url);
-  const path = url.pathname.slice("/api/v1/".length).split("/");
-  const method = request.method;
-  if (method === "GET") {
-    if (path[0] === "runs" && path[2] === "artifacts" && path.length === 4)
-      return runtime.execution.artifacts.download(
-        actor,
-        cloudId.parse(path[1]),
-        cloudId.parse(path[3]),
-        request.signal,
-      );
-    if (
-      path[0] === "runs" &&
-      path[2] === "artifacts" &&
-      path[4] === "preview" &&
-      path.length === 5
-    )
-      return Response.json(
-        await runtime.execution.artifacts.preview(
-          actor,
-          cloudId.parse(path[1]),
-          cloudId.parse(path[3]),
-        ),
-      );
-    if (path[0] === "execution-profiles" && path.length === 1)
-      return Response.json({
-        profiles: await runtime.execution.profiles.list(
-          actor,
-          cloudId
-            .optional()
-            .parse(url.searchParams.get("projectId") ?? undefined),
-        ),
-      });
-    if (
-      path[0] === "execution-profiles" &&
-      path[2] === "revisions" &&
-      path.length === 3
-    )
-      return Response.json({
-        revisions: await runtime.execution.profiles.revisions(
-          actor,
-          cloudId.parse(path[1]),
-        ),
-      });
-    if (path[0] === "execution-workers" && path.length === 1)
-      return Response.json({
-        workers: await runtime.execution.workers.list(
-          actor,
-          cloudId.parse(url.searchParams.get("profileId")),
-        ),
-      });
-    if (path[0] === "runs" && path.length === 1)
-      return Response.json({
-        runs: await runtime.execution.runs.list(
-          actor,
-          cloudId
-            .optional()
-            .parse(url.searchParams.get("issueId") ?? undefined),
-        ),
-      });
-    if (path[0] === "runs" && path.length === 2)
-      return Response.json(
-        await runtime.execution.runs.get(actor, cloudId.parse(path[1])),
-      );
-    if (path[0] === "runs" && path[2] === "changes" && path.length === 3)
-      return Response.json(
-        await runtime.execution.runs.changes(actor, cloudId.parse(path[1])),
-      );
-    if (path[0] === "execution-repositories" && path.length === 1)
-      return Response.json({
-        repositories: await runtime.execution.profiles.repositories(actor),
-      });
-    if (path[0] === "execution-sandbox" && path.length === 1)
-      return Response.json({
-        sandbox: await runtime.execution.sandbox.read(actor),
-      });
-    if (path[0] === "execution-checks" && path.length === 1)
-      return Response.json({
-        checks: await runtime.execution.profiles.detectChecks(
-          actor,
-          z.string().max(500).parse(url.searchParams.get("repository")),
-          url.searchParams.get("branch") || null,
-        ),
-      });
-  }
-  if (
-    method === "POST" &&
-    path[0] === "execution-workers" &&
-    path.length === 1
-  ) {
-    const input = await readBody(request, workerInputSchema);
-    return Response.json(
-      await runtime.execution.workers.register(
-        actor,
-        input.profileId,
-        input.name,
-      ),
-      { status: 201 },
-    );
-  }
-  if (
-    method === "POST" &&
-    path[0] === "execution-workers" &&
-    path.length === 3 &&
-    path[2] === "rotate"
-  ) {
-    await readBody(request, z.strictObject({}));
-    return Response.json(
-      await runtime.execution.workers.rotate(actor, cloudId.parse(path[1])),
-    );
-  }
-  if (!["POST", "PATCH"].includes(method))
-    throw new CloudError(
-      405,
-      "method_not_allowed",
-      "This method is not supported.",
-    );
-  const key = cloudId.safeParse(request.headers.get("idempotency-key"));
-  if (!key.success)
-    throw new CloudError(
-      400,
-      "command_key_required",
-      "Provide a UUID Idempotency-Key for this change.",
-    );
-  if (
-    path[0] === "execution-profiles" &&
-    path.length === 1 &&
-    method === "POST"
-  )
-    return Response.json(
-      await runtime.execution.profiles.create(
-        actor,
-        key.data,
-        await readBody(request, executionProfileInputSchema),
-      ),
-      { status: 201 },
-    );
-  if (
-    path[0] === "execution-profiles" &&
-    path.length === 2 &&
-    method === "PATCH"
-  )
-    return Response.json(
-      await runtime.execution.profiles.update(
-        actor,
-        key.data,
-        cloudId.parse(path[1]),
-        await readBody(request, executionProfileUpdateSchema),
-      ),
-    );
-  if (path[0] === "runs" && path.length === 1 && method === "POST")
-    return Response.json(
-      await runtime.execution.runs.create(
-        actor,
-        key.data,
-        await readBody(request, runInputSchema),
-      ),
-      { status: 201 },
-    );
-  if (
-    path[0] === "runs" &&
-    path.length === 3 &&
-    ["merge", "publish"].includes(path[2]!) &&
-    method === "POST"
-  ) {
-    await readBody(request, z.strictObject({}));
-    const id = cloudId.parse(path[1]);
-    const result =
-      path[2] === "merge"
-        ? await runtime.execution.runs.merge(actor, id)
-        : await runtime.execution.runs.retryDelivery(actor, id);
-    runtime.autopilot.loop.wake();
-    return Response.json(result);
-  }
-  if (
-    path[0] === "runs" &&
-    path.length === 3 &&
-    path[2] === "cancel" &&
-    method === "POST"
-  ) {
-    const input = await readBody(request, runCancelSchema);
-    return Response.json(
-      await runtime.execution.runs.cancel(
-        actor,
-        key.data,
-        cloudId.parse(path[1]),
-        input.revision,
-      ),
-    );
-  }
-  if (
-    path[0] === "execution-workers" &&
-    path.length === 3 &&
-    path[2] === "revoke" &&
-    method === "POST"
-  ) {
-    await readBody(request, z.strictObject({}));
-    return Response.json(
-      await runtime.execution.workers.revoke(
-        actor,
-        key.data,
-        cloudId.parse(path[1]),
-      ),
-    );
-  }
-  throw new CloudError(404, "not_found", "Execution endpoint does not exist.");
+  return runtime.execution.artifacts.download(
+    actor,
+    cloudId.parse(path[1]),
+    cloudId.parse(path[3]),
+    request.signal,
+  );
 }

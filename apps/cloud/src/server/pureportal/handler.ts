@@ -20,6 +20,7 @@ import { commentsRouter } from "../routers/comments";
 import { customerRequestsRouter } from "../routers/customer-requests";
 import { cyclesRouter } from "../routers/cycles";
 import { emailSettingsRouter } from "../routers/email-settings";
+import { executionRouter } from "../routers/execution";
 import { gitRouter } from "../routers/git";
 import { inboxRouter } from "../routers/inbox";
 import { initiativesRouter } from "../routers/initiatives";
@@ -112,6 +113,7 @@ async function createCloudPurePortal(
       git: gitRouter(runtime),
       pullRequests: pullRequestsRouter(runtime),
       chats: chatsRouter(runtime),
+      execution: executionRouter(runtime),
       ...createConnectionsRouter({ authorizationServer, auditStore }),
     },
     origin: runtime.origin,

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useRef, useState } from "react";
+import { useState } from "react";
 import {
   ArrowUpRight,
   CircleAlert,
@@ -15,7 +15,7 @@ import type { RunDetail } from "@machdoch/fleet-protocol/cloud-execution";
 import { taskOutcome, type OutcomeTone } from "@/lib/task-progress";
 import { FormDialog } from "@/components/form-dialog";
 import { Button } from "@/components/ui/button";
-import { createCommandSender } from "./api-client";
+import { api, call } from "@/api/client";
 
 const icons: Record<OutcomeTone, LucideIcon> = {
   success: CircleCheck,
@@ -37,7 +37,6 @@ export function TaskOutcome({
 }) {
   const outcome = taskOutcome(run);
   const Icon = icons[outcome.tone];
-  const sender = useRef(createCommandSender());
   const [merging, setMerging] = useState(false);
   const [error, setError] = useState("");
   const delivery = run.delivery;
@@ -75,12 +74,7 @@ export function TaskOutcome({
           </Button>
         )}
         {outcome.actions.includes("merge") && canMerge && (
-          <Button
-            onClick={() => {
-              sender.current = createCommandSender();
-              setMerging(true);
-            }}
-          >
+          <Button onClick={() => setMerging(true)}>
             <GitMerge aria-hidden="true" />
             Merge
           </Button>
@@ -89,8 +83,11 @@ export function TaskOutcome({
           <Button
             onClick={() => {
               setError("");
-              void sender
-                .current(`runs/${run.id}/publish`, {})
+              void call(
+                api.POST("/runs/{runId}/publish", {
+                  params: { path: { runId: run.id } },
+                }),
+              )
                 .then(onChanged)
                 .catch((reason: unknown) =>
                   setError((reason as Error).message),
@@ -108,7 +105,11 @@ export function TaskOutcome({
         submitLabel="Merge"
         pendingLabel="Merging…"
         onSubmit={async () => {
-          await sender.current(`runs/${run.id}/merge`, {});
+          await call(
+            api.POST("/runs/{runId}/merge", {
+              params: { path: { runId: run.id } },
+            }),
+          );
           await onChanged();
         }}
       >

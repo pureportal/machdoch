@@ -17,6 +17,7 @@ import { commentsContract } from "./comments";
 import { customerRequestsContract } from "./customer-requests";
 import { cyclesContract } from "./cycles";
 import { emailSettingsContract } from "./email-settings";
+import { executionContract } from "./execution";
 import { gitContract } from "./git";
 import { inboxContract } from "./inbox";
 import { initiativesContract } from "./initiatives";
@@ -67,6 +68,7 @@ export const contract = {
   git: gitContract,
   pullRequests: pullRequestsContract,
   chats: chatsContract,
+  execution: executionContract,
   ...connectionsContract,
 };
 

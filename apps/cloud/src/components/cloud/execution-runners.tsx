@@ -10,7 +10,8 @@ import { Field } from "@/components/field";
 import { FormDialog } from "@/components/form-dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { cloudRequest, createCommandSender, formText } from "./api-client";
+import { allPages, api, call } from "@/api/client";
+import { formText } from "./api-client";
 import { Timestamp } from "./timestamp";
 
 const hostedStateLabels: Record<HostedRunnerStatus["state"], string> = {
@@ -29,7 +30,6 @@ function HostedState({ status }: { status: HostedRunnerStatus }) {
 }
 
 export function ExecutionRunners({ profile }: { profile: ExecutionProfile }) {
-  const sender = useRef(createCommandSender());
   const [workers, setWorkers] = useState<ExecutionWorker[] | null>(null);
   const [loading, setLoading] = useState(false);
   const [enrolling, setEnrolling] = useState(false);
@@ -43,11 +43,15 @@ export function ExecutionRunners({ profile }: { profile: ExecutionProfile }) {
     const current = ++request.current;
     if (!quiet) setLoading(true);
     try {
-      const result = await cloudRequest<{ workers: ExecutionWorker[] }>(
-        `execution-workers?profileId=${profile.id}`,
+      const result = await allPages((cursor) =>
+        call(
+          api.GET("/execution-workers", {
+            params: { query: { profileId: profile.id, cursor } },
+          }),
+        ),
       );
       if (current !== request.current) return;
-      setWorkers(result.workers);
+      setWorkers(result);
       setError("");
     } catch (reason) {
       if (current === request.current) setError((reason as Error).message);
@@ -135,13 +139,7 @@ export function ExecutionRunners({ profile }: { profile: ExecutionProfile }) {
                 </Button>
               )}
               {worker.enabled && !worker.hosted && (
-                <Button
-                  variant="outline"
-                  onClick={() => {
-                    sender.current = createCommandSender();
-                    setRevoking(worker);
-                  }}
-                >
+                <Button variant="outline" onClick={() => setRevoking(worker)}>
                   Revoke runner
                 </Button>
               )}
@@ -188,15 +186,10 @@ export function ExecutionRunners({ profile }: { profile: ExecutionProfile }) {
         title="Add runner"
         submitLabel="Add runner"
         onSubmit={async (form) => {
-          const result = await cloudRequest<{ token: string }>(
-            "execution-workers",
-            {
-              method: "POST",
-              body: {
-                profileId: profile.id,
-                name: formText(form, "name"),
-              },
-            },
+          const result = await call(
+            api.POST("/execution-workers", {
+              body: { profileId: profile.id, name: formText(form, "name") },
+            }),
           );
           setToken(result.token);
           await load();
@@ -215,7 +208,11 @@ export function ExecutionRunners({ profile }: { profile: ExecutionProfile }) {
         submitLabel="Revoke runner"
         onSubmit={async () => {
           if (!revoking) return;
-          await sender.current(`execution-workers/${revoking.id}/revoke`, {});
+          await call(
+            api.POST("/execution-workers/{workerId}/revoke", {
+              params: { path: { workerId: revoking.id } },
+            }),
+          );
           setToken("");
           await load();
         }}
@@ -234,9 +231,10 @@ export function ExecutionRunners({ profile }: { profile: ExecutionProfile }) {
         submitLabel="Rotate token"
         onSubmit={async () => {
           if (!rotating) return;
-          const result = await cloudRequest<{ token: string }>(
-            `execution-workers/${rotating.id}/rotate`,
-            { method: "POST", body: {} },
+          const result = await call(
+            api.POST("/execution-workers/{workerId}/rotate", {
+              params: { path: { workerId: rotating.id } },
+            }),
           );
           setToken(result.token);
           await load();

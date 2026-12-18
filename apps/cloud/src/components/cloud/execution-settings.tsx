@@ -19,7 +19,7 @@ import { Button } from "@/components/ui/button";
 import { ExecutionProfileForm } from "./execution-profile-form";
 import { ExecutionRunners } from "./execution-runners";
 import { ExecutionSandboxStatus } from "./execution-sandbox";
-import { cloudRequest } from "./api-client";
+import { api, call } from "@/api/client";
 import { executionTargetLabels, profileAgentLabel } from "./execution-labels";
 
 function repositoryName(url: string): string {
@@ -52,7 +52,7 @@ export function ExecutionSettings({
   const [sandbox, setSandbox] = useState<ExecutionSandbox | null>(null);
   const [sandboxError, setSandboxError] = useState("");
   useEffect(() => {
-    cloudRequest<{ sandbox: ExecutionSandbox | null }>("execution-sandbox")
+    call(api.GET("/execution-settings"))
       .then((result) => setSandbox(result.sandbox))
       .catch((reason: Error) => setSandboxError(reason.message));
   }, []);

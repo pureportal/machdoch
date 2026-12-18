@@ -26,26 +26,19 @@ import { LoopLessons } from "./loop-lessons";
 import { LoopTrials } from "./loop-trials";
 import type { AutomationOptions } from "./use-automation-options";
 
-const { send, request, client } = vi.hoisted(() => {
+const { client } = vi.hoisted(() => {
   const respond = () =>
     vi.fn(async () => ({
       data: { id: "automation-1", webhookUrl: null },
       response: { ok: true, status: 200 },
     }));
   return {
-    send: vi.fn(async () => ({})),
-    request: vi.fn(),
-    client: { PATCH: respond(), POST: respond(), PUT: respond() },
+    client: { GET: vi.fn(), PATCH: respond(), POST: respond(), PUT: respond() },
   };
 });
 
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ refresh: vi.fn() }),
-}));
-vi.mock("./api-client", async (original) => ({
-  ...(await original<typeof import("./api-client")>()),
-  createCommandSender: () => send,
-  cloudRequest: request,
 }));
 vi.mock("@/api/client", async (original) => ({
   ...(await original<typeof import("@/api/client")>()),
@@ -54,9 +47,8 @@ vi.mock("@/api/client", async (original) => ({
 
 afterEach(() => {
   cleanup();
-  send.mockClear();
   for (const method of Object.values(client)) method.mockClear();
-  request.mockReset();
+  client.GET.mockReset();
 });
 
 const teamId = "6f1d1c58-6a43-4d71-9d6c-0d4a3c2b1e01";
@@ -307,11 +299,16 @@ const profileRevisions: RevisionRecord[] = [
   },
 ];
 
+const answer = (data: unknown) => ({
+  data,
+  response: { ok: true, status: 200 },
+});
+
 it("shows profile revisions and sends the change reason when a profile is saved", async () => {
-  request.mockImplementation(async (path: string) => {
-    if (path === "execution-repositories")
-      return {
-        repositories: [
+  client.GET.mockImplementation(async (path: string) => {
+    if (path === "/execution-repositories")
+      return answer({
+        items: [
           {
             url: profile.repository,
             fullName: "example/project",
@@ -320,10 +317,11 @@ it("shows profile revisions and sends the change reason when a profile is saved"
             private: false,
           },
         ],
-      };
-    if (path === "execution-profiles/profile-1/revisions")
-      return { revisions: profileRevisions };
-    return { checks: [] };
+        nextCursor: null,
+      });
+    if (path === "/execution-profiles/{profileId}/revisions")
+      return answer({ items: profileRevisions, nextCursor: null });
+    return answer({ checks: [] });
   });
   render(
     <ExecutionProfileForm
@@ -338,9 +336,15 @@ it("shows profile revisions and sends the change reason when a profile is saved"
   expect(await screen.findByText("Moved to client")).toBeTruthy();
   expect(screen.getByText("1 of 4 succeeded")).toBeTruthy();
   expect(screen.getByText("Fewer successes")).toBeTruthy();
-  expect(request).toHaveBeenCalledWith(
-    "execution-profiles/profile-1/revisions",
-    expect.objectContaining({ signal: expect.any(AbortSignal) }),
+  expect(client.GET).toHaveBeenCalledWith(
+    "/execution-profiles/{profileId}/revisions",
+    expect.objectContaining({
+      params: {
+        path: { profileId: "profile-1" },
+        query: { cursor: undefined },
+      },
+      signal: expect.any(AbortSignal),
+    }),
   );
 
   fireEvent.change(changeFields().reason!, {
@@ -350,19 +354,21 @@ it("shows profile revisions and sends the change reason when a profile is saved"
     target: { value: "No timeouts" },
   });
   fireEvent.click(screen.getByRole("button", { name: "Save" }));
-  await waitFor(() => expect(send).toHaveBeenCalledTimes(1));
-  expect(send).toHaveBeenCalledWith(
-    "execution-profiles/profile-1",
+  await waitFor(() => expect(client.PATCH).toHaveBeenCalledTimes(1));
+  expect(client.PATCH).toHaveBeenCalledWith(
+    "/execution-profiles/{profileId}",
     expect.objectContaining({
-      revision: 3,
-      change: { reason: "Longer limit", expectedEffect: "No timeouts" },
+      params: { path: { profileId: "profile-1" } },
+      headers: { "If-Match": '"r3"' },
+      body: expect.objectContaining({
+        change: { reason: "Longer limit", expectedEffect: "No timeouts" },
+      }),
     }),
-    "PATCH",
   );
 });
 
 it("does not ask for a change reason when setting up a new profile", async () => {
-  request.mockResolvedValue({ repositories: [] });
+  client.GET.mockResolvedValue(answer({ items: [], nextCursor: null }));
   render(
     <ExecutionProfileForm
       open
@@ -374,10 +380,10 @@ it("does not ask for a change reason when setting up a new profile", async () =>
       onSaved={() => {}}
     />,
   );
-  await waitFor(() => expect(request).toHaveBeenCalled());
+  await waitFor(() => expect(client.GET).toHaveBeenCalled());
   expect(changeFields().reason).toBeNull();
-  expect(request).not.toHaveBeenCalledWith(
-    expect.stringContaining("/revisions"),
+  expect(client.GET).not.toHaveBeenCalledWith(
+    "/execution-profiles/{profileId}/revisions",
     expect.anything(),
   );
 });

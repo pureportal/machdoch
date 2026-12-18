@@ -6,7 +6,7 @@ import { LoadingState } from "@machdoch/product-ui";
 import type { ReviewFinding } from "@machdoch/fleet-protocol/cloud-delivery";
 import type { DiffFile } from "@/lib/unified-diff";
 import { Button } from "@/components/ui/button";
-import { cloudRequest } from "./api-client";
+import { api, call } from "@/api/client";
 import { ReviewFindingItem } from "./task-review";
 
 const visibleLines = 400;
@@ -158,9 +158,11 @@ export function TaskChanges({
     const controller = new AbortController();
     setDiff(null);
     setError("");
-    void cloudRequest<{ files: DiffFile[]; truncated: boolean }>(
-      `runs/${runId}/changes`,
-      { signal: controller.signal },
+    void call(
+      api.GET("/runs/{runId}/changes", {
+        params: { path: { runId } },
+        signal: controller.signal,
+      }),
     )
       .then((result) => {
         if (!controller.signal.aborted) setDiff(result);

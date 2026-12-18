@@ -19,7 +19,8 @@ import { FormDialog } from "@/components/form-dialog";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { ExecutionChecks, type CheckDraft } from "./execution-checks";
-import { cloudRequest, createCommandSender, formText } from "./api-client";
+import { allPages, api, call, ifMatch } from "@/api/client";
+import { formText } from "./api-client";
 import { clientAgentLabels, executionTargetLabels } from "./execution-labels";
 import { RevisionChangeFields } from "./revision-change-fields";
 import { RevisionHistory } from "./revision-history";
@@ -54,7 +55,6 @@ export function ExecutionProfileForm({
   onClose: () => void;
   onSaved: () => void;
 }) {
-  const sender = useRef(createCommandSender());
   const [repositories, setRepositories] = useState<
     ExecutionRepository[] | null
   >(null);
@@ -83,7 +83,6 @@ export function ExecutionProfileForm({
 
   useEffect(() => {
     if (!open) return;
-    sender.current = createCommandSender();
     setError("");
     setRepository(profile?.repository ?? "");
     setTarget(profile?.target ?? "cloud");
@@ -98,22 +97,29 @@ export function ExecutionProfileForm({
     setRevisions([]);
     const controller = new AbortController();
     if (profile)
-      void cloudRequest<{ revisions: RevisionRecord[] }>(
-        `execution-profiles/${profile.id}/revisions`,
-        { signal: controller.signal },
+      void allPages((cursor) =>
+        call(
+          api.GET("/execution-profiles/{profileId}/revisions", {
+            params: { path: { profileId: profile.id }, query: { cursor } },
+            signal: controller.signal,
+          }),
+        ),
       )
-        .then((result) => setRevisions(result.revisions))
+        .then(setRevisions)
         .catch((reason: unknown) => {
           if (!controller.signal.aborted) setError((reason as Error).message);
         });
-    void cloudRequest<{ repositories: ExecutionRepository[] }>(
-      "execution-repositories",
-      { signal: controller.signal },
+    void allPages((cursor) =>
+      call(
+        api.GET("/execution-repositories", {
+          params: { query: { cursor } },
+          signal: controller.signal,
+        }),
+      ),
     )
       .then((result) => {
-        setRepositories(result.repositories);
-        if (!profile && result.repositories.length === 1)
-          void choose(result.repositories[0]!.url);
+        setRepositories(result);
+        if (!profile && result.length === 1) void choose(result[0]!.url);
       })
       .catch((reason: unknown) => {
         if (!controller.signal.aborted) setError((reason as Error).message);
@@ -127,8 +133,10 @@ export function ExecutionProfileForm({
     const request = ++detection.current;
     setDetecting(true);
     try {
-      const result = await cloudRequest<{ checks: ExecutionCheck[] }>(
-        `execution-checks?repository=${encodeURIComponent(url)}`,
+      const result = await call(
+        api.GET("/execution-checks", {
+          params: { query: { repository: url } },
+        }),
       );
       if (request === detection.current) setChecks(drafts(result.checks));
     } catch (reason) {
@@ -177,20 +185,23 @@ export function ExecutionProfileForm({
           maxTokens: Number(formText(form, "maxTokens")),
           requiredChecks: checks.map(({ key: _, ...check }) => check),
         };
-        await sender.current(
-          profile ? `execution-profiles/${profile.id}` : "execution-profiles",
+        await call(
           profile
-            ? {
-                ...definition,
-                revision: profile.revision,
-                enabled: formText(form, "enabled") !== "false",
-                change,
-              }
-            : {
-                ...definition,
-                projectId: formText(form, "projectId") || projectId,
-              },
-          profile ? "PATCH" : "POST",
+            ? api.PATCH("/execution-profiles/{profileId}", {
+                params: { path: { profileId: profile.id } },
+                headers: ifMatch(profile.revision),
+                body: {
+                  ...definition,
+                  enabled: formText(form, "enabled") !== "false",
+                  change,
+                },
+              })
+            : api.POST("/execution-profiles", {
+                body: {
+                  ...definition,
+                  projectId: formText(form, "projectId") || projectId!,
+                },
+              }),
         );
         onSaved();
       }}
@@ -235,7 +246,9 @@ export function ExecutionProfileForm({
           </Select>
         ) : (
           <p className="cloud-setup-empty">
-            <Link href="/cloud/settings/integrations">Connect GitHub or GitLab</Link>{" "}
+            <Link href="/cloud/settings/integrations">
+              Connect GitHub or GitLab
+            </Link>{" "}
             to choose a repository.
           </p>
         )}
@@ -260,8 +273,8 @@ export function ExecutionProfileForm({
             </Select>
           ) : (
             <p className="cloud-setup-empty">
-              <Link href="/cloud/settings/ai">Add an AI provider</Link> to choose
-              a model.
+              <Link href="/cloud/settings/ai">Add an AI provider</Link> to
+              choose a model.
             </p>
           )}
         </Field>

@@ -9,7 +9,7 @@ import type {
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { formatBytes } from "@/lib/cloud-attachment-contract";
-import { cloudRequest } from "./api-client";
+import { api, call } from "@/api/client";
 
 export function TaskFiles({
   runId,
@@ -30,9 +30,11 @@ export function TaskFiles({
     setError("");
     if (!selected) return;
     const controller = new AbortController();
-    void cloudRequest<ArtifactPreview>(
-      `runs/${runId}/artifacts/${selected.id}/preview`,
-      { signal: controller.signal },
+    void call(
+      api.GET("/runs/{runId}/artifact-previews/{artifactId}", {
+        params: { path: { runId, artifactId: selected.id } },
+        signal: controller.signal,
+      }),
     )
       .then((result) => {
         if (!controller.signal.aborted) setPreview(result);

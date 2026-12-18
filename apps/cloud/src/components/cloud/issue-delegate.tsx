@@ -4,11 +4,10 @@ import { holderCan } from "@/lib/cloud-permissions";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Bot, FolderKanban } from "lucide-react";
-import type { ExecutionProfile } from "@machdoch/fleet-protocol/cloud-execution";
 import type { CloudIssue, CloudWorkspace } from "@/lib/cloud-contract";
 import type { IssueChangeSet } from "@/lib/cloud-issue-changes-contract";
 import { Button } from "@/components/ui/button";
-import { cloudRequest } from "./api-client";
+import { listExecutionProfiles } from "./execution-client";
 import { PropertyMenu } from "./property-menu";
 import { useToast } from "./toast";
 
@@ -26,13 +25,11 @@ export function IssueDelegate({
   const [projects, setProjects] = useState<Set<string> | null>(null);
   useEffect(() => {
     const abort = new AbortController();
-    cloudRequest<{ profiles: ExecutionProfile[] }>("execution-profiles", {
-      signal: abort.signal,
-    })
-      .then((result) =>
+    listExecutionProfiles(abort.signal)
+      .then((profiles) =>
         setProjects(
           new Set(
-            result.profiles
+            profiles
               .filter((profile) => profile.enabled)
               .map((profile) => profile.projectId),
           ),

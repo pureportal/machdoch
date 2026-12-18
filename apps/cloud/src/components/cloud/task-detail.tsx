@@ -3,7 +3,7 @@
 import { pollWhileVisible } from "@machdoch/product-ui/view-visibility";
 import { holderCan } from "@/lib/cloud-permissions";
 import Link from "next/link";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { ArrowLeft, ArrowUpRight } from "lucide-react";
 import type { CloudWorkspace } from "@/lib/cloud-contract";
 import {
@@ -22,11 +22,9 @@ import { TaskOutcome } from "./task-outcome";
 import { TaskReport } from "./task-report";
 import { TaskReview } from "./task-review";
 import { TaskChanges } from "./task-changes";
-import {
-  CloudRequestError,
-  cloudRequest,
-  createCommandSender,
-} from "./api-client";
+import { api, call, ifMatch } from "@/api/client";
+import { CloudRequestError } from "./api-client";
+import { readRun } from "./execution-client";
 
 const activePollMs = 3000;
 const settledPollMs = 30_000;
@@ -51,19 +49,15 @@ export function TaskDetail({
   const [run, setRun] = useState<RunDetail | null>(initial);
   const [error, setError] = useState("");
   const [canceling, setCanceling] = useState(false);
-  const sender = useRef(createCommandSender());
   const refresh = useCallback(async () => {
-    const next = await cloudRequest<RunDetail>(`runs/${initial.id}`);
-    setRun(next);
+    setRun(await readRun(initial.id));
   }, [initial.id]);
   useEffect(() => {
     const abort = new AbortController();
     let delay = activePollMs;
     async function poll() {
       try {
-        const next = await cloudRequest<RunDetail>(`runs/${initial.id}`, {
-          signal: abort.signal,
-        });
+        const next = await readRun(initial.id, abort.signal);
         if (!abort.signal.aborted) {
           delay = settled(next) ? settledPollMs : activePollMs;
           setRun((previous) =>
@@ -115,13 +109,7 @@ export function TaskDetail({
         {holderCan(workspace.actor, "ai.tasks") &&
           !terminal &&
           !run.cancelRequested && (
-            <Button
-              variant="outline"
-              onClick={() => {
-                sender.current = createCommandSender();
-                setCanceling(true);
-              }}
-            >
+            <Button variant="outline" onClick={() => setCanceling(true)}>
               Cancel task
             </Button>
           )}
@@ -230,9 +218,12 @@ export function TaskDetail({
         title="Cancel task"
         submitLabel="Cancel task"
         onSubmit={async () => {
-          await sender.current(`runs/${run.id}/cancel`, {
-            revision: run.revision,
-          });
+          await call(
+            api.POST("/runs/{runId}/cancel", {
+              params: { path: { runId: run.id } },
+              headers: ifMatch(run.revision),
+            }),
+          );
           await refresh();
         }}
       >

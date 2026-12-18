@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import type { ExecutionProfile } from "@machdoch/fleet-protocol/cloud-execution";
-import { cloudRequest } from "./api-client";
+import { listExecutionProfiles } from "./execution-client";
 
 export function ProjectAi({
   projectId,
@@ -15,12 +15,9 @@ export function ProjectAi({
   const [profiles, setProfiles] = useState<ExecutionProfile[] | null>(null);
   useEffect(() => {
     const abort = new AbortController();
-    cloudRequest<{ profiles: ExecutionProfile[] }>(
-      `execution-profiles?projectId=${projectId}`,
-      { signal: abort.signal },
-    )
+    listExecutionProfiles(abort.signal, projectId)
       .then((result) =>
-        setProfiles(result.profiles.filter((profile) => profile.enabled)),
+        setProfiles(result.filter((profile) => profile.enabled)),
       )
       .catch(() => {
         if (!abort.signal.aborted) setProfiles([]);
@@ -35,7 +32,10 @@ export function ProjectAi({
       <header className="cloud-project-section-header">
         <h2>AI</h2>
         {administrator && (
-          <Link href={`/cloud/settings/execution?project=${projectId}`} prefetch={false}>
+          <Link
+            href={`/cloud/settings/execution?project=${projectId}`}
+            prefetch={false}
+          >
             {setup ? "Edit" : "Set up"}
           </Link>
         )}

@@ -14,6 +14,7 @@ import { api } from "@machdoch/product-ui/fleet-api";
 import { canOpenSessions } from "@/lib/fleet-session-routing";
 import type { FleetStatus } from "@/lib/fleet-status";
 import { cloudRequest } from "./api-client";
+import { listExecutionProfiles } from "./execution-client";
 
 export interface AgentModelOption {
   providerId: string;
@@ -71,9 +72,7 @@ export function useAutomationOptions(
           .map((teamId) => teamLabels(teamId, signal)),
       ),
       cloudRequest<CloudProviderSettings>("ai-providers", { signal }),
-      cloudRequest<{ profiles: ExecutionProfile[] }>("execution-profiles", {
-        signal,
-      }),
+      listExecutionProfiles(signal),
       releases
         ? allPages((cursor) =>
             call(
@@ -152,7 +151,7 @@ export function useAutomationOptions(
                   label: `${provider.name} · ${model}`,
                 })),
               ),
-            profiles: profiles.profiles.filter((profile) => profile.enabled),
+            profiles: profiles.filter((profile) => profile.enabled),
             products,
             repositories,
             loaded: true,

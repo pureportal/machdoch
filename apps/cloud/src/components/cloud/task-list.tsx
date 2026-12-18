@@ -4,13 +4,14 @@ import { holderCan } from "@/lib/cloud-permissions";
 import { executionTargetLabels, profileAgentLabel } from "./execution-labels";
 
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Bot, Plus } from "lucide-react";
 import type { CloudIssue, CloudWorkspace } from "@/lib/cloud-contract";
 import type {
   CloudRun,
   ExecutionProfile,
+  RunInput,
 } from "@machdoch/fleet-protocol/cloud-execution";
 import { Field } from "@/components/field";
 import { FormDialog } from "@/components/form-dialog";
@@ -18,12 +19,14 @@ import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { TaskResults } from "./task-results";
-import {
-  CloudRequestError,
-  cloudRequest,
-  createCommandSender,
-  formText,
-} from "./api-client";
+import { api, call } from "@/api/client";
+import { CloudRequestError, formText } from "./api-client";
+import { listExecutionProfiles, listRuns } from "./execution-client";
+
+type ProjectPurpose = Extract<
+  RunInput["subject"],
+  { kind: "project" }
+>["purpose"];
 
 function enabledProfiles(profiles: ExecutionProfile[]): ExecutionProfile[] {
   return profiles.filter((profile) => profile.enabled);
@@ -49,7 +52,6 @@ export function TaskList({
   const [projectId, setProjectId] = useState(
     issue?.projectId ?? workspace.projects[0]?.id ?? "",
   );
-  const sender = useRef(createCommandSender());
   const router = useRouter();
   const issueId = issue?.id;
   useEffect(() => {
@@ -58,21 +60,13 @@ export function TaskList({
     async function poll() {
       try {
         const [tasks, settings] = await Promise.all([
-          cloudRequest<{ runs: CloudRun[] }>(
-            `runs${issueId ? `?issueId=${issueId}` : ""}`,
-            { signal: abort.signal },
-          ),
-          profilesLoaded
-            ? null
-            : cloudRequest<{ profiles: ExecutionProfile[] }>(
-                "execution-profiles",
-                { signal: abort.signal },
-              ),
+          listRuns(issueId, abort.signal),
+          profilesLoaded ? null : listExecutionProfiles(abort.signal),
         ]);
         if (!abort.signal.aborted) {
-          setRuns(tasks.runs);
+          setRuns(tasks);
           if (settings) {
-            setProfiles(enabledProfiles(settings.profiles));
+            setProfiles(enabledProfiles(settings));
             setProfilesReady(true);
             profilesLoaded = true;
           }
@@ -111,11 +105,10 @@ export function TaskList({
   const available = profiles.filter(
     (profile) => profile.projectId === selectedProject,
   );
-  async function queue(profileId: string, subject: Record<string, unknown>) {
-    const result = await sender.current<{ id: string }>("runs", {
-      profileId,
-      subject,
-    });
+  async function queue(profileId: string, subject: RunInput["subject"]) {
+    const result = await call(
+      api.POST("/runs", { body: { profileId, subject } }),
+    );
     router.push(`/cloud/tasks/${result.id}`);
     router.refresh();
   }
@@ -192,13 +185,13 @@ export function TaskList({
             (entry) => entry.id === selectedProject,
           );
           if (!issue && !project) throw new Error("Choose a project.");
-          const subject = issue
+          const subject: RunInput["subject"] = issue
             ? { kind: "issue", id: issue.id, revision: issue.revision }
             : {
                 kind: "project",
                 id: project!.id,
                 revision: project!.revision,
-                purpose: formText(form, "purpose"),
+                purpose: formText(form, "purpose") as ProjectPurpose,
                 objective: formText(form, "objective"),
                 acceptanceCriteria: formText(form, "acceptanceCriteria"),
               };

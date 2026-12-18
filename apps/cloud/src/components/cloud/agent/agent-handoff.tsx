@@ -30,7 +30,8 @@ import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { api, call } from "@/api/client";
-import { cloudRequest, formText } from "../api-client";
+import { formText } from "../api-client";
+import { readRun } from "../execution-client";
 import { TaskState } from "../task-state";
 import { TaskTimeline } from "../task-timeline";
 
@@ -249,9 +250,7 @@ export function AgentHandoffRun({ handoff }: { handoff: AgentHandoff }) {
     async function poll() {
       if (finished) return;
       try {
-        const next = await cloudRequest<RunDetail>(`runs/${handoff.runId}`, {
-          signal: abort.signal,
-        });
+        const next = await readRun(handoff.runId, abort.signal);
         if (abort.signal.aborted) return;
         setRun(next);
         setError("");
