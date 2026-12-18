@@ -106,6 +106,8 @@ import {
   notificationDeliveryBatchSize,
 } from "./notification-delivery";
 import { CloudSidebar } from "./sidebar";
+import type { Sender } from "@pureportal/webhooks";
+import { CloudWebhooks, webhookBatchSize } from "./webhooks";
 import { CloudSettingsStore } from "./settings-store";
 import { CloudCliLogins } from "./ai/cli-login";
 import { CloudInferenceStore } from "./ai/inference-store";
@@ -176,6 +178,10 @@ export interface CloudRuntime {
   customerRequests: CloudCustomerRequests;
   notifications: {
     settings: CloudNotificationSettingsService;
+    loop: CloudPeriodicLoop;
+  };
+  webhooks: {
+    service: CloudWebhooks;
     loop: CloudPeriodicLoop;
   };
   sidebar: CloudSidebar;
@@ -281,8 +287,10 @@ export function createCloudRuntime(
     candidatePush?: typeof pushCandidate;
     sandboxLocation?: () => Promise<HostSandboxLocation>;
     mcpConnect?: McpConnect;
+    webhookSend?: Sender;
   } = {},
 ): CloudRuntime {
+  const webhooks = new CloudWebhooks(database, origin, options.webhookSend);
   const aiProviders = new CloudAiProviders(
     database,
     options.credentialsCipher ?? null,
@@ -649,6 +657,14 @@ export function createCloudRuntime(
         notificationDeliveryBatchSize,
       ),
     },
+    webhooks: {
+      service: webhooks,
+      loop: new CloudPeriodicLoop(
+        "Webhook delivery",
+        () => webhooks.tick(),
+        webhookBatchSize,
+      ),
+    },
     sidebar: new CloudSidebar(database),
     settings: new CloudSettingsStore(database),
     setup: new CloudSetupStatus(database),
@@ -789,6 +805,7 @@ export async function closeCloudRuntime(): Promise<void> {
     await current.slas.loop.close();
     await current.projectUpdateReminders.close();
     await current.notifications.loop.close();
+    await current.webhooks.loop.close();
     await current.activity.exportLoop.close();
     await current.git.syncLoop.close();
     await current.git.issueSyncLoop.close();

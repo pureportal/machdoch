@@ -100,6 +100,13 @@ export const settingsSections = {
     view: null,
     manage: null,
   },
+  webhooks: {
+    group: "account",
+    label: "Webhooks",
+    keywords: ["events", "subscriptions", "deliveries", "callback"],
+    view: null,
+    manage: null,
+  },
   "connected-accounts": {
     group: "account",
     label: "Linked accounts",

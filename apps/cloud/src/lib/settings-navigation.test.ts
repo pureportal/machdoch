@@ -33,6 +33,10 @@ describe("settings navigation", () => {
           "Notifications",
           "Git & code review",
           "Security",
+          "Connected apps",
+          "Access tokens",
+          "Connect an agent",
+          "Webhooks",
           "Linked accounts",
           "My agent",
         ],
@@ -120,7 +124,7 @@ describe("settings navigation", () => {
     expect(legacySettingsSection("account", "sessions")).toBe("security");
     expect(legacySettingsSection("account", "git")).toBe("connected-accounts");
     expect(legacySettingsSection("account", "privacy")).toBe("preferences");
-    expect(legacySettingsSection("connections")).toBe("security");
+    expect(legacySettingsSection("connections")).toBe("connected-apps");
     expect(legacySettingsSection("providers")).toBe("ai");
     expect(legacySettingsSection("execution")).toBe("execution");
     expect(legacySettingsSection("settings", "organization")).toBe("branding");
@@ -139,7 +143,7 @@ describe("settings navigation", () => {
       "/cloud/settings/execution?project=p1",
     );
     expect(legacySettingsHref("connections", {})).toBe(
-      "/cloud/settings/security",
+      "/cloud/settings/connected-apps",
     );
   });
 

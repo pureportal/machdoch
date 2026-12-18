@@ -35,7 +35,7 @@ export function testPool(engine: PGlite): Pool {
     const result = await engine.query(text, values);
     return {
       rows: result.rows,
-      rowCount: result.affectedRows ?? result.rows.length,
+      rowCount: result.affectedRows || result.rows.length,
     };
   };
   return {

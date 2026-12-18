@@ -38,6 +38,7 @@ import { CloudSettings, type AdministrationSection } from "./settings";
 import { SetupChecklist } from "./setup-checklist";
 import { SlaSettings } from "./sla-manager";
 import { CloudSecurity } from "./cloud-auth";
+import { WebhookSettings } from "./webhook-settings";
 
 type PageSession = Awaited<ReturnType<typeof requireCloudPageSession>>;
 type CloudRuntime = PageSession["runtime"];
@@ -157,6 +158,8 @@ export async function SettingsSectionContent({
       return <ConnectedAppList />;
     case "access-tokens":
       return <AccessTokens />;
+    case "webhooks":
+      return <WebhookSettings />;
     case "connect-agent":
       return (
         <ConnectAgent

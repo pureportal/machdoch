@@ -13,7 +13,9 @@ const pages: Record<string, (id: string) => string> = {
   poker_round: (id) => `/cloud/poker-rounds/${encodeURIComponent(id)}`,
   project: (id) => `/cloud/projects/${encodeURIComponent(id)}`,
   project_update: (id) => `/cloud/project-updates/${encodeURIComponent(id)}`,
+  pull_request: (id) => `/cloud/pull-requests/${encodeURIComponent(id)}`,
   role: () => settingsHref("roles"),
+  task: (id) => `/cloud/tasks/${encodeURIComponent(id)}`,
   team: (id) => `/cloud/teams/${encodeURIComponent(id)}`,
   view: (id) => `/cloud/views/${encodeURIComponent(id)}`,
 };

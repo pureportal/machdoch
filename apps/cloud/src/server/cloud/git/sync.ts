@@ -21,6 +21,7 @@ import type { CloudDatabase, CloudSql } from "../database";
 import type { CloudIssueChanges } from "../issue-changes";
 import { queueAutomationEvents } from "../automation/automation-events";
 import { notifyPullRequestStage } from "../notifications";
+import { queueWebhookEvent } from "../webhook-events";
 import { gitClient, type GitPullRequestRecord } from "./git-client";
 import {
   currentHookVersion,
@@ -354,6 +355,23 @@ export class CloudGitSync {
               )),
             );
           await queueGitEvents(sql, connection, events);
+          if (kinds.includes("pull_request_opened"))
+            await queueWebhookEvent(sql, {
+              organizationId,
+              name: "pull_request.opened",
+              subject: {
+                type: "pull_request",
+                id,
+                title: `${repository.fullName}#${pullRequest.number} ${event.title}`,
+              },
+              audience: { permission: "git.view" },
+              data: {
+                pullRequestId: id,
+                repository: repository.fullName,
+                number: pullRequest.number,
+                url: event.url,
+              },
+            });
         }
         const statusEvent = pullRequestAutomationEvent(
           { state, draft, review },

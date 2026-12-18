@@ -11,6 +11,7 @@ import { lockExecution } from "./execution/records";
 import { queueIssueChangeEvents } from "./automation/automation-events";
 import { notifyAssignment, notifyStatusChange } from "./notifications";
 import { readTeamWorkflows, resolveIssueStatus } from "./workflow-records";
+import { queueIssueEvents } from "./webhook-events";
 import type {
   CloudActor,
   CloudCycle,
@@ -133,6 +134,7 @@ export async function recordIssue(
     cycleId: issue.cycleId,
   });
   await queueIssueChangeEvents(sql, actor, issue);
+  await queueIssueEvents(sql, actor.organizationId, issue);
 }
 
 export async function createIssueInTransaction(

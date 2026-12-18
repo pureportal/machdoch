@@ -38,6 +38,10 @@ export type ConnectionTrust = NonNullable<ConnectedApp["trust"]>;
 export type ConnectedAppToolCall =
   Json<"list_connected_app_tool_calls">["items"][number];
 export type AuthorizationRequest = Json<"get_authorization_request">;
+export type EventType = Json<"list_event_types">["items"][number];
+export type WebhookSubscription =
+  Json<"list_webhook_subscriptions">["items"][number];
+export type WebhookDelivery = Json<"list_webhook_deliveries">["items"][number];
 
 const timeoutMs = 30_000;
 

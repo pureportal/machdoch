@@ -2,7 +2,9 @@ import { API_PREFIX, createApiHandler, type ApiHandler } from "@pureportal/api";
 import { createPgIdempotencyStore } from "@pureportal/api/pg";
 import { createConnectionsRouter, type McpEndpoint } from "@pureportal/server";
 import { createPgAuditStore } from "@pureportal/server/pg";
+import { createWebhookRouter } from "@pureportal/webhooks";
 import { cloudDocument } from "../../contract";
+import { cloudEvents } from "../../contract/events";
 import { TITLE } from "../../contract/shared";
 import type { CloudRuntime } from "../cloud/runtime";
 import { administrationRouter } from "../routers/administration";
@@ -114,6 +116,10 @@ async function createCloudPurePortal(
       pullRequests: pullRequestsRouter(runtime),
       chats: chatsRouter(runtime),
       execution: executionRouter(runtime),
+      webhooks: createWebhookRouter({
+        store: runtime.webhooks.service.store,
+        events: cloudEvents,
+      }),
       ...createConnectionsRouter({ authorizationServer, auditStore }),
     },
     origin: runtime.origin,

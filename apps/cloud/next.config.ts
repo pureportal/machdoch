@@ -31,13 +31,14 @@ const nextConfig: NextConfig = {
     "@pureportal/auth",
     "@pureportal/oauth",
     "@pureportal/server",
+    "@pureportal/webhooks",
   ],
   async rewrites() {
     return [
       { source: "/oauth/consent", destination: "/cloud/connect" },
       {
         source:
-          "/settings/:section(connected-apps|access-tokens|connect-agent)",
+          "/settings/:section(connected-apps|access-tokens|connect-agent|webhooks)",
         destination: "/cloud/settings/:section",
       },
     ];

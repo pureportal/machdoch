@@ -14,6 +14,7 @@ import {
 import type { CloudSql } from "../database";
 import { notifyRunFinished } from "../notifications";
 import { recordRunActivity } from "../activity/journal";
+import { queueTaskEvent } from "../webhook-events";
 
 export const terminalStates = new Set<RunState>([
   "succeeded",
@@ -115,8 +116,10 @@ export async function recordRun(
     run.revision,
     { state: run.state, epoch: run.epoch },
   );
-  if (terminalStates.has(run.state))
+  if (terminalStates.has(run.state)) {
     await notifyRunFinished(sql, { ...run, organizationId });
+    await queueTaskEvent(sql, organizationId, run);
+  }
 }
 
 export async function hasRunAuthority(

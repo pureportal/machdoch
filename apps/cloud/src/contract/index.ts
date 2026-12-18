@@ -1,5 +1,10 @@
 import { generateOpenApiDocument } from "@pureportal/api";
 import { connectionsContract } from "@pureportal/server";
+import {
+  eventTypesOf,
+  webhookContract,
+  webhooksDocument,
+} from "@pureportal/webhooks";
 import packageJson from "../../package.json";
 import { cloudSessionCookie } from "../server/cloud/identity";
 import { administrationContract } from "./administration";
@@ -17,6 +22,7 @@ import { commentsContract } from "./comments";
 import { customerRequestsContract } from "./customer-requests";
 import { cyclesContract } from "./cycles";
 import { emailSettingsContract } from "./email-settings";
+import { cloudEvents } from "./events";
 import { executionContract } from "./execution";
 import { gitContract } from "./git";
 import { inboxContract } from "./inbox";
@@ -69,6 +75,7 @@ export const contract = {
   pullRequests: pullRequestsContract,
   chats: chatsContract,
   execution: executionContract,
+  webhooks: webhookContract(eventTypesOf(cloudEvents)),
   ...connectionsContract,
 };
 
@@ -79,5 +86,6 @@ export function cloudDocument() {
     description:
       "Issues, projects, cycles, agent runs, pull requests and releases of a machdoch.cloud organization.",
     session: { cookie: cloudSessionCookie },
+    webhooks: webhooksDocument(cloudEvents),
   });
 }
