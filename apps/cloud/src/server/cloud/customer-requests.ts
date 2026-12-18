@@ -416,6 +416,23 @@ export class CloudCustomerRequests {
     });
   }
 
+  request(actor: CloudActor, requestId: string): Promise<CustomerRequest> {
+    return this.database.transaction(async (sql) => {
+      const found = (
+        await sql.query<CustomerRequest & Record<string, unknown>>(
+          `SELECT ${requestColumns} FROM cloud_customer_requests r
+          LEFT JOIN cloud_customers c ON c.organization_id=r.organization_id AND c.id=r.customer_id
+          WHERE r.organization_id=$1 AND r.id=$2`,
+          [actor.organizationId, requestId],
+        )
+      ).rows[0];
+      if (!found)
+        throw new CloudError(404, "not_found", "Request is unavailable.");
+      await readIssue(sql, actor, found.issueId);
+      return found;
+    });
+  }
+
   link(
     actor: CloudActor,
     requestId: string,

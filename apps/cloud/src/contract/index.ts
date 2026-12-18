@@ -5,6 +5,7 @@ import { cloudSessionCookie } from "../server/cloud/identity";
 import { administrationContract } from "./administration";
 import { aiContract } from "./ai";
 import { commentsContract } from "./comments";
+import { customerRequestsContract } from "./customer-requests";
 import { cyclesContract } from "./cycles";
 import { inboxContract } from "./inbox";
 import { initiativesContract } from "./initiatives";
@@ -39,6 +40,7 @@ export const contract = {
   pulse: pulseContract,
   ai: aiContract,
   notificationSettings: notificationSettingsContract,
+  customerRequests: customerRequestsContract,
   ...connectionsContract,
 };
 

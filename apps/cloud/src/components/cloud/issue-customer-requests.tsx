@@ -3,11 +3,13 @@
 import { useCallback, useEffect, useState } from "react";
 import { Select } from "@/components/ui/select";
 import {
-  requestChannelLabels,
-  type CloudCustomer,
+  allPages,
+  api,
+  call,
+  type Customer,
   type CustomerRequest,
-} from "@/lib/cloud-customer-request-contract";
-import { cloudRequest } from "./api-client";
+} from "@/api/client";
+import { requestChannelLabels } from "@/lib/cloud-customer-request-contract";
 import { useToast } from "./toast";
 
 export function IssueCustomerRequests({
@@ -19,14 +21,18 @@ export function IssueCustomerRequests({
 }) {
   const toast = useToast();
   const [requests, setRequests] = useState<CustomerRequest[]>([]);
-  const [customers, setCustomers] = useState<CloudCustomer[]>([]);
+  const [customers, setCustomers] = useState<Customer[]>([]);
   const load = useCallback(
     (signal?: AbortSignal) =>
-      cloudRequest<{ requests: CustomerRequest[] }>(
-        `customer-requests?issueId=${issueId}`,
-        { signal },
+      allPages((cursor) =>
+        call(
+          api.GET("/customer-requests", {
+            params: { query: { issueId, cursor, limit: 100 } },
+            signal,
+          }),
+        ),
       ).then((result) => {
-        if (!signal?.aborted) setRequests(result.requests);
+        if (!signal?.aborted) setRequests(result);
       }),
     [issueId],
   );
@@ -38,20 +44,27 @@ export function IssueCustomerRequests({
   useEffect(() => {
     if (!writable || !requests.length || customers.length) return;
     const abort = new AbortController();
-    cloudRequest<{ customers: CloudCustomer[] }>("customers", {
-      signal: abort.signal,
-    })
-      .then((result) => setCustomers(result.customers))
+    allPages((cursor) =>
+      call(
+        api.GET("/customers", {
+          params: { query: { cursor, limit: 100 } },
+          signal: abort.signal,
+        }),
+      ),
+    )
+      .then(setCustomers)
       .catch(() => undefined);
     return () => abort.abort();
   }, [writable, requests.length, customers.length]);
   if (!requests.length) return null;
   async function link(requestId: string, customerId: string | null) {
     try {
-      await cloudRequest(`customer-requests/${requestId}`, {
-        method: "PATCH",
-        body: { customerId },
-      });
+      await call(
+        api.PATCH("/customer-requests/{requestId}", {
+          params: { path: { requestId } },
+          body: { customerId },
+        }),
+      );
       await load();
     } catch (reason) {
       toast(reason instanceof Error ? reason.message : "Try again.", "error");

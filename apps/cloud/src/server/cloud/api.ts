@@ -11,7 +11,6 @@ import {
 import { recurrencePreviewSchema } from "../../lib/cloud-recurrence-contract";
 import { handleScheduleApi } from "./automation/api";
 import {
-  handleCustomerRequestApi,
   handleCustomerRequestIntake,
   isCustomerRequestIntakeRoute,
 } from "./customer-request-api";
@@ -202,8 +201,6 @@ async function route(
   if (path[0] === "automations")
     return handleAutomationApi(runtime, request, actor);
   if (path[0] === "loops") return handleLoopApi(runtime, request, actor);
-  if (path[0] === "customers" || path[0] === "customer-requests")
-    return handleCustomerRequestApi(runtime, request, actor, path);
   if (releaseRoutePrefixes.has(path[0] ?? ""))
     return handleReleaseApi(runtime, request, actor);
   if (isAttachmentRoute(path))

@@ -1,5 +1,4 @@
 import { z } from "zod";
-import { cloudId } from "./cloud-contract";
 
 export const requestChannels = ["email", "slack", "teams", "webhook"] as const;
 export type RequestChannel = (typeof requestChannels)[number];
@@ -59,10 +58,6 @@ export interface RequestIntakeResult extends Record<string, unknown> {
 export const customerDomainPattern =
   /^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/;
 
-export const requestIntakeUpdateSchema = z.strictObject({ teamId: cloudId });
-export const requestChannelUpdateSchema = z.strictObject({
-  enabled: z.boolean(),
-});
 export const customerInputSchema = z.strictObject({
   name: z.string().trim().min(1).max(120),
   domain: z
@@ -75,6 +70,3 @@ export const customerInputSchema = z.strictObject({
     .default(null),
 });
 export type CustomerInput = z.infer<typeof customerInputSchema>;
-export const customerRequestUpdateSchema = z.strictObject({
-  customerId: cloudId.nullable(),
-});

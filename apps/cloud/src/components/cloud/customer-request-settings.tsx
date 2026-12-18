@@ -15,7 +15,7 @@ import {
   type RequestChannelSecret,
   type RequestIntakeSettings,
 } from "@/lib/cloud-customer-request-contract";
-import { cloudRequest } from "./api-client";
+import { api, call } from "@/api/client";
 import { useToast } from "./toast";
 
 function useAction() {
@@ -83,10 +83,7 @@ function IntakeSettings({
             onChange={(event) => {
               const teamId = event.target.value;
               void run("team", () =>
-                cloudRequest("customer-requests/settings", {
-                  method: "PUT",
-                  body: { teamId },
-                }),
+                call(api.PUT("/intake-settings", { body: { teamId } })),
               );
             }}
           >
@@ -114,9 +111,10 @@ function IntakeSettings({
               onClick={() =>
                 void run(state.channel, async () =>
                   setSecret(
-                    await cloudRequest<RequestChannelSecret>(
-                      `customer-requests/channels/${state.channel}/secret`,
-                      { method: "POST" },
+                    await call(
+                      api.POST("/request-channels/{channel}/rotate-secret", {
+                        params: { path: { channel: state.channel } },
+                      }),
                     ),
                   ),
                 )
@@ -135,10 +133,12 @@ function IntakeSettings({
               onClick={() => {
                 const enabled = !state.enabled;
                 void run(state.channel, () =>
-                  cloudRequest(`customer-requests/channels/${state.channel}`, {
-                    method: "PATCH",
-                    body: { enabled },
-                  }),
+                  call(
+                    api.PATCH("/request-channels/{channel}", {
+                      params: { path: { channel: state.channel } },
+                      body: { enabled },
+                    }),
+                  ),
                 );
               }}
             />
@@ -175,13 +175,14 @@ function CustomerList({
     const domain = String(data.get("domain") ?? "").trim();
     if (
       await run("add", () =>
-        cloudRequest("customers", {
-          method: "POST",
-          body: {
-            name: String(data.get("name") ?? ""),
-            domain: domain || null,
-          },
-        }),
+        call(
+          api.POST("/customers", {
+            body: {
+              name: String(data.get("name") ?? ""),
+              domain: domain || null,
+            },
+          }),
+        ),
       )
     )
       form.reset();
@@ -212,9 +213,11 @@ function CustomerList({
                   disabled={pending === customer.id}
                   onClick={() =>
                     void run(customer.id, () =>
-                      cloudRequest(`customers/${customer.id}`, {
-                        method: "DELETE",
-                      }),
+                      call(
+                        api.DELETE("/customers/{customerId}", {
+                          params: { path: { customerId: customer.id } },
+                        }),
+                      ),
                     )
                   }
                 >
