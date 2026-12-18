@@ -49,11 +49,6 @@ import {
   roleUpdateSchema,
 } from "../../lib/cloud-administration-contract";
 import { inboxUpdateSchema } from "../../lib/cloud-inbox-contract";
-import { favoriteInputSchema } from "../../lib/cloud-favorite-contract";
-import {
-  pinnedViewsInputSchema,
-  savedViewInputSchema,
-} from "../../lib/cloud-view-contract";
 import { sidebarPreferencesSchema } from "../../lib/cloud-sidebar-contract";
 import { settingWriteSchema } from "../../lib/cloud-settings-contract";
 import { cloudId, revision } from "../../lib/cloud-contract";
@@ -292,21 +287,6 @@ async function route(
         : null,
     });
   }
-  if (routeKey === "GET favorites")
-    return Response.json({ favorites: await runtime.favorites.list(actor) });
-  if (routeKey === "POST favorites")
-    return Response.json(
-      await runtime.favorites.set(
-        actor,
-        await readBody(request, favoriteInputSchema),
-      ),
-    );
-  if (routeKey === "GET views")
-    return Response.json({ views: await runtime.views.list(actor) });
-  if (method === "POST" && path[0] === "views" && path[2] === "remove") {
-    await runtime.views.remove(actor, cloudId.parse(path[1]));
-    return Response.json({ ok: true });
-  }
   if (routeKey === "GET administration")
     return Response.json(await runtime.administration.get(actor));
   if (routeKey === "GET roles")
@@ -403,38 +383,6 @@ async function route(
           await readBody(request, sidebarPreferencesSchema),
         ),
       });
-    if (routeKey === "POST views")
-      return Response.json(
-        await runtime.views.create(
-          actor,
-          key.data,
-          await readBody(request, savedViewInputSchema),
-        ),
-        { status: 201 },
-      );
-    if (method === "PATCH" && path[0] === "views" && path.length === 2)
-      return Response.json(
-        await runtime.views.update(
-          actor,
-          key.data,
-          cloudId.parse(path[1]),
-          await readBody(request, savedViewInputSchema),
-        ),
-      );
-    if (
-      method === "PATCH" &&
-      path[0] === "teams" &&
-      path.length === 3 &&
-      path[2] === "pinned-views"
-    )
-      return Response.json(
-        await runtime.views.pin(
-          actor,
-          key.data,
-          cloudId.parse(path[1]),
-          (await readBody(request, pinnedViewsInputSchema)).viewIds,
-        ),
-      );
   }
   throw new CloudError(404, "not_found", "This endpoint does not exist.");
 }

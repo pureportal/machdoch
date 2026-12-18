@@ -1119,6 +1119,126 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/views": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List saved views
+         * @description Lists the saved issue views you can see: your personal views, your teams' views and workspace views.
+         */
+        get: operations["list_views"];
+        put?: never;
+        /**
+         * Save a view
+         * @description Saves issue list filters as a named view.
+         */
+        post: operations["create_view"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/views/{viewId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get a saved view
+         * @description Returns a saved view with its filters. Pass the filters to search_issues to see its issues.
+         */
+        get: operations["get_view"];
+        put?: never;
+        post?: never;
+        /**
+         * Delete a saved view
+         * @description Deletes a saved view for everyone who sees it. Shared views can be deleted by their creator or an administrator.
+         */
+        delete: operations["delete_view"];
+        options?: never;
+        head?: never;
+        /**
+         * Update a saved view
+         * @description Changes a view you created. Send only the fields to change; filters replaces all filters.
+         */
+        patch: operations["update_view"];
+        trace?: never;
+    };
+    "/teams/{teamId}/pinned-views": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List a team's pinned views
+         * @description Lists the views pinned to a team's issue list, in order.
+         */
+        get: operations["list_pinned_views"];
+        /**
+         * Pin views to a team
+         * @description Replaces the views pinned to a team's issue list, in order. Only team and workspace views can be pinned, at most 8.
+         */
+        put: operations["set_pinned_views"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/favorites": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List your favorites
+         * @description Lists the issues, projects, cycles and views you marked as favorites.
+         */
+        get: operations["list_favorites"];
+        put?: never;
+        /**
+         * Add a favorite
+         * @description Adds an issue, project, cycle or view to your favorites in the sidebar.
+         */
+        post: operations["add_favorite"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/favorites/{favoriteId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove a favorite
+         * @description Removes an item from your favorites.
+         */
+        delete: operations["remove_favorite"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/connected-apps": {
         parameters: {
             query?: never;
@@ -5733,6 +5853,537 @@ export interface operations {
                         rationale: string | null;
                         revision: number;
                     };
+                };
+            };
+            /** @description Problem details */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    list_views: {
+        parameters: {
+            query?: {
+                scope?: "personal" | "team" | "workspace";
+                teamId?: string;
+                cursor?: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            id: string;
+                            uri: string;
+                            /** Format: uri */
+                            webUrl: string;
+                            title: string;
+                            /** Format: date-time */
+                            createdAt: string;
+                            /** Format: date-time */
+                            updatedAt: string;
+                            description: string;
+                            /** @enum {string} */
+                            icon: "bookmark" | "layers" | "star" | "flag" | "bug" | "rocket" | "zap" | "target" | "inbox" | "eye";
+                            /**
+                             * @description personal: only you; team: the team's members; workspace: everyone.
+                             * @enum {string}
+                             */
+                            scope: "personal" | "team" | "workspace";
+                            teamId: string | null;
+                            /** @description Issue list parameters the view applies, such as scope, group, sort, teamId, query and the issue filter keys. */
+                            filters: {
+                                [key: string]: string;
+                            };
+                            /** @description You created the view and can change it. */
+                            owned: boolean;
+                        }[];
+                        nextCursor: string | null;
+                    };
+                };
+            };
+            /** @description Problem details */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    create_view: {
+        parameters: {
+            query?: never;
+            header?: {
+                "Idempotency-Key"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    title: string;
+                    /** @default  */
+                    description?: string;
+                    /**
+                     * @default bookmark
+                     * @enum {string}
+                     */
+                    icon?: "bookmark" | "layers" | "star" | "flag" | "bug" | "rocket" | "zap" | "target" | "inbox" | "eye";
+                    /**
+                     * @default personal
+                     * @enum {string}
+                     */
+                    scope?: "personal" | "team" | "workspace";
+                    /** @default null */
+                    teamId?: string | null;
+                    /** @description Issue list parameters the view applies, such as scope, group, sort, teamId, query and the issue filter keys. */
+                    filters: {
+                        [key: string]: string;
+                    };
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            201: {
+                headers: {
+                    Location?: string;
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        id: string;
+                        uri: string;
+                        /** Format: uri */
+                        webUrl: string;
+                        title: string;
+                        /** Format: date-time */
+                        createdAt: string;
+                        /** Format: date-time */
+                        updatedAt: string;
+                        description: string;
+                        /** @enum {string} */
+                        icon: "bookmark" | "layers" | "star" | "flag" | "bug" | "rocket" | "zap" | "target" | "inbox" | "eye";
+                        /**
+                         * @description personal: only you; team: the team's members; workspace: everyone.
+                         * @enum {string}
+                         */
+                        scope: "personal" | "team" | "workspace";
+                        teamId: string | null;
+                        /** @description Issue list parameters the view applies, such as scope, group, sort, teamId, query and the issue filter keys. */
+                        filters: {
+                            [key: string]: string;
+                        };
+                        /** @description You created the view and can change it. */
+                        owned: boolean;
+                    };
+                };
+            };
+            /** @description Problem details */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_view: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                viewId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        id: string;
+                        uri: string;
+                        /** Format: uri */
+                        webUrl: string;
+                        title: string;
+                        /** Format: date-time */
+                        createdAt: string;
+                        /** Format: date-time */
+                        updatedAt: string;
+                        description: string;
+                        /** @enum {string} */
+                        icon: "bookmark" | "layers" | "star" | "flag" | "bug" | "rocket" | "zap" | "target" | "inbox" | "eye";
+                        /**
+                         * @description personal: only you; team: the team's members; workspace: everyone.
+                         * @enum {string}
+                         */
+                        scope: "personal" | "team" | "workspace";
+                        teamId: string | null;
+                        /** @description Issue list parameters the view applies, such as scope, group, sort, teamId, query and the issue filter keys. */
+                        filters: {
+                            [key: string]: string;
+                        };
+                        /** @description You created the view and can change it. */
+                        owned: boolean;
+                    };
+                };
+            };
+            /** @description Problem details */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    delete_view: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path: {
+                viewId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown | unknown;
+                };
+            };
+            /** @description Problem details */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    update_view: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path: {
+                viewId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    title?: string;
+                    description?: string;
+                    /** @enum {string} */
+                    icon?: "bookmark" | "layers" | "star" | "flag" | "bug" | "rocket" | "zap" | "target" | "inbox" | "eye";
+                    /** @enum {string} */
+                    scope?: "personal" | "team" | "workspace";
+                    teamId?: string | null;
+                    /** @description Issue list parameters the view applies, such as scope, group, sort, teamId, query and the issue filter keys. */
+                    filters?: {
+                        [key: string]: string;
+                    };
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        id: string;
+                        uri: string;
+                        /** Format: uri */
+                        webUrl: string;
+                        title: string;
+                        /** Format: date-time */
+                        createdAt: string;
+                        /** Format: date-time */
+                        updatedAt: string;
+                        description: string;
+                        /** @enum {string} */
+                        icon: "bookmark" | "layers" | "star" | "flag" | "bug" | "rocket" | "zap" | "target" | "inbox" | "eye";
+                        /**
+                         * @description personal: only you; team: the team's members; workspace: everyone.
+                         * @enum {string}
+                         */
+                        scope: "personal" | "team" | "workspace";
+                        teamId: string | null;
+                        /** @description Issue list parameters the view applies, such as scope, group, sort, teamId, query and the issue filter keys. */
+                        filters: {
+                            [key: string]: string;
+                        };
+                        /** @description You created the view and can change it. */
+                        owned: boolean;
+                    };
+                };
+            };
+            /** @description Problem details */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    list_pinned_views: {
+        parameters: {
+            query?: {
+                cursor?: string;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                teamId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            id: string;
+                            uri: string;
+                            /** Format: uri */
+                            webUrl: string;
+                            title: string;
+                            /** Format: date-time */
+                            createdAt: string;
+                            /** Format: date-time */
+                            updatedAt: string;
+                            description: string;
+                            /** @enum {string} */
+                            icon: "bookmark" | "layers" | "star" | "flag" | "bug" | "rocket" | "zap" | "target" | "inbox" | "eye";
+                            /**
+                             * @description personal: only you; team: the team's members; workspace: everyone.
+                             * @enum {string}
+                             */
+                            scope: "personal" | "team" | "workspace";
+                            teamId: string | null;
+                            /** @description Issue list parameters the view applies, such as scope, group, sort, teamId, query and the issue filter keys. */
+                            filters: {
+                                [key: string]: string;
+                            };
+                            /** @description You created the view and can change it. */
+                            owned: boolean;
+                        }[];
+                        nextCursor: string | null;
+                    };
+                };
+            };
+            /** @description Problem details */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    set_pinned_views: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                teamId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    viewIds: string[];
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        viewIds: string[];
+                    };
+                };
+            };
+            /** @description Problem details */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    list_favorites: {
+        parameters: {
+            query?: {
+                cursor?: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            /** @enum {string} */
+                            kind: "issue" | "project" | "cycle" | "view";
+                            id: string;
+                            label: string;
+                            state: string | null;
+                        }[];
+                        nextCursor: string | null;
+                    };
+                };
+            };
+            /** @description Problem details */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    add_favorite: {
+        parameters: {
+            query?: never;
+            header?: {
+                "Idempotency-Key"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    kind: "issue" | "project" | "cycle" | "view";
+                    /** @description ID of the issue, project, cycle or view. */
+                    id: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            201: {
+                headers: {
+                    Location?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        kind: "issue" | "project" | "cycle" | "view";
+                        id: string;
+                        label: string;
+                        state: string | null;
+                    };
+                };
+            };
+            /** @description Problem details */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    remove_favorite: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path: {
+                favoriteId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown | unknown;
                 };
             };
             /** @description Problem details */

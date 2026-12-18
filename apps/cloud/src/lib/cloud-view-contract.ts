@@ -1,5 +1,3 @@
-import { z } from "zod";
-import { cloudId } from "./cloud-contract";
 import { issueFilterKeys } from "./issue-filter-model";
 
 export const viewFilterKeys = [
@@ -42,24 +40,14 @@ export type SavedViewIcon = (typeof savedViewIcons)[number];
 
 export const maximumPinnedViews = 8;
 
-export const savedViewInputSchema = z
-  .strictObject({
-    name: z.string().trim().min(1).max(80),
-    description: z.string().trim().max(500),
-    icon: z.enum(savedViewIcons),
-    scope: z.enum(savedViewScopes),
-    teamId: cloudId.nullable(),
-    filters: z.partialRecord(z.enum(viewFilterKeys), z.string().max(2000)),
-  })
-  .refine((input) => (input.scope === "team") === (input.teamId !== null), {
-    message: "Choose a team for team views.",
-    path: ["teamId"],
-  });
-export type SavedViewInput = z.infer<typeof savedViewInputSchema>;
-
-export const pinnedViewsInputSchema = z.strictObject({
-  viewIds: z.array(cloudId).max(maximumPinnedViews),
-});
+export interface SavedViewInput {
+  name: string;
+  description: string;
+  icon: SavedViewIcon;
+  scope: SavedViewScope;
+  teamId: string | null;
+  filters: Partial<Record<ViewFilterKey, string>>;
+}
 
 export interface SavedView {
   id: string;
@@ -70,6 +58,8 @@ export interface SavedView {
   teamId: string | null;
   filters: SavedViewInput["filters"];
   owned: boolean;
+  createdAt: string;
+  updatedAt: string;
 }
 
 export function viewFilters(
@@ -105,16 +95,12 @@ export interface SavedViewDraft {
 }
 
 export function savedViewUpdate(
-  view: SavedView,
   draft: SavedViewDraft,
   filters: SavedViewInput["filters"],
-): SavedViewInput {
+): { title: string; description: string; filters: SavedViewInput["filters"] } {
   return {
-    name: draft.name.trim(),
+    title: draft.name.trim(),
     description: draft.description.trim(),
-    icon: view.icon,
-    scope: view.scope,
-    teamId: view.teamId,
     filters,
   };
 }

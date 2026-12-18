@@ -1,14 +1,10 @@
-import { z } from "zod";
-import { cloudId } from "./cloud-contract";
-
 export const favoriteKinds = ["issue", "project", "cycle", "view"] as const;
 export type FavoriteKind = (typeof favoriteKinds)[number];
-export const favoriteInputSchema = z.strictObject({
-  kind: z.enum(favoriteKinds),
-  id: cloudId,
-  favorite: z.boolean(),
-});
-export type FavoriteInput = z.infer<typeof favoriteInputSchema>;
+export interface FavoriteInput {
+  kind: FavoriteKind;
+  id: string;
+  favorite: boolean;
+}
 export interface CloudFavorite {
   kind: FavoriteKind;
   id: string;

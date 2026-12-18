@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { Star } from "lucide-react";
 import type { FavoriteKind } from "@/lib/cloud-favorite-contract";
-import { cloudRequest } from "./api-client";
+import { api, call } from "@/api/client";
 import { favoritesChangedEvent } from "./events";
 import { useToast } from "./toast";
 
@@ -27,10 +27,13 @@ export function FavoriteButton({
       onClick={() => {
         const next = !favorite;
         setFavorite(next);
-        void cloudRequest("favorites", {
-          method: "POST",
-          body: { kind, id, favorite: next },
-        })
+        void call(
+          next
+            ? api.POST("/favorites", { body: { kind, id } })
+            : api.DELETE("/favorites/{favoriteId}", {
+                params: { path: { favoriteId: id } },
+              }),
+        )
           .then(() => window.dispatchEvent(new Event(favoritesChangedEvent)))
           .catch((reason: Error) => {
             setFavorite(!next);

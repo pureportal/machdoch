@@ -303,8 +303,8 @@ export async function seedCloudCollaboration(fixture, seeded, { gitApiUrl }) {
   ])
     await api(`teams/${seeded.team.id}/resources`, "POST", { title, url });
   await api("views", "POST", {
-    name: "Engineering board",
-    shared: true,
+    title: "Engineering board",
+    scope: "workspace",
     filters: {
       teamId: seeded.team.id,
       view: "board",
@@ -314,8 +314,7 @@ export async function seedCloudCollaboration(fixture, seeded, { gitApiUrl }) {
     },
   });
   await api("views", "POST", {
-    name: "Urgent and high",
-    shared: false,
+    title: "Urgent and high",
     filters: { priority: "urgent,high", group: "assignee" },
   });
   const nightly = await api("automations", "POST", {

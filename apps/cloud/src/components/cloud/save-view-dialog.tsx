@@ -1,11 +1,10 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useRef, useState } from "react";
+import { useState } from "react";
 import {
   savedViewIcons,
   type SavedView,
-  type SavedViewIcon,
   type SavedViewInput,
   type SavedViewScope,
 } from "@/lib/cloud-view-contract";
@@ -14,7 +13,8 @@ import { FormDialog } from "@/components/form-dialog";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import { createCommandSender, formText } from "./api-client";
+import { api, call } from "@/api/client";
+import { formText } from "./api-client";
 
 const scopeLabels: Record<SavedViewScope, string> = {
   personal: "Only me",
@@ -42,32 +42,29 @@ export function SaveViewDialog({
   onSaved?: (id: string) => void;
 }) {
   const router = useRouter();
-  const sender = useRef(createCommandSender());
-  const [scope, setScope] = useState<SavedViewScope>(
-    view?.scope ?? "personal",
-  );
+  const [scope, setScope] = useState<SavedViewScope>(view?.scope ?? "personal");
   return (
     <FormDialog
       open={open}
-      onOpenChange={(next) => {
-        onOpenChange(next);
-        if (!next) sender.current = createCommandSender();
-      }}
+      onOpenChange={onOpenChange}
       title={view ? "Edit view" : "Save view"}
       submitLabel={view ? "Save" : "Save view"}
       onSubmit={async (form) => {
-        const input: SavedViewInput = {
-          name: formText(form, "name"),
+        const input = {
+          title: formText(form, "name"),
           description: formText(form, "description"),
-          icon: formText(form, "icon") as SavedViewIcon,
+          icon: savedViewIcons.find((icon) => icon === formText(form, "icon")),
           scope,
           teamId: scope === "team" ? formText(form, "teamId") : null,
           filters,
         };
-        const saved = await sender.current<{ id: string }>(
-          view ? `views/${view.id}` : "views",
-          input,
-          view ? "PATCH" : "POST",
+        const saved = await call(
+          view
+            ? api.PATCH("/views/{viewId}", {
+                params: { path: { viewId: view.id } },
+                body: input,
+              })
+            : api.POST("/views", { body: input }),
         );
         onSaved?.(saved.id);
         router.refresh();
@@ -110,9 +107,7 @@ export function SaveViewDialog({
           <Select
             id="view-scope"
             value={scope}
-            onChange={(event) =>
-              setScope(event.target.value as SavedViewScope)
-            }
+            onChange={(event) => setScope(event.target.value as SavedViewScope)}
           >
             {(Object.keys(scopeLabels) as SavedViewScope[])
               .filter((entry) => entry !== "team" || teams.length > 0)

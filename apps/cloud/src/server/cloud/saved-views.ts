@@ -9,6 +9,7 @@ import {
   accessCan,
   CloudError,
   command,
+  isoTimestamp,
   requireMembership,
   requireTeam,
 } from "./access";
@@ -20,7 +21,8 @@ export function savedViewVisible(alias: string, userParameter: string): string {
   return `(${alias}.scope='workspace' OR (${alias}.scope='personal' AND ${alias}.user_id=${userParameter}) OR (${alias}.scope='team' AND EXISTS (SELECT 1 FROM cloud_teams vt WHERE vt.organization_id=${alias}.organization_id AND vt.id=${alias}.team_id AND cloud_team_visible(vt.organization_id,vt.id,vt.visibility,${userParameter}))))`;
 }
 
-const viewColumns = `v.id,v.name,v.description,v.icon,v.scope,v.team_id AS "teamId",v.filters,v.user_id=$2 AS owned`;
+const viewColumns = `v.id,v.name,v.description,v.icon,v.scope,v.team_id AS "teamId",v.filters,v.user_id=$2 AS owned,
+  ${isoTimestamp("v.created_at")} AS "createdAt",${isoTimestamp("v.updated_at")} AS "updatedAt"`;
 
 async function requireScope(
   sql: CloudSql,
@@ -61,6 +63,21 @@ export class CloudSavedViews {
           [actor.organizationId, actor.userId],
         )
       ).rows;
+    });
+  }
+
+  get(actor: CloudActor, id: string): Promise<SavedView> {
+    return this.database.transaction(async (sql) => {
+      await requireMembership(sql, actor);
+      const view = (
+        await sql.query<SavedView & Record<string, unknown>>(
+          `SELECT ${viewColumns} FROM cloud_saved_views v
+           WHERE v.organization_id=$1 AND v.id=$3 AND ${savedViewVisible("v", "$2")}`,
+          [actor.organizationId, actor.userId, id],
+        )
+      ).rows[0];
+      if (!view) throw new CloudError(404, "not_found", "View is unavailable.");
+      return view;
     });
   }
 

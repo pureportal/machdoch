@@ -12,6 +12,7 @@ const pages: Record<string, (id: string) => string> = {
   project: (id) => `/cloud/projects/${encodeURIComponent(id)}`,
   project_update: (id) => `/cloud/project-updates/${encodeURIComponent(id)}`,
   team: (id) => `/cloud/teams/${encodeURIComponent(id)}`,
+  view: (id) => `/cloud/views/${encodeURIComponent(id)}`,
 };
 
 export async function GET(

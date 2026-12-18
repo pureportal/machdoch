@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { Pencil, Pin, PinOff, X } from "lucide-react";
 import {
   pinnedViewHref,
@@ -16,7 +16,7 @@ import {
   type SavedViewInput,
 } from "@/lib/cloud-view-contract";
 import { Button } from "@/components/ui/button";
-import { createCommandSender } from "./api-client";
+import { api, call } from "@/api/client";
 import { SaveViewDialog } from "./save-view-dialog";
 import { SavedViewIcon } from "./saved-view-icon";
 import { useToast } from "./toast";
@@ -38,8 +38,6 @@ export function IssueViewBar({
 }) {
   const router = useRouter();
   const toast = useToast();
-  const sender = useRef(createCommandSender());
-  const pinSender = useRef(createCommandSender());
   const [editing, setEditing] = useState(false);
   const [saving, setSaving] = useState(false);
   const [draft, setDraft] = useState({
@@ -68,14 +66,13 @@ export function IssueViewBar({
 
   function save() {
     setSaving(true);
-    void sender
-      .current(
-        `views/${view.id}`,
-        savedViewUpdate(view, draft, effectiveFilters),
-        "PATCH",
-      )
+    void call(
+      api.PATCH("/views/{viewId}", {
+        params: { path: { viewId: view.id } },
+        body: savedViewUpdate(draft, effectiveFilters),
+      }),
+    )
       .then(() => {
-        sender.current = createCommandSender();
         toast("View updated");
         router.refresh();
       })
@@ -91,16 +88,13 @@ export function IssueViewBar({
   }
 
   function togglePin() {
-    void pinSender
-      .current(
-        `teams/${teamId}/pinned-views`,
-        { viewIds: togglePinnedView(pinnedIds!, view.id) },
-        "PATCH",
-      )
-      .then(() => {
-        pinSender.current = createCommandSender();
-        router.refresh();
-      })
+    void call(
+      api.PUT("/teams/{teamId}/pinned-views", {
+        params: { path: { teamId: teamId! } },
+        body: { viewIds: togglePinnedView(pinnedIds!, view.id) },
+      }),
+    )
+      .then(() => router.refresh())
       .catch((reason: Error) => toast(reason.message, "error"));
   }
 

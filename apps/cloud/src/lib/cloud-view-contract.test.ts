@@ -59,6 +59,8 @@ describe("inline view editing", () => {
     teamId: "1b6f8a52-6b8f-4d63-9c27-6d22a0b3c2a1",
     filters: { priority: "high" },
     owned: true,
+    createdAt: "2026-12-01T00:00:00.000Z",
+    updatedAt: "2026-12-01T00:00:00.000Z",
   };
   const saved = new URLSearchParams("priority=high");
 
@@ -80,19 +82,15 @@ describe("inline view editing", () => {
     ).toBe(true);
   });
 
-  it("saves the draft and current filters while keeping icon and scope", () => {
+  it("saves the trimmed draft with the current filters", () => {
     expect(
       savedViewUpdate(
-        view,
         { name: " Picked ", description: " Next up " },
         { status: "todo" },
       ),
     ).toEqual({
-      name: "Picked",
+      title: "Picked",
       description: "Next up",
-      icon: "target",
-      scope: "team",
-      teamId: view.teamId,
       filters: { status: "todo" },
     });
   });
@@ -118,9 +116,9 @@ describe("team pinned views", () => {
     expect(pinnedViewHref(workspaceView, "t")).toBe(
       "/cloud/issues?priority=high&teamId=t&savedView=v",
     );
-    expect(
-      pinnedViewHref({ id: "v", filters: { teamId: "x" } }, "t"),
-    ).toBe("/cloud/issues?teamId=x&savedView=v");
+    expect(pinnedViewHref({ id: "v", filters: { teamId: "x" } }, "t")).toBe(
+      "/cloud/issues?teamId=x&savedView=v",
+    );
     expect(
       withoutPinnedTeam(workspaceView, { priority: "high", teamId: "t" }, "t"),
     ).toEqual({ priority: "high" });
@@ -128,11 +126,7 @@ describe("team pinned views", () => {
       withoutPinnedTeam(workspaceView, { priority: "high", teamId: "t" }, null),
     ).toEqual({ priority: "high", teamId: "t" });
     expect(
-      withoutPinnedTeam(
-        { filters: { teamId: "t" } },
-        { teamId: "t" },
-        "t",
-      ),
+      withoutPinnedTeam({ filters: { teamId: "t" } }, { teamId: "t" }, "t"),
     ).toEqual({ teamId: "t" });
   });
 });

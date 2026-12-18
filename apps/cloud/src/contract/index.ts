@@ -12,6 +12,7 @@ import { projectStatusesContract } from "./project-statuses";
 import { projectsContract } from "./projects";
 import { TITLE } from "./shared";
 import { teamsContract } from "./teams";
+import { viewsContract } from "./views";
 
 export const contract = {
   teams: teamsContract,
@@ -23,6 +24,7 @@ export const contract = {
   cycles: cyclesContract,
   initiatives: initiativesContract,
   poker: pokerContract,
+  views: viewsContract,
   ...connectionsContract,
 };
 

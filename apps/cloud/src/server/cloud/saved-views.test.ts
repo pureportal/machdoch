@@ -7,10 +7,7 @@ import {
   type CloudActor,
   type CloudRole,
 } from "../../lib/cloud-contract";
-import {
-  savedViewInputSchema,
-  type SavedViewInput,
-} from "../../lib/cloud-view-contract";
+import type { SavedViewInput } from "../../lib/cloud-view-contract";
 import { cloudMigrationSql, cloudMigrations } from "./database";
 import { CloudPlanning } from "./planning";
 import { CloudSavedViews } from "./saved-views";
@@ -99,19 +96,6 @@ beforeEach(async () => {
 });
 
 describe("saved view scopes", () => {
-  it("requires a team exactly for team views", () => {
-    expect(savedViewInputSchema.safeParse(view("A", "team")).success).toBe(
-      false,
-    );
-    expect(
-      savedViewInputSchema.safeParse(view("A", "personal", randomUUID()))
-        .success,
-    ).toBe(false);
-    expect(
-      savedViewInputSchema.safeParse(view("A", "team", randomUUID())).success,
-    ).toBe(true);
-  });
-
   it("stores description and icon and shows views by scope", async () => {
     await views.create(member, randomUUID(), {
       ...view("Mine", "personal"),

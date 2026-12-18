@@ -19,7 +19,7 @@ import {
 import { ConfirmButton } from "@/components/confirm-button";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { cloudRequest } from "./api-client";
+import { api, call } from "@/api/client";
 import { favoritesChangedEvent } from "./events";
 import { FavoriteButton } from "./favorite-button";
 import {
@@ -206,10 +206,11 @@ export function SavedViewList({
                         }
                         actionLabel="Remove view"
                         onConfirm={async () => {
-                          await cloudRequest(`views/${view.id}/remove`, {
-                            method: "POST",
-                            body: {},
-                          });
+                          await call(
+                            api.DELETE("/views/{viewId}", {
+                              params: { path: { viewId: view.id } },
+                            }),
+                          );
                           window.dispatchEvent(
                             new Event(favoritesChangedEvent),
                           );

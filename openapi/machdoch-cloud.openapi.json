@@ -15397,6 +15397,2027 @@
         }
       }
     },
+    "/views": {
+      "get": {
+        "operationId": "list_views",
+        "summary": "List saved views",
+        "description": "Lists the saved issue views you can see: your personal views, your teams' views and workspace views.",
+        "tags": [
+          "Views"
+        ],
+        "parameters": [
+          {
+            "name": "scope",
+            "in": "query",
+            "schema": {
+              "enum": [
+                "personal",
+                "team",
+                "workspace"
+              ],
+              "type": "string"
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
+          },
+          {
+            "name": "teamId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64,
+              "description": "Team ID. Find teams with list_teams."
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 25
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 64
+                          },
+                          "uri": {
+                            "type": "string",
+                            "maxLength": 300
+                          },
+                          "webUrl": {
+                            "type": "string",
+                            "maxLength": 2048,
+                            "format": "uri"
+                          },
+                          "title": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 500
+                          },
+                          "createdAt": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "updatedAt": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "description": {
+                            "type": "string"
+                          },
+                          "icon": {
+                            "enum": [
+                              "bookmark",
+                              "layers",
+                              "star",
+                              "flag",
+                              "bug",
+                              "rocket",
+                              "zap",
+                              "target",
+                              "inbox",
+                              "eye"
+                            ],
+                            "type": "string"
+                          },
+                          "scope": {
+                            "enum": [
+                              "personal",
+                              "team",
+                              "workspace"
+                            ],
+                            "type": "string",
+                            "description": "personal: only you; team: the team's members; workspace: everyone."
+                          },
+                          "teamId": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 64
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "filters": {
+                            "type": "object",
+                            "propertyNames": {
+                              "enum": [
+                                "scope",
+                                "view",
+                                "group",
+                                "sort",
+                                "order",
+                                "density",
+                                "completed",
+                                "subIssues",
+                                "empty",
+                                "hide",
+                                "teamId",
+                                "filter",
+                                "status",
+                                "status.not",
+                                "assignee",
+                                "assignee.not",
+                                "creator",
+                                "creator.not",
+                                "priority",
+                                "priority.not",
+                                "label",
+                                "label.not",
+                                "project",
+                                "project.not",
+                                "cycle",
+                                "cycle.not",
+                                "estimate",
+                                "estimate.not",
+                                "due",
+                                "due.not",
+                                "created",
+                                "created.not",
+                                "updated",
+                                "updated.not",
+                                "pullRequest",
+                                "pullRequest.not",
+                                "team",
+                                "team.not",
+                                "milestone",
+                                "milestone.not",
+                                "initiative",
+                                "initiative.not",
+                                "delegate",
+                                "delegate.not",
+                                "blocked",
+                                "blocked.not",
+                                "blocking",
+                                "blocking.not",
+                                "hasParent",
+                                "hasParent.not",
+                                "hasSubIssues",
+                                "hasSubIssues.not",
+                                "duplicate",
+                                "duplicate.not",
+                                "automated",
+                                "automated.not",
+                                "releasedIn",
+                                "releasedIn.not",
+                                "sla",
+                                "sla.not",
+                                "planning",
+                                "query",
+                                "archived"
+                              ],
+                              "type": "string"
+                            },
+                            "additionalProperties": {
+                              "type": "string",
+                              "maxLength": 2000
+                            },
+                            "description": "Issue list parameters the view applies, such as scope, group, sort, teamId, query and the issue filter keys."
+                          },
+                          "owned": {
+                            "type": "boolean",
+                            "description": "You created the view and can change it."
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "uri",
+                          "webUrl",
+                          "title",
+                          "createdAt",
+                          "updatedAt",
+                          "description",
+                          "icon",
+                          "scope",
+                          "teamId",
+                          "filters",
+                          "owned"
+                        ]
+                      }
+                    },
+                    "nextCursor": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "items",
+                    "nextCursor"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Problem details",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": []
+          }
+        ],
+        "x-pureportal": {
+          "area": "views",
+          "mcp": "catalog",
+          "synonyms": [
+            "saved filters",
+            "saved searches"
+          ],
+          "scope": "mcp:read"
+        }
+      },
+      "post": {
+        "operationId": "create_view",
+        "summary": "Save a view",
+        "description": "Saves issue list filters as a named view.",
+        "tags": [
+          "Views"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "title": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 80
+                  },
+                  "description": {
+                    "type": "string",
+                    "maxLength": 500,
+                    "default": ""
+                  },
+                  "icon": {
+                    "enum": [
+                      "bookmark",
+                      "layers",
+                      "star",
+                      "flag",
+                      "bug",
+                      "rocket",
+                      "zap",
+                      "target",
+                      "inbox",
+                      "eye"
+                    ],
+                    "type": "string",
+                    "default": "bookmark"
+                  },
+                  "scope": {
+                    "enum": [
+                      "personal",
+                      "team",
+                      "workspace"
+                    ],
+                    "type": "string",
+                    "default": "personal"
+                  },
+                  "teamId": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 64,
+                        "description": "Team ID. Find teams with list_teams."
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "default": null
+                  },
+                  "filters": {
+                    "type": "object",
+                    "propertyNames": {
+                      "enum": [
+                        "scope",
+                        "view",
+                        "group",
+                        "sort",
+                        "order",
+                        "density",
+                        "completed",
+                        "subIssues",
+                        "empty",
+                        "hide",
+                        "teamId",
+                        "filter",
+                        "status",
+                        "status.not",
+                        "assignee",
+                        "assignee.not",
+                        "creator",
+                        "creator.not",
+                        "priority",
+                        "priority.not",
+                        "label",
+                        "label.not",
+                        "project",
+                        "project.not",
+                        "cycle",
+                        "cycle.not",
+                        "estimate",
+                        "estimate.not",
+                        "due",
+                        "due.not",
+                        "created",
+                        "created.not",
+                        "updated",
+                        "updated.not",
+                        "pullRequest",
+                        "pullRequest.not",
+                        "team",
+                        "team.not",
+                        "milestone",
+                        "milestone.not",
+                        "initiative",
+                        "initiative.not",
+                        "delegate",
+                        "delegate.not",
+                        "blocked",
+                        "blocked.not",
+                        "blocking",
+                        "blocking.not",
+                        "hasParent",
+                        "hasParent.not",
+                        "hasSubIssues",
+                        "hasSubIssues.not",
+                        "duplicate",
+                        "duplicate.not",
+                        "automated",
+                        "automated.not",
+                        "releasedIn",
+                        "releasedIn.not",
+                        "sla",
+                        "sla.not",
+                        "planning",
+                        "query",
+                        "archived"
+                      ],
+                      "type": "string"
+                    },
+                    "additionalProperties": {
+                      "type": "string",
+                      "maxLength": 2000
+                    },
+                    "description": "Issue list parameters the view applies, such as scope, group, sort, teamId, query and the issue filter keys."
+                  }
+                },
+                "required": [
+                  "title",
+                  "filters"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 64
+                    },
+                    "uri": {
+                      "type": "string",
+                      "maxLength": 300
+                    },
+                    "webUrl": {
+                      "type": "string",
+                      "maxLength": 2048,
+                      "format": "uri"
+                    },
+                    "title": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 500
+                    },
+                    "createdAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "updatedAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "description": {
+                      "type": "string"
+                    },
+                    "icon": {
+                      "enum": [
+                        "bookmark",
+                        "layers",
+                        "star",
+                        "flag",
+                        "bug",
+                        "rocket",
+                        "zap",
+                        "target",
+                        "inbox",
+                        "eye"
+                      ],
+                      "type": "string"
+                    },
+                    "scope": {
+                      "enum": [
+                        "personal",
+                        "team",
+                        "workspace"
+                      ],
+                      "type": "string",
+                      "description": "personal: only you; team: the team's members; workspace: everyone."
+                    },
+                    "teamId": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 64
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "filters": {
+                      "type": "object",
+                      "propertyNames": {
+                        "enum": [
+                          "scope",
+                          "view",
+                          "group",
+                          "sort",
+                          "order",
+                          "density",
+                          "completed",
+                          "subIssues",
+                          "empty",
+                          "hide",
+                          "teamId",
+                          "filter",
+                          "status",
+                          "status.not",
+                          "assignee",
+                          "assignee.not",
+                          "creator",
+                          "creator.not",
+                          "priority",
+                          "priority.not",
+                          "label",
+                          "label.not",
+                          "project",
+                          "project.not",
+                          "cycle",
+                          "cycle.not",
+                          "estimate",
+                          "estimate.not",
+                          "due",
+                          "due.not",
+                          "created",
+                          "created.not",
+                          "updated",
+                          "updated.not",
+                          "pullRequest",
+                          "pullRequest.not",
+                          "team",
+                          "team.not",
+                          "milestone",
+                          "milestone.not",
+                          "initiative",
+                          "initiative.not",
+                          "delegate",
+                          "delegate.not",
+                          "blocked",
+                          "blocked.not",
+                          "blocking",
+                          "blocking.not",
+                          "hasParent",
+                          "hasParent.not",
+                          "hasSubIssues",
+                          "hasSubIssues.not",
+                          "duplicate",
+                          "duplicate.not",
+                          "automated",
+                          "automated.not",
+                          "releasedIn",
+                          "releasedIn.not",
+                          "sla",
+                          "sla.not",
+                          "planning",
+                          "query",
+                          "archived"
+                        ],
+                        "type": "string"
+                      },
+                      "additionalProperties": {
+                        "type": "string",
+                        "maxLength": 2000
+                      },
+                      "description": "Issue list parameters the view applies, such as scope, group, sort, teamId, query and the issue filter keys."
+                    },
+                    "owned": {
+                      "type": "boolean",
+                      "description": "You created the view and can change it."
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "uri",
+                    "webUrl",
+                    "title",
+                    "createdAt",
+                    "updatedAt",
+                    "description",
+                    "icon",
+                    "scope",
+                    "teamId",
+                    "filters",
+                    "owned"
+                  ]
+                }
+              }
+            },
+            "headers": {
+              "Location": {
+                "schema": {
+                  "type": "string",
+                  "maxLength": 2048
+                }
+              },
+              "ETag": {
+                "schema": {
+                  "type": "string",
+                  "maxLength": 2048
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Problem details",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 255
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": []
+          }
+        ],
+        "x-pureportal": {
+          "area": "views",
+          "mcp": "catalog",
+          "synonyms": [
+            "save filter"
+          ],
+          "scope": "mcp:write"
+        }
+      }
+    },
+    "/views/{viewId}": {
+      "get": {
+        "operationId": "get_view",
+        "summary": "Get a saved view",
+        "description": "Returns a saved view with its filters. Pass the filters to search_issues to see its issues.",
+        "tags": [
+          "Views"
+        ],
+        "parameters": [
+          {
+            "name": "viewId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64,
+              "description": "Saved view ID. Find views with list_views."
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 64
+                    },
+                    "uri": {
+                      "type": "string",
+                      "maxLength": 300
+                    },
+                    "webUrl": {
+                      "type": "string",
+                      "maxLength": 2048,
+                      "format": "uri"
+                    },
+                    "title": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 500
+                    },
+                    "createdAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "updatedAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "description": {
+                      "type": "string"
+                    },
+                    "icon": {
+                      "enum": [
+                        "bookmark",
+                        "layers",
+                        "star",
+                        "flag",
+                        "bug",
+                        "rocket",
+                        "zap",
+                        "target",
+                        "inbox",
+                        "eye"
+                      ],
+                      "type": "string"
+                    },
+                    "scope": {
+                      "enum": [
+                        "personal",
+                        "team",
+                        "workspace"
+                      ],
+                      "type": "string",
+                      "description": "personal: only you; team: the team's members; workspace: everyone."
+                    },
+                    "teamId": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 64
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "filters": {
+                      "type": "object",
+                      "propertyNames": {
+                        "enum": [
+                          "scope",
+                          "view",
+                          "group",
+                          "sort",
+                          "order",
+                          "density",
+                          "completed",
+                          "subIssues",
+                          "empty",
+                          "hide",
+                          "teamId",
+                          "filter",
+                          "status",
+                          "status.not",
+                          "assignee",
+                          "assignee.not",
+                          "creator",
+                          "creator.not",
+                          "priority",
+                          "priority.not",
+                          "label",
+                          "label.not",
+                          "project",
+                          "project.not",
+                          "cycle",
+                          "cycle.not",
+                          "estimate",
+                          "estimate.not",
+                          "due",
+                          "due.not",
+                          "created",
+                          "created.not",
+                          "updated",
+                          "updated.not",
+                          "pullRequest",
+                          "pullRequest.not",
+                          "team",
+                          "team.not",
+                          "milestone",
+                          "milestone.not",
+                          "initiative",
+                          "initiative.not",
+                          "delegate",
+                          "delegate.not",
+                          "blocked",
+                          "blocked.not",
+                          "blocking",
+                          "blocking.not",
+                          "hasParent",
+                          "hasParent.not",
+                          "hasSubIssues",
+                          "hasSubIssues.not",
+                          "duplicate",
+                          "duplicate.not",
+                          "automated",
+                          "automated.not",
+                          "releasedIn",
+                          "releasedIn.not",
+                          "sla",
+                          "sla.not",
+                          "planning",
+                          "query",
+                          "archived"
+                        ],
+                        "type": "string"
+                      },
+                      "additionalProperties": {
+                        "type": "string",
+                        "maxLength": 2000
+                      },
+                      "description": "Issue list parameters the view applies, such as scope, group, sort, teamId, query and the issue filter keys."
+                    },
+                    "owned": {
+                      "type": "boolean",
+                      "description": "You created the view and can change it."
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "uri",
+                    "webUrl",
+                    "title",
+                    "createdAt",
+                    "updatedAt",
+                    "description",
+                    "icon",
+                    "scope",
+                    "teamId",
+                    "filters",
+                    "owned"
+                  ]
+                }
+              }
+            },
+            "headers": {
+              "ETag": {
+                "schema": {
+                  "type": "string",
+                  "maxLength": 2048
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Problem details",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": []
+          }
+        ],
+        "x-pureportal": {
+          "area": "views",
+          "mcp": "catalog",
+          "scope": "mcp:read"
+        }
+      },
+      "patch": {
+        "operationId": "update_view",
+        "summary": "Update a saved view",
+        "description": "Changes a view you created. Send only the fields to change; filters replaces all filters.",
+        "tags": [
+          "Views"
+        ],
+        "parameters": [
+          {
+            "name": "viewId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64,
+              "description": "Saved view ID. Find views with list_views."
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 200
+            }
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "title": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 80
+                  },
+                  "description": {
+                    "type": "string",
+                    "maxLength": 500
+                  },
+                  "icon": {
+                    "enum": [
+                      "bookmark",
+                      "layers",
+                      "star",
+                      "flag",
+                      "bug",
+                      "rocket",
+                      "zap",
+                      "target",
+                      "inbox",
+                      "eye"
+                    ],
+                    "type": "string"
+                  },
+                  "scope": {
+                    "enum": [
+                      "personal",
+                      "team",
+                      "workspace"
+                    ],
+                    "type": "string"
+                  },
+                  "teamId": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 64,
+                        "description": "Team ID. Find teams with list_teams."
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "filters": {
+                    "type": "object",
+                    "propertyNames": {
+                      "enum": [
+                        "scope",
+                        "view",
+                        "group",
+                        "sort",
+                        "order",
+                        "density",
+                        "completed",
+                        "subIssues",
+                        "empty",
+                        "hide",
+                        "teamId",
+                        "filter",
+                        "status",
+                        "status.not",
+                        "assignee",
+                        "assignee.not",
+                        "creator",
+                        "creator.not",
+                        "priority",
+                        "priority.not",
+                        "label",
+                        "label.not",
+                        "project",
+                        "project.not",
+                        "cycle",
+                        "cycle.not",
+                        "estimate",
+                        "estimate.not",
+                        "due",
+                        "due.not",
+                        "created",
+                        "created.not",
+                        "updated",
+                        "updated.not",
+                        "pullRequest",
+                        "pullRequest.not",
+                        "team",
+                        "team.not",
+                        "milestone",
+                        "milestone.not",
+                        "initiative",
+                        "initiative.not",
+                        "delegate",
+                        "delegate.not",
+                        "blocked",
+                        "blocked.not",
+                        "blocking",
+                        "blocking.not",
+                        "hasParent",
+                        "hasParent.not",
+                        "hasSubIssues",
+                        "hasSubIssues.not",
+                        "duplicate",
+                        "duplicate.not",
+                        "automated",
+                        "automated.not",
+                        "releasedIn",
+                        "releasedIn.not",
+                        "sla",
+                        "sla.not",
+                        "planning",
+                        "query",
+                        "archived"
+                      ],
+                      "type": "string"
+                    },
+                    "additionalProperties": {
+                      "type": "string",
+                      "maxLength": 2000
+                    },
+                    "description": "Issue list parameters the view applies, such as scope, group, sort, teamId, query and the issue filter keys."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 64
+                    },
+                    "uri": {
+                      "type": "string",
+                      "maxLength": 300
+                    },
+                    "webUrl": {
+                      "type": "string",
+                      "maxLength": 2048,
+                      "format": "uri"
+                    },
+                    "title": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 500
+                    },
+                    "createdAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "updatedAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "description": {
+                      "type": "string"
+                    },
+                    "icon": {
+                      "enum": [
+                        "bookmark",
+                        "layers",
+                        "star",
+                        "flag",
+                        "bug",
+                        "rocket",
+                        "zap",
+                        "target",
+                        "inbox",
+                        "eye"
+                      ],
+                      "type": "string"
+                    },
+                    "scope": {
+                      "enum": [
+                        "personal",
+                        "team",
+                        "workspace"
+                      ],
+                      "type": "string",
+                      "description": "personal: only you; team: the team's members; workspace: everyone."
+                    },
+                    "teamId": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 64
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "filters": {
+                      "type": "object",
+                      "propertyNames": {
+                        "enum": [
+                          "scope",
+                          "view",
+                          "group",
+                          "sort",
+                          "order",
+                          "density",
+                          "completed",
+                          "subIssues",
+                          "empty",
+                          "hide",
+                          "teamId",
+                          "filter",
+                          "status",
+                          "status.not",
+                          "assignee",
+                          "assignee.not",
+                          "creator",
+                          "creator.not",
+                          "priority",
+                          "priority.not",
+                          "label",
+                          "label.not",
+                          "project",
+                          "project.not",
+                          "cycle",
+                          "cycle.not",
+                          "estimate",
+                          "estimate.not",
+                          "due",
+                          "due.not",
+                          "created",
+                          "created.not",
+                          "updated",
+                          "updated.not",
+                          "pullRequest",
+                          "pullRequest.not",
+                          "team",
+                          "team.not",
+                          "milestone",
+                          "milestone.not",
+                          "initiative",
+                          "initiative.not",
+                          "delegate",
+                          "delegate.not",
+                          "blocked",
+                          "blocked.not",
+                          "blocking",
+                          "blocking.not",
+                          "hasParent",
+                          "hasParent.not",
+                          "hasSubIssues",
+                          "hasSubIssues.not",
+                          "duplicate",
+                          "duplicate.not",
+                          "automated",
+                          "automated.not",
+                          "releasedIn",
+                          "releasedIn.not",
+                          "sla",
+                          "sla.not",
+                          "planning",
+                          "query",
+                          "archived"
+                        ],
+                        "type": "string"
+                      },
+                      "additionalProperties": {
+                        "type": "string",
+                        "maxLength": 2000
+                      },
+                      "description": "Issue list parameters the view applies, such as scope, group, sort, teamId, query and the issue filter keys."
+                    },
+                    "owned": {
+                      "type": "boolean",
+                      "description": "You created the view and can change it."
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "uri",
+                    "webUrl",
+                    "title",
+                    "createdAt",
+                    "updatedAt",
+                    "description",
+                    "icon",
+                    "scope",
+                    "teamId",
+                    "filters",
+                    "owned"
+                  ]
+                }
+              }
+            },
+            "headers": {
+              "ETag": {
+                "schema": {
+                  "type": "string",
+                  "maxLength": 2048
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Problem details",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": []
+          }
+        ],
+        "x-pureportal": {
+          "area": "views",
+          "mcp": "catalog",
+          "scope": "mcp:write"
+        }
+      },
+      "delete": {
+        "operationId": "delete_view",
+        "summary": "Delete a saved view",
+        "description": "Deletes a saved view for everyone who sees it. Shared views can be deleted by their creator or an administrator.",
+        "tags": [
+          "Views"
+        ],
+        "parameters": [
+          {
+            "name": "viewId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64,
+              "description": "Saved view ID. Find views with list_views."
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 200
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "not": {}
+                    },
+                    {
+                      "not": {}
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Problem details",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": []
+          }
+        ],
+        "x-pureportal": {
+          "area": "views",
+          "mcp": "catalog",
+          "scope": "mcp:write"
+        }
+      }
+    },
+    "/teams/{teamId}/pinned-views": {
+      "get": {
+        "operationId": "list_pinned_views",
+        "summary": "List a team's pinned views",
+        "description": "Lists the views pinned to a team's issue list, in order.",
+        "tags": [
+          "Views"
+        ],
+        "parameters": [
+          {
+            "name": "teamId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64,
+              "description": "Team ID. Find teams with list_teams."
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 25
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 64
+                          },
+                          "uri": {
+                            "type": "string",
+                            "maxLength": 300
+                          },
+                          "webUrl": {
+                            "type": "string",
+                            "maxLength": 2048,
+                            "format": "uri"
+                          },
+                          "title": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 500
+                          },
+                          "createdAt": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "updatedAt": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "description": {
+                            "type": "string"
+                          },
+                          "icon": {
+                            "enum": [
+                              "bookmark",
+                              "layers",
+                              "star",
+                              "flag",
+                              "bug",
+                              "rocket",
+                              "zap",
+                              "target",
+                              "inbox",
+                              "eye"
+                            ],
+                            "type": "string"
+                          },
+                          "scope": {
+                            "enum": [
+                              "personal",
+                              "team",
+                              "workspace"
+                            ],
+                            "type": "string",
+                            "description": "personal: only you; team: the team's members; workspace: everyone."
+                          },
+                          "teamId": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 64
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "filters": {
+                            "type": "object",
+                            "propertyNames": {
+                              "enum": [
+                                "scope",
+                                "view",
+                                "group",
+                                "sort",
+                                "order",
+                                "density",
+                                "completed",
+                                "subIssues",
+                                "empty",
+                                "hide",
+                                "teamId",
+                                "filter",
+                                "status",
+                                "status.not",
+                                "assignee",
+                                "assignee.not",
+                                "creator",
+                                "creator.not",
+                                "priority",
+                                "priority.not",
+                                "label",
+                                "label.not",
+                                "project",
+                                "project.not",
+                                "cycle",
+                                "cycle.not",
+                                "estimate",
+                                "estimate.not",
+                                "due",
+                                "due.not",
+                                "created",
+                                "created.not",
+                                "updated",
+                                "updated.not",
+                                "pullRequest",
+                                "pullRequest.not",
+                                "team",
+                                "team.not",
+                                "milestone",
+                                "milestone.not",
+                                "initiative",
+                                "initiative.not",
+                                "delegate",
+                                "delegate.not",
+                                "blocked",
+                                "blocked.not",
+                                "blocking",
+                                "blocking.not",
+                                "hasParent",
+                                "hasParent.not",
+                                "hasSubIssues",
+                                "hasSubIssues.not",
+                                "duplicate",
+                                "duplicate.not",
+                                "automated",
+                                "automated.not",
+                                "releasedIn",
+                                "releasedIn.not",
+                                "sla",
+                                "sla.not",
+                                "planning",
+                                "query",
+                                "archived"
+                              ],
+                              "type": "string"
+                            },
+                            "additionalProperties": {
+                              "type": "string",
+                              "maxLength": 2000
+                            },
+                            "description": "Issue list parameters the view applies, such as scope, group, sort, teamId, query and the issue filter keys."
+                          },
+                          "owned": {
+                            "type": "boolean",
+                            "description": "You created the view and can change it."
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "uri",
+                          "webUrl",
+                          "title",
+                          "createdAt",
+                          "updatedAt",
+                          "description",
+                          "icon",
+                          "scope",
+                          "teamId",
+                          "filters",
+                          "owned"
+                        ]
+                      }
+                    },
+                    "nextCursor": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "items",
+                    "nextCursor"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Problem details",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": []
+          }
+        ],
+        "x-pureportal": {
+          "area": "views",
+          "mcp": "catalog",
+          "scope": "mcp:read"
+        }
+      },
+      "put": {
+        "operationId": "set_pinned_views",
+        "summary": "Pin views to a team",
+        "description": "Replaces the views pinned to a team's issue list, in order. Only team and workspace views can be pinned, at most 8.",
+        "tags": [
+          "Views"
+        ],
+        "parameters": [
+          {
+            "name": "teamId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64,
+              "description": "Team ID. Find teams with list_teams."
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "viewIds": {
+                    "type": "array",
+                    "maxItems": 8,
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 64,
+                      "description": "Saved view ID. Find views with list_views."
+                    }
+                  }
+                },
+                "required": [
+                  "viewIds"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "viewIds": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 64
+                      }
+                    }
+                  },
+                  "required": [
+                    "viewIds"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Problem details",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": []
+          }
+        ],
+        "x-pureportal": {
+          "area": "views",
+          "mcp": "catalog",
+          "scope": "mcp:write"
+        }
+      }
+    },
+    "/favorites": {
+      "get": {
+        "operationId": "list_favorites",
+        "summary": "List your favorites",
+        "description": "Lists the issues, projects, cycles and views you marked as favorites.",
+        "tags": [
+          "Views"
+        ],
+        "parameters": [
+          {
+            "name": "cursor",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 25
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "enum": [
+                              "issue",
+                              "project",
+                              "cycle",
+                              "view"
+                            ],
+                            "type": "string"
+                          },
+                          "id": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 64
+                          },
+                          "label": {
+                            "type": "string"
+                          },
+                          "state": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "id",
+                          "label",
+                          "state"
+                        ]
+                      }
+                    },
+                    "nextCursor": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "items",
+                    "nextCursor"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Problem details",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": []
+          }
+        ],
+        "x-pureportal": {
+          "area": "views",
+          "mcp": "catalog",
+          "synonyms": [
+            "starred",
+            "bookmarks"
+          ],
+          "scope": "mcp:read"
+        }
+      },
+      "post": {
+        "operationId": "add_favorite",
+        "summary": "Add a favorite",
+        "description": "Adds an issue, project, cycle or view to your favorites in the sidebar.",
+        "tags": [
+          "Views"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "enum": [
+                      "issue",
+                      "project",
+                      "cycle",
+                      "view"
+                    ],
+                    "type": "string"
+                  },
+                  "id": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64,
+                    "description": "ID of the issue, project, cycle or view."
+                  }
+                },
+                "required": [
+                  "kind",
+                  "id"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "enum": [
+                        "issue",
+                        "project",
+                        "cycle",
+                        "view"
+                      ],
+                      "type": "string"
+                    },
+                    "id": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 64
+                    },
+                    "label": {
+                      "type": "string"
+                    },
+                    "state": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "id",
+                    "label",
+                    "state"
+                  ]
+                }
+              }
+            },
+            "headers": {
+              "Location": {
+                "schema": {
+                  "type": "string",
+                  "maxLength": 2048
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Problem details",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 255
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": []
+          }
+        ],
+        "x-pureportal": {
+          "area": "views",
+          "mcp": "catalog",
+          "synonyms": [
+            "star"
+          ],
+          "scope": "mcp:write"
+        }
+      }
+    },
+    "/favorites/{favoriteId}": {
+      "delete": {
+        "operationId": "remove_favorite",
+        "summary": "Remove a favorite",
+        "description": "Removes an item from your favorites.",
+        "tags": [
+          "Views"
+        ],
+        "parameters": [
+          {
+            "name": "favoriteId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64,
+              "description": "ID of the favorite issue, project, cycle or view, from list_favorites."
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 200
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "not": {}
+                    },
+                    {
+                      "not": {}
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Problem details",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": []
+          }
+        ],
+        "x-pureportal": {
+          "area": "views",
+          "mcp": "catalog",
+          "synonyms": [
+            "unstar"
+          ],
+          "scope": "mcp:write"
+        }
+      }
+    },
     "/connected-apps": {
       "get": {
         "operationId": "list_connected_apps",

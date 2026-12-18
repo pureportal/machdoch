@@ -28,7 +28,7 @@ import {
   SheetTitle,
   SheetTrigger,
 } from "@/components/ui/sheet";
-import { api, call } from "@/api/client";
+import { allPages, api, call } from "@/api/client";
 import { cloudRequest } from "./api-client";
 import { CloudStepUp } from "./cloud-auth";
 import { inboxChangedEvent } from "./inbox";
@@ -84,8 +84,10 @@ function useFavorites(initial: CloudFavorite[]): CloudFavorite[] {
   useEffect(() => setFavorites(initial), [initial]);
   useEffect(() => {
     const refresh = () =>
-      void cloudRequest<{ favorites: CloudFavorite[] }>("favorites")
-        .then((result) => setFavorites(result.favorites))
+      void allPages((cursor) =>
+        call(api.GET("/favorites", { params: { query: { cursor } } })),
+      )
+        .then(setFavorites)
         .catch(() => undefined);
     window.addEventListener(favoritesChangedEvent, refresh);
     return () => window.removeEventListener(favoritesChangedEvent, refresh);

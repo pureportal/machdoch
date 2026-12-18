@@ -14,6 +14,7 @@ import { pokerRouter } from "../routers/poker";
 import { projectStatusesRouter } from "../routers/project-statuses";
 import { projectsRouter } from "../routers/projects";
 import { teamsRouter } from "../routers/teams";
+import { viewsRouter } from "../routers/views";
 import { cloudMcpEndpoint } from "./mcp";
 
 export interface CloudPurePortal {
@@ -68,6 +69,7 @@ async function createCloudPurePortal(
       cycles: cyclesRouter(runtime),
       initiatives: initiativesRouter(runtime),
       poker: pokerRouter(runtime),
+      views: viewsRouter(runtime),
       ...createConnectionsRouter({ authorizationServer, auditStore }),
     },
     origin: runtime.origin,
