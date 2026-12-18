@@ -11,9 +11,8 @@ import { holderCan } from "@/lib/cloud-permissions";
 import {
   pipelineSourceLabels,
   type CloudPipeline,
-  type CreatedPipeline,
 } from "@/lib/cloud-release-pipeline-contract";
-import { cloudRequest } from "./api-client";
+import { api, call, ifMatch } from "@/api/client";
 import { PipelineFormDialog } from "./pipeline-form-dialog";
 import { PipelineWebhookDialog } from "./pipeline-webhook-dialog";
 import { RelativeTime } from "./relative-time";
@@ -50,37 +49,33 @@ export function PipelineDetail({
   }
   function toggleArchived() {
     return run(async () => {
-      await cloudRequest<CreatedPipeline>(`release-pipelines/${pipeline.id}`, {
-        method: "PATCH",
-        body: {
-          name: pipeline.name,
-          teamIds: pipeline.teams.map((team) => team.id),
-          repositoryId: pipeline.repositoryId,
-          paths: pipeline.paths,
-          type: pipeline.type,
-          source: pipeline.source,
-          environments: pipeline.environments,
-          revision: pipeline.revision,
-          archived: !pipeline.archived,
-        },
-      });
+      await call(
+        api.PATCH("/release-pipelines/{pipelineId}", {
+          params: { path: { pipelineId: pipeline.id } },
+          headers: ifMatch(pipeline.revision),
+          body: { archived: !pipeline.archived },
+        }),
+      );
     });
   }
   function rotateWebhook() {
     return run(async () => {
-      const result = await cloudRequest<CreatedPipeline>(
-        `release-pipelines/${pipeline.id}/webhook`,
-        { method: "POST" },
+      const result = await call(
+        api.POST("/release-pipelines/{pipelineId}/rotate-webhook", {
+          params: { path: { pipelineId: pipeline.id } },
+        }),
       );
       setToken(result.webhookToken);
     });
   }
   function setPolicy(teamId: string, completeOnRelease: boolean) {
     return run(async () => {
-      await cloudRequest(`release-policies/${teamId}`, {
-        method: "PUT",
-        body: { completeOnRelease },
-      });
+      await call(
+        api.PUT("/teams/{teamId}/release-policy", {
+          params: { path: { teamId } },
+          body: { completeOnRelease },
+        }),
+      );
     });
   }
   return (

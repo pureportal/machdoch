@@ -534,6 +534,13 @@ export class CloudReleases {
     });
   }
 
+  post(actor: CloudActor, id: string): Promise<ReleasePost> {
+    return this.database.transaction(async (sql) => {
+      await requireMembership(sql, actor, "releases.view");
+      return this.readPost(sql, actor.organizationId, id);
+    });
+  }
+
   private async readPost(sql: CloudSql, organizationId: string, id: string) {
     const post = (
       await sql.query<ReleasePost & Record<string, unknown>>(

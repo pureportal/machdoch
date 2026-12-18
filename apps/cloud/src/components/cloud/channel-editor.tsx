@@ -1,7 +1,7 @@
 "use client";
 
 import { Plus, Trash2 } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { Field } from "@/components/field";
 import { FormDialog } from "@/components/form-dialog";
 import { Button } from "@/components/ui/button";
@@ -24,7 +24,7 @@ import {
   type SubredditTarget,
 } from "@/lib/cloud-release-contract";
 import { channelLimits, defaultChannelRules } from "@/lib/release-posts";
-import { cloudRequest, createCommandSender } from "./api-client";
+import { allPages, api, call, ifMatch } from "@/api/client";
 import { channelKindLabels } from "@/lib/cloud-release-contract";
 
 const mediaLabels: Record<ChannelRules["media"], string> = {
@@ -106,9 +106,16 @@ function SubredditRow({
     if (!accountId || !/^[A-Za-z0-9_]{2,21}$/.test(name)) return;
     const abort = new AbortController();
     const timer = setTimeout(() => {
-      cloudRequest<SubredditFlair[]>(
-        `social/accounts/${accountId}/flairs?subreddit=${name}`,
-        { signal: abort.signal },
+      allPages((cursor) =>
+        call(
+          api.GET("/social-accounts/{accountId}/flairs", {
+            params: {
+              path: { accountId },
+              query: { subreddit: name, cursor, limit: 100 },
+            },
+            signal: abort.signal,
+          }),
+        ),
       )
         .then(setFlairs)
         .catch(() => setFlairs([]));
@@ -198,7 +205,6 @@ export function ChannelEditor({
   onClose: () => void;
   onSaved: () => Promise<void>;
 }) {
-  const sender = useRef(createCommandSender());
   const [input, setInput] = useState<ChannelInput>(
     channel ? fromChannel(channel) : initialChannel(kind, accounts),
   );
@@ -217,9 +223,14 @@ export function ChannelEditor({
     const abort = new AbortController();
     setTargets(null);
     setTargetError("");
-    cloudRequest<SocialTarget[]>(`social/accounts/${accountId}/targets`, {
-      signal: abort.signal,
-    })
+    allPages((cursor) =>
+      call(
+        api.GET("/social-accounts/{accountId}/targets", {
+          params: { path: { accountId }, query: { cursor, limit: 100 } },
+          signal: abort.signal,
+        }),
+      ),
+    )
       .then(setTargets)
       .catch((reason: Error) => {
         if (!abort.signal.aborted) setTargetError(reason.message);
@@ -246,12 +257,20 @@ export function ChannelEditor({
       submitDisabled={invalid}
       onSubmit={async () => {
         if (channel)
-          await sender.current(
-            `channels/${channel.id}`,
-            { revision: channel.revision, channel: input },
-            "PATCH",
+          await call(
+            api.PATCH("/products/{productId}/channels/{channelId}", {
+              params: { path: { productId, channelId: channel.id } },
+              headers: ifMatch(channel.revision),
+              body: { channel: input },
+            }),
           );
-        else await sender.current(`products/${productId}/channels`, input);
+        else
+          await call(
+            api.POST("/products/{productId}/channels", {
+              params: { path: { productId } },
+              body: { channel: input },
+            }),
+          );
         await onSaved();
       }}
     >

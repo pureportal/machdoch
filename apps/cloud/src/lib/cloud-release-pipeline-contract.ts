@@ -67,10 +67,6 @@ export const pipelineUpdateSchema = z
   .superRefine(checkPipeline);
 export type PipelineUpdate = z.output<typeof pipelineUpdateSchema>;
 
-export const pipelineReleaseIssueSchema = z.strictObject({
-  issueId: cloudId,
-});
-
 export const pipelineDeploymentSchema = z.strictObject({
   environment: environmentName.nullable().default(null),
   version: z.string().trim().min(1).max(40),
@@ -93,14 +89,6 @@ export const pipelineDeploymentSchema = z.strictObject({
     .default([]),
 });
 export type PipelineDeployment = z.output<typeof pipelineDeploymentSchema>;
-
-export const releasePolicySchema = z.strictObject({
-  completeOnRelease: z.boolean(),
-});
-
-export const pipelineLaunchSchema = z.strictObject({
-  productId: cloudId,
-});
 
 export interface PipelineSummary {
   id: string;

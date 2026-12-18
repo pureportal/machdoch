@@ -1,6 +1,5 @@
 "use client";
 
-import { useRef } from "react";
 import { Field } from "@/components/field";
 import { FormDialog } from "@/components/form-dialog";
 import { Input } from "@/components/ui/input";
@@ -14,8 +13,11 @@ import {
   pipelineTypes,
   type CloudPipeline,
   type CreatedPipeline,
+  type PipelineSource,
+  type PipelineType,
 } from "@/lib/cloud-release-pipeline-contract";
-import { createCommandSender, formText } from "./api-client";
+import { api, call, ifMatch } from "@/api/client";
+import { formText } from "./api-client";
 
 function lines(value: string): string[] {
   return value
@@ -37,7 +39,6 @@ export function PipelineFormDialog({
   onClose: () => void;
   onSaved: (result: CreatedPipeline) => void;
 }) {
-  const sender = useRef(createCommandSender());
   const teamIds = new Set(pipeline?.teams.map((team) => team.id) ?? []);
   return (
     <FormDialog
@@ -51,25 +52,20 @@ export function PipelineFormDialog({
           teamIds: form.getAll("teamIds").map(String),
           repositoryId: formText(form, "repositoryId") || null,
           paths: lines(formText(form, "paths")),
-          type: formText(form, "type"),
-          source: formText(form, "source"),
+          type: formText(form, "type") as PipelineType,
+          source: formText(form, "source") as PipelineSource,
           environments: lines(formText(form, "environments")),
         };
         onSaved(
           pipeline
-            ? await sender.current<CreatedPipeline>(
-                `release-pipelines/${pipeline.id}`,
-                {
-                  ...fields,
-                  revision: pipeline.revision,
-                  archived: pipeline.archived,
-                },
-                "PATCH",
+            ? await call(
+                api.PATCH("/release-pipelines/{pipelineId}", {
+                  params: { path: { pipelineId: pipeline.id } },
+                  headers: ifMatch(pipeline.revision),
+                  body: fields,
+                }),
               )
-            : await sender.current<CreatedPipeline>(
-                "release-pipelines",
-                fields,
-              ),
+            : await call(api.POST("/release-pipelines", { body: fields })),
         );
       }}
     >

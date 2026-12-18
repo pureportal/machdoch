@@ -75,7 +75,14 @@ export function useAutomationOptions(
         signal,
       }),
       releases
-        ? cloudRequest<CloudProduct[]>("products", { signal })
+        ? allPages((cursor) =>
+            call(
+              cloudApi.GET("/products", {
+                params: { query: { cursor, limit: 100 } },
+                signal,
+              }),
+            ),
+          )
         : Promise.resolve([]),
       administrator
         ? api<FleetStatus>("/api/fleet/status", { signal })

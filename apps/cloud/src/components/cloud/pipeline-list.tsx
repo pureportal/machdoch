@@ -13,7 +13,7 @@ import {
   pipelineSourceLabels,
   type PipelineSummary,
 } from "@/lib/cloud-release-pipeline-contract";
-import { cloudRequest } from "./api-client";
+import { allPages, api, call } from "@/api/client";
 import { PipelineFormDialog } from "./pipeline-form-dialog";
 import { PipelineWebhookDialog } from "./pipeline-webhook-dialog";
 import { RelativeTime } from "./relative-time";
@@ -45,10 +45,21 @@ export function PipelineList({
     }
     const controller = new AbortController();
     const timer = window.setTimeout(() => {
-      const params = new URLSearchParams({ query, archived: String(archived) });
-      cloudRequest<PipelineSummary[]>(`release-pipelines?${params}`, {
-        signal: controller.signal,
-      })
+      allPages((cursor) =>
+        call(
+          api.GET("/release-pipelines", {
+            params: {
+              query: {
+                query,
+                archived: archived ? "true" : "false",
+                cursor,
+                limit: 100,
+              },
+            },
+            signal: controller.signal,
+          }),
+        ),
+      )
         .then(setPipelines)
         .catch((reason: Error) => {
           if (!controller.signal.aborted) toast(reason.message, "error");

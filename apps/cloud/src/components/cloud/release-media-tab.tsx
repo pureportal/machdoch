@@ -17,7 +17,8 @@ import type {
   VideoInput,
   VisualInput,
 } from "@/lib/cloud-release-media-contract";
-import { cloudRequest, cloudUpload } from "./api-client";
+import { api, call } from "@/api/client";
+import { cloudUpload } from "./api-client";
 import { ReleaseCaptureDialog } from "./release-capture-dialog";
 import { mediaUrl } from "./release-display";
 import type { StudioContext } from "./release-studio";
@@ -77,7 +78,7 @@ export function ReleaseMediaTab({ context }: { context: StudioContext }) {
           name: file.name.slice(0, 200),
           role: file.type.startsWith("video/") ? "recording" : "screenshot",
         });
-        await cloudUpload(`release-media?${query}`, file, (loaded) =>
+        await cloudUpload(`release-assets?${query}`, file, (loaded) =>
           setUploadProgress((uploadedBytes + loaded) / totalBytes),
         );
         uploadedBytes += file.size;
@@ -98,10 +99,12 @@ export function ReleaseMediaTab({ context }: { context: StudioContext }) {
   async function update(entry: ReleaseMedia, caption: string) {
     if (caption === entry.caption) return;
     try {
-      await cloudRequest(`release-media/${entry.id}`, {
-        method: "PATCH",
-        body: { caption, altText: entry.altText },
-      });
+      await call(
+        api.PATCH("/release-assets/{assetId}", {
+          params: { path: { assetId: entry.id } },
+          body: { caption },
+        }),
+      );
       await context.refresh();
     } catch (reason) {
       toast(reason instanceof Error ? reason.message : "Try again.", "error");
@@ -254,9 +257,11 @@ export function ReleaseMediaTab({ context }: { context: StudioContext }) {
                     description="It is removed from every draft post."
                     actionLabel="Delete"
                     onConfirm={async () => {
-                      await cloudRequest(`release-media/${entry.id}`, {
-                        method: "DELETE",
-                      });
+                      await call(
+                        api.DELETE("/release-assets/{assetId}", {
+                          params: { path: { assetId: entry.id } },
+                        }),
+                      );
                       await context.refresh();
                     }}
                   />

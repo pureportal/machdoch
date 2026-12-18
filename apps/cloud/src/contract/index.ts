@@ -7,6 +7,9 @@ import { aiContract } from "./ai";
 import { agentSettingsContract } from "./agent-settings";
 import { automationsContract } from "./automations";
 import { loopsContract } from "./loops";
+import { productsContract } from "./products";
+import { releasePipelinesContract } from "./release-pipelines";
+import { releasesContract } from "./releases";
 import { aiActivityContract } from "./ai-activity";
 import { commentsContract } from "./comments";
 import { customerRequestsContract } from "./customer-requests";
@@ -53,6 +56,9 @@ export const contract = {
   schedules: schedulesContract,
   automations: automationsContract,
   loops: loopsContract,
+  products: productsContract,
+  releases: releasesContract,
+  releasePipelines: releasePipelinesContract,
   ...connectionsContract,
 };
 

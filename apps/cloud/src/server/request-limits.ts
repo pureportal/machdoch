@@ -41,7 +41,7 @@ export function maximumRequestBodyBytes(
   ) {
     return maximumMediaRequestBodyBytes;
   }
-  if (/^\/api\/v1\/(release-media|release-capture\/[^/]+)$/u.test(pathname))
+  if (/^\/api\/v1\/(release-assets|release-capture\/[^/]+)$/u.test(pathname))
     return maximumMediaBytes;
   if (/^\/api\/v1\/(attachments|attachment-uploads\/[^/]+)$/u.test(pathname))
     return maximumAttachmentBytes;

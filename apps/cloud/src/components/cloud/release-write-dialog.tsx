@@ -1,12 +1,13 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import type { CloudProviderSettings } from "@machdoch/fleet-protocol/cloud-providers";
 import { Field } from "@/components/field";
 import { FormDialog } from "@/components/form-dialog";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import { cloudRequest, createCommandSender, formText } from "./api-client";
+import { api, call } from "@/api/client";
+import { cloudRequest, formText } from "./api-client";
 import type { StudioContext } from "./release-studio";
 
 const scopes = [
@@ -26,7 +27,6 @@ export function ReleaseWriteDialog({
   onClose: () => void;
   onStarted: () => Promise<void>;
 }) {
-  const sender = useRef(createCommandSender());
   const [models, setModels] = useState<
     { value: string; label: string }[] | null
   >(null);
@@ -58,14 +58,21 @@ export function ReleaseWriteDialog({
       submitLabel="Start writing"
       submitDisabled={!models?.length}
       onSubmit={async (form) => {
-        const [providerId, ...model] = formText(form, "model").split("/");
-        await sender.current(`releases/${context.release.id}/write`, {
-          providerId,
-          model: model.join("/"),
-          scope: channel ? "posts" : formText(form, "scope"),
-          channelIds: channel ? [channel.id] : [],
-          instructions: formText(form, "instructions"),
-        });
+        const [providerId = "", ...model] = formText(form, "model").split("/");
+        await call(
+          api.POST("/releases/{releaseId}/write", {
+            params: { path: { releaseId: context.release.id } },
+            body: {
+              providerId,
+              model: model.join("/"),
+              scope: channel
+                ? "posts"
+                : (formText(form, "scope") as (typeof scopes)[number][0]),
+              channelIds: channel ? [channel.id] : [],
+              instructions: formText(form, "instructions"),
+            },
+          }),
+        );
         await onStarted();
       }}
     >

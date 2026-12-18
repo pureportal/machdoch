@@ -12,7 +12,7 @@ import {
   Sparkles,
   Undo2,
 } from "lucide-react";
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { ConfirmButton } from "@/components/confirm-button";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -21,15 +21,41 @@ import type {
   CloudChannel,
   PostStateChange,
   ReleaseLaunch,
-  ReleaseLaunchResult,
   ReleasePost,
 } from "@/lib/cloud-release-contract";
 import { channelLimits, composePost, releaseTitle } from "@/lib/release-posts";
-import { createCommandSender } from "./api-client";
+import { api, call, ifMatch } from "@/api/client";
 import { ChannelMark, mediaUrl, postStateLabels } from "./release-display";
 import { PostPreview } from "./release-post-preview";
 import type { StudioContext } from "./release-studio";
 import { useToast } from "./toast";
+
+function changePostState(postId: string, change: PostStateChange) {
+  const options = {
+    params: { path: { postId } },
+    headers: ifMatch(change.revision),
+  };
+  switch (change.action) {
+    case "approve":
+      return api.POST("/release-posts/{postId}/approve", options);
+    case "reopen":
+      return api.POST("/release-posts/{postId}/reopen", options);
+    case "publish":
+      return api.POST("/release-posts/{postId}/publish", options);
+    case "retry":
+      return api.POST("/release-posts/{postId}/retry", options);
+    case "schedule":
+      return api.POST("/release-posts/{postId}/schedule", {
+        ...options,
+        body: { at: change.at },
+      });
+    case "manual":
+      return api.POST("/release-posts/{postId}/mark-published", {
+        ...options,
+        body: { url: change.url },
+      });
+  }
+}
 
 function localDateTime(date: Date): string {
   const offset = date.getTimezoneOffset() * 60_000;
@@ -62,7 +88,6 @@ function PostCard({
 }) {
   const { product, release, media, canWrite } = context;
   const toast = useToast();
-  const sender = useRef(createCommandSender());
   const [draft, setDraft] = useState({
     title: post.title,
     body: post.body,
@@ -106,20 +131,21 @@ function PostCard({
     }
   }
   const change = (body: PostStateChange, success: string) =>
-    run(() => sender.current(`release-posts/${post.id}/state`, body), success);
+    run(() => call(changePostState(post.id, body)), success);
   const save = () =>
     run(
       () =>
-        sender.current(
-          `release-posts/${post.id}`,
-          {
-            revision: post.revision,
-            title: draft.title,
-            body: draft.body,
-            mediaIds: draft.mediaIds,
-            link: draft.link || null,
-          },
-          "PATCH",
+        call(
+          api.PATCH("/release-posts/{postId}", {
+            params: { path: { postId: post.id } },
+            headers: ifMatch(post.revision),
+            body: {
+              title: draft.title,
+              body: draft.body,
+              mediaIds: draft.mediaIds,
+              link: draft.link || null,
+            },
+          }),
         ),
       "Post saved",
     );
@@ -465,7 +491,6 @@ function PostCard({
 function LaunchBar({ context }: { context: StudioContext }) {
   const { release, channels } = context;
   const toast = useToast();
-  const sender = useRef(createCommandSender());
   const [when, setWhen] = useState(inAnHour);
   const [pending, setPending] = useState(false);
   const ready = release.posts.filter((post) => {
@@ -476,9 +501,11 @@ function LaunchBar({ context }: { context: StudioContext }) {
   async function launch(body: ReleaseLaunch) {
     setPending(true);
     try {
-      const result = await sender.current<ReleaseLaunchResult>(
-        `releases/${release.id}/launch`,
-        body,
+      const result = await call(
+        api.POST("/releases/{releaseId}/launch", {
+          params: { path: { releaseId: release.id } },
+          body: { at: body.action === "schedule" ? body.at : null },
+        }),
       );
       await context.refresh();
       const done = `${result.launched} ${result.launched === 1 ? "post" : "posts"} ${body.action === "publish" ? "publishing" : "scheduled"}`;

@@ -65,5 +65,5 @@ export function ReleaseStatusPill({ status }: { status: ReleaseStatus }) {
 }
 
 export function mediaUrl(id: string): string {
-  return `/api/v1/release-media/${id}`;
+  return `/api/v1/release-assets/${id}`;
 }

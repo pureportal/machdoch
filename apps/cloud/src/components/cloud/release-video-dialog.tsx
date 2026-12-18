@@ -1,7 +1,7 @@
 "use client";
 
 import { ArrowDown, ArrowUp, X } from "lucide-react";
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { Field } from "@/components/field";
 import { FormDialog } from "@/components/form-dialog";
 import { Button } from "@/components/ui/button";
@@ -14,7 +14,7 @@ import {
   type VideoCard,
   type VideoInput,
 } from "@/lib/cloud-release-media-contract";
-import { createCommandSender } from "./api-client";
+import { api, call } from "@/api/client";
 import { mediaUrl } from "./release-display";
 import type { StudioContext } from "./release-studio";
 
@@ -85,7 +85,6 @@ export function ReleaseVideoDialog({
   onClose: () => void;
 }) {
   const { product, release, media } = context;
-  const sender = useRef(createCommandSender());
   const sources = media.filter((entry) => entry.role !== "video");
   const [input, setInput] = useState<VideoInput>(() =>
     recipe
@@ -113,13 +112,13 @@ export function ReleaseVideoDialog({
             enabled: true,
             headline: `${product.name} ${release.version}`,
             subline: release.name,
-            seconds: product.video.introSeconds || 2.5,
+            seconds: product.video.introMs / 1_000 || 2.5,
           },
           outro: {
             enabled: true,
             headline: product.callToAction || "Try it today",
             subline: product.website?.replace(/^https:\/\//, "") ?? "",
-            seconds: product.video.outroSeconds || 3,
+            seconds: product.video.outroMs / 1_000 || 3,
           },
         },
   );
@@ -137,7 +136,12 @@ export function ReleaseVideoDialog({
       submitLabel="Render video"
       submitDisabled={!input.clips.length || !input.name.trim()}
       onSubmit={async () => {
-        await sender.current(`releases/${release.id}/videos`, input);
+        await call(
+          api.POST("/releases/{releaseId}/videos", {
+            params: { path: { releaseId: release.id } },
+            body: input,
+          }),
+        );
         await context.refresh();
       }}
     >

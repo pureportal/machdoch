@@ -12,7 +12,7 @@ import {
   Plus,
   Workflow,
 } from "lucide-react";
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { Field } from "@/components/field";
 import { FormDialog } from "@/components/form-dialog";
 import { Button } from "@/components/ui/button";
@@ -23,7 +23,8 @@ import type {
   CloudReleaseSummary,
 } from "@/lib/cloud-release-contract";
 import type { CloudWorkspace } from "@/lib/cloud-contract";
-import { cloudRequest, createCommandSender, formText } from "./api-client";
+import { allPages, api, call } from "@/api/client";
+import { formText } from "./api-client";
 import { ChannelMark, ReleaseStatusPill } from "./release-display";
 import { RelativeTime } from "./relative-time";
 import { useToast } from "./toast";
@@ -38,7 +39,6 @@ function NewReleaseDialog({
   onClose: () => void;
 }) {
   const router = useRouter();
-  const sender = useRef(createCommandSender());
   return (
     <FormDialog
       open
@@ -46,13 +46,17 @@ function NewReleaseDialog({
       title="New release"
       submitLabel="Create release"
       onSubmit={async (form) => {
-        const { id } = await sender.current<{ id: string }>("releases", {
-          productId: formText(form, "product"),
-          version: formText(form, "version"),
-          name: formText(form, "name"),
-          since: formText(form, "since") || null,
-          targetDate: formText(form, "targetDate") || null,
-        });
+        const { id } = await call(
+          api.POST("/releases", {
+            body: {
+              productId: formText(form, "product"),
+              version: formText(form, "version"),
+              name: formText(form, "name"),
+              since: formText(form, "since") || null,
+              targetDate: formText(form, "targetDate") || null,
+            },
+          }),
+        );
         router.push(`/cloud/releases/${id}`);
       }}
     >
@@ -129,7 +133,13 @@ export function ReleaseList({
     setLoadingArchived(true);
     try {
       setArchived(
-        await cloudRequest<CloudReleaseSummary[]>("releases?archived=true"),
+        await allPages((cursor) =>
+          call(
+            api.GET("/releases", {
+              params: { query: { archived: "true", cursor, limit: 100 } },
+            }),
+          ),
+        ),
       );
     } catch (reason) {
       toast(reason instanceof Error ? reason.message : "Try again.", "error");

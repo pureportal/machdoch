@@ -13,7 +13,7 @@ import {
 } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
 import type { ReleaseCaptureBrief } from "@/lib/cloud-release-contract";
-import { cloudRequest } from "./api-client";
+import { api, call } from "@/api/client";
 import { ClientLaunch } from "./client-launch";
 import type { StudioContext } from "./release-studio";
 import { useToast } from "./toast";
@@ -80,12 +80,11 @@ export function ReleaseCaptureDialog({
                   setPending(true);
                   try {
                     setBrief(
-                      await cloudRequest<ReleaseCaptureBrief>(
-                        `releases/${release.id}/capture`,
-                        {
-                          method: "POST",
+                      await call(
+                        api.POST("/releases/{releaseId}/captures", {
+                          params: { path: { releaseId: release.id } },
                           body: { shots: list },
-                        },
+                        }),
                       ),
                     );
                   } catch (reason) {

@@ -28,7 +28,7 @@ import type {
 } from "@/lib/cloud-release-media-contract";
 import type { CloudWorkspace } from "@/lib/cloud-contract";
 import { useAgentPageEntity } from "./agent/agent-shell";
-import { cloudRequest } from "./api-client";
+import { allPages, api, call, ifMatch } from "@/api/client";
 import { ReleaseStatusPill } from "./release-display";
 import { ReleaseMediaTab } from "./release-media-tab";
 import { ReleaseOverview } from "./release-overview";
@@ -99,9 +99,24 @@ export function ReleaseStudio({
   });
   const refresh = useCallback(async () => {
     const [nextRelease, nextMedia] = await Promise.all([
-      cloudRequest<CloudRelease>(`releases/${initial.id}`),
-      cloudRequest<ReleaseMedia[]>(
-        `release-media?productId=${initial.productId}&releaseId=${initial.id}`,
+      call(
+        api.GET("/releases/{releaseId}", {
+          params: { path: { releaseId: initial.id } },
+        }),
+      ),
+      allPages((cursor) =>
+        call(
+          api.GET("/release-assets", {
+            params: {
+              query: {
+                productId: initial.productId,
+                releaseId: initial.id,
+                cursor,
+                limit: 100,
+              },
+            },
+          }),
+        ),
       ),
     ]);
     setRelease(nextRelease);
@@ -174,10 +189,17 @@ export function ReleaseStudio({
   ];
   async function archive(archived: boolean) {
     try {
-      await cloudRequest(`releases/${release.id}/archive`, {
-        method: "POST",
-        body: { revision: release.revision, archived },
-      });
+      await call(
+        api.POST(
+          archived
+            ? "/releases/{releaseId}/archive"
+            : "/releases/{releaseId}/restore",
+          {
+            params: { path: { releaseId: release.id } },
+            headers: ifMatch(release.revision),
+          },
+        ),
+      );
       await refresh();
     } catch (reason) {
       toast(reason instanceof Error ? reason.message : "Try again.", "error");

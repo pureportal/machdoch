@@ -13,7 +13,7 @@ import {
   type SocialAccount,
   type SocialApp,
 } from "@/lib/cloud-release-contract";
-import { cloudRequest } from "./api-client";
+import { allPages, api, call } from "@/api/client";
 import { ChannelMark } from "./release-display";
 import { RelativeTime } from "./relative-time";
 import { useToast } from "./toast";
@@ -98,10 +98,16 @@ function AppCard({
               onClick={async () => {
                 setSaving(true);
                 try {
-                  await cloudRequest(`social/apps/${app.network}`, {
-                    method: "PUT",
-                    body: { clientId, clientSecret, organizationPages: pages },
-                  });
+                  await call(
+                    api.PATCH("/social-apps/{network}", {
+                      params: { path: { network: app.network } },
+                      body: {
+                        clientId,
+                        clientSecret,
+                        organizationPages: pages,
+                      },
+                    }),
+                  );
                   setClientSecret("");
                   setEditing(false);
                   await onChanged();
@@ -160,9 +166,11 @@ function AppCard({
                 description="Channels can no longer post with this account."
                 actionLabel="Disconnect"
                 onConfirm={async () => {
-                  await cloudRequest(`social/accounts/${account.id}`, {
-                    method: "DELETE",
-                  });
+                  await call(
+                    api.DELETE("/social-accounts/{accountId}", {
+                      params: { path: { accountId: account.id } },
+                    }),
+                  );
                   await onChanged();
                 }}
               />
@@ -199,8 +207,20 @@ export function SocialConnections({
   }, [connected, error, toast]);
   async function refresh() {
     const [nextApps, nextAccounts] = await Promise.all([
-      cloudRequest<SocialApp[]>("social/apps"),
-      cloudRequest<SocialAccount[]>("social/accounts"),
+      allPages((cursor) =>
+        call(
+          api.GET("/social-apps", {
+            params: { query: { cursor, limit: 100 } },
+          }),
+        ),
+      ),
+      allPages((cursor) =>
+        call(
+          api.GET("/social-accounts", {
+            params: { query: { cursor, limit: 100 } },
+          }),
+        ),
+      ),
     ]);
     setApps(nextApps);
     setAccounts(nextAccounts);

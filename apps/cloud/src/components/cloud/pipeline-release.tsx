@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ExternalLink, Megaphone, Plus, X } from "lucide-react";
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { Field } from "@/components/field";
 import { FormDialog } from "@/components/form-dialog";
 import { Button } from "@/components/ui/button";
@@ -15,7 +15,8 @@ import { holderCan } from "@/lib/cloud-permissions";
 import type { PipelineReleaseDetail } from "@/lib/cloud-release-pipeline-contract";
 import type { CloudProduct } from "@/lib/cloud-release-contract";
 import { useAgentPageEntity } from "./agent/agent-shell";
-import { cloudRequest, createCommandSender, formText } from "./api-client";
+import { api, call } from "@/api/client";
+import { formText } from "./api-client";
 import { RelationPicker } from "./relation-picker";
 import { RelativeTime } from "./relative-time";
 import { useToast } from "./toast";
@@ -39,10 +40,12 @@ function AddIssueDialog({
       submitDisabled={!issue}
       onSubmit={async () => {
         if (!issue) return;
-        await cloudRequest(`pipeline-releases/${releaseId}/issues`, {
-          method: "POST",
-          body: { issueId: issue.id },
-        });
+        await call(
+          api.POST("/pipeline-releases/{releaseId}/issues", {
+            params: { path: { releaseId } },
+            body: { issueId: issue.id },
+          }),
+        );
         onAdded();
       }}
     >
@@ -61,7 +64,6 @@ function LaunchDialog({
   onClose: () => void;
 }) {
   const router = useRouter();
-  const sender = useRef(createCommandSender());
   return (
     <FormDialog
       open
@@ -69,9 +71,11 @@ function LaunchDialog({
       title="Create launch post"
       submitLabel="Open in Release Studio"
       onSubmit={async (form) => {
-        const { id } = await sender.current<{ id: string }>(
-          `pipeline-releases/${releaseId}/launch`,
-          { productId: formText(form, "productId") },
+        const { id } = await call(
+          api.POST("/pipeline-releases/{releaseId}/launch", {
+            params: { path: { releaseId } },
+            body: { productId: formText(form, "productId") },
+          }),
         );
         router.push(`/cloud/releases/${id}`);
       }}
@@ -148,9 +152,11 @@ export function PipelineRelease({
   async function remove(issueId: string) {
     setRemoving(issueId);
     try {
-      await cloudRequest(`pipeline-releases/${release.id}/issues/${issueId}`, {
-        method: "DELETE",
-      });
+      await call(
+        api.DELETE("/pipeline-releases/{releaseId}/issues/{issueId}", {
+          params: { path: { releaseId: release.id, issueId } },
+        }),
+      );
       router.refresh();
     } catch (reason) {
       toast(reason instanceof Error ? reason.message : "Try again.", "error");

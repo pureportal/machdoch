@@ -13,3 +13,18 @@ export const untrustedText = (max: number) =>
 export const queryFlag = z
   .enum(["true", "false"])
   .transform((value) => value === "true");
+
+type OptionalFields<T extends z.ZodRawShape> = {
+  [K in keyof T]: z.ZodOptional<
+    T[K] extends z.ZodDefault<infer Inner> ? Inner : T[K]
+  >;
+};
+
+export function optionalFields<T extends z.ZodRawShape>(shape: T) {
+  return Object.fromEntries(
+    Object.entries(shape).map(([key, field]) => [
+      key,
+      z.optional(field instanceof z.ZodDefault ? field.unwrap() : field),
+    ]),
+  ) as OptionalFields<T>;
+}

@@ -19,7 +19,7 @@ import {
   visualTemplates,
   type VisualInput,
 } from "@/lib/cloud-release-media-contract";
-import { cloudRequest } from "./api-client";
+import { api, call } from "@/api/client";
 import { mediaUrl } from "./release-display";
 import type { StudioContext } from "./release-studio";
 import { useToast } from "./toast";
@@ -83,23 +83,22 @@ export function ReleaseVisualDialog({
     const abort = new AbortController();
     const timer = setTimeout(() => {
       setRendering(true);
-      fetch(`/api/v1/releases/${release.id}/visuals/preview`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          ...input,
-          items:
-            input.template === "highlights" ? input.items.filter(Boolean) : [],
+      call(
+        api.POST("/releases/{releaseId}/visual-previews", {
+          params: { path: { releaseId: release.id } },
+          body: {
+            ...input,
+            items:
+              input.template === "highlights"
+                ? input.items.filter(Boolean)
+                : [],
+          },
+          parseAs: "blob",
+          signal: abort.signal,
         }),
-        signal: abort.signal,
-      })
-        .then(async (response) => {
-          if (!response.ok)
-            throw new Error(
-              ((await response.json()) as { error?: string }).error ??
-                "Preview failed.",
-            );
-          const url = URL.createObjectURL(await response.blob());
+      )
+        .then((image) => {
+          const url = URL.createObjectURL(image);
           setPreview((current) => {
             if (current) URL.revokeObjectURL(current);
             return url;
@@ -286,16 +285,18 @@ export function ReleaseVisualDialog({
             onClick={async () => {
               setSaving(true);
               try {
-                await cloudRequest(`releases/${release.id}/visuals`, {
-                  method: "POST",
-                  body: {
-                    ...input,
-                    items:
-                      input.template === "highlights"
-                        ? input.items.filter(Boolean)
-                        : [],
-                  },
-                });
+                await call(
+                  api.POST("/releases/{releaseId}/visuals", {
+                    params: { path: { releaseId: release.id } },
+                    body: {
+                      ...input,
+                      items:
+                        input.template === "highlights"
+                          ? input.items.filter(Boolean)
+                          : [],
+                    },
+                  }),
+                );
                 await context.refresh();
                 toast("Visual added");
                 onClose();

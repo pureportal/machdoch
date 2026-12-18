@@ -11,9 +11,9 @@ import {
 } from "./customer-request-api";
 import {
   handlePublicReleaseApi,
-  handleReleaseApi,
+  handleReleaseFileApi,
   isPublicReleaseRoute,
-  releaseRoutePrefixes,
+  isReleaseFileRoute,
 } from "./releases/release-api";
 import { handleAutomationWebhook } from "./automation/automation-api";
 import { handleLoopSourceEvent } from "./loops/loop-api";
@@ -187,8 +187,8 @@ async function route(
     return handlePublicAttachmentApi(runtime, request, path);
   const session = await sessionForRequest(runtime, request, address);
   const actor = session.actor;
-  if (releaseRoutePrefixes.has(path[0] ?? ""))
-    return handleReleaseApi(runtime, request, actor);
+  if (isReleaseFileRoute(path, method))
+    return handleReleaseFileApi(runtime, request, actor, path);
   if (isAttachmentRoute(path))
     return handleAttachmentApi(runtime, request, actor, path);
   if (

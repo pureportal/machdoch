@@ -18,7 +18,8 @@ import type {
   SocialAccount,
 } from "@/lib/cloud-release-contract";
 import type { ReleaseMedia } from "@/lib/cloud-release-media-contract";
-import { cloudRequest, cloudUpload, createCommandSender } from "./api-client";
+import { allPages, api, call, ifMatch } from "@/api/client";
+import { cloudUpload } from "./api-client";
 import { channelKindLabels } from "@/lib/cloud-release-contract";
 import { ChannelEditor } from "./channel-editor";
 import { ChannelMark, mediaUrl } from "./release-display";
@@ -52,7 +53,7 @@ export const emptyProduct: ProductInput = {
   teamIds: [],
   captureBrief: "",
   visualStyle: "",
-  video: { introSeconds: 2.5, outroSeconds: 3 },
+  video: { introMs: 2_500, outroMs: 3_000 },
   membersCanPublish: false,
 };
 
@@ -87,7 +88,6 @@ function ProductForm({
   onSaved: (id: string) => Promise<void>;
 }) {
   const toast = useToast();
-  const sender = useRef(createCommandSender());
   const logoInput = useRef<HTMLInputElement>(null);
   const [input, setInput] = useState<ProductInput>(
     product ? definition(product) : emptyProduct,
@@ -111,12 +111,14 @@ function ProductForm({
           .slice(0, 10),
       };
       const { id } = product
-        ? await sender.current<{ id: string }>(
-            `products/${product.id}`,
-            { revision: product.revision, product: body },
-            "PATCH",
+        ? await call(
+            api.PATCH("/products/{productId}", {
+              params: { path: { productId: product.id } },
+              headers: ifMatch(product.revision),
+              body,
+            }),
           )
-        : await sender.current<{ id: string }>("products", body);
+        : await call(api.POST("/products", { body }));
       await onSaved(id);
       toast(product ? "Product saved" : "Product created");
     } catch (reason) {
@@ -129,7 +131,7 @@ function ProductForm({
     if (!product) return;
     try {
       const media = await cloudUpload<ReleaseMedia>(
-        `release-media?${new URLSearchParams({ productId: product.id, name: file.name.slice(0, 200), role: "logo" })}`,
+        `release-assets?${new URLSearchParams({ productId: product.id, name: file.name.slice(0, 200), role: "logo" })}`,
         file,
       );
       update({ logoMediaId: media.id });
@@ -363,12 +365,12 @@ function ProductForm({
               min={0}
               max={8}
               step={0.5}
-              value={input.video.introSeconds}
+              value={input.video.introMs / 1_000}
               onChange={(event) =>
                 update({
                   video: {
                     ...input.video,
-                    introSeconds: Number(event.target.value),
+                    introMs: Math.round(Number(event.target.value) * 1_000),
                   },
                 })
               }
@@ -381,12 +383,12 @@ function ProductForm({
               min={0}
               max={8}
               step={0.5}
-              value={input.video.outroSeconds}
+              value={input.video.outroMs / 1_000}
               onChange={(event) =>
                 update({
                   video: {
                     ...input.video,
-                    outroSeconds: Number(event.target.value),
+                    outroMs: Math.round(Number(event.target.value) * 1_000),
                   },
                 })
               }
@@ -438,8 +440,8 @@ export function ProductList({
   const selected =
     products.find((product) => product.id === selectedId) ?? null;
   const loadChannels = useCallback(async (id: string) => {
-    const result = await cloudRequest<{ channels: CloudChannel[] }>(
-      `products/${id}`,
+    const result = await call(
+      api.GET("/products/{productId}", { params: { path: { productId: id } } }),
     );
     setChannels(result.channels);
   }, []);
@@ -453,12 +455,20 @@ export function ProductList({
     );
   }, [selected, loadChannels, toast]);
   useEffect(() => {
-    void cloudRequest<SocialAccount[]>("social/accounts")
+    void allPages((cursor) =>
+      call(
+        api.GET("/social-accounts", {
+          params: { query: { cursor, limit: 100 } },
+        }),
+      ),
+    )
       .then(setAccounts)
       .catch(() => setAccounts([]));
   }, []);
   async function reload(id: string) {
-    const next = await cloudRequest<CloudProduct[]>("products");
+    const next = await allPages((cursor) =>
+      call(api.GET("/products", { params: { query: { cursor, limit: 100 } } })),
+    );
     setProducts(next);
     setSelectedId(id);
   }
@@ -601,9 +611,19 @@ export function ProductList({
                             description="Its draft posts are deleted too."
                             actionLabel="Delete"
                             onConfirm={async () => {
-                              await cloudRequest(`channels/${channel.id}`, {
-                                method: "DELETE",
-                              });
+                              await call(
+                                api.DELETE(
+                                  "/products/{productId}/channels/{channelId}",
+                                  {
+                                    params: {
+                                      path: {
+                                        productId: selected.id,
+                                        channelId: channel.id,
+                                      },
+                                    },
+                                  },
+                                ),
+                              );
                               await loadChannels(selected.id);
                             }}
                           />

@@ -2,13 +2,13 @@
 
 import Link from "next/link";
 import { GitPullRequest, Plus, RefreshCw, Trash2 } from "lucide-react";
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { Field } from "@/components/field";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import type { ReleaseHighlight } from "@/lib/cloud-release-contract";
-import { createCommandSender, cloudRequest } from "./api-client";
+import { api, call, ifMatch } from "@/api/client";
 import { MarkdownTextarea } from "./markdown-textarea";
 import type { StudioContext } from "./release-studio";
 import { useToast } from "./toast";
@@ -16,7 +16,6 @@ import { useToast } from "./toast";
 export function ReleaseOverview({ context }: { context: StudioContext }) {
   const { release, canWrite } = context;
   const toast = useToast();
-  const sender = useRef(createCommandSender());
   const [draft, setDraft] = useState({
     version: release.version,
     name: release.name,
@@ -191,10 +190,12 @@ export function ReleaseOverview({ context }: { context: StudioContext }) {
               onClick={() =>
                 void run(
                   () =>
-                    sender.current(
-                      `releases/${release.id}`,
-                      { revision: release.revision, ...draft },
-                      "PATCH",
+                    call(
+                      api.PATCH("/releases/{releaseId}", {
+                        params: { path: { releaseId: release.id } },
+                        headers: ifMatch(release.revision),
+                        body: draft,
+                      }),
                     ),
                   "Release saved",
                 )
@@ -215,9 +216,11 @@ export function ReleaseOverview({ context }: { context: StudioContext }) {
               disabled={saving}
               onClick={() =>
                 void run(() =>
-                  cloudRequest(`releases/${release.id}/refresh`, {
-                    method: "POST",
-                  }),
+                  call(
+                    api.POST("/releases/{releaseId}/refresh", {
+                      params: { path: { releaseId: release.id } },
+                    }),
+                  ),
                 )
               }
             >
@@ -237,15 +240,17 @@ export function ReleaseOverview({ context }: { context: StudioContext }) {
                     disabled={!canWrite || saving}
                     onChange={() =>
                       void run(() =>
-                        cloudRequest(`releases/${release.id}/items`, {
-                          method: "POST",
-                          body: {
-                            revision: release.revision,
-                            excludedIssueIds: item.included
-                              ? [...excluded, item.issueId]
-                              : excluded.filter((id) => id !== item.issueId),
-                          },
-                        }),
+                        call(
+                          api.PUT("/releases/{releaseId}/items", {
+                            params: { path: { releaseId: release.id } },
+                            headers: ifMatch(release.revision),
+                            body: {
+                              excludedIssueIds: item.included
+                                ? [...excluded, item.issueId]
+                                : excluded.filter((id) => id !== item.issueId),
+                            },
+                          }),
+                        ),
                       )
                     }
                   />

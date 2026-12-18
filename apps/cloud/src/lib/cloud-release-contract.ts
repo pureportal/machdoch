@@ -27,6 +27,7 @@ const httpsUrl = z.url({ protocol: /^https$/ }).max(2_000);
 const hashtag = z
   .string()
   .trim()
+  .max(50)
   .regex(/^[\p{L}\p{N}_]{1,50}$/u, "Use letters, numbers and underscores.");
 
 export const brandSchema = z.strictObject({
@@ -38,8 +39,8 @@ export const brandSchema = z.strictObject({
 export type ProductBrand = z.output<typeof brandSchema>;
 
 export const productVideoSchema = z.strictObject({
-  introSeconds: z.number().min(0).max(8),
-  outroSeconds: z.number().min(0).max(8),
+  introMs: z.number().int().min(0).max(8_000),
+  outroMs: z.number().int().min(0).max(8_000),
 });
 
 export const productInputSchema = z.strictObject({
@@ -47,6 +48,7 @@ export const productInputSchema = z.strictObject({
   key: z
     .string()
     .trim()
+    .max(40)
     .regex(
       /^[a-z0-9][a-z0-9-]{1,39}$/,
       "Use 2–40 lowercase letters, numbers or dashes.",
@@ -63,14 +65,10 @@ export const productInputSchema = z.strictObject({
   teamIds: z.array(cloudId).max(20).default([]),
   captureBrief: z.string().trim().max(8_000).default(""),
   visualStyle: z.string().trim().max(4_000).default(""),
-  video: productVideoSchema.default({ introSeconds: 2.5, outroSeconds: 3 }),
+  video: productVideoSchema.default({ introMs: 2_500, outroMs: 3_000 }),
   membersCanPublish: z.boolean().default(false),
 });
 export type ProductInput = z.output<typeof productInputSchema>;
-export const productUpdateSchema = z.strictObject({
-  revision,
-  product: productInputSchema,
-});
 
 export interface CloudProduct extends ProductInput {
   id: string;
@@ -96,6 +94,7 @@ export const subredditSchema = z.strictObject({
   name: z
     .string()
     .trim()
+    .max(30)
     .transform((value) => value.replace(/^\/?r\//i, ""))
     .pipe(
       z
@@ -125,6 +124,7 @@ export const channelInputSchema = z.discriminatedUnion("kind", [
     accountId: cloudId,
     authorUrn: z
       .string()
+      .max(200)
       .regex(
         /^urn:li:(person|organization):[A-Za-z0-9_-]{1,64}$/,
         "Choose a LinkedIn profile or page.",
@@ -154,10 +154,6 @@ export const channelInputSchema = z.discriminatedUnion("kind", [
   }),
 ]);
 export type ChannelInput = z.output<typeof channelInputSchema>;
-export const channelUpdateSchema = z.strictObject({
-  revision,
-  channel: channelInputSchema,
-});
 
 type ChannelView<T> = T extends { kind: "webhook" }
   ? Omit<T, "url"> & { webhookHost: string }
@@ -234,11 +230,6 @@ export const releaseUpdateSchema = z.strictObject({
   targetDate: z.iso.date().nullable(),
 });
 export type ReleaseUpdate = z.output<typeof releaseUpdateSchema>;
-
-export const releaseItemsSchema = z.strictObject({
-  revision,
-  excludedIssueIds: z.array(cloudId).max(500),
-});
 
 export const postStates = [
   "draft",
