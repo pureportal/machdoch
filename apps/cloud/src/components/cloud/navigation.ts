@@ -40,12 +40,12 @@ export interface NavigationItem {
 
 export const sidebarIcons: Record<SidebarItemId, LucideIcon> = {
   inbox: Inbox,
-  "my-issues": CircleUserRound,
+  my_issues: CircleUserRound,
   pulse: Activity,
   agent: Sparkles,
   activity: BrainCircuit,
   issues: CircleDot,
-  "pull-requests": GitPullRequest,
+  pull_requests: GitPullRequest,
   initiatives: Target,
   projects: FolderKanban,
   views: Layers2,

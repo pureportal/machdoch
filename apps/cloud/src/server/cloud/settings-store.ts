@@ -6,12 +6,7 @@ import {
   type SettingScope,
   type SettingValue,
 } from "../../lib/cloud-settings-contract";
-import {
-  CloudError,
-  command,
-  requireMembership,
-  requireTeam,
-} from "./access";
+import { CloudError, command, requireMembership, requireTeam } from "./access";
 import type { CloudDatabase, CloudSql } from "./database";
 
 type StoredSettings<Scope extends SettingScope> = Partial<{
@@ -25,6 +20,16 @@ function requireKey<Scope extends SettingScope>(
   if (!isSettingKey(scope, key))
     throw new CloudError(422, "setting_unknown", "Choose a known setting.");
   return key;
+}
+
+function parseSettings<Scope extends SettingScope>(
+  scope: Scope,
+  values: Record<string, unknown>,
+): [SettingKey<Scope>, unknown][] {
+  return Object.entries(values).map(([key, value]) => {
+    const settingKey = requireKey(scope, key);
+    return [settingKey, parseSettingValue(scope, settingKey, value)];
+  });
 }
 
 function collect<Scope extends SettingScope>(
@@ -96,91 +101,91 @@ export class CloudSettingsStore {
     });
   }
 
-  async setPersonal(
+  async updatePersonal(
     actor: CloudActor,
     commandId: string,
-    key: string,
-    value: unknown,
-  ): Promise<{ key: string; value: unknown }> {
-    const settingKey = requireKey("user", key);
-    const parsed = parseSettingValue("user", settingKey, value);
+    values: Record<string, unknown>,
+  ): Promise<StoredSettings<"user">> {
+    const parsed = parseSettings("user", values);
     return this.database.transaction(async (sql) => {
       await requireMembership(sql, actor);
-      return command(
+      await command(
         sql,
         actor,
         commandId,
-        { kind: "settings.user", key, value: parsed },
+        { kind: "settings.user", values: parsed },
         async () => {
-          await sql.query(
-            `INSERT INTO cloud_user_settings (organization_id,user_id,key,value) VALUES ($1,$2,$3,$4)
-            ON CONFLICT (organization_id,user_id,key) DO UPDATE SET value=excluded.value,updated_at=clock_timestamp()`,
-            [actor.organizationId, actor.userId, key, JSON.stringify(parsed)],
-          );
-          return { key, value: parsed };
+          for (const [key, value] of parsed)
+            await sql.query(
+              `INSERT INTO cloud_user_settings (organization_id,user_id,key,value) VALUES ($1,$2,$3,$4)
+              ON CONFLICT (organization_id,user_id,key) DO UPDATE SET value=excluded.value,updated_at=clock_timestamp()`,
+              [actor.organizationId, actor.userId, key, JSON.stringify(value)],
+            );
+          return { ok: true };
         },
       );
+      return readUserSettings(sql, actor);
     });
   }
 
-  async setOrganization(
+  async updateOrganization(
     actor: CloudActor,
     commandId: string,
-    key: string,
-    value: unknown,
-  ): Promise<{ key: string; value: unknown }> {
-    const settingKey = requireKey("organization", key);
-    const parsed = parseSettingValue("organization", settingKey, value);
+    values: Record<string, unknown>,
+  ): Promise<StoredSettings<"organization">> {
+    const parsed = parseSettings("organization", values);
     return this.database.transaction(async (sql) => {
       await requireMembership(sql, actor, "settings.manage");
-      return command(
+      await command(
         sql,
         actor,
         commandId,
-        { kind: "settings.organization", key, value: parsed },
+        { kind: "settings.organization", values: parsed },
         async () => {
-          await sql.query(
-            `INSERT INTO cloud_organization_settings (organization_id,key,value,updated_by) VALUES ($1,$2,$3,$4)
-            ON CONFLICT (organization_id,key) DO UPDATE SET value=excluded.value,updated_by=excluded.updated_by,updated_at=clock_timestamp()`,
-            [actor.organizationId, key, JSON.stringify(parsed), actor.userId],
-          );
-          return { key, value: parsed };
+          for (const [key, value] of parsed)
+            await sql.query(
+              `INSERT INTO cloud_organization_settings (organization_id,key,value,updated_by) VALUES ($1,$2,$3,$4)
+              ON CONFLICT (organization_id,key) DO UPDATE SET value=excluded.value,updated_by=excluded.updated_by,updated_at=clock_timestamp()`,
+              [actor.organizationId, key, JSON.stringify(value), actor.userId],
+            );
+          return { ok: true };
         },
       );
+      return readOrganizationSettings(sql, actor.organizationId);
     });
   }
 
-  async setTeam(
+  async updateTeam(
     actor: CloudActor,
     commandId: string,
     teamId: string,
-    key: string,
-    value: unknown,
-  ): Promise<{ key: string; value: unknown }> {
-    const settingKey = requireKey("team", key);
-    const parsed = parseSettingValue("team", settingKey, value);
+    values: Record<string, unknown>,
+  ): Promise<StoredSettings<"team">> {
+    const parsed = parseSettings("team", values);
     return this.database.transaction(async (sql) => {
       await requireTeam(sql, actor, teamId, "teams.manage");
-      return command(
+      await command(
         sql,
         actor,
         commandId,
-        { kind: "settings.team", teamId, key, value: parsed },
+        { kind: "settings.team", teamId, values: parsed },
         async () => {
-          await sql.query(
-            `INSERT INTO cloud_team_settings (organization_id,team_id,key,value,updated_by) VALUES ($1,$2,$3,$4,$5)
-            ON CONFLICT (organization_id,team_id,key) DO UPDATE SET value=excluded.value,updated_by=excluded.updated_by,updated_at=clock_timestamp()`,
-            [
-              actor.organizationId,
-              teamId,
-              key,
-              JSON.stringify(parsed),
-              actor.userId,
-            ],
-          );
-          return { key, value: parsed };
+          for (const [key, value] of parsed)
+            await sql.query(
+              `INSERT INTO cloud_team_settings (organization_id,team_id,key,value,updated_by) VALUES ($1,$2,$3,$4,$5)
+              ON CONFLICT (organization_id,team_id,key) DO UPDATE SET value=excluded.value,updated_by=excluded.updated_by,updated_at=clock_timestamp()`,
+              [
+                actor.organizationId,
+                teamId,
+                key,
+                JSON.stringify(value),
+                actor.userId,
+              ],
+            );
+          return { ok: true };
         },
       );
+      return readTeamSettings(sql, actor.organizationId, teamId);
     });
   }
 }

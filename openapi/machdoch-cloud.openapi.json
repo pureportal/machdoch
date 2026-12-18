@@ -18064,6 +18064,933 @@
         }
       }
     },
+    "/personal-settings": {
+      "get": {
+        "operationId": "get_my_settings",
+        "summary": "Get your settings",
+        "description": "Returns your personal settings. Unset settings are left out and use their defaults.",
+        "tags": [
+          "Settings"
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "reviewDiffLayout": {
+                      "enum": [
+                        "unified",
+                        "split"
+                      ],
+                      "type": "string"
+                    },
+                    "reviewShowWhitespace": {
+                      "type": "boolean"
+                    },
+                    "agentInstructions": {
+                      "type": "string",
+                      "maxLength": 20000,
+                      "description": "Standing instructions the agent follows."
+                    },
+                    "agentModel": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "providerId": {
+                              "type": "string",
+                              "format": "uuid"
+                            },
+                            "model": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 160
+                            }
+                          },
+                          "required": [
+                            "providerId",
+                            "model"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Default model for your agent chats, from list_ai_providers."
+                    },
+                    "agentHarness": {
+                      "enum": [
+                        "machdoch",
+                        "codex",
+                        "claude",
+                        "copilot"
+                      ],
+                      "type": "string"
+                    },
+                    "agentPlacement": {
+                      "enum": [
+                        "automatic",
+                        "sandbox",
+                        "client",
+                        "runner_pool"
+                      ],
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Problem details",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": []
+          }
+        ],
+        "x-pureportal": {
+          "area": "settings",
+          "mcp": "catalog",
+          "scope": "mcp:read"
+        }
+      },
+      "patch": {
+        "operationId": "update_my_settings",
+        "summary": "Update your settings",
+        "description": "Changes your personal settings, such as review layout and agent defaults. Send only the settings to change.",
+        "tags": [
+          "Settings"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "reviewDiffLayout": {
+                    "enum": [
+                      "unified",
+                      "split"
+                    ],
+                    "type": "string"
+                  },
+                  "reviewShowWhitespace": {
+                    "type": "boolean"
+                  },
+                  "agentInstructions": {
+                    "type": "string",
+                    "maxLength": 20000,
+                    "description": "Standing instructions the agent follows."
+                  },
+                  "agentModel": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "providerId": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "model": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 160
+                          }
+                        },
+                        "required": [
+                          "providerId",
+                          "model"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "Default model for your agent chats, from list_ai_providers."
+                  },
+                  "agentHarness": {
+                    "enum": [
+                      "machdoch",
+                      "codex",
+                      "claude",
+                      "copilot"
+                    ],
+                    "type": "string"
+                  },
+                  "agentPlacement": {
+                    "enum": [
+                      "automatic",
+                      "sandbox",
+                      "client",
+                      "runner_pool"
+                    ],
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "reviewDiffLayout": {
+                      "enum": [
+                        "unified",
+                        "split"
+                      ],
+                      "type": "string"
+                    },
+                    "reviewShowWhitespace": {
+                      "type": "boolean"
+                    },
+                    "agentInstructions": {
+                      "type": "string",
+                      "maxLength": 20000,
+                      "description": "Standing instructions the agent follows."
+                    },
+                    "agentModel": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "providerId": {
+                              "type": "string",
+                              "format": "uuid"
+                            },
+                            "model": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 160
+                            }
+                          },
+                          "required": [
+                            "providerId",
+                            "model"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Default model for your agent chats, from list_ai_providers."
+                    },
+                    "agentHarness": {
+                      "enum": [
+                        "machdoch",
+                        "codex",
+                        "claude",
+                        "copilot"
+                      ],
+                      "type": "string"
+                    },
+                    "agentPlacement": {
+                      "enum": [
+                        "automatic",
+                        "sandbox",
+                        "client",
+                        "runner_pool"
+                      ],
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Problem details",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 200
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": []
+          }
+        ],
+        "x-pureportal": {
+          "area": "settings",
+          "mcp": "catalog",
+          "scope": "mcp:write"
+        }
+      }
+    },
+    "/organization-settings": {
+      "get": {
+        "operationId": "get_organization_settings",
+        "summary": "Get organization settings",
+        "description": "Returns the organization's settings.",
+        "tags": [
+          "Settings"
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "agentInstructions": {
+                      "type": "string",
+                      "maxLength": 20000,
+                      "description": "Standing instructions the agent follows."
+                    },
+                    "projectUpdateCadence": {
+                      "enum": [
+                        "none",
+                        "weekly",
+                        "biweekly",
+                        "monthly"
+                      ],
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Problem details",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": []
+          }
+        ],
+        "x-pureportal": {
+          "area": "settings",
+          "mcp": "catalog",
+          "scope": "mcp:read"
+        }
+      },
+      "patch": {
+        "operationId": "update_organization_settings",
+        "summary": "Update organization settings",
+        "description": "Changes organization settings, such as agent instructions and the default project update cadence. Needs permission to manage settings.",
+        "tags": [
+          "Settings"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "agentInstructions": {
+                    "type": "string",
+                    "maxLength": 20000,
+                    "description": "Standing instructions the agent follows."
+                  },
+                  "projectUpdateCadence": {
+                    "enum": [
+                      "none",
+                      "weekly",
+                      "biweekly",
+                      "monthly"
+                    ],
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "agentInstructions": {
+                      "type": "string",
+                      "maxLength": 20000,
+                      "description": "Standing instructions the agent follows."
+                    },
+                    "projectUpdateCadence": {
+                      "enum": [
+                        "none",
+                        "weekly",
+                        "biweekly",
+                        "monthly"
+                      ],
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Problem details",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 200
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": []
+          }
+        ],
+        "x-pureportal": {
+          "area": "settings",
+          "mcp": "catalog",
+          "scope": "mcp:write"
+        }
+      }
+    },
+    "/teams/{teamId}/settings": {
+      "get": {
+        "operationId": "get_team_settings",
+        "summary": "Get team settings",
+        "description": "Returns a team's settings.",
+        "tags": [
+          "Settings"
+        ],
+        "parameters": [
+          {
+            "name": "teamId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64,
+              "description": "Team ID. Find teams with list_teams."
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "agentInstructions": {
+                      "type": "string",
+                      "maxLength": 20000,
+                      "description": "Standing instructions the agent follows."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Problem details",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": []
+          }
+        ],
+        "x-pureportal": {
+          "area": "settings",
+          "mcp": "catalog",
+          "scope": "mcp:read"
+        }
+      },
+      "patch": {
+        "operationId": "update_team_settings",
+        "summary": "Update team settings",
+        "description": "Changes a team's settings, such as its agent instructions. Needs permission to manage teams.",
+        "tags": [
+          "Settings"
+        ],
+        "parameters": [
+          {
+            "name": "teamId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64,
+              "description": "Team ID. Find teams with list_teams."
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 200
+            }
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "agentInstructions": {
+                    "type": "string",
+                    "maxLength": 20000,
+                    "description": "Standing instructions the agent follows."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "agentInstructions": {
+                      "type": "string",
+                      "maxLength": 20000,
+                      "description": "Standing instructions the agent follows."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Problem details",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": []
+          }
+        ],
+        "x-pureportal": {
+          "area": "settings",
+          "mcp": "catalog",
+          "scope": "mcp:write"
+        }
+      }
+    },
+    "/sidebar-preferences": {
+      "get": {
+        "operationId": "get_sidebar",
+        "summary": "Get your sidebar layout",
+        "description": "Returns how you arranged the sidebar: item placement and hidden sections and teams.",
+        "tags": [
+          "Settings"
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "maxItems": 18,
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "enum": [
+                              "inbox",
+                              "my_issues",
+                              "pulse",
+                              "agent",
+                              "activity",
+                              "issues",
+                              "pull_requests",
+                              "initiatives",
+                              "projects",
+                              "views",
+                              "cycles",
+                              "releases",
+                              "automations",
+                              "clients",
+                              "teams",
+                              "connections",
+                              "providers",
+                              "settings"
+                            ],
+                            "type": "string"
+                          },
+                          "placement": {
+                            "enum": [
+                              "show",
+                              "more",
+                              "hide"
+                            ],
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "placement"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "hiddenSections": {
+                      "type": "array",
+                      "maxItems": 3,
+                      "items": {
+                        "enum": [
+                          "favorites",
+                          "teams",
+                          "devices"
+                        ],
+                        "type": "string"
+                      }
+                    },
+                    "hiddenTeamIds": {
+                      "type": "array",
+                      "maxItems": 500,
+                      "items": {
+                        "type": "string",
+                        "format": "uuid"
+                      }
+                    }
+                  },
+                  "required": [
+                    "items",
+                    "hiddenSections",
+                    "hiddenTeamIds"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Problem details",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": []
+          }
+        ],
+        "x-pureportal": {
+          "area": "settings",
+          "mcp": "catalog",
+          "scope": "mcp:read"
+        }
+      },
+      "put": {
+        "operationId": "update_sidebar",
+        "summary": "Arrange your sidebar",
+        "description": "Replaces your sidebar layout. Items left out keep their default placement.",
+        "tags": [
+          "Settings"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "items": {
+                    "type": "array",
+                    "maxItems": 18,
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "enum": [
+                            "inbox",
+                            "my_issues",
+                            "pulse",
+                            "agent",
+                            "activity",
+                            "issues",
+                            "pull_requests",
+                            "initiatives",
+                            "projects",
+                            "views",
+                            "cycles",
+                            "releases",
+                            "automations",
+                            "clients",
+                            "teams",
+                            "connections",
+                            "providers",
+                            "settings"
+                          ],
+                          "type": "string"
+                        },
+                        "placement": {
+                          "enum": [
+                            "show",
+                            "more",
+                            "hide"
+                          ],
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "placement"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "hiddenSections": {
+                    "type": "array",
+                    "maxItems": 3,
+                    "items": {
+                      "enum": [
+                        "favorites",
+                        "teams",
+                        "devices"
+                      ],
+                      "type": "string"
+                    }
+                  },
+                  "hiddenTeamIds": {
+                    "type": "array",
+                    "maxItems": 500,
+                    "items": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  }
+                },
+                "required": [
+                  "items",
+                  "hiddenSections",
+                  "hiddenTeamIds"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "maxItems": 18,
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "enum": [
+                              "inbox",
+                              "my_issues",
+                              "pulse",
+                              "agent",
+                              "activity",
+                              "issues",
+                              "pull_requests",
+                              "initiatives",
+                              "projects",
+                              "views",
+                              "cycles",
+                              "releases",
+                              "automations",
+                              "clients",
+                              "teams",
+                              "connections",
+                              "providers",
+                              "settings"
+                            ],
+                            "type": "string"
+                          },
+                          "placement": {
+                            "enum": [
+                              "show",
+                              "more",
+                              "hide"
+                            ],
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "placement"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "hiddenSections": {
+                      "type": "array",
+                      "maxItems": 3,
+                      "items": {
+                        "enum": [
+                          "favorites",
+                          "teams",
+                          "devices"
+                        ],
+                        "type": "string"
+                      }
+                    },
+                    "hiddenTeamIds": {
+                      "type": "array",
+                      "maxItems": 500,
+                      "items": {
+                        "type": "string",
+                        "format": "uuid"
+                      }
+                    }
+                  },
+                  "required": [
+                    "items",
+                    "hiddenSections",
+                    "hiddenTeamIds"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Problem details",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [],
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": []
+          }
+        ],
+        "x-pureportal": {
+          "area": "settings",
+          "mcp": "catalog",
+          "scope": "mcp:write"
+        }
+      }
+    },
     "/connected-apps": {
       "get": {
         "operationId": "list_connected_apps",

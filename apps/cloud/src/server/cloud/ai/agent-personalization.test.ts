@@ -188,25 +188,15 @@ beforeEach(async () => {
 });
 
 it("applies personal instructions only to that user's sessions, next to workspace and team instructions", async () => {
-  await runtime.settings.setOrganization(
-    owner,
-    randomUUID(),
-    "agent.instructions",
-    "Answer in British English.",
-  );
-  await runtime.settings.setTeam(
-    owner,
-    randomUUID(),
-    teamId,
-    "agent.instructions",
-    "Link the platform runbook.",
-  );
-  await runtime.settings.setPersonal(
-    owner,
-    randomUUID(),
-    "agent.instructions",
-    "Call me Ada and keep answers short.",
-  );
+  await runtime.settings.updateOrganization(owner, randomUUID(), {
+    "agent.instructions": "Answer in British English.",
+  });
+  await runtime.settings.updateTeam(owner, randomUUID(), teamId, {
+    "agent.instructions": "Link the platform runbook.",
+  });
+  await runtime.settings.updatePersonal(owner, randomUUID(), {
+    "agent.instructions": "Call me Ada and keep answers short.",
+  });
   await ask(owner, [{ kind: "issue", id: issueId }]);
   await ask(member);
   await ask(member, [{ kind: "issue", id: issueId }]);
@@ -235,22 +225,18 @@ it("applies personal instructions only to that user's sessions, next to workspac
 });
 
 it("uses the personal default model, harness and placement for relays and handoffs", async () => {
-  await runtime.settings.setPersonal(owner, randomUUID(), "agent.model", {
-    providerId,
-    model: "preferred-model",
+  await runtime.settings.updatePersonal(owner, randomUUID(), {
+    "agent.model": {
+      providerId,
+      model: "preferred-model",
+    },
   });
-  await runtime.settings.setPersonal(
-    owner,
-    randomUUID(),
-    "agent.harness",
-    "codex",
-  );
-  await runtime.settings.setPersonal(
-    owner,
-    randomUUID(),
-    "agent.placement",
-    "sandbox",
-  );
+  await runtime.settings.updatePersonal(owner, randomUUID(), {
+    "agent.harness": "codex",
+  });
+  await runtime.settings.updatePersonal(owner, randomUUID(), {
+    "agent.placement": "sandbox",
+  });
   const { id } = await runtime.comments.create(
     owner,
     randomUUID(),

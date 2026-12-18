@@ -172,12 +172,9 @@ describe("project statuses", () => {
 describe("project update cadence", () => {
   it("defaults new projects to the organization cadence", async () => {
     expect((await createProject()).updateCadence).toBe("none");
-    await runtime.settings.setOrganization(
-      owner,
-      randomUUID(),
-      "projects.updateCadence",
-      "biweekly",
-    );
+    await runtime.settings.updateOrganization(owner, randomUUID(), {
+      "projects.updateCadence": "biweekly",
+    });
     expect((await createProject()).updateCadence).toBe("biweekly");
     expect(
       (await createProject({ updateCadence: "monthly" })).updateCadence,

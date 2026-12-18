@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import {
   projectUpdateCadences,
   type ProjectUpdateCadence,
@@ -17,36 +17,34 @@ import { projectUpdateCadenceLabels } from "@/lib/project-status";
 import { Field } from "@/components/field";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
-import { createCommandSender, formText } from "./api-client";
+import { api, call } from "@/api/client";
+import { formText } from "./api-client";
 import { MarkdownTextarea } from "./markdown-textarea";
 import { agentModelValue, parseAgentModelValue } from "./use-agent-models";
 import { useToast } from "./toast";
 
 function useSettingWriter() {
-  const sender = useRef(createCommandSender());
   const toast = useToast();
   const [pending, setPending] = useState(false);
-  async function write(
-    entries: {
-      scope: SettingScope;
-      teamId?: string;
-      key: string;
-      value: unknown;
-    }[],
-  ) {
+  async function write(request: () => Promise<unknown>) {
     setPending(true);
     try {
-      for (const entry of entries)
-        await sender.current("settings", entry, "PUT");
+      await request();
       toast("Saved");
     } catch (reason) {
       toast((reason as Error).message, "error");
     } finally {
-      sender.current = createCommandSender();
       setPending(false);
     }
   }
   return { pending, write };
+}
+
+function pick<Option extends string>(
+  options: readonly Option[],
+  value: string,
+): Option | undefined {
+  return options.find((option) => option === value);
 }
 
 export function ReviewPreferences({
@@ -60,18 +58,19 @@ export function ReviewPreferences({
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
-    void write([
-      {
-        scope: "user",
-        key: "review.diffLayout",
-        value: formText(form, "diffLayout"),
-      },
-      {
-        scope: "user",
-        key: "review.showWhitespace",
-        value: form.has("showWhitespace"),
-      },
-    ]);
+    void write(() =>
+      call(
+        api.PATCH("/personal-settings", {
+          body: {
+            reviewDiffLayout: pick(
+              ["unified", "split"],
+              formText(form, "diffLayout"),
+            ),
+            reviewShowWhitespace: form.has("showWhitespace"),
+          },
+        }),
+      ),
+    );
   }
   return (
     <form
@@ -124,7 +123,19 @@ export function AgentInstructionsSetting({
       className="cloud-settings-section cloud-setting-form"
       onSubmit={(event) => {
         event.preventDefault();
-        void write([{ scope, teamId, key: "agent.instructions", value: text }]);
+        const body = { agentInstructions: text };
+        void write(() =>
+          call(
+            scope === "user"
+              ? api.PATCH("/personal-settings", { body })
+              : scope === "organization"
+                ? api.PATCH("/organization-settings", { body })
+                : api.PATCH("/teams/{teamId}/settings", {
+                    params: { path: { teamId: teamId! } },
+                    body,
+                  }),
+          ),
+        );
       }}
     >
       <Field label={label} htmlFor={id}>
@@ -161,19 +172,17 @@ export function AgentDefaultsSetting({
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
-    void write([
-      {
-        scope: "user",
-        key: "agent.model",
-        value: parseAgentModelValue(formText(form, "model")),
-      },
-      { scope: "user", key: "agent.harness", value: formText(form, "harness") },
-      {
-        scope: "user",
-        key: "agent.placement",
-        value: formText(form, "placement"),
-      },
-    ]);
+    void write(() =>
+      call(
+        api.PATCH("/personal-settings", {
+          body: {
+            agentModel: parseAgentModelValue(formText(form, "model")),
+            agentHarness: pick(loopHarnesses, formText(form, "harness")),
+            agentPlacement: pick(loopPlacements, formText(form, "placement")),
+          },
+        }),
+      ),
+    );
   }
   return (
     <form
@@ -250,13 +259,18 @@ export function ProjectUpdateCadenceSetting({
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
-    void write([
-      {
-        scope: "organization",
-        key: "projects.updateCadence",
-        value: formText(form, "cadence"),
-      },
-    ]);
+    void write(() =>
+      call(
+        api.PATCH("/organization-settings", {
+          body: {
+            projectUpdateCadence: pick(
+              projectUpdateCadences,
+              formText(form, "cadence"),
+            ),
+          },
+        }),
+      ),
+    );
   }
   return (
     <form

@@ -1339,6 +1339,102 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/personal-settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get your settings
+         * @description Returns your personal settings. Unset settings are left out and use their defaults.
+         */
+        get: operations["get_my_settings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Update your settings
+         * @description Changes your personal settings, such as review layout and agent defaults. Send only the settings to change.
+         */
+        patch: operations["update_my_settings"];
+        trace?: never;
+    };
+    "/organization-settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get organization settings
+         * @description Returns the organization's settings.
+         */
+        get: operations["get_organization_settings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Update organization settings
+         * @description Changes organization settings, such as agent instructions and the default project update cadence. Needs permission to manage settings.
+         */
+        patch: operations["update_organization_settings"];
+        trace?: never;
+    };
+    "/teams/{teamId}/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get team settings
+         * @description Returns a team's settings.
+         */
+        get: operations["get_team_settings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Update team settings
+         * @description Changes a team's settings, such as its agent instructions. Needs permission to manage teams.
+         */
+        patch: operations["update_team_settings"];
+        trace?: never;
+    };
+    "/sidebar-preferences": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get your sidebar layout
+         * @description Returns how you arranged the sidebar: item placement and hidden sections and teams.
+         */
+        get: operations["get_sidebar"];
+        /**
+         * Arrange your sidebar
+         * @description Replaces your sidebar layout. Items left out keep their default placement.
+         */
+        put: operations["update_sidebar"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/connected-apps": {
         parameters: {
             query?: never;
@@ -6694,6 +6790,363 @@ export interface operations {
                     "application/json": {
                         /** @description Unread notifications left. */
                         unread: number;
+                    };
+                };
+            };
+            /** @description Problem details */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_my_settings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        reviewDiffLayout?: "unified" | "split";
+                        reviewShowWhitespace?: boolean;
+                        /** @description Standing instructions the agent follows. */
+                        agentInstructions?: string;
+                        /** @description Default model for your agent chats, from list_ai_providers. */
+                        agentModel?: {
+                            /** Format: uuid */
+                            providerId: string;
+                            model: string;
+                        } | null;
+                        /** @enum {string} */
+                        agentHarness?: "machdoch" | "codex" | "claude" | "copilot";
+                        /** @enum {string} */
+                        agentPlacement?: "automatic" | "sandbox" | "client" | "runner_pool";
+                    };
+                };
+            };
+            /** @description Problem details */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    update_my_settings: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    reviewDiffLayout?: "unified" | "split";
+                    reviewShowWhitespace?: boolean;
+                    /** @description Standing instructions the agent follows. */
+                    agentInstructions?: string;
+                    /** @description Default model for your agent chats, from list_ai_providers. */
+                    agentModel?: {
+                        /** Format: uuid */
+                        providerId: string;
+                        model: string;
+                    } | null;
+                    /** @enum {string} */
+                    agentHarness?: "machdoch" | "codex" | "claude" | "copilot";
+                    /** @enum {string} */
+                    agentPlacement?: "automatic" | "sandbox" | "client" | "runner_pool";
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        reviewDiffLayout?: "unified" | "split";
+                        reviewShowWhitespace?: boolean;
+                        /** @description Standing instructions the agent follows. */
+                        agentInstructions?: string;
+                        /** @description Default model for your agent chats, from list_ai_providers. */
+                        agentModel?: {
+                            /** Format: uuid */
+                            providerId: string;
+                            model: string;
+                        } | null;
+                        /** @enum {string} */
+                        agentHarness?: "machdoch" | "codex" | "claude" | "copilot";
+                        /** @enum {string} */
+                        agentPlacement?: "automatic" | "sandbox" | "client" | "runner_pool";
+                    };
+                };
+            };
+            /** @description Problem details */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_organization_settings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Standing instructions the agent follows. */
+                        agentInstructions?: string;
+                        /** @enum {string} */
+                        projectUpdateCadence?: "none" | "weekly" | "biweekly" | "monthly";
+                    };
+                };
+            };
+            /** @description Problem details */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    update_organization_settings: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description Standing instructions the agent follows. */
+                    agentInstructions?: string;
+                    /** @enum {string} */
+                    projectUpdateCadence?: "none" | "weekly" | "biweekly" | "monthly";
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Standing instructions the agent follows. */
+                        agentInstructions?: string;
+                        /** @enum {string} */
+                        projectUpdateCadence?: "none" | "weekly" | "biweekly" | "monthly";
+                    };
+                };
+            };
+            /** @description Problem details */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_team_settings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                teamId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Standing instructions the agent follows. */
+                        agentInstructions?: string;
+                    };
+                };
+            };
+            /** @description Problem details */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    update_team_settings: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path: {
+                teamId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    /** @description Standing instructions the agent follows. */
+                    agentInstructions?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Standing instructions the agent follows. */
+                        agentInstructions?: string;
+                    };
+                };
+            };
+            /** @description Problem details */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_sidebar: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            /** @enum {string} */
+                            id: "inbox" | "my_issues" | "pulse" | "agent" | "activity" | "issues" | "pull_requests" | "initiatives" | "projects" | "views" | "cycles" | "releases" | "automations" | "clients" | "teams" | "connections" | "providers" | "settings";
+                            /** @enum {string} */
+                            placement: "show" | "more" | "hide";
+                        }[];
+                        hiddenSections: ("favorites" | "teams" | "devices")[];
+                        hiddenTeamIds: string[];
+                    };
+                };
+            };
+            /** @description Problem details */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    update_sidebar: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    items: {
+                        /** @enum {string} */
+                        id: "inbox" | "my_issues" | "pulse" | "agent" | "activity" | "issues" | "pull_requests" | "initiatives" | "projects" | "views" | "cycles" | "releases" | "automations" | "clients" | "teams" | "connections" | "providers" | "settings";
+                        /** @enum {string} */
+                        placement: "show" | "more" | "hide";
+                    }[];
+                    hiddenSections: ("favorites" | "teams" | "devices")[];
+                    hiddenTeamIds: string[];
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            /** @enum {string} */
+                            id: "inbox" | "my_issues" | "pulse" | "agent" | "activity" | "issues" | "pull_requests" | "initiatives" | "projects" | "views" | "cycles" | "releases" | "automations" | "clients" | "teams" | "connections" | "providers" | "settings";
+                            /** @enum {string} */
+                            placement: "show" | "more" | "hide";
+                        }[];
+                        hiddenSections: ("favorites" | "teams" | "devices")[];
+                        hiddenTeamIds: string[];
                     };
                 };
             };

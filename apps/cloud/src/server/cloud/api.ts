@@ -48,8 +48,6 @@ import {
   roleKeySchema,
   roleUpdateSchema,
 } from "../../lib/cloud-administration-contract";
-import { sidebarPreferencesSchema } from "../../lib/cloud-sidebar-contract";
-import { settingWriteSchema } from "../../lib/cloud-settings-contract";
 import { cloudId, revision } from "../../lib/cloud-contract";
 import { CredentialValidationError } from "../crypto";
 import { CloudError, isCloudError } from "./access";
@@ -263,18 +261,6 @@ async function route(
     return handleExecutionApi(runtime, request, actor);
   if (routeKey === "GET workspace")
     return Response.json(await runtime.planning.workspace(actor));
-  if (routeKey === "GET sidebar")
-    return Response.json({ preferences: await runtime.sidebar.get(actor) });
-  if (routeKey === "GET settings") {
-    const teamId = url.searchParams.get("teamId");
-    return Response.json({
-      personal: await runtime.settings.personal(actor),
-      organization: await runtime.settings.organization(actor),
-      team: teamId
-        ? await runtime.settings.team(actor, cloudId.parse(teamId))
-        : null,
-    });
-  }
   if (routeKey === "GET administration")
     return Response.json(await runtime.administration.get(actor));
   if (routeKey === "GET roles")
@@ -331,46 +317,6 @@ async function route(
           await readBody(request, memberUpdateSchema),
         ),
       );
-    if (routeKey === "PUT settings") {
-      const input = await readBody(request, settingWriteSchema);
-      if (input.scope === "user")
-        return Response.json(
-          await runtime.settings.setPersonal(
-            actor,
-            key.data,
-            input.key,
-            input.value,
-          ),
-        );
-      if (input.scope === "organization")
-        return Response.json(
-          await runtime.settings.setOrganization(
-            actor,
-            key.data,
-            input.key,
-            input.value,
-          ),
-        );
-      if (!input.teamId)
-        throw new CloudError(422, "team_required", "Choose a team.");
-      return Response.json(
-        await runtime.settings.setTeam(
-          actor,
-          key.data,
-          input.teamId,
-          input.key,
-          input.value,
-        ),
-      );
-    }
-    if (routeKey === "PATCH sidebar")
-      return Response.json({
-        preferences: await runtime.sidebar.update(
-          actor,
-          key.data,
-          await readBody(request, sidebarPreferencesSchema),
-        ),
-      });
   }
   throw new CloudError(404, "not_found", "This endpoint does not exist.");
 }

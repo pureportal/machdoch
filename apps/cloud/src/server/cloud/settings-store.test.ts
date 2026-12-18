@@ -84,18 +84,12 @@ describe("nested teams", () => {
 
 describe("settings scopes", () => {
   it("keeps personal settings per user", async () => {
-    await runtime.settings.setPersonal(
-      member,
-      randomUUID(),
-      "review.diffLayout",
-      "split",
-    );
-    await runtime.settings.setPersonal(
-      viewer,
-      randomUUID(),
-      "review.diffLayout",
-      "unified",
-    );
+    await runtime.settings.updatePersonal(member, randomUUID(), {
+      "review.diffLayout": "split",
+    });
+    await runtime.settings.updatePersonal(viewer, randomUUID(), {
+      "review.diffLayout": "unified",
+    });
     expect(await runtime.settings.personal(member)).toEqual({
       "review.diffLayout": "split",
     });
@@ -107,19 +101,13 @@ describe("settings scopes", () => {
 
   it("stores workspace settings per organization for settings managers", async () => {
     await expect(
-      runtime.settings.setOrganization(
-        member,
-        randomUUID(),
-        "agent.instructions",
-        "Be brief.",
-      ),
+      runtime.settings.updateOrganization(member, randomUUID(), {
+        "agent.instructions": "Be brief.",
+      }),
     ).rejects.toMatchObject({ status: 403 });
-    await runtime.settings.setOrganization(
-      owner,
-      randomUUID(),
-      "agent.instructions",
-      "Be brief.",
-    );
+    await runtime.settings.updateOrganization(owner, randomUUID(), {
+      "agent.instructions": "Be brief.",
+    });
     expect(await runtime.settings.organization(viewer)).toEqual({
       "agent.instructions": "Be brief.",
     });
@@ -135,21 +123,13 @@ describe("settings scopes", () => {
       })
     ).id;
     await expect(
-      runtime.settings.setTeam(
-        member,
-        randomUUID(),
-        teamId,
-        "agent.instructions",
-        "Use TypeScript.",
-      ),
+      runtime.settings.updateTeam(member, randomUUID(), teamId, {
+        "agent.instructions": "Use TypeScript.",
+      }),
     ).rejects.toMatchObject({ status: 403 });
-    await runtime.settings.setTeam(
-      owner,
-      randomUUID(),
-      teamId,
-      "agent.instructions",
-      "Use TypeScript.",
-    );
+    await runtime.settings.updateTeam(owner, randomUUID(), teamId, {
+      "agent.instructions": "Use TypeScript.",
+    });
     expect(await runtime.settings.team(viewer, teamId)).toEqual({
       "agent.instructions": "Use TypeScript.",
     });
@@ -159,19 +139,15 @@ describe("settings scopes", () => {
   it("writes settings through the HTTP API", async () => {
     const { cookie } = await createTestSession(database, owner.userId);
     const response = await handleCloudApi(
-      new Request("https://cloud.example.test/api/v1/settings", {
-        method: "PUT",
+      new Request("https://cloud.example.test/api/v1/organization-settings", {
+        method: "PATCH",
         headers: {
           cookie,
           origin: "https://cloud.example.test",
           "content-type": "application/json",
           "idempotency-key": randomUUID(),
         },
-        body: JSON.stringify({
-          scope: "organization",
-          key: "projects.updateCadence",
-          value: "biweekly",
-        }),
+        body: JSON.stringify({ projectUpdateCadence: "biweekly" }),
       }),
       "127.0.0.1",
       runtime,
@@ -184,15 +160,12 @@ describe("settings scopes", () => {
 
   it("rejects unknown keys and invalid values", async () => {
     await expect(
-      runtime.settings.setPersonal(member, randomUUID(), "unknown", true),
+      runtime.settings.updatePersonal(member, randomUUID(), { unknown: true }),
     ).rejects.toMatchObject({ status: 422 });
     await expect(
-      runtime.settings.setPersonal(
-        member,
-        randomUUID(),
-        "review.diffLayout",
-        "sideways",
-      ),
+      runtime.settings.updatePersonal(member, randomUUID(), {
+        "review.diffLayout": "sideways",
+      }),
     ).rejects.toThrow();
   });
 });

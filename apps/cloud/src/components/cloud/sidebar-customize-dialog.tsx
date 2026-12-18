@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { GripVertical } from "lucide-react";
 import type { CloudWorkspace } from "@/lib/cloud-contract";
 import {
@@ -18,7 +18,7 @@ import {
 } from "@/lib/cloud-sidebar-contract";
 import { FormDialog } from "@/components/form-dialog";
 import { Button } from "@/components/ui/button";
-import { createCommandSender } from "./api-client";
+import { api, call } from "@/api/client";
 import { sidebarAccess, sidebarIcons } from "./navigation";
 
 const groups: { group: SidebarGroup; label: string }[] = [
@@ -53,7 +53,6 @@ export function SidebarCustomizeDialog({
     preferences.hiddenTeamIds,
   );
   const [dragging, setDragging] = useState<SidebarItemId | null>(null);
-  const sender = useRef(createCommandSender());
   const reset = () => {
     setEntries(
       sidebarEntries(defaultSidebarPreferences, sidebarAccess(workspace)),
@@ -84,14 +83,17 @@ export function SidebarCustomizeDialog({
       title="Customize sidebar"
       submitLabel="Save"
       onSubmit={async () => {
-        const result = await sender.current<{
-          preferences: SidebarPreferences;
-        }>(
-          "sidebar",
-          sidebarPreferencesFrom(entries, hiddenSections, hiddenTeams),
-          "PATCH",
+        onSaved(
+          await call(
+            api.PUT("/sidebar-preferences", {
+              body: sidebarPreferencesFrom(
+                entries,
+                hiddenSections,
+                hiddenTeams,
+              ),
+            }),
+          ),
         );
-        onSaved(result.preferences);
         onOpenChange(false);
       }}
     >

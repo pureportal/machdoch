@@ -57,11 +57,3 @@ export function parseSettingValue<
   const schema = settingSchemas[scope][key] as z.ZodType;
   return schema.parse(value) as SettingValue<Scope, Key>;
 }
-
-export const settingWriteSchema = z.strictObject({
-  scope: z.enum(settingScopes),
-  teamId: z.uuid().optional(),
-  key: z.string().min(1).max(100),
-  value: z.unknown(),
-});
-export type SettingWrite = z.infer<typeof settingWriteSchema>;

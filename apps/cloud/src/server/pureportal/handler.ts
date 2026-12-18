@@ -12,6 +12,7 @@ import { initiativesRouter } from "../routers/initiatives";
 import { issuesRouter } from "../routers/issues";
 import { labelsRouter } from "../routers/labels";
 import { pokerRouter } from "../routers/poker";
+import { preferencesRouter } from "../routers/preferences";
 import { projectStatusesRouter } from "../routers/project-statuses";
 import { projectsRouter } from "../routers/projects";
 import { teamsRouter } from "../routers/teams";
@@ -72,6 +73,7 @@ async function createCloudPurePortal(
       poker: pokerRouter(runtime),
       views: viewsRouter(runtime),
       inbox: inboxRouter(runtime),
+      preferences: preferencesRouter(runtime),
       ...createConnectionsRouter({ authorizationServer, auditStore }),
     },
     origin: runtime.origin,

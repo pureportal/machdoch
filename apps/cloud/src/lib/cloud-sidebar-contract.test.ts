@@ -28,7 +28,7 @@ describe("sidebar preferences", () => {
     });
     expect(ids(admin.top)).toEqual([
       "inbox",
-      "my-issues",
+      "my_issues",
       "pulse",
       "agent",
       "activity",
@@ -65,7 +65,7 @@ describe("sidebar preferences", () => {
           git: true,
         }).workspace,
       ).slice(0, 2),
-    ).toEqual(["issues", "pull-requests"]);
+    ).toEqual(["issues", "pull_requests"]);
     expect(
       ids(
         sidebarEntries(defaultSidebarPreferences, {
@@ -73,7 +73,7 @@ describe("sidebar preferences", () => {
           git: false,
         }).map((entry) => entry.item),
       ),
-    ).not.toContain("pull-requests");
+    ).not.toContain("pull_requests");
   });
 
   it("applies the saved order and placements and appends new items", () => {
@@ -94,7 +94,7 @@ describe("sidebar preferences", () => {
     });
     expect(ids(sidebar.top)).toEqual([
       "inbox",
-      "my-issues",
+      "my_issues",
       "agent",
       "activity",
     ]);
@@ -142,7 +142,7 @@ describe("sidebar preferences", () => {
       ids(
         moveSidebarEntry(entries, "inbox", "agent").map((entry) => entry.item),
       ).slice(0, 4),
-    ).toEqual(["my-issues", "pulse", "agent", "inbox"]);
+    ).toEqual(["my_issues", "pulse", "agent", "inbox"]);
   });
 
   it("round-trips edited entries and rejects duplicates", () => {
@@ -160,7 +160,7 @@ describe("sidebar preferences", () => {
     expect(sidebarPreferencesSchema.parse(saved)).toEqual(saved);
     expect(
       ids(resolveSidebar(saved, { ...access.admin, git: false }).top),
-    ).toEqual(["my-issues", "inbox", "pulse", "activity"]);
+    ).toEqual(["my_issues", "inbox", "pulse", "activity"]);
     expect(
       sidebarPreferencesSchema.safeParse({
         items: [

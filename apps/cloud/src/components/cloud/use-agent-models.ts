@@ -6,6 +6,7 @@ import {
   defaultAgentModel,
   type AgentModelPreference,
 } from "@/lib/agent-personalization";
+import { api, call } from "@/api/client";
 import { cloudRequest } from "./api-client";
 
 export interface AgentModelChoice {
@@ -30,10 +31,8 @@ export function parseAgentModelValue(
 export async function fetchAgentModelPreference(
   signal?: AbortSignal,
 ): Promise<AgentModelPreference | null> {
-  const settings = await cloudRequest<{
-    personal: { "agent.model"?: AgentModelPreference | null };
-  }>("settings", { signal });
-  return settings.personal["agent.model"] ?? null;
+  const settings = await call(api.GET("/personal-settings", { signal }));
+  return settings.agentModel ?? null;
 }
 
 export function useAgentModels(enabled: boolean): {

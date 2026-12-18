@@ -35,7 +35,7 @@ export const sidebarItems = [
       "Notifications about issues you are assigned to, mentioned in or subscribed to.",
   },
   {
-    id: "my-issues",
+    id: "my_issues",
     label: "My issues",
     href: "/cloud/issues?scope=mine",
     group: "top",
@@ -92,7 +92,7 @@ export const sidebarItems = [
     description: "All issues in the teams you can access.",
   },
   {
-    id: "pull-requests",
+    id: "pull_requests",
     label: "Pull requests",
     href: "/cloud/pull-requests",
     group: "workspace",
