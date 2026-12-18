@@ -26,9 +26,13 @@ import { LoopLessons } from "./loop-lessons";
 import { LoopTrials } from "./loop-trials";
 import type { AutomationOptions } from "./use-automation-options";
 
-const { send, request } = vi.hoisted(() => ({
+const { send, request, patch } = vi.hoisted(() => ({
   send: vi.fn(async () => ({})),
   request: vi.fn(),
+  patch: vi.fn(async () => ({
+    data: { id: "automation-1", webhookUrl: null },
+    response: { ok: true, status: 200 },
+  })),
 }));
 
 vi.mock("next/navigation", () => ({
@@ -39,10 +43,15 @@ vi.mock("./api-client", async (original) => ({
   createCommandSender: () => send,
   cloudRequest: request,
 }));
+vi.mock("@/api/client", async (original) => ({
+  ...(await original<typeof import("@/api/client")>()),
+  api: { PATCH: patch },
+}));
 
 afterEach(() => {
   cleanup();
   send.mockClear();
+  patch.mockClear();
   request.mockReset();
 });
 
@@ -107,7 +116,10 @@ it("asks for a change reason only after the loop configuration is edited and sen
     expect.objectContaining({
       revision: 4,
       config: expect.objectContaining({ description: "Triage new issues" }),
-      change: { reason: "Runs missed context", expectedEffect: "Fewer retries" },
+      change: {
+        reason: "Runs missed context",
+        expectedEffect: "Fewer retries",
+      },
     }),
     "PUT",
   );
@@ -145,16 +157,19 @@ it("sends the change reason when an existing automation is edited", async () => 
   });
   fireEvent.click(screen.getByRole("button", { name: "Save" }));
 
-  await waitFor(() => expect(send).toHaveBeenCalledTimes(1));
-  expect(send).toHaveBeenCalledWith(
-    "automations/automation-1",
-    {
-      revision: 7,
-      automation: { ...initial, name: "Loop v2" },
+  await waitFor(() => expect(patch).toHaveBeenCalledTimes(1));
+  expect(patch).toHaveBeenCalledWith("/automations/{automationId}", {
+    params: { path: { automationId: "automation-1" } },
+    headers: { "If-Match": '"r7"' },
+    body: {
+      name: "Loop v2",
+      trigger: initial.trigger,
+      conditions: initial.conditions,
+      actions: initial.actions,
+      dailyLimit: initial.dailyLimit,
       change: { reason: "Clearer name", expectedEffect: "" },
     },
-    "PATCH",
-  );
+  });
 });
 
 it("does not ask for a change reason when creating an automation", () => {
@@ -368,7 +383,9 @@ it("starts a trial instead of saving when the owner tries the change first", asy
       workspace={workspace}
       options={options}
       initial={initial}
-      automation={{ id: "automation-1", revision: 7, ownerId: "user-1" } as never}
+      automation={
+        { id: "automation-1", revision: 7, ownerId: "user-1" } as never
+      }
       onClose={() => {}}
       onSaved={onSaved}
     />,
@@ -405,7 +422,9 @@ it("offers trials only to the automation owner", () => {
         trigger: { kind: "manual" },
         actions: [{ kind: "comment", body: "Checked" }],
       })}
-      automation={{ id: "automation-1", revision: 7, ownerId: "user-2" } as never}
+      automation={
+        { id: "automation-1", revision: 7, ownerId: "user-2" } as never
+      }
       onClose={() => {}}
       onSaved={async () => {}}
     />,

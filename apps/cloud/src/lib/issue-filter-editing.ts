@@ -14,8 +14,8 @@ export interface IssueFilterOperatorChoice {
 const flagFields: readonly IssueFilterField[] = [
   "blocked",
   "blocking",
-  "hasParent",
-  "hasSubIssues",
+  "has_parent",
+  "has_sub_issues",
   "duplicate",
   "automated",
 ];
@@ -79,7 +79,8 @@ export function withIssueFilterOperator(
           : today,
       ],
     };
-  if (choice.operator === "within") return { ...next, operator: "within", values: ["7"] };
+  if (choice.operator === "within")
+    return { ...next, operator: "within", values: ["7"] };
   const values = takesValueList(condition.operator)
     ? condition.values
     : firstOption
@@ -127,7 +128,10 @@ export function toggleIssueFilterValue(
   if (index < 0)
     return {
       groups: tree.groups,
-      conditions: [...tree.conditions, { field, negated: false, values: [value] }],
+      conditions: [
+        ...tree.conditions,
+        { field, negated: false, values: [value] },
+      ],
     };
   const current = tree.conditions[index]!;
   const values = current.values.includes(value)

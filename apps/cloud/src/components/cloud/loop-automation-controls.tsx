@@ -2,18 +2,17 @@
 
 import { Pencil, Play, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { ConfirmButton } from "@/components/confirm-button";
 import { Button } from "@/components/ui/button";
 import {
   actionNeedsManualIssue,
   type AutomationInput,
-  type AutomationSecret,
   type CloudAutomation,
 } from "@/lib/cloud-automation-contract";
 import type { CloudWorkspace } from "@/lib/cloud-contract";
 import { holderCan } from "@/lib/cloud-permissions";
-import { cloudRequest, createCommandSender } from "./api-client";
+import { api, call, ifMatch } from "@/api/client";
 import {
   describeAction,
   describeTrigger,
@@ -59,7 +58,6 @@ export function LoopAutomationControls({
 }) {
   const router = useRouter();
   const toast = useToast();
-  const sender = useRef(createCommandSender());
   const [pending, setPending] = useState(false);
   const [editing, setEditing] = useState(false);
   const [webhookUrl, setWebhookUrl] = useState<string | null>(null);
@@ -100,10 +98,17 @@ export function LoopAutomationControls({
           disabled={!canToggle || pending}
           onClick={() =>
             void perform(() =>
-              sender.current(`automations/${automation.id}/state`, {
-                revision: automation.revision,
-                enabled: !automation.enabled,
-              }),
+              call(
+                api.POST(
+                  automation.enabled
+                    ? "/automations/{automationId}/disable"
+                    : "/automations/{automationId}/enable",
+                  {
+                    params: { path: { automationId: automation.id } },
+                    headers: ifMatch(automation.revision),
+                  },
+                ),
+              ),
             )
           }
         />
@@ -115,9 +120,12 @@ export function LoopAutomationControls({
             onClick={() =>
               void perform(
                 () =>
-                  sender.current(`automations/${automation.id}/run`, {
-                    issueId: null,
-                  }),
+                  call(
+                    api.POST("/automations/{automationId}/run", {
+                      params: { path: { automationId: automation.id } },
+                      body: { issueId: null },
+                    }),
+                  ),
                 "Run started",
               )
             }
@@ -147,9 +155,10 @@ export function LoopAutomationControls({
             destructive={false}
             onConfirm={() =>
               perform(async () => {
-                const secret = await cloudRequest<AutomationSecret>(
-                  `automations/${automation.id}/webhook`,
-                  { method: "POST" },
+                const secret = await call(
+                  api.POST("/automations/{automationId}/rotate-webhook", {
+                    params: { path: { automationId: automation.id } },
+                  }),
                 );
                 setWebhookUrl(secret.webhookUrl);
               })
@@ -168,9 +177,11 @@ export function LoopAutomationControls({
             actionLabel="Delete"
             onConfirm={async () => {
               try {
-                await cloudRequest(`automations/${automation.id}`, {
-                  method: "DELETE",
-                });
+                await call(
+                  api.DELETE("/automations/{automationId}", {
+                    params: { path: { automationId: automation.id } },
+                  }),
+                );
                 router.push("/cloud/automations");
               } catch (reason) {
                 toast(

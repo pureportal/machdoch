@@ -8,6 +8,7 @@ import type { CloudRuntime } from "../cloud/runtime";
 import { administrationRouter } from "../routers/administration";
 import { agentSettingsRouter } from "../routers/agent-settings";
 import { aiRouter } from "../routers/ai";
+import { automationsRouter } from "../routers/automations";
 import { aiActivityRouter } from "../routers/ai-activity";
 import { commentsRouter } from "../routers/comments";
 import { customerRequestsRouter } from "../routers/customer-requests";
@@ -94,6 +95,7 @@ async function createCloudPurePortal(
       aiActivity: aiActivityRouter(runtime),
       agentSettings: agentSettingsRouter(runtime),
       schedules: schedulesRouter(runtime),
+      automations: automationsRouter(runtime),
       ...createConnectionsRouter({ authorizationServer, auditStore }),
     },
     origin: runtime.origin,

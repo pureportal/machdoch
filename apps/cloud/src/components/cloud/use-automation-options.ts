@@ -5,10 +5,9 @@ import { useEffect, useState } from "react";
 import type { ExecutionProfile } from "@machdoch/fleet-protocol/cloud-execution";
 import type { CloudProviderSettings } from "@machdoch/fleet-protocol/cloud-providers";
 import type { CloudWorkspace } from "@/lib/cloud-contract";
-import type { CloudAutomation } from "@/lib/cloud-automation-contract";
 import type { CloudDocumentSummary } from "@/lib/cloud-loop-contract";
 import type { GitRepositoryOption } from "@/lib/cloud-git-contract";
-import type { CloudLabel } from "@/api/client";
+import { allPages, api as cloudApi, call, type CloudLabel } from "@/api/client";
 import { teamLabels } from "./team-labels";
 import type { CloudProduct } from "@/lib/cloud-release-contract";
 import { api } from "@machdoch/product-ui/fleet-api";
@@ -84,7 +83,14 @@ export function useAutomationOptions(
       git
         ? cloudRequest<GitRepositoryOption[]>("git/repositories", { signal })
         : Promise.resolve([]),
-      cloudRequest<CloudAutomation[]>("automations", { signal }),
+      allPages((cursor) =>
+        call(
+          cloudApi.GET("/automations", {
+            params: { query: { cursor, limit: 100 } },
+            signal,
+          }),
+        ),
+      ),
       cloudRequest<CloudDocumentSummary[]>("loops/documents", { signal }),
     ])
       .then(

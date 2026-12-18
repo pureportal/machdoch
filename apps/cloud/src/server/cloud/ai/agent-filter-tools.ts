@@ -54,7 +54,7 @@ const keptValues: Partial<Record<IssueFilterField, readonly string[]>> = {
   project: [noneFilterValue],
   milestone: [noneFilterValue],
   initiative: [noneFilterValue],
-  releasedIn: [noneFilterValue],
+  released_in: [noneFilterValue],
   cycle: [noneFilterValue, ...relativeCycleValues],
 };
 
@@ -70,18 +70,18 @@ const fieldNames: Record<IssueFilterField, string> = {
   due: "Due date",
   created: "Created",
   updated: "Updated",
-  pullRequest: "Pull request",
+  pull_request: "Pull request",
   team: "Team",
   milestone: "Milestone",
   initiative: "Initiative",
   delegate: "Agent",
   blocked: "Blocked",
   blocking: "Blocking",
-  hasParent: "Has parent",
-  hasSubIssues: "Has sub-issues",
+  has_parent: "Has parent",
+  has_sub_issues: "Has sub-issues",
   duplicate: "Duplicate",
   automated: "Created by agent or automation",
-  releasedIn: "Released in",
+  released_in: "Released in",
   sla: "SLA",
 };
 

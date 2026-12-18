@@ -117,6 +117,7 @@ export const cloudMigrations = [
   "104-sidebar-item-ids.sql",
   "105-administration-timestamps.sql",
   "106-schedule-missed-values.sql",
+  "107-issue-filter-field-names.sql",
 ];
 
 export async function cloudMigrationSql(name: string): Promise<string> {

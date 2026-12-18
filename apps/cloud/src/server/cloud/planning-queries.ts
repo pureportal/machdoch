@@ -110,8 +110,8 @@ const flagPredicates: Partial<Record<IssueFilterField, string>> = {
     "target_id",
     ` AND ${openStates}`,
   ),
-  hasParent: relatedIssue("parent", "target_id", "source_id"),
-  hasSubIssues: relatedIssue("parent", "source_id", "target_id"),
+  has_parent: relatedIssue("parent", "target_id", "source_id"),
+  has_sub_issues: relatedIssue("parent", "source_id", "target_id"),
   duplicate: relatedIssue("duplicate", "source_id", "target_id"),
   automated: `${issueAutomation} IS NOT NULL`,
 };
@@ -217,7 +217,7 @@ function conditionPredicate(
         none &&
           "NOT EXISTS (SELECT 1 FROM cloud_initiative_projects ip WHERE ip.organization_id=i.organization_id AND ip.project_id=i.project_id)",
       );
-    case "releasedIn": {
+    case "released_in": {
       const released = (filter: string) =>
         `EXISTS (SELECT 1 FROM cloud_pipeline_release_issues ri JOIN cloud_pipeline_releases pr ON pr.organization_id=ri.organization_id AND pr.id=ri.release_id
           WHERE ri.organization_id=i.organization_id AND ri.issue_id=i.id AND NOT ri.excluded${filter})`;
@@ -258,7 +258,7 @@ function conditionPredicate(
       return mapped(createdPredicates);
     case "updated":
       return mapped(updatedPredicates);
-    case "pullRequest": {
+    case "pull_request": {
       const stages = condition.values.filter(
         (value) => value !== noneFilterValue,
       );

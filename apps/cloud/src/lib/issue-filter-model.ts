@@ -15,18 +15,18 @@ export const issueFilterFields = [
   "due",
   "created",
   "updated",
-  "pullRequest",
+  "pull_request",
   "team",
   "milestone",
   "initiative",
   "delegate",
   "blocked",
   "blocking",
-  "hasParent",
-  "hasSubIssues",
+  "has_parent",
+  "has_sub_issues",
   "duplicate",
   "automated",
-  "releasedIn",
+  "released_in",
   "sla",
 ] as const;
 export type IssueFilterField = (typeof issueFilterFields)[number];
@@ -80,7 +80,7 @@ const valueSchemas: Record<IssueFilterField, z.ZodType<string>> = {
   due: z.enum(dueFilterValues),
   created: z.enum(createdFilterValues),
   updated: z.enum(createdFilterValues),
-  pullRequest: z.enum([...pullRequestStages, noneFilterValue]),
+  pull_request: z.enum([...pullRequestStages, noneFilterValue]),
   team: cloudId,
   milestone: optionalReference,
   initiative: optionalReference,
@@ -90,11 +90,11 @@ const valueSchemas: Record<IssueFilterField, z.ZodType<string>> = {
   ]),
   blocked: flag,
   blocking: flag,
-  hasParent: flag,
-  hasSubIssues: flag,
+  has_parent: flag,
+  has_sub_issues: flag,
   duplicate: flag,
   automated: flag,
-  releasedIn: optionalReference,
+  released_in: optionalReference,
   sla: z.enum(slaStates),
 };
 
@@ -152,7 +152,7 @@ export const issueFilterConditionSchema = z
     field: z.enum(issueFilterFields),
     negated: z.boolean(),
     operator: z.enum(issueFilterOperators).optional(),
-    values: z.array(z.string()).max(maximumValues),
+    values: z.array(z.string().max(200)).max(maximumValues),
   })
   .superRefine((condition, context) => {
     for (const message of issueFilterProblems(condition))
@@ -202,7 +202,7 @@ export function encodeIssueFilter(tree: IssueFilterTree): string {
 }
 
 function decodeCondition(term: string): IssueFilterCondition | null {
-  const match = /^(!?)([A-Za-z]+)(?:\.([a-z]+))?(?::(.*))?$/.exec(term.trim());
+  const match = /^(!?)([a-z_]+)(?:\.([a-z]+))?(?::(.*))?$/.exec(term.trim());
   if (!match) return null;
   const parsed = issueFilterConditionSchema.safeParse({
     field: match[2],

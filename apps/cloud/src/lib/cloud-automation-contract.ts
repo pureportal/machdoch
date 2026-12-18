@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { cloudId, issuePriorities, revision } from "./cloud-contract";
+import { cloudId, issuePriorities } from "./cloud-contract";
 import { channelKinds } from "./cloud-release-contract";
 import { pullRequestStages } from "./git-automation";
 import {
@@ -8,11 +8,7 @@ import {
   isPullRequestEvent,
 } from "./git-events";
 import { gitMergeMethods, gitReviewDecisionInputs } from "./cloud-git-contract";
-import {
-  noRevisionChange,
-  pullRequestTasks,
-  revisionChangeSchema,
-} from "@machdoch/fleet-protocol/cloud-execution";
+import { pullRequestTasks } from "@machdoch/fleet-protocol/cloud-execution";
 import { issueFilterConditionSchema } from "./issue-filter-model";
 import { maximumPulseProjects } from "./cloud-pulse-contract";
 
@@ -68,6 +64,7 @@ export type NotifyChannel = (typeof notifyChannels)[number];
 export const memoryKeySchema = z
   .string()
   .trim()
+  .max(64)
   .regex(
     /^[a-z0-9][a-z0-9_.-]{0,63}$/,
     "Use lowercase letters, digits, dots, dashes or underscores.",
@@ -93,7 +90,10 @@ export const automationTriggerSchema = z.discriminatedUnion("kind", [
   z.strictObject({
     kind: z.literal("schedule"),
     frequency: z.enum(scheduleFrequencies),
-    time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Use HH:MM."),
+    time: z
+      .string()
+      .max(5)
+      .regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Use HH:MM."),
     weekday: z.number().int().min(0).max(6).default(1),
     timeZone,
     forEachIssue: z.boolean().default(false),
@@ -400,16 +400,16 @@ export function actionHasRelease(
   );
 }
 
-export const automationInputSchema = z
-  .strictObject({
-    name: z.string().trim().min(1).max(120),
-    teamId: cloudId,
-    trigger: automationTriggerSchema,
-    conditions: z.array(issueFilterConditionSchema).max(10).default([]),
-    actions: z.array(automationActionSchema).min(1).max(10),
-    dailyLimit: z.number().int().min(1).max(1000).default(100),
-  })
-  .superRefine((input, context) => {
+export const automationFieldsSchema = z.strictObject({
+  name: z.string().trim().min(1).max(120),
+  teamId: cloudId,
+  trigger: automationTriggerSchema,
+  conditions: z.array(issueFilterConditionSchema).max(10).default([]),
+  actions: z.array(automationActionSchema).min(1).max(10),
+  dailyLimit: z.number().int().min(1).max(1000).default(100),
+});
+export const automationInputSchema = automationFieldsSchema.superRefine(
+  (input, context) => {
     const hasIssue = triggerHasIssue(input.trigger);
     if (
       !hasIssue &&
@@ -479,20 +479,9 @@ export const automationInputSchema = z
             "The release is already written by Agent. Prepare it without a writer.",
         });
     });
-  });
+  },
+);
 export type AutomationInput = z.output<typeof automationInputSchema>;
-export const automationUpdateSchema = z.strictObject({
-  revision,
-  automation: automationInputSchema,
-  change: revisionChangeSchema.default(noRevisionChange),
-});
-export const automationStateSchema = z.strictObject({
-  revision,
-  enabled: z.boolean(),
-});
-export const automationRunInputSchema = z.strictObject({
-  issueId: cloudId.nullable().default(null),
-});
 
 export const automationRunStates = [
   "queued",

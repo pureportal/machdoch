@@ -1,6 +1,9 @@
 "use client";
 
-import { noRevisionChange, type RevisionChange } from "@machdoch/fleet-protocol/cloud-execution";
+import {
+  noRevisionChange,
+  type RevisionChange,
+} from "@machdoch/fleet-protocol/cloud-execution";
 import { holderCan } from "@/lib/cloud-permissions";
 import { Plus } from "lucide-react";
 import { useRef, useState } from "react";
@@ -28,6 +31,7 @@ import {
 import { isPullRequestEvent } from "@/lib/git-events";
 import type { CloudWorkspace } from "@/lib/cloud-contract";
 import { automationVariableNames } from "@/lib/automation-text";
+import { api, call, ifMatch } from "@/api/client";
 import { createCommandSender } from "./api-client";
 import {
   ActionCard,
@@ -213,14 +217,23 @@ export function AutomationEditor({
           await onSaved({ id: automation!.id, webhookUrl: null });
           return;
         }
-        const secret = await sender.current<AutomationSecret>(
-          automation ? `automations/${automation.id}` : "automations",
+        const saved = await call(
           automation
-            ? { revision: automation.revision, automation: input, change }
-            : input,
-          automation ? "PATCH" : "POST",
+            ? api.PATCH("/automations/{automationId}", {
+                params: { path: { automationId: automation.id } },
+                headers: ifMatch(automation.revision),
+                body: {
+                  name: input.name,
+                  trigger: input.trigger,
+                  conditions: input.conditions,
+                  actions: input.actions,
+                  dailyLimit: input.dailyLimit,
+                  change,
+                },
+              })
+            : api.POST("/automations", { body: input }),
         );
-        await onSaved(secret);
+        await onSaved({ id: saved.id, webhookUrl: saved.webhookUrl });
       }}
     >
       <div className="cloud-automation-editor">

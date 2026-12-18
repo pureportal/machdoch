@@ -2287,6 +2287,178 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/automations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List automations
+         * @description Lists automations: what triggers them, what they check and what they do.
+         */
+        get: operations["list_automations"];
+        put?: never;
+        /**
+         * Create an automation
+         * @description Creates an enabled automation.
+         */
+        post: operations["create_automation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/manual-automations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List automations you can run on an issue
+         * @description Lists the manual automations that can run on an issue.
+         */
+        get: operations["list_manual_automations"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/automations/{automationId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get an automation
+         * @description Returns one automation.
+         */
+        get: operations["get_automation"];
+        put?: never;
+        post?: never;
+        /**
+         * Delete an automation
+         * @description Deletes an automation and its run history.
+         */
+        delete: operations["delete_automation"];
+        options?: never;
+        head?: never;
+        /**
+         * Edit an automation
+         * @description Changes an automation's trigger, conditions, actions or daily limit. Its team cannot change. change records why.
+         */
+        patch: operations["update_automation"];
+        trace?: never;
+    };
+    "/automation-runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List automation runs
+         * @description Lists automation runs newest first with each step's result.
+         */
+        get: operations["list_automation_runs"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/automations/{automationId}/enable": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Enable an automation
+         * @description Starts reacting to the automation's trigger.
+         */
+        post: operations["enable_automation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/automations/{automationId}/disable": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Pause an automation
+         * @description Stops the automation from reacting to its trigger. Runs already started continue.
+         */
+        post: operations["disable_automation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/automations/{automationId}/rotate-webhook": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Replace an automation's webhook address
+         * @description Creates a new webhook address for a webhook automation. The old address stops working.
+         */
+        post: operations["rotate_automation_webhook"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/automations/{automationId}/run": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Run an automation now
+         * @description Starts an enabled automation once. Manual automations that act on an issue need issueId.
+         */
+        post: operations["run_automation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/connected-apps": {
         parameters: {
             query?: never;
@@ -12832,6 +13004,3548 @@ export interface operations {
                         }[];
                         exhausted: boolean;
                         waitingForCompletion: boolean;
+                    };
+                };
+            };
+            /** @description Problem details */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    list_automations: {
+        parameters: {
+            query?: {
+                teamId?: string;
+                cursor?: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            name: string;
+                            /** Format: uuid */
+                            teamId: string;
+                            trigger: {
+                                /** @constant */
+                                kind: "issue_created";
+                            } | {
+                                /** @constant */
+                                kind: "status_changed";
+                                /** @default [] */
+                                statusIds: string[];
+                            } | {
+                                /** @constant */
+                                kind: "priority_changed";
+                                /** @default [] */
+                                priorities: ("none" | "urgent" | "high" | "normal" | "low")[];
+                            } | {
+                                /** @constant */
+                                kind: "assignee_changed";
+                            } | {
+                                /** @constant */
+                                kind: "label_added";
+                                /** @default [] */
+                                labelIds: string[];
+                            } | {
+                                /** @constant */
+                                kind: "comment_created";
+                                /** @default  */
+                                contains: string;
+                            } | {
+                                /** @constant */
+                                kind: "pull_request_changed";
+                                /** @default [] */
+                                stages: ("attention" | "ready" | "review" | "draft" | "merged" | "closed")[];
+                            } | {
+                                /** @constant */
+                                kind: "schedule";
+                                /** @enum {string} */
+                                frequency: "hourly" | "daily" | "weekdays" | "weekly" | "monthly" | "quarterly";
+                                time: string;
+                                /** @default 1 */
+                                weekday: number;
+                                timeZone: string;
+                                /** @default false */
+                                forEachIssue: boolean;
+                            } | {
+                                /** @constant */
+                                kind: "git_event";
+                                events: ("push" | "branch_created" | "branch_deleted" | "tag_created" | "pull_request_opened" | "pull_request_updated" | "pull_request_ready" | "pull_request_draft" | "pull_request_merged" | "pull_request_closed" | "pull_request_reopened" | "review_approved" | "review_changes_requested" | "review_commented" | "review_dismissed" | "comment_created" | "checks_passed" | "checks_failed" | "sandbox_check_passed" | "sandbox_check_failed" | "merge_conflict" | "stack_base_merged")[];
+                                /** @default [] */
+                                repositoryIds: string[];
+                                /** @default [] */
+                                branches: string[];
+                                /** @default [] */
+                                headBranches: string[];
+                                /** @default [] */
+                                actors: string[];
+                                /** @default  */
+                                contains: string;
+                            } | {
+                                /** @constant */
+                                kind: "release_created";
+                                /** @default [] */
+                                productIds: string[];
+                            } | {
+                                /** @constant */
+                                kind: "automation_finished";
+                                /** @default [] */
+                                automationIds: string[];
+                                /**
+                                 * @default [
+                                 *       "failed"
+                                 *     ]
+                                 */
+                                outcomes: ("succeeded" | "failed" | "skipped")[];
+                            } | {
+                                /** @constant */
+                                kind: "webhook";
+                            } | {
+                                /** @constant */
+                                kind: "manual";
+                            } | {
+                                /** @constant */
+                                kind: "issue_triaged";
+                            } | {
+                                /** @constant */
+                                kind: "project_event";
+                                events: ("created" | "updated" | "completed")[];
+                            } | {
+                                /** @constant */
+                                kind: "cycle_event";
+                                events: ("started" | "closed")[];
+                            } | {
+                                /** @constant */
+                                kind: "source_event";
+                                /** @enum {string} */
+                                source: "email" | "sentry" | "grafana" | "teams" | "slack";
+                                /** @default  */
+                                contains: string;
+                            } | {
+                                /** @constant */
+                                kind: "client_event";
+                                events: ("file_changed" | "device_online")[];
+                                /** @default [] */
+                                instanceIds: string[];
+                            } | {
+                                /** @constant */
+                                kind: "release_event";
+                                /** @default [] */
+                                pipelineIds: string[];
+                            };
+                            /** @default [] */
+                            conditions: {
+                                /** @enum {string} */
+                                field: "status" | "assignee" | "creator" | "priority" | "label" | "project" | "cycle" | "estimate" | "due" | "created" | "updated" | "pull_request" | "team" | "milestone" | "initiative" | "delegate" | "blocked" | "blocking" | "has_parent" | "has_sub_issues" | "duplicate" | "automated" | "released_in" | "sla";
+                                negated: boolean;
+                                /** @enum {string} */
+                                operator?: "all" | "empty" | "before" | "after" | "within";
+                                values: string[];
+                            }[];
+                            actions: ({
+                                /** @constant */
+                                kind: "set_status";
+                                /** Format: uuid */
+                                statusId: string;
+                            } | {
+                                /** @constant */
+                                kind: "set_priority";
+                                /** @enum {string} */
+                                priority: "none" | "urgent" | "high" | "normal" | "low";
+                            } | {
+                                /** @constant */
+                                kind: "assign";
+                                assignee: ("trigger_actor" | "unassigned" | "ai") | string;
+                            } | {
+                                /** @constant */
+                                kind: "add_labels";
+                                labelIds: string[];
+                            } | {
+                                /** @constant */
+                                kind: "remove_labels";
+                                labelIds: string[];
+                            } | {
+                                /** @constant */
+                                kind: "comment";
+                                body: string;
+                            } | {
+                                /** @constant */
+                                kind: "create_issue";
+                                title: string;
+                                /** @default  */
+                                description: string;
+                                /** @default null */
+                                statusId: string | null;
+                                /**
+                                 * @default none
+                                 * @enum {string}
+                                 */
+                                priority: "none" | "urgent" | "high" | "normal" | "low";
+                                /** @default null */
+                                assigneeId: string | null;
+                                /** @default [] */
+                                labelIds: string[];
+                                /** @default false */
+                                subIssue: boolean;
+                            } | {
+                                /** @constant */
+                                kind: "ask_agent";
+                                prompt: string;
+                                /** Format: uuid */
+                                providerId: string;
+                                model: string;
+                                /** @default true */
+                                postAnswer: boolean;
+                                /** @default false */
+                                applyProposals: boolean;
+                            } | {
+                                /** @constant */
+                                kind: "delegate";
+                                /** Format: uuid */
+                                profileId: string;
+                                /**
+                                 * @default fix
+                                 * @enum {string}
+                                 */
+                                task: "fix" | "check" | "resolve";
+                                /** @default  */
+                                instructions: string;
+                                /** @default  */
+                                acceptanceCriteria: string;
+                            } | {
+                                /** @constant */
+                                kind: "prepare_release";
+                                /** Format: uuid */
+                                productId: string;
+                                version: string;
+                                /** @default  */
+                                name: string;
+                                /** @default null */
+                                providerId: string | null;
+                                /** @default  */
+                                model: string;
+                                /** @default  */
+                                instructions: string;
+                            } | {
+                                /** @constant */
+                                kind: "write_release_posts";
+                                /** @default [] */
+                                channelKinds: ("linkedin" | "reddit" | "webhook")[];
+                                /** Format: uuid */
+                                providerId: string;
+                                model: string;
+                                /** @default  */
+                                instructions: string;
+                                /**
+                                 * @default issues
+                                 * @enum {string}
+                                 */
+                                measure: "issues" | "points";
+                                /** @default 0 */
+                                minimumChanges: number;
+                            } | {
+                                /** @constant */
+                                kind: "start_client_session";
+                                instanceId: string;
+                                workspace: string;
+                                title: string;
+                                prompt: string;
+                                /** @default false */
+                                goal: boolean;
+                            } | {
+                                /** @constant */
+                                kind: "git_comment";
+                                body: string;
+                            } | {
+                                /** @constant */
+                                kind: "git_review";
+                                /** @enum {string} */
+                                decision: "approve" | "request_changes" | "comment";
+                                /** @default  */
+                                body: string;
+                            } | {
+                                /** @constant */
+                                kind: "git_merge";
+                                /**
+                                 * @default squash
+                                 * @enum {string}
+                                 */
+                                method: "merge" | "squash" | "rebase";
+                            } | {
+                                /** @constant */
+                                kind: "git_update_branch";
+                            } | {
+                                /** @constant */
+                                kind: "git_retarget";
+                            } | {
+                                /** @constant */
+                                kind: "write_project_updates";
+                                /** @default [] */
+                                projectIds: string[];
+                                /** Format: uuid */
+                                providerId: string;
+                                model: string;
+                            } | {
+                                /** @constant */
+                                kind: "run_automation";
+                                /** Format: uuid */
+                                automationId: string;
+                            } | {
+                                /** @constant */
+                                kind: "set_automation_enabled";
+                                /** Format: uuid */
+                                automationId: string;
+                                enabled: boolean;
+                            } | {
+                                /** @constant */
+                                kind: "send_webhook";
+                                /** Format: uri */
+                                url: string;
+                                /** @default  */
+                                body: string;
+                            } | {
+                                /** @constant */
+                                kind: "request_input";
+                                prompt: string;
+                                key: string;
+                            } | {
+                                /** @constant */
+                                kind: "goal";
+                                objective: string;
+                                successCriteria: string;
+                                /** Format: uuid */
+                                providerId: string;
+                                model: string;
+                                /** @default 3 */
+                                maxIterations: number;
+                            } | {
+                                /** @constant */
+                                kind: "fan_out";
+                                /** Format: uuid */
+                                automationId: string;
+                                /** @default [] */
+                                conditions: {
+                                    /** @enum {string} */
+                                    field: "status" | "assignee" | "creator" | "priority" | "label" | "project" | "cycle" | "estimate" | "due" | "created" | "updated" | "pull_request" | "team" | "milestone" | "initiative" | "delegate" | "blocked" | "blocking" | "has_parent" | "has_sub_issues" | "duplicate" | "automated" | "released_in" | "sla";
+                                    negated: boolean;
+                                    /** @enum {string} */
+                                    operator?: "all" | "empty" | "before" | "after" | "within";
+                                    values: string[];
+                                }[];
+                                /** @default 3 */
+                                concurrency: number;
+                            } | {
+                                /** @constant */
+                                kind: "remember";
+                                key: string;
+                                value: string;
+                            } | {
+                                /** @constant */
+                                kind: "append_document_section";
+                                /** Format: uuid */
+                                documentId: string;
+                                heading: string;
+                                body: string;
+                            } | {
+                                /** @constant */
+                                kind: "notify";
+                                /** @enum {string} */
+                                channel: "slack" | "teams" | "email";
+                                target: string;
+                                /** @default  */
+                                subject: string;
+                                body: string;
+                            })[];
+                            /** @default 100 */
+                            dailyLimit: number;
+                            id: string;
+                            ownerId: string;
+                            ownerName: string;
+                            enabled: boolean;
+                            revision: number;
+                            error: string | null;
+                            nextRunAt: string | null;
+                            lastRunAt: string | null;
+                            runsToday: number;
+                            webhookConfigured: boolean;
+                            /** Format: date-time */
+                            createdAt: string;
+                        }[];
+                        nextCursor: string | null;
+                    };
+                };
+            };
+            /** @description Problem details */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    create_automation: {
+        parameters: {
+            query?: never;
+            header?: {
+                "Idempotency-Key"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    name: string;
+                    /** Format: uuid */
+                    teamId: string;
+                    trigger: {
+                        /** @constant */
+                        kind: "issue_created";
+                    } | {
+                        /** @constant */
+                        kind: "status_changed";
+                        /** @default [] */
+                        statusIds?: string[];
+                    } | {
+                        /** @constant */
+                        kind: "priority_changed";
+                        /** @default [] */
+                        priorities?: ("none" | "urgent" | "high" | "normal" | "low")[];
+                    } | {
+                        /** @constant */
+                        kind: "assignee_changed";
+                    } | {
+                        /** @constant */
+                        kind: "label_added";
+                        /** @default [] */
+                        labelIds?: string[];
+                    } | {
+                        /** @constant */
+                        kind: "comment_created";
+                        /** @default  */
+                        contains?: string;
+                    } | {
+                        /** @constant */
+                        kind: "pull_request_changed";
+                        /** @default [] */
+                        stages?: ("attention" | "ready" | "review" | "draft" | "merged" | "closed")[];
+                    } | {
+                        /** @constant */
+                        kind: "schedule";
+                        /** @enum {string} */
+                        frequency: "hourly" | "daily" | "weekdays" | "weekly" | "monthly" | "quarterly";
+                        time: string;
+                        /** @default 1 */
+                        weekday?: number;
+                        timeZone: string;
+                        /** @default false */
+                        forEachIssue?: boolean;
+                    } | {
+                        /** @constant */
+                        kind: "git_event";
+                        events: ("push" | "branch_created" | "branch_deleted" | "tag_created" | "pull_request_opened" | "pull_request_updated" | "pull_request_ready" | "pull_request_draft" | "pull_request_merged" | "pull_request_closed" | "pull_request_reopened" | "review_approved" | "review_changes_requested" | "review_commented" | "review_dismissed" | "comment_created" | "checks_passed" | "checks_failed" | "sandbox_check_passed" | "sandbox_check_failed" | "merge_conflict" | "stack_base_merged")[];
+                        /** @default [] */
+                        repositoryIds?: string[];
+                        /** @default [] */
+                        branches?: string[];
+                        /** @default [] */
+                        headBranches?: string[];
+                        /** @default [] */
+                        actors?: string[];
+                        /** @default  */
+                        contains?: string;
+                    } | {
+                        /** @constant */
+                        kind: "release_created";
+                        /** @default [] */
+                        productIds?: string[];
+                    } | {
+                        /** @constant */
+                        kind: "automation_finished";
+                        /** @default [] */
+                        automationIds?: string[];
+                        /**
+                         * @default [
+                         *       "failed"
+                         *     ]
+                         */
+                        outcomes?: ("succeeded" | "failed" | "skipped")[];
+                    } | {
+                        /** @constant */
+                        kind: "webhook";
+                    } | {
+                        /** @constant */
+                        kind: "manual";
+                    } | {
+                        /** @constant */
+                        kind: "issue_triaged";
+                    } | {
+                        /** @constant */
+                        kind: "project_event";
+                        events: ("created" | "updated" | "completed")[];
+                    } | {
+                        /** @constant */
+                        kind: "cycle_event";
+                        events: ("started" | "closed")[];
+                    } | {
+                        /** @constant */
+                        kind: "source_event";
+                        /** @enum {string} */
+                        source: "email" | "sentry" | "grafana" | "teams" | "slack";
+                        /** @default  */
+                        contains?: string;
+                    } | {
+                        /** @constant */
+                        kind: "client_event";
+                        events: ("file_changed" | "device_online")[];
+                        /** @default [] */
+                        instanceIds?: string[];
+                    } | {
+                        /** @constant */
+                        kind: "release_event";
+                        /** @default [] */
+                        pipelineIds?: string[];
+                    };
+                    /** @default [] */
+                    conditions?: {
+                        /** @enum {string} */
+                        field: "status" | "assignee" | "creator" | "priority" | "label" | "project" | "cycle" | "estimate" | "due" | "created" | "updated" | "pull_request" | "team" | "milestone" | "initiative" | "delegate" | "blocked" | "blocking" | "has_parent" | "has_sub_issues" | "duplicate" | "automated" | "released_in" | "sla";
+                        negated: boolean;
+                        /** @enum {string} */
+                        operator?: "all" | "empty" | "before" | "after" | "within";
+                        values: string[];
+                    }[];
+                    actions: ({
+                        /** @constant */
+                        kind: "set_status";
+                        /** Format: uuid */
+                        statusId: string;
+                    } | {
+                        /** @constant */
+                        kind: "set_priority";
+                        /** @enum {string} */
+                        priority: "none" | "urgent" | "high" | "normal" | "low";
+                    } | {
+                        /** @constant */
+                        kind: "assign";
+                        assignee: ("trigger_actor" | "unassigned" | "ai") | string;
+                    } | {
+                        /** @constant */
+                        kind: "add_labels";
+                        labelIds: string[];
+                    } | {
+                        /** @constant */
+                        kind: "remove_labels";
+                        labelIds: string[];
+                    } | {
+                        /** @constant */
+                        kind: "comment";
+                        body: string;
+                    } | {
+                        /** @constant */
+                        kind: "create_issue";
+                        title: string;
+                        /** @default  */
+                        description?: string;
+                        /** @default null */
+                        statusId?: string | null;
+                        /**
+                         * @default none
+                         * @enum {string}
+                         */
+                        priority?: "none" | "urgent" | "high" | "normal" | "low";
+                        /** @default null */
+                        assigneeId?: string | null;
+                        /** @default [] */
+                        labelIds?: string[];
+                        /** @default false */
+                        subIssue?: boolean;
+                    } | {
+                        /** @constant */
+                        kind: "ask_agent";
+                        prompt: string;
+                        /** Format: uuid */
+                        providerId: string;
+                        model: string;
+                        /** @default true */
+                        postAnswer?: boolean;
+                        /** @default false */
+                        applyProposals?: boolean;
+                    } | {
+                        /** @constant */
+                        kind: "delegate";
+                        /** Format: uuid */
+                        profileId: string;
+                        /**
+                         * @default fix
+                         * @enum {string}
+                         */
+                        task?: "fix" | "check" | "resolve";
+                        /** @default  */
+                        instructions?: string;
+                        /** @default  */
+                        acceptanceCriteria?: string;
+                    } | {
+                        /** @constant */
+                        kind: "prepare_release";
+                        /** Format: uuid */
+                        productId: string;
+                        version: string;
+                        /** @default  */
+                        name?: string;
+                        /** @default null */
+                        providerId?: string | null;
+                        /** @default  */
+                        model?: string;
+                        /** @default  */
+                        instructions?: string;
+                    } | {
+                        /** @constant */
+                        kind: "write_release_posts";
+                        /** @default [] */
+                        channelKinds?: ("linkedin" | "reddit" | "webhook")[];
+                        /** Format: uuid */
+                        providerId: string;
+                        model: string;
+                        /** @default  */
+                        instructions?: string;
+                        /**
+                         * @default issues
+                         * @enum {string}
+                         */
+                        measure?: "issues" | "points";
+                        /** @default 0 */
+                        minimumChanges?: number;
+                    } | {
+                        /** @constant */
+                        kind: "start_client_session";
+                        instanceId: string;
+                        workspace: string;
+                        title: string;
+                        prompt: string;
+                        /** @default false */
+                        goal?: boolean;
+                    } | {
+                        /** @constant */
+                        kind: "git_comment";
+                        body: string;
+                    } | {
+                        /** @constant */
+                        kind: "git_review";
+                        /** @enum {string} */
+                        decision: "approve" | "request_changes" | "comment";
+                        /** @default  */
+                        body?: string;
+                    } | {
+                        /** @constant */
+                        kind: "git_merge";
+                        /**
+                         * @default squash
+                         * @enum {string}
+                         */
+                        method?: "merge" | "squash" | "rebase";
+                    } | {
+                        /** @constant */
+                        kind: "git_update_branch";
+                    } | {
+                        /** @constant */
+                        kind: "git_retarget";
+                    } | {
+                        /** @constant */
+                        kind: "write_project_updates";
+                        /** @default [] */
+                        projectIds?: string[];
+                        /** Format: uuid */
+                        providerId: string;
+                        model: string;
+                    } | {
+                        /** @constant */
+                        kind: "run_automation";
+                        /** Format: uuid */
+                        automationId: string;
+                    } | {
+                        /** @constant */
+                        kind: "set_automation_enabled";
+                        /** Format: uuid */
+                        automationId: string;
+                        enabled: boolean;
+                    } | {
+                        /** @constant */
+                        kind: "send_webhook";
+                        /** Format: uri */
+                        url: string;
+                        /** @default  */
+                        body?: string;
+                    } | {
+                        /** @constant */
+                        kind: "request_input";
+                        prompt: string;
+                        key: string;
+                    } | {
+                        /** @constant */
+                        kind: "goal";
+                        objective: string;
+                        successCriteria: string;
+                        /** Format: uuid */
+                        providerId: string;
+                        model: string;
+                        /** @default 3 */
+                        maxIterations?: number;
+                    } | {
+                        /** @constant */
+                        kind: "fan_out";
+                        /** Format: uuid */
+                        automationId: string;
+                        /** @default [] */
+                        conditions?: {
+                            /** @enum {string} */
+                            field: "status" | "assignee" | "creator" | "priority" | "label" | "project" | "cycle" | "estimate" | "due" | "created" | "updated" | "pull_request" | "team" | "milestone" | "initiative" | "delegate" | "blocked" | "blocking" | "has_parent" | "has_sub_issues" | "duplicate" | "automated" | "released_in" | "sla";
+                            negated: boolean;
+                            /** @enum {string} */
+                            operator?: "all" | "empty" | "before" | "after" | "within";
+                            values: string[];
+                        }[];
+                        /** @default 3 */
+                        concurrency?: number;
+                    } | {
+                        /** @constant */
+                        kind: "remember";
+                        key: string;
+                        value: string;
+                    } | {
+                        /** @constant */
+                        kind: "append_document_section";
+                        /** Format: uuid */
+                        documentId: string;
+                        heading: string;
+                        body: string;
+                    } | {
+                        /** @constant */
+                        kind: "notify";
+                        /** @enum {string} */
+                        channel: "slack" | "teams" | "email";
+                        target: string;
+                        /** @default  */
+                        subject?: string;
+                        body: string;
+                    })[];
+                    /** @default 100 */
+                    dailyLimit?: number;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            201: {
+                headers: {
+                    Location?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        name: string;
+                        /** Format: uuid */
+                        teamId: string;
+                        trigger: {
+                            /** @constant */
+                            kind: "issue_created";
+                        } | {
+                            /** @constant */
+                            kind: "status_changed";
+                            /** @default [] */
+                            statusIds: string[];
+                        } | {
+                            /** @constant */
+                            kind: "priority_changed";
+                            /** @default [] */
+                            priorities: ("none" | "urgent" | "high" | "normal" | "low")[];
+                        } | {
+                            /** @constant */
+                            kind: "assignee_changed";
+                        } | {
+                            /** @constant */
+                            kind: "label_added";
+                            /** @default [] */
+                            labelIds: string[];
+                        } | {
+                            /** @constant */
+                            kind: "comment_created";
+                            /** @default  */
+                            contains: string;
+                        } | {
+                            /** @constant */
+                            kind: "pull_request_changed";
+                            /** @default [] */
+                            stages: ("attention" | "ready" | "review" | "draft" | "merged" | "closed")[];
+                        } | {
+                            /** @constant */
+                            kind: "schedule";
+                            /** @enum {string} */
+                            frequency: "hourly" | "daily" | "weekdays" | "weekly" | "monthly" | "quarterly";
+                            time: string;
+                            /** @default 1 */
+                            weekday: number;
+                            timeZone: string;
+                            /** @default false */
+                            forEachIssue: boolean;
+                        } | {
+                            /** @constant */
+                            kind: "git_event";
+                            events: ("push" | "branch_created" | "branch_deleted" | "tag_created" | "pull_request_opened" | "pull_request_updated" | "pull_request_ready" | "pull_request_draft" | "pull_request_merged" | "pull_request_closed" | "pull_request_reopened" | "review_approved" | "review_changes_requested" | "review_commented" | "review_dismissed" | "comment_created" | "checks_passed" | "checks_failed" | "sandbox_check_passed" | "sandbox_check_failed" | "merge_conflict" | "stack_base_merged")[];
+                            /** @default [] */
+                            repositoryIds: string[];
+                            /** @default [] */
+                            branches: string[];
+                            /** @default [] */
+                            headBranches: string[];
+                            /** @default [] */
+                            actors: string[];
+                            /** @default  */
+                            contains: string;
+                        } | {
+                            /** @constant */
+                            kind: "release_created";
+                            /** @default [] */
+                            productIds: string[];
+                        } | {
+                            /** @constant */
+                            kind: "automation_finished";
+                            /** @default [] */
+                            automationIds: string[];
+                            /**
+                             * @default [
+                             *       "failed"
+                             *     ]
+                             */
+                            outcomes: ("succeeded" | "failed" | "skipped")[];
+                        } | {
+                            /** @constant */
+                            kind: "webhook";
+                        } | {
+                            /** @constant */
+                            kind: "manual";
+                        } | {
+                            /** @constant */
+                            kind: "issue_triaged";
+                        } | {
+                            /** @constant */
+                            kind: "project_event";
+                            events: ("created" | "updated" | "completed")[];
+                        } | {
+                            /** @constant */
+                            kind: "cycle_event";
+                            events: ("started" | "closed")[];
+                        } | {
+                            /** @constant */
+                            kind: "source_event";
+                            /** @enum {string} */
+                            source: "email" | "sentry" | "grafana" | "teams" | "slack";
+                            /** @default  */
+                            contains: string;
+                        } | {
+                            /** @constant */
+                            kind: "client_event";
+                            events: ("file_changed" | "device_online")[];
+                            /** @default [] */
+                            instanceIds: string[];
+                        } | {
+                            /** @constant */
+                            kind: "release_event";
+                            /** @default [] */
+                            pipelineIds: string[];
+                        };
+                        /** @default [] */
+                        conditions: {
+                            /** @enum {string} */
+                            field: "status" | "assignee" | "creator" | "priority" | "label" | "project" | "cycle" | "estimate" | "due" | "created" | "updated" | "pull_request" | "team" | "milestone" | "initiative" | "delegate" | "blocked" | "blocking" | "has_parent" | "has_sub_issues" | "duplicate" | "automated" | "released_in" | "sla";
+                            negated: boolean;
+                            /** @enum {string} */
+                            operator?: "all" | "empty" | "before" | "after" | "within";
+                            values: string[];
+                        }[];
+                        actions: ({
+                            /** @constant */
+                            kind: "set_status";
+                            /** Format: uuid */
+                            statusId: string;
+                        } | {
+                            /** @constant */
+                            kind: "set_priority";
+                            /** @enum {string} */
+                            priority: "none" | "urgent" | "high" | "normal" | "low";
+                        } | {
+                            /** @constant */
+                            kind: "assign";
+                            assignee: ("trigger_actor" | "unassigned" | "ai") | string;
+                        } | {
+                            /** @constant */
+                            kind: "add_labels";
+                            labelIds: string[];
+                        } | {
+                            /** @constant */
+                            kind: "remove_labels";
+                            labelIds: string[];
+                        } | {
+                            /** @constant */
+                            kind: "comment";
+                            body: string;
+                        } | {
+                            /** @constant */
+                            kind: "create_issue";
+                            title: string;
+                            /** @default  */
+                            description: string;
+                            /** @default null */
+                            statusId: string | null;
+                            /**
+                             * @default none
+                             * @enum {string}
+                             */
+                            priority: "none" | "urgent" | "high" | "normal" | "low";
+                            /** @default null */
+                            assigneeId: string | null;
+                            /** @default [] */
+                            labelIds: string[];
+                            /** @default false */
+                            subIssue: boolean;
+                        } | {
+                            /** @constant */
+                            kind: "ask_agent";
+                            prompt: string;
+                            /** Format: uuid */
+                            providerId: string;
+                            model: string;
+                            /** @default true */
+                            postAnswer: boolean;
+                            /** @default false */
+                            applyProposals: boolean;
+                        } | {
+                            /** @constant */
+                            kind: "delegate";
+                            /** Format: uuid */
+                            profileId: string;
+                            /**
+                             * @default fix
+                             * @enum {string}
+                             */
+                            task: "fix" | "check" | "resolve";
+                            /** @default  */
+                            instructions: string;
+                            /** @default  */
+                            acceptanceCriteria: string;
+                        } | {
+                            /** @constant */
+                            kind: "prepare_release";
+                            /** Format: uuid */
+                            productId: string;
+                            version: string;
+                            /** @default  */
+                            name: string;
+                            /** @default null */
+                            providerId: string | null;
+                            /** @default  */
+                            model: string;
+                            /** @default  */
+                            instructions: string;
+                        } | {
+                            /** @constant */
+                            kind: "write_release_posts";
+                            /** @default [] */
+                            channelKinds: ("linkedin" | "reddit" | "webhook")[];
+                            /** Format: uuid */
+                            providerId: string;
+                            model: string;
+                            /** @default  */
+                            instructions: string;
+                            /**
+                             * @default issues
+                             * @enum {string}
+                             */
+                            measure: "issues" | "points";
+                            /** @default 0 */
+                            minimumChanges: number;
+                        } | {
+                            /** @constant */
+                            kind: "start_client_session";
+                            instanceId: string;
+                            workspace: string;
+                            title: string;
+                            prompt: string;
+                            /** @default false */
+                            goal: boolean;
+                        } | {
+                            /** @constant */
+                            kind: "git_comment";
+                            body: string;
+                        } | {
+                            /** @constant */
+                            kind: "git_review";
+                            /** @enum {string} */
+                            decision: "approve" | "request_changes" | "comment";
+                            /** @default  */
+                            body: string;
+                        } | {
+                            /** @constant */
+                            kind: "git_merge";
+                            /**
+                             * @default squash
+                             * @enum {string}
+                             */
+                            method: "merge" | "squash" | "rebase";
+                        } | {
+                            /** @constant */
+                            kind: "git_update_branch";
+                        } | {
+                            /** @constant */
+                            kind: "git_retarget";
+                        } | {
+                            /** @constant */
+                            kind: "write_project_updates";
+                            /** @default [] */
+                            projectIds: string[];
+                            /** Format: uuid */
+                            providerId: string;
+                            model: string;
+                        } | {
+                            /** @constant */
+                            kind: "run_automation";
+                            /** Format: uuid */
+                            automationId: string;
+                        } | {
+                            /** @constant */
+                            kind: "set_automation_enabled";
+                            /** Format: uuid */
+                            automationId: string;
+                            enabled: boolean;
+                        } | {
+                            /** @constant */
+                            kind: "send_webhook";
+                            /** Format: uri */
+                            url: string;
+                            /** @default  */
+                            body: string;
+                        } | {
+                            /** @constant */
+                            kind: "request_input";
+                            prompt: string;
+                            key: string;
+                        } | {
+                            /** @constant */
+                            kind: "goal";
+                            objective: string;
+                            successCriteria: string;
+                            /** Format: uuid */
+                            providerId: string;
+                            model: string;
+                            /** @default 3 */
+                            maxIterations: number;
+                        } | {
+                            /** @constant */
+                            kind: "fan_out";
+                            /** Format: uuid */
+                            automationId: string;
+                            /** @default [] */
+                            conditions: {
+                                /** @enum {string} */
+                                field: "status" | "assignee" | "creator" | "priority" | "label" | "project" | "cycle" | "estimate" | "due" | "created" | "updated" | "pull_request" | "team" | "milestone" | "initiative" | "delegate" | "blocked" | "blocking" | "has_parent" | "has_sub_issues" | "duplicate" | "automated" | "released_in" | "sla";
+                                negated: boolean;
+                                /** @enum {string} */
+                                operator?: "all" | "empty" | "before" | "after" | "within";
+                                values: string[];
+                            }[];
+                            /** @default 3 */
+                            concurrency: number;
+                        } | {
+                            /** @constant */
+                            kind: "remember";
+                            key: string;
+                            value: string;
+                        } | {
+                            /** @constant */
+                            kind: "append_document_section";
+                            /** Format: uuid */
+                            documentId: string;
+                            heading: string;
+                            body: string;
+                        } | {
+                            /** @constant */
+                            kind: "notify";
+                            /** @enum {string} */
+                            channel: "slack" | "teams" | "email";
+                            target: string;
+                            /** @default  */
+                            subject: string;
+                            body: string;
+                        })[];
+                        /** @default 100 */
+                        dailyLimit: number;
+                        id: string;
+                        ownerId: string;
+                        ownerName: string;
+                        enabled: boolean;
+                        revision: number;
+                        error: string | null;
+                        nextRunAt: string | null;
+                        lastRunAt: string | null;
+                        runsToday: number;
+                        webhookConfigured: boolean;
+                        /** Format: date-time */
+                        createdAt: string;
+                        /** @description Webhook address. Returned only when a new one is created. */
+                        webhookUrl: string | null;
+                    };
+                };
+            };
+            /** @description Problem details */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    list_manual_automations: {
+        parameters: {
+            query: {
+                issueId: string;
+                cursor?: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            name: string;
+                            /** Format: uuid */
+                            teamId: string;
+                            trigger: {
+                                /** @constant */
+                                kind: "issue_created";
+                            } | {
+                                /** @constant */
+                                kind: "status_changed";
+                                /** @default [] */
+                                statusIds: string[];
+                            } | {
+                                /** @constant */
+                                kind: "priority_changed";
+                                /** @default [] */
+                                priorities: ("none" | "urgent" | "high" | "normal" | "low")[];
+                            } | {
+                                /** @constant */
+                                kind: "assignee_changed";
+                            } | {
+                                /** @constant */
+                                kind: "label_added";
+                                /** @default [] */
+                                labelIds: string[];
+                            } | {
+                                /** @constant */
+                                kind: "comment_created";
+                                /** @default  */
+                                contains: string;
+                            } | {
+                                /** @constant */
+                                kind: "pull_request_changed";
+                                /** @default [] */
+                                stages: ("attention" | "ready" | "review" | "draft" | "merged" | "closed")[];
+                            } | {
+                                /** @constant */
+                                kind: "schedule";
+                                /** @enum {string} */
+                                frequency: "hourly" | "daily" | "weekdays" | "weekly" | "monthly" | "quarterly";
+                                time: string;
+                                /** @default 1 */
+                                weekday: number;
+                                timeZone: string;
+                                /** @default false */
+                                forEachIssue: boolean;
+                            } | {
+                                /** @constant */
+                                kind: "git_event";
+                                events: ("push" | "branch_created" | "branch_deleted" | "tag_created" | "pull_request_opened" | "pull_request_updated" | "pull_request_ready" | "pull_request_draft" | "pull_request_merged" | "pull_request_closed" | "pull_request_reopened" | "review_approved" | "review_changes_requested" | "review_commented" | "review_dismissed" | "comment_created" | "checks_passed" | "checks_failed" | "sandbox_check_passed" | "sandbox_check_failed" | "merge_conflict" | "stack_base_merged")[];
+                                /** @default [] */
+                                repositoryIds: string[];
+                                /** @default [] */
+                                branches: string[];
+                                /** @default [] */
+                                headBranches: string[];
+                                /** @default [] */
+                                actors: string[];
+                                /** @default  */
+                                contains: string;
+                            } | {
+                                /** @constant */
+                                kind: "release_created";
+                                /** @default [] */
+                                productIds: string[];
+                            } | {
+                                /** @constant */
+                                kind: "automation_finished";
+                                /** @default [] */
+                                automationIds: string[];
+                                /**
+                                 * @default [
+                                 *       "failed"
+                                 *     ]
+                                 */
+                                outcomes: ("succeeded" | "failed" | "skipped")[];
+                            } | {
+                                /** @constant */
+                                kind: "webhook";
+                            } | {
+                                /** @constant */
+                                kind: "manual";
+                            } | {
+                                /** @constant */
+                                kind: "issue_triaged";
+                            } | {
+                                /** @constant */
+                                kind: "project_event";
+                                events: ("created" | "updated" | "completed")[];
+                            } | {
+                                /** @constant */
+                                kind: "cycle_event";
+                                events: ("started" | "closed")[];
+                            } | {
+                                /** @constant */
+                                kind: "source_event";
+                                /** @enum {string} */
+                                source: "email" | "sentry" | "grafana" | "teams" | "slack";
+                                /** @default  */
+                                contains: string;
+                            } | {
+                                /** @constant */
+                                kind: "client_event";
+                                events: ("file_changed" | "device_online")[];
+                                /** @default [] */
+                                instanceIds: string[];
+                            } | {
+                                /** @constant */
+                                kind: "release_event";
+                                /** @default [] */
+                                pipelineIds: string[];
+                            };
+                            /** @default [] */
+                            conditions: {
+                                /** @enum {string} */
+                                field: "status" | "assignee" | "creator" | "priority" | "label" | "project" | "cycle" | "estimate" | "due" | "created" | "updated" | "pull_request" | "team" | "milestone" | "initiative" | "delegate" | "blocked" | "blocking" | "has_parent" | "has_sub_issues" | "duplicate" | "automated" | "released_in" | "sla";
+                                negated: boolean;
+                                /** @enum {string} */
+                                operator?: "all" | "empty" | "before" | "after" | "within";
+                                values: string[];
+                            }[];
+                            actions: ({
+                                /** @constant */
+                                kind: "set_status";
+                                /** Format: uuid */
+                                statusId: string;
+                            } | {
+                                /** @constant */
+                                kind: "set_priority";
+                                /** @enum {string} */
+                                priority: "none" | "urgent" | "high" | "normal" | "low";
+                            } | {
+                                /** @constant */
+                                kind: "assign";
+                                assignee: ("trigger_actor" | "unassigned" | "ai") | string;
+                            } | {
+                                /** @constant */
+                                kind: "add_labels";
+                                labelIds: string[];
+                            } | {
+                                /** @constant */
+                                kind: "remove_labels";
+                                labelIds: string[];
+                            } | {
+                                /** @constant */
+                                kind: "comment";
+                                body: string;
+                            } | {
+                                /** @constant */
+                                kind: "create_issue";
+                                title: string;
+                                /** @default  */
+                                description: string;
+                                /** @default null */
+                                statusId: string | null;
+                                /**
+                                 * @default none
+                                 * @enum {string}
+                                 */
+                                priority: "none" | "urgent" | "high" | "normal" | "low";
+                                /** @default null */
+                                assigneeId: string | null;
+                                /** @default [] */
+                                labelIds: string[];
+                                /** @default false */
+                                subIssue: boolean;
+                            } | {
+                                /** @constant */
+                                kind: "ask_agent";
+                                prompt: string;
+                                /** Format: uuid */
+                                providerId: string;
+                                model: string;
+                                /** @default true */
+                                postAnswer: boolean;
+                                /** @default false */
+                                applyProposals: boolean;
+                            } | {
+                                /** @constant */
+                                kind: "delegate";
+                                /** Format: uuid */
+                                profileId: string;
+                                /**
+                                 * @default fix
+                                 * @enum {string}
+                                 */
+                                task: "fix" | "check" | "resolve";
+                                /** @default  */
+                                instructions: string;
+                                /** @default  */
+                                acceptanceCriteria: string;
+                            } | {
+                                /** @constant */
+                                kind: "prepare_release";
+                                /** Format: uuid */
+                                productId: string;
+                                version: string;
+                                /** @default  */
+                                name: string;
+                                /** @default null */
+                                providerId: string | null;
+                                /** @default  */
+                                model: string;
+                                /** @default  */
+                                instructions: string;
+                            } | {
+                                /** @constant */
+                                kind: "write_release_posts";
+                                /** @default [] */
+                                channelKinds: ("linkedin" | "reddit" | "webhook")[];
+                                /** Format: uuid */
+                                providerId: string;
+                                model: string;
+                                /** @default  */
+                                instructions: string;
+                                /**
+                                 * @default issues
+                                 * @enum {string}
+                                 */
+                                measure: "issues" | "points";
+                                /** @default 0 */
+                                minimumChanges: number;
+                            } | {
+                                /** @constant */
+                                kind: "start_client_session";
+                                instanceId: string;
+                                workspace: string;
+                                title: string;
+                                prompt: string;
+                                /** @default false */
+                                goal: boolean;
+                            } | {
+                                /** @constant */
+                                kind: "git_comment";
+                                body: string;
+                            } | {
+                                /** @constant */
+                                kind: "git_review";
+                                /** @enum {string} */
+                                decision: "approve" | "request_changes" | "comment";
+                                /** @default  */
+                                body: string;
+                            } | {
+                                /** @constant */
+                                kind: "git_merge";
+                                /**
+                                 * @default squash
+                                 * @enum {string}
+                                 */
+                                method: "merge" | "squash" | "rebase";
+                            } | {
+                                /** @constant */
+                                kind: "git_update_branch";
+                            } | {
+                                /** @constant */
+                                kind: "git_retarget";
+                            } | {
+                                /** @constant */
+                                kind: "write_project_updates";
+                                /** @default [] */
+                                projectIds: string[];
+                                /** Format: uuid */
+                                providerId: string;
+                                model: string;
+                            } | {
+                                /** @constant */
+                                kind: "run_automation";
+                                /** Format: uuid */
+                                automationId: string;
+                            } | {
+                                /** @constant */
+                                kind: "set_automation_enabled";
+                                /** Format: uuid */
+                                automationId: string;
+                                enabled: boolean;
+                            } | {
+                                /** @constant */
+                                kind: "send_webhook";
+                                /** Format: uri */
+                                url: string;
+                                /** @default  */
+                                body: string;
+                            } | {
+                                /** @constant */
+                                kind: "request_input";
+                                prompt: string;
+                                key: string;
+                            } | {
+                                /** @constant */
+                                kind: "goal";
+                                objective: string;
+                                successCriteria: string;
+                                /** Format: uuid */
+                                providerId: string;
+                                model: string;
+                                /** @default 3 */
+                                maxIterations: number;
+                            } | {
+                                /** @constant */
+                                kind: "fan_out";
+                                /** Format: uuid */
+                                automationId: string;
+                                /** @default [] */
+                                conditions: {
+                                    /** @enum {string} */
+                                    field: "status" | "assignee" | "creator" | "priority" | "label" | "project" | "cycle" | "estimate" | "due" | "created" | "updated" | "pull_request" | "team" | "milestone" | "initiative" | "delegate" | "blocked" | "blocking" | "has_parent" | "has_sub_issues" | "duplicate" | "automated" | "released_in" | "sla";
+                                    negated: boolean;
+                                    /** @enum {string} */
+                                    operator?: "all" | "empty" | "before" | "after" | "within";
+                                    values: string[];
+                                }[];
+                                /** @default 3 */
+                                concurrency: number;
+                            } | {
+                                /** @constant */
+                                kind: "remember";
+                                key: string;
+                                value: string;
+                            } | {
+                                /** @constant */
+                                kind: "append_document_section";
+                                /** Format: uuid */
+                                documentId: string;
+                                heading: string;
+                                body: string;
+                            } | {
+                                /** @constant */
+                                kind: "notify";
+                                /** @enum {string} */
+                                channel: "slack" | "teams" | "email";
+                                target: string;
+                                /** @default  */
+                                subject: string;
+                                body: string;
+                            })[];
+                            /** @default 100 */
+                            dailyLimit: number;
+                            id: string;
+                            ownerId: string;
+                            ownerName: string;
+                            enabled: boolean;
+                            revision: number;
+                            error: string | null;
+                            nextRunAt: string | null;
+                            lastRunAt: string | null;
+                            runsToday: number;
+                            webhookConfigured: boolean;
+                            /** Format: date-time */
+                            createdAt: string;
+                        }[];
+                        nextCursor: string | null;
+                    };
+                };
+            };
+            /** @description Problem details */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_automation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                automationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        name: string;
+                        /** Format: uuid */
+                        teamId: string;
+                        trigger: {
+                            /** @constant */
+                            kind: "issue_created";
+                        } | {
+                            /** @constant */
+                            kind: "status_changed";
+                            /** @default [] */
+                            statusIds: string[];
+                        } | {
+                            /** @constant */
+                            kind: "priority_changed";
+                            /** @default [] */
+                            priorities: ("none" | "urgent" | "high" | "normal" | "low")[];
+                        } | {
+                            /** @constant */
+                            kind: "assignee_changed";
+                        } | {
+                            /** @constant */
+                            kind: "label_added";
+                            /** @default [] */
+                            labelIds: string[];
+                        } | {
+                            /** @constant */
+                            kind: "comment_created";
+                            /** @default  */
+                            contains: string;
+                        } | {
+                            /** @constant */
+                            kind: "pull_request_changed";
+                            /** @default [] */
+                            stages: ("attention" | "ready" | "review" | "draft" | "merged" | "closed")[];
+                        } | {
+                            /** @constant */
+                            kind: "schedule";
+                            /** @enum {string} */
+                            frequency: "hourly" | "daily" | "weekdays" | "weekly" | "monthly" | "quarterly";
+                            time: string;
+                            /** @default 1 */
+                            weekday: number;
+                            timeZone: string;
+                            /** @default false */
+                            forEachIssue: boolean;
+                        } | {
+                            /** @constant */
+                            kind: "git_event";
+                            events: ("push" | "branch_created" | "branch_deleted" | "tag_created" | "pull_request_opened" | "pull_request_updated" | "pull_request_ready" | "pull_request_draft" | "pull_request_merged" | "pull_request_closed" | "pull_request_reopened" | "review_approved" | "review_changes_requested" | "review_commented" | "review_dismissed" | "comment_created" | "checks_passed" | "checks_failed" | "sandbox_check_passed" | "sandbox_check_failed" | "merge_conflict" | "stack_base_merged")[];
+                            /** @default [] */
+                            repositoryIds: string[];
+                            /** @default [] */
+                            branches: string[];
+                            /** @default [] */
+                            headBranches: string[];
+                            /** @default [] */
+                            actors: string[];
+                            /** @default  */
+                            contains: string;
+                        } | {
+                            /** @constant */
+                            kind: "release_created";
+                            /** @default [] */
+                            productIds: string[];
+                        } | {
+                            /** @constant */
+                            kind: "automation_finished";
+                            /** @default [] */
+                            automationIds: string[];
+                            /**
+                             * @default [
+                             *       "failed"
+                             *     ]
+                             */
+                            outcomes: ("succeeded" | "failed" | "skipped")[];
+                        } | {
+                            /** @constant */
+                            kind: "webhook";
+                        } | {
+                            /** @constant */
+                            kind: "manual";
+                        } | {
+                            /** @constant */
+                            kind: "issue_triaged";
+                        } | {
+                            /** @constant */
+                            kind: "project_event";
+                            events: ("created" | "updated" | "completed")[];
+                        } | {
+                            /** @constant */
+                            kind: "cycle_event";
+                            events: ("started" | "closed")[];
+                        } | {
+                            /** @constant */
+                            kind: "source_event";
+                            /** @enum {string} */
+                            source: "email" | "sentry" | "grafana" | "teams" | "slack";
+                            /** @default  */
+                            contains: string;
+                        } | {
+                            /** @constant */
+                            kind: "client_event";
+                            events: ("file_changed" | "device_online")[];
+                            /** @default [] */
+                            instanceIds: string[];
+                        } | {
+                            /** @constant */
+                            kind: "release_event";
+                            /** @default [] */
+                            pipelineIds: string[];
+                        };
+                        /** @default [] */
+                        conditions: {
+                            /** @enum {string} */
+                            field: "status" | "assignee" | "creator" | "priority" | "label" | "project" | "cycle" | "estimate" | "due" | "created" | "updated" | "pull_request" | "team" | "milestone" | "initiative" | "delegate" | "blocked" | "blocking" | "has_parent" | "has_sub_issues" | "duplicate" | "automated" | "released_in" | "sla";
+                            negated: boolean;
+                            /** @enum {string} */
+                            operator?: "all" | "empty" | "before" | "after" | "within";
+                            values: string[];
+                        }[];
+                        actions: ({
+                            /** @constant */
+                            kind: "set_status";
+                            /** Format: uuid */
+                            statusId: string;
+                        } | {
+                            /** @constant */
+                            kind: "set_priority";
+                            /** @enum {string} */
+                            priority: "none" | "urgent" | "high" | "normal" | "low";
+                        } | {
+                            /** @constant */
+                            kind: "assign";
+                            assignee: ("trigger_actor" | "unassigned" | "ai") | string;
+                        } | {
+                            /** @constant */
+                            kind: "add_labels";
+                            labelIds: string[];
+                        } | {
+                            /** @constant */
+                            kind: "remove_labels";
+                            labelIds: string[];
+                        } | {
+                            /** @constant */
+                            kind: "comment";
+                            body: string;
+                        } | {
+                            /** @constant */
+                            kind: "create_issue";
+                            title: string;
+                            /** @default  */
+                            description: string;
+                            /** @default null */
+                            statusId: string | null;
+                            /**
+                             * @default none
+                             * @enum {string}
+                             */
+                            priority: "none" | "urgent" | "high" | "normal" | "low";
+                            /** @default null */
+                            assigneeId: string | null;
+                            /** @default [] */
+                            labelIds: string[];
+                            /** @default false */
+                            subIssue: boolean;
+                        } | {
+                            /** @constant */
+                            kind: "ask_agent";
+                            prompt: string;
+                            /** Format: uuid */
+                            providerId: string;
+                            model: string;
+                            /** @default true */
+                            postAnswer: boolean;
+                            /** @default false */
+                            applyProposals: boolean;
+                        } | {
+                            /** @constant */
+                            kind: "delegate";
+                            /** Format: uuid */
+                            profileId: string;
+                            /**
+                             * @default fix
+                             * @enum {string}
+                             */
+                            task: "fix" | "check" | "resolve";
+                            /** @default  */
+                            instructions: string;
+                            /** @default  */
+                            acceptanceCriteria: string;
+                        } | {
+                            /** @constant */
+                            kind: "prepare_release";
+                            /** Format: uuid */
+                            productId: string;
+                            version: string;
+                            /** @default  */
+                            name: string;
+                            /** @default null */
+                            providerId: string | null;
+                            /** @default  */
+                            model: string;
+                            /** @default  */
+                            instructions: string;
+                        } | {
+                            /** @constant */
+                            kind: "write_release_posts";
+                            /** @default [] */
+                            channelKinds: ("linkedin" | "reddit" | "webhook")[];
+                            /** Format: uuid */
+                            providerId: string;
+                            model: string;
+                            /** @default  */
+                            instructions: string;
+                            /**
+                             * @default issues
+                             * @enum {string}
+                             */
+                            measure: "issues" | "points";
+                            /** @default 0 */
+                            minimumChanges: number;
+                        } | {
+                            /** @constant */
+                            kind: "start_client_session";
+                            instanceId: string;
+                            workspace: string;
+                            title: string;
+                            prompt: string;
+                            /** @default false */
+                            goal: boolean;
+                        } | {
+                            /** @constant */
+                            kind: "git_comment";
+                            body: string;
+                        } | {
+                            /** @constant */
+                            kind: "git_review";
+                            /** @enum {string} */
+                            decision: "approve" | "request_changes" | "comment";
+                            /** @default  */
+                            body: string;
+                        } | {
+                            /** @constant */
+                            kind: "git_merge";
+                            /**
+                             * @default squash
+                             * @enum {string}
+                             */
+                            method: "merge" | "squash" | "rebase";
+                        } | {
+                            /** @constant */
+                            kind: "git_update_branch";
+                        } | {
+                            /** @constant */
+                            kind: "git_retarget";
+                        } | {
+                            /** @constant */
+                            kind: "write_project_updates";
+                            /** @default [] */
+                            projectIds: string[];
+                            /** Format: uuid */
+                            providerId: string;
+                            model: string;
+                        } | {
+                            /** @constant */
+                            kind: "run_automation";
+                            /** Format: uuid */
+                            automationId: string;
+                        } | {
+                            /** @constant */
+                            kind: "set_automation_enabled";
+                            /** Format: uuid */
+                            automationId: string;
+                            enabled: boolean;
+                        } | {
+                            /** @constant */
+                            kind: "send_webhook";
+                            /** Format: uri */
+                            url: string;
+                            /** @default  */
+                            body: string;
+                        } | {
+                            /** @constant */
+                            kind: "request_input";
+                            prompt: string;
+                            key: string;
+                        } | {
+                            /** @constant */
+                            kind: "goal";
+                            objective: string;
+                            successCriteria: string;
+                            /** Format: uuid */
+                            providerId: string;
+                            model: string;
+                            /** @default 3 */
+                            maxIterations: number;
+                        } | {
+                            /** @constant */
+                            kind: "fan_out";
+                            /** Format: uuid */
+                            automationId: string;
+                            /** @default [] */
+                            conditions: {
+                                /** @enum {string} */
+                                field: "status" | "assignee" | "creator" | "priority" | "label" | "project" | "cycle" | "estimate" | "due" | "created" | "updated" | "pull_request" | "team" | "milestone" | "initiative" | "delegate" | "blocked" | "blocking" | "has_parent" | "has_sub_issues" | "duplicate" | "automated" | "released_in" | "sla";
+                                negated: boolean;
+                                /** @enum {string} */
+                                operator?: "all" | "empty" | "before" | "after" | "within";
+                                values: string[];
+                            }[];
+                            /** @default 3 */
+                            concurrency: number;
+                        } | {
+                            /** @constant */
+                            kind: "remember";
+                            key: string;
+                            value: string;
+                        } | {
+                            /** @constant */
+                            kind: "append_document_section";
+                            /** Format: uuid */
+                            documentId: string;
+                            heading: string;
+                            body: string;
+                        } | {
+                            /** @constant */
+                            kind: "notify";
+                            /** @enum {string} */
+                            channel: "slack" | "teams" | "email";
+                            target: string;
+                            /** @default  */
+                            subject: string;
+                            body: string;
+                        })[];
+                        /** @default 100 */
+                        dailyLimit: number;
+                        id: string;
+                        ownerId: string;
+                        ownerName: string;
+                        enabled: boolean;
+                        revision: number;
+                        error: string | null;
+                        nextRunAt: string | null;
+                        lastRunAt: string | null;
+                        runsToday: number;
+                        webhookConfigured: boolean;
+                        /** Format: date-time */
+                        createdAt: string;
+                    };
+                };
+            };
+            /** @description Problem details */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    delete_automation: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path: {
+                automationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown | unknown;
+                };
+            };
+            /** @description Problem details */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    update_automation: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path: {
+                automationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    name?: string;
+                    trigger?: {
+                        /** @constant */
+                        kind: "issue_created";
+                    } | {
+                        /** @constant */
+                        kind: "status_changed";
+                        /** @default [] */
+                        statusIds?: string[];
+                    } | {
+                        /** @constant */
+                        kind: "priority_changed";
+                        /** @default [] */
+                        priorities?: ("none" | "urgent" | "high" | "normal" | "low")[];
+                    } | {
+                        /** @constant */
+                        kind: "assignee_changed";
+                    } | {
+                        /** @constant */
+                        kind: "label_added";
+                        /** @default [] */
+                        labelIds?: string[];
+                    } | {
+                        /** @constant */
+                        kind: "comment_created";
+                        /** @default  */
+                        contains?: string;
+                    } | {
+                        /** @constant */
+                        kind: "pull_request_changed";
+                        /** @default [] */
+                        stages?: ("attention" | "ready" | "review" | "draft" | "merged" | "closed")[];
+                    } | {
+                        /** @constant */
+                        kind: "schedule";
+                        /** @enum {string} */
+                        frequency: "hourly" | "daily" | "weekdays" | "weekly" | "monthly" | "quarterly";
+                        time: string;
+                        /** @default 1 */
+                        weekday?: number;
+                        timeZone: string;
+                        /** @default false */
+                        forEachIssue?: boolean;
+                    } | {
+                        /** @constant */
+                        kind: "git_event";
+                        events: ("push" | "branch_created" | "branch_deleted" | "tag_created" | "pull_request_opened" | "pull_request_updated" | "pull_request_ready" | "pull_request_draft" | "pull_request_merged" | "pull_request_closed" | "pull_request_reopened" | "review_approved" | "review_changes_requested" | "review_commented" | "review_dismissed" | "comment_created" | "checks_passed" | "checks_failed" | "sandbox_check_passed" | "sandbox_check_failed" | "merge_conflict" | "stack_base_merged")[];
+                        /** @default [] */
+                        repositoryIds?: string[];
+                        /** @default [] */
+                        branches?: string[];
+                        /** @default [] */
+                        headBranches?: string[];
+                        /** @default [] */
+                        actors?: string[];
+                        /** @default  */
+                        contains?: string;
+                    } | {
+                        /** @constant */
+                        kind: "release_created";
+                        /** @default [] */
+                        productIds?: string[];
+                    } | {
+                        /** @constant */
+                        kind: "automation_finished";
+                        /** @default [] */
+                        automationIds?: string[];
+                        /**
+                         * @default [
+                         *       "failed"
+                         *     ]
+                         */
+                        outcomes?: ("succeeded" | "failed" | "skipped")[];
+                    } | {
+                        /** @constant */
+                        kind: "webhook";
+                    } | {
+                        /** @constant */
+                        kind: "manual";
+                    } | {
+                        /** @constant */
+                        kind: "issue_triaged";
+                    } | {
+                        /** @constant */
+                        kind: "project_event";
+                        events: ("created" | "updated" | "completed")[];
+                    } | {
+                        /** @constant */
+                        kind: "cycle_event";
+                        events: ("started" | "closed")[];
+                    } | {
+                        /** @constant */
+                        kind: "source_event";
+                        /** @enum {string} */
+                        source: "email" | "sentry" | "grafana" | "teams" | "slack";
+                        /** @default  */
+                        contains?: string;
+                    } | {
+                        /** @constant */
+                        kind: "client_event";
+                        events: ("file_changed" | "device_online")[];
+                        /** @default [] */
+                        instanceIds?: string[];
+                    } | {
+                        /** @constant */
+                        kind: "release_event";
+                        /** @default [] */
+                        pipelineIds?: string[];
+                    };
+                    conditions?: {
+                        /** @enum {string} */
+                        field: "status" | "assignee" | "creator" | "priority" | "label" | "project" | "cycle" | "estimate" | "due" | "created" | "updated" | "pull_request" | "team" | "milestone" | "initiative" | "delegate" | "blocked" | "blocking" | "has_parent" | "has_sub_issues" | "duplicate" | "automated" | "released_in" | "sla";
+                        negated: boolean;
+                        /** @enum {string} */
+                        operator?: "all" | "empty" | "before" | "after" | "within";
+                        values: string[];
+                    }[];
+                    actions?: ({
+                        /** @constant */
+                        kind: "set_status";
+                        /** Format: uuid */
+                        statusId: string;
+                    } | {
+                        /** @constant */
+                        kind: "set_priority";
+                        /** @enum {string} */
+                        priority: "none" | "urgent" | "high" | "normal" | "low";
+                    } | {
+                        /** @constant */
+                        kind: "assign";
+                        assignee: ("trigger_actor" | "unassigned" | "ai") | string;
+                    } | {
+                        /** @constant */
+                        kind: "add_labels";
+                        labelIds: string[];
+                    } | {
+                        /** @constant */
+                        kind: "remove_labels";
+                        labelIds: string[];
+                    } | {
+                        /** @constant */
+                        kind: "comment";
+                        body: string;
+                    } | {
+                        /** @constant */
+                        kind: "create_issue";
+                        title: string;
+                        /** @default  */
+                        description?: string;
+                        /** @default null */
+                        statusId?: string | null;
+                        /**
+                         * @default none
+                         * @enum {string}
+                         */
+                        priority?: "none" | "urgent" | "high" | "normal" | "low";
+                        /** @default null */
+                        assigneeId?: string | null;
+                        /** @default [] */
+                        labelIds?: string[];
+                        /** @default false */
+                        subIssue?: boolean;
+                    } | {
+                        /** @constant */
+                        kind: "ask_agent";
+                        prompt: string;
+                        /** Format: uuid */
+                        providerId: string;
+                        model: string;
+                        /** @default true */
+                        postAnswer?: boolean;
+                        /** @default false */
+                        applyProposals?: boolean;
+                    } | {
+                        /** @constant */
+                        kind: "delegate";
+                        /** Format: uuid */
+                        profileId: string;
+                        /**
+                         * @default fix
+                         * @enum {string}
+                         */
+                        task?: "fix" | "check" | "resolve";
+                        /** @default  */
+                        instructions?: string;
+                        /** @default  */
+                        acceptanceCriteria?: string;
+                    } | {
+                        /** @constant */
+                        kind: "prepare_release";
+                        /** Format: uuid */
+                        productId: string;
+                        version: string;
+                        /** @default  */
+                        name?: string;
+                        /** @default null */
+                        providerId?: string | null;
+                        /** @default  */
+                        model?: string;
+                        /** @default  */
+                        instructions?: string;
+                    } | {
+                        /** @constant */
+                        kind: "write_release_posts";
+                        /** @default [] */
+                        channelKinds?: ("linkedin" | "reddit" | "webhook")[];
+                        /** Format: uuid */
+                        providerId: string;
+                        model: string;
+                        /** @default  */
+                        instructions?: string;
+                        /**
+                         * @default issues
+                         * @enum {string}
+                         */
+                        measure?: "issues" | "points";
+                        /** @default 0 */
+                        minimumChanges?: number;
+                    } | {
+                        /** @constant */
+                        kind: "start_client_session";
+                        instanceId: string;
+                        workspace: string;
+                        title: string;
+                        prompt: string;
+                        /** @default false */
+                        goal?: boolean;
+                    } | {
+                        /** @constant */
+                        kind: "git_comment";
+                        body: string;
+                    } | {
+                        /** @constant */
+                        kind: "git_review";
+                        /** @enum {string} */
+                        decision: "approve" | "request_changes" | "comment";
+                        /** @default  */
+                        body?: string;
+                    } | {
+                        /** @constant */
+                        kind: "git_merge";
+                        /**
+                         * @default squash
+                         * @enum {string}
+                         */
+                        method?: "merge" | "squash" | "rebase";
+                    } | {
+                        /** @constant */
+                        kind: "git_update_branch";
+                    } | {
+                        /** @constant */
+                        kind: "git_retarget";
+                    } | {
+                        /** @constant */
+                        kind: "write_project_updates";
+                        /** @default [] */
+                        projectIds?: string[];
+                        /** Format: uuid */
+                        providerId: string;
+                        model: string;
+                    } | {
+                        /** @constant */
+                        kind: "run_automation";
+                        /** Format: uuid */
+                        automationId: string;
+                    } | {
+                        /** @constant */
+                        kind: "set_automation_enabled";
+                        /** Format: uuid */
+                        automationId: string;
+                        enabled: boolean;
+                    } | {
+                        /** @constant */
+                        kind: "send_webhook";
+                        /** Format: uri */
+                        url: string;
+                        /** @default  */
+                        body?: string;
+                    } | {
+                        /** @constant */
+                        kind: "request_input";
+                        prompt: string;
+                        key: string;
+                    } | {
+                        /** @constant */
+                        kind: "goal";
+                        objective: string;
+                        successCriteria: string;
+                        /** Format: uuid */
+                        providerId: string;
+                        model: string;
+                        /** @default 3 */
+                        maxIterations?: number;
+                    } | {
+                        /** @constant */
+                        kind: "fan_out";
+                        /** Format: uuid */
+                        automationId: string;
+                        /** @default [] */
+                        conditions?: {
+                            /** @enum {string} */
+                            field: "status" | "assignee" | "creator" | "priority" | "label" | "project" | "cycle" | "estimate" | "due" | "created" | "updated" | "pull_request" | "team" | "milestone" | "initiative" | "delegate" | "blocked" | "blocking" | "has_parent" | "has_sub_issues" | "duplicate" | "automated" | "released_in" | "sla";
+                            negated: boolean;
+                            /** @enum {string} */
+                            operator?: "all" | "empty" | "before" | "after" | "within";
+                            values: string[];
+                        }[];
+                        /** @default 3 */
+                        concurrency?: number;
+                    } | {
+                        /** @constant */
+                        kind: "remember";
+                        key: string;
+                        value: string;
+                    } | {
+                        /** @constant */
+                        kind: "append_document_section";
+                        /** Format: uuid */
+                        documentId: string;
+                        heading: string;
+                        body: string;
+                    } | {
+                        /** @constant */
+                        kind: "notify";
+                        /** @enum {string} */
+                        channel: "slack" | "teams" | "email";
+                        target: string;
+                        /** @default  */
+                        subject?: string;
+                        body: string;
+                    })[];
+                    dailyLimit?: number;
+                    change?: {
+                        /** @default  */
+                        reason?: string;
+                        /** @default  */
+                        expectedEffect?: string;
+                    };
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        name: string;
+                        /** Format: uuid */
+                        teamId: string;
+                        trigger: {
+                            /** @constant */
+                            kind: "issue_created";
+                        } | {
+                            /** @constant */
+                            kind: "status_changed";
+                            /** @default [] */
+                            statusIds: string[];
+                        } | {
+                            /** @constant */
+                            kind: "priority_changed";
+                            /** @default [] */
+                            priorities: ("none" | "urgent" | "high" | "normal" | "low")[];
+                        } | {
+                            /** @constant */
+                            kind: "assignee_changed";
+                        } | {
+                            /** @constant */
+                            kind: "label_added";
+                            /** @default [] */
+                            labelIds: string[];
+                        } | {
+                            /** @constant */
+                            kind: "comment_created";
+                            /** @default  */
+                            contains: string;
+                        } | {
+                            /** @constant */
+                            kind: "pull_request_changed";
+                            /** @default [] */
+                            stages: ("attention" | "ready" | "review" | "draft" | "merged" | "closed")[];
+                        } | {
+                            /** @constant */
+                            kind: "schedule";
+                            /** @enum {string} */
+                            frequency: "hourly" | "daily" | "weekdays" | "weekly" | "monthly" | "quarterly";
+                            time: string;
+                            /** @default 1 */
+                            weekday: number;
+                            timeZone: string;
+                            /** @default false */
+                            forEachIssue: boolean;
+                        } | {
+                            /** @constant */
+                            kind: "git_event";
+                            events: ("push" | "branch_created" | "branch_deleted" | "tag_created" | "pull_request_opened" | "pull_request_updated" | "pull_request_ready" | "pull_request_draft" | "pull_request_merged" | "pull_request_closed" | "pull_request_reopened" | "review_approved" | "review_changes_requested" | "review_commented" | "review_dismissed" | "comment_created" | "checks_passed" | "checks_failed" | "sandbox_check_passed" | "sandbox_check_failed" | "merge_conflict" | "stack_base_merged")[];
+                            /** @default [] */
+                            repositoryIds: string[];
+                            /** @default [] */
+                            branches: string[];
+                            /** @default [] */
+                            headBranches: string[];
+                            /** @default [] */
+                            actors: string[];
+                            /** @default  */
+                            contains: string;
+                        } | {
+                            /** @constant */
+                            kind: "release_created";
+                            /** @default [] */
+                            productIds: string[];
+                        } | {
+                            /** @constant */
+                            kind: "automation_finished";
+                            /** @default [] */
+                            automationIds: string[];
+                            /**
+                             * @default [
+                             *       "failed"
+                             *     ]
+                             */
+                            outcomes: ("succeeded" | "failed" | "skipped")[];
+                        } | {
+                            /** @constant */
+                            kind: "webhook";
+                        } | {
+                            /** @constant */
+                            kind: "manual";
+                        } | {
+                            /** @constant */
+                            kind: "issue_triaged";
+                        } | {
+                            /** @constant */
+                            kind: "project_event";
+                            events: ("created" | "updated" | "completed")[];
+                        } | {
+                            /** @constant */
+                            kind: "cycle_event";
+                            events: ("started" | "closed")[];
+                        } | {
+                            /** @constant */
+                            kind: "source_event";
+                            /** @enum {string} */
+                            source: "email" | "sentry" | "grafana" | "teams" | "slack";
+                            /** @default  */
+                            contains: string;
+                        } | {
+                            /** @constant */
+                            kind: "client_event";
+                            events: ("file_changed" | "device_online")[];
+                            /** @default [] */
+                            instanceIds: string[];
+                        } | {
+                            /** @constant */
+                            kind: "release_event";
+                            /** @default [] */
+                            pipelineIds: string[];
+                        };
+                        /** @default [] */
+                        conditions: {
+                            /** @enum {string} */
+                            field: "status" | "assignee" | "creator" | "priority" | "label" | "project" | "cycle" | "estimate" | "due" | "created" | "updated" | "pull_request" | "team" | "milestone" | "initiative" | "delegate" | "blocked" | "blocking" | "has_parent" | "has_sub_issues" | "duplicate" | "automated" | "released_in" | "sla";
+                            negated: boolean;
+                            /** @enum {string} */
+                            operator?: "all" | "empty" | "before" | "after" | "within";
+                            values: string[];
+                        }[];
+                        actions: ({
+                            /** @constant */
+                            kind: "set_status";
+                            /** Format: uuid */
+                            statusId: string;
+                        } | {
+                            /** @constant */
+                            kind: "set_priority";
+                            /** @enum {string} */
+                            priority: "none" | "urgent" | "high" | "normal" | "low";
+                        } | {
+                            /** @constant */
+                            kind: "assign";
+                            assignee: ("trigger_actor" | "unassigned" | "ai") | string;
+                        } | {
+                            /** @constant */
+                            kind: "add_labels";
+                            labelIds: string[];
+                        } | {
+                            /** @constant */
+                            kind: "remove_labels";
+                            labelIds: string[];
+                        } | {
+                            /** @constant */
+                            kind: "comment";
+                            body: string;
+                        } | {
+                            /** @constant */
+                            kind: "create_issue";
+                            title: string;
+                            /** @default  */
+                            description: string;
+                            /** @default null */
+                            statusId: string | null;
+                            /**
+                             * @default none
+                             * @enum {string}
+                             */
+                            priority: "none" | "urgent" | "high" | "normal" | "low";
+                            /** @default null */
+                            assigneeId: string | null;
+                            /** @default [] */
+                            labelIds: string[];
+                            /** @default false */
+                            subIssue: boolean;
+                        } | {
+                            /** @constant */
+                            kind: "ask_agent";
+                            prompt: string;
+                            /** Format: uuid */
+                            providerId: string;
+                            model: string;
+                            /** @default true */
+                            postAnswer: boolean;
+                            /** @default false */
+                            applyProposals: boolean;
+                        } | {
+                            /** @constant */
+                            kind: "delegate";
+                            /** Format: uuid */
+                            profileId: string;
+                            /**
+                             * @default fix
+                             * @enum {string}
+                             */
+                            task: "fix" | "check" | "resolve";
+                            /** @default  */
+                            instructions: string;
+                            /** @default  */
+                            acceptanceCriteria: string;
+                        } | {
+                            /** @constant */
+                            kind: "prepare_release";
+                            /** Format: uuid */
+                            productId: string;
+                            version: string;
+                            /** @default  */
+                            name: string;
+                            /** @default null */
+                            providerId: string | null;
+                            /** @default  */
+                            model: string;
+                            /** @default  */
+                            instructions: string;
+                        } | {
+                            /** @constant */
+                            kind: "write_release_posts";
+                            /** @default [] */
+                            channelKinds: ("linkedin" | "reddit" | "webhook")[];
+                            /** Format: uuid */
+                            providerId: string;
+                            model: string;
+                            /** @default  */
+                            instructions: string;
+                            /**
+                             * @default issues
+                             * @enum {string}
+                             */
+                            measure: "issues" | "points";
+                            /** @default 0 */
+                            minimumChanges: number;
+                        } | {
+                            /** @constant */
+                            kind: "start_client_session";
+                            instanceId: string;
+                            workspace: string;
+                            title: string;
+                            prompt: string;
+                            /** @default false */
+                            goal: boolean;
+                        } | {
+                            /** @constant */
+                            kind: "git_comment";
+                            body: string;
+                        } | {
+                            /** @constant */
+                            kind: "git_review";
+                            /** @enum {string} */
+                            decision: "approve" | "request_changes" | "comment";
+                            /** @default  */
+                            body: string;
+                        } | {
+                            /** @constant */
+                            kind: "git_merge";
+                            /**
+                             * @default squash
+                             * @enum {string}
+                             */
+                            method: "merge" | "squash" | "rebase";
+                        } | {
+                            /** @constant */
+                            kind: "git_update_branch";
+                        } | {
+                            /** @constant */
+                            kind: "git_retarget";
+                        } | {
+                            /** @constant */
+                            kind: "write_project_updates";
+                            /** @default [] */
+                            projectIds: string[];
+                            /** Format: uuid */
+                            providerId: string;
+                            model: string;
+                        } | {
+                            /** @constant */
+                            kind: "run_automation";
+                            /** Format: uuid */
+                            automationId: string;
+                        } | {
+                            /** @constant */
+                            kind: "set_automation_enabled";
+                            /** Format: uuid */
+                            automationId: string;
+                            enabled: boolean;
+                        } | {
+                            /** @constant */
+                            kind: "send_webhook";
+                            /** Format: uri */
+                            url: string;
+                            /** @default  */
+                            body: string;
+                        } | {
+                            /** @constant */
+                            kind: "request_input";
+                            prompt: string;
+                            key: string;
+                        } | {
+                            /** @constant */
+                            kind: "goal";
+                            objective: string;
+                            successCriteria: string;
+                            /** Format: uuid */
+                            providerId: string;
+                            model: string;
+                            /** @default 3 */
+                            maxIterations: number;
+                        } | {
+                            /** @constant */
+                            kind: "fan_out";
+                            /** Format: uuid */
+                            automationId: string;
+                            /** @default [] */
+                            conditions: {
+                                /** @enum {string} */
+                                field: "status" | "assignee" | "creator" | "priority" | "label" | "project" | "cycle" | "estimate" | "due" | "created" | "updated" | "pull_request" | "team" | "milestone" | "initiative" | "delegate" | "blocked" | "blocking" | "has_parent" | "has_sub_issues" | "duplicate" | "automated" | "released_in" | "sla";
+                                negated: boolean;
+                                /** @enum {string} */
+                                operator?: "all" | "empty" | "before" | "after" | "within";
+                                values: string[];
+                            }[];
+                            /** @default 3 */
+                            concurrency: number;
+                        } | {
+                            /** @constant */
+                            kind: "remember";
+                            key: string;
+                            value: string;
+                        } | {
+                            /** @constant */
+                            kind: "append_document_section";
+                            /** Format: uuid */
+                            documentId: string;
+                            heading: string;
+                            body: string;
+                        } | {
+                            /** @constant */
+                            kind: "notify";
+                            /** @enum {string} */
+                            channel: "slack" | "teams" | "email";
+                            target: string;
+                            /** @default  */
+                            subject: string;
+                            body: string;
+                        })[];
+                        /** @default 100 */
+                        dailyLimit: number;
+                        id: string;
+                        ownerId: string;
+                        ownerName: string;
+                        enabled: boolean;
+                        revision: number;
+                        error: string | null;
+                        nextRunAt: string | null;
+                        lastRunAt: string | null;
+                        runsToday: number;
+                        webhookConfigured: boolean;
+                        /** Format: date-time */
+                        createdAt: string;
+                        /** @description Webhook address. Returned only when a new one is created. */
+                        webhookUrl: string | null;
+                    };
+                };
+            };
+            /** @description Problem details */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    list_automation_runs: {
+        parameters: {
+            query?: {
+                automationId?: string;
+                issueId?: string;
+                cursor?: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            id: string;
+                            automationId: string;
+                            automationName: string;
+                            trigger: string;
+                            /** @enum {string} */
+                            state: "queued" | "running" | "waiting" | "succeeded" | "failed" | "skipped";
+                            issueId: string | null;
+                            issueIdentifier: string | null;
+                            actorName: string | null;
+                            steps: {
+                                /** @enum {string} */
+                                kind: "set_status" | "set_priority" | "assign" | "add_labels" | "remove_labels" | "comment" | "create_issue" | "ask_agent" | "delegate" | "prepare_release" | "write_release_posts" | "start_client_session" | "git_comment" | "git_review" | "git_merge" | "git_update_branch" | "git_retarget" | "write_project_updates" | "run_automation" | "set_automation_enabled" | "send_webhook" | "request_input" | "goal" | "fan_out" | "remember" | "append_document_section" | "notify";
+                                /** @enum {string} */
+                                state: "succeeded" | "failed" | "skipped";
+                                detail: string;
+                                link: string | null;
+                            }[];
+                            chatId: string | null;
+                            error: string | null;
+                            loopRevision: number | null;
+                            tokens: number;
+                            costCents: number;
+                            dryRun: boolean;
+                            trial: boolean;
+                            replayOf: string | null;
+                            parentRunId: string | null;
+                            /** Format: date-time */
+                            createdAt: string;
+                            finishedAt: string | null;
+                        }[];
+                        nextCursor: string | null;
+                    };
+                };
+            };
+            /** @description Problem details */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    enable_automation: {
+        parameters: {
+            query?: never;
+            header?: {
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                automationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        name: string;
+                        /** Format: uuid */
+                        teamId: string;
+                        trigger: {
+                            /** @constant */
+                            kind: "issue_created";
+                        } | {
+                            /** @constant */
+                            kind: "status_changed";
+                            /** @default [] */
+                            statusIds: string[];
+                        } | {
+                            /** @constant */
+                            kind: "priority_changed";
+                            /** @default [] */
+                            priorities: ("none" | "urgent" | "high" | "normal" | "low")[];
+                        } | {
+                            /** @constant */
+                            kind: "assignee_changed";
+                        } | {
+                            /** @constant */
+                            kind: "label_added";
+                            /** @default [] */
+                            labelIds: string[];
+                        } | {
+                            /** @constant */
+                            kind: "comment_created";
+                            /** @default  */
+                            contains: string;
+                        } | {
+                            /** @constant */
+                            kind: "pull_request_changed";
+                            /** @default [] */
+                            stages: ("attention" | "ready" | "review" | "draft" | "merged" | "closed")[];
+                        } | {
+                            /** @constant */
+                            kind: "schedule";
+                            /** @enum {string} */
+                            frequency: "hourly" | "daily" | "weekdays" | "weekly" | "monthly" | "quarterly";
+                            time: string;
+                            /** @default 1 */
+                            weekday: number;
+                            timeZone: string;
+                            /** @default false */
+                            forEachIssue: boolean;
+                        } | {
+                            /** @constant */
+                            kind: "git_event";
+                            events: ("push" | "branch_created" | "branch_deleted" | "tag_created" | "pull_request_opened" | "pull_request_updated" | "pull_request_ready" | "pull_request_draft" | "pull_request_merged" | "pull_request_closed" | "pull_request_reopened" | "review_approved" | "review_changes_requested" | "review_commented" | "review_dismissed" | "comment_created" | "checks_passed" | "checks_failed" | "sandbox_check_passed" | "sandbox_check_failed" | "merge_conflict" | "stack_base_merged")[];
+                            /** @default [] */
+                            repositoryIds: string[];
+                            /** @default [] */
+                            branches: string[];
+                            /** @default [] */
+                            headBranches: string[];
+                            /** @default [] */
+                            actors: string[];
+                            /** @default  */
+                            contains: string;
+                        } | {
+                            /** @constant */
+                            kind: "release_created";
+                            /** @default [] */
+                            productIds: string[];
+                        } | {
+                            /** @constant */
+                            kind: "automation_finished";
+                            /** @default [] */
+                            automationIds: string[];
+                            /**
+                             * @default [
+                             *       "failed"
+                             *     ]
+                             */
+                            outcomes: ("succeeded" | "failed" | "skipped")[];
+                        } | {
+                            /** @constant */
+                            kind: "webhook";
+                        } | {
+                            /** @constant */
+                            kind: "manual";
+                        } | {
+                            /** @constant */
+                            kind: "issue_triaged";
+                        } | {
+                            /** @constant */
+                            kind: "project_event";
+                            events: ("created" | "updated" | "completed")[];
+                        } | {
+                            /** @constant */
+                            kind: "cycle_event";
+                            events: ("started" | "closed")[];
+                        } | {
+                            /** @constant */
+                            kind: "source_event";
+                            /** @enum {string} */
+                            source: "email" | "sentry" | "grafana" | "teams" | "slack";
+                            /** @default  */
+                            contains: string;
+                        } | {
+                            /** @constant */
+                            kind: "client_event";
+                            events: ("file_changed" | "device_online")[];
+                            /** @default [] */
+                            instanceIds: string[];
+                        } | {
+                            /** @constant */
+                            kind: "release_event";
+                            /** @default [] */
+                            pipelineIds: string[];
+                        };
+                        /** @default [] */
+                        conditions: {
+                            /** @enum {string} */
+                            field: "status" | "assignee" | "creator" | "priority" | "label" | "project" | "cycle" | "estimate" | "due" | "created" | "updated" | "pull_request" | "team" | "milestone" | "initiative" | "delegate" | "blocked" | "blocking" | "has_parent" | "has_sub_issues" | "duplicate" | "automated" | "released_in" | "sla";
+                            negated: boolean;
+                            /** @enum {string} */
+                            operator?: "all" | "empty" | "before" | "after" | "within";
+                            values: string[];
+                        }[];
+                        actions: ({
+                            /** @constant */
+                            kind: "set_status";
+                            /** Format: uuid */
+                            statusId: string;
+                        } | {
+                            /** @constant */
+                            kind: "set_priority";
+                            /** @enum {string} */
+                            priority: "none" | "urgent" | "high" | "normal" | "low";
+                        } | {
+                            /** @constant */
+                            kind: "assign";
+                            assignee: ("trigger_actor" | "unassigned" | "ai") | string;
+                        } | {
+                            /** @constant */
+                            kind: "add_labels";
+                            labelIds: string[];
+                        } | {
+                            /** @constant */
+                            kind: "remove_labels";
+                            labelIds: string[];
+                        } | {
+                            /** @constant */
+                            kind: "comment";
+                            body: string;
+                        } | {
+                            /** @constant */
+                            kind: "create_issue";
+                            title: string;
+                            /** @default  */
+                            description: string;
+                            /** @default null */
+                            statusId: string | null;
+                            /**
+                             * @default none
+                             * @enum {string}
+                             */
+                            priority: "none" | "urgent" | "high" | "normal" | "low";
+                            /** @default null */
+                            assigneeId: string | null;
+                            /** @default [] */
+                            labelIds: string[];
+                            /** @default false */
+                            subIssue: boolean;
+                        } | {
+                            /** @constant */
+                            kind: "ask_agent";
+                            prompt: string;
+                            /** Format: uuid */
+                            providerId: string;
+                            model: string;
+                            /** @default true */
+                            postAnswer: boolean;
+                            /** @default false */
+                            applyProposals: boolean;
+                        } | {
+                            /** @constant */
+                            kind: "delegate";
+                            /** Format: uuid */
+                            profileId: string;
+                            /**
+                             * @default fix
+                             * @enum {string}
+                             */
+                            task: "fix" | "check" | "resolve";
+                            /** @default  */
+                            instructions: string;
+                            /** @default  */
+                            acceptanceCriteria: string;
+                        } | {
+                            /** @constant */
+                            kind: "prepare_release";
+                            /** Format: uuid */
+                            productId: string;
+                            version: string;
+                            /** @default  */
+                            name: string;
+                            /** @default null */
+                            providerId: string | null;
+                            /** @default  */
+                            model: string;
+                            /** @default  */
+                            instructions: string;
+                        } | {
+                            /** @constant */
+                            kind: "write_release_posts";
+                            /** @default [] */
+                            channelKinds: ("linkedin" | "reddit" | "webhook")[];
+                            /** Format: uuid */
+                            providerId: string;
+                            model: string;
+                            /** @default  */
+                            instructions: string;
+                            /**
+                             * @default issues
+                             * @enum {string}
+                             */
+                            measure: "issues" | "points";
+                            /** @default 0 */
+                            minimumChanges: number;
+                        } | {
+                            /** @constant */
+                            kind: "start_client_session";
+                            instanceId: string;
+                            workspace: string;
+                            title: string;
+                            prompt: string;
+                            /** @default false */
+                            goal: boolean;
+                        } | {
+                            /** @constant */
+                            kind: "git_comment";
+                            body: string;
+                        } | {
+                            /** @constant */
+                            kind: "git_review";
+                            /** @enum {string} */
+                            decision: "approve" | "request_changes" | "comment";
+                            /** @default  */
+                            body: string;
+                        } | {
+                            /** @constant */
+                            kind: "git_merge";
+                            /**
+                             * @default squash
+                             * @enum {string}
+                             */
+                            method: "merge" | "squash" | "rebase";
+                        } | {
+                            /** @constant */
+                            kind: "git_update_branch";
+                        } | {
+                            /** @constant */
+                            kind: "git_retarget";
+                        } | {
+                            /** @constant */
+                            kind: "write_project_updates";
+                            /** @default [] */
+                            projectIds: string[];
+                            /** Format: uuid */
+                            providerId: string;
+                            model: string;
+                        } | {
+                            /** @constant */
+                            kind: "run_automation";
+                            /** Format: uuid */
+                            automationId: string;
+                        } | {
+                            /** @constant */
+                            kind: "set_automation_enabled";
+                            /** Format: uuid */
+                            automationId: string;
+                            enabled: boolean;
+                        } | {
+                            /** @constant */
+                            kind: "send_webhook";
+                            /** Format: uri */
+                            url: string;
+                            /** @default  */
+                            body: string;
+                        } | {
+                            /** @constant */
+                            kind: "request_input";
+                            prompt: string;
+                            key: string;
+                        } | {
+                            /** @constant */
+                            kind: "goal";
+                            objective: string;
+                            successCriteria: string;
+                            /** Format: uuid */
+                            providerId: string;
+                            model: string;
+                            /** @default 3 */
+                            maxIterations: number;
+                        } | {
+                            /** @constant */
+                            kind: "fan_out";
+                            /** Format: uuid */
+                            automationId: string;
+                            /** @default [] */
+                            conditions: {
+                                /** @enum {string} */
+                                field: "status" | "assignee" | "creator" | "priority" | "label" | "project" | "cycle" | "estimate" | "due" | "created" | "updated" | "pull_request" | "team" | "milestone" | "initiative" | "delegate" | "blocked" | "blocking" | "has_parent" | "has_sub_issues" | "duplicate" | "automated" | "released_in" | "sla";
+                                negated: boolean;
+                                /** @enum {string} */
+                                operator?: "all" | "empty" | "before" | "after" | "within";
+                                values: string[];
+                            }[];
+                            /** @default 3 */
+                            concurrency: number;
+                        } | {
+                            /** @constant */
+                            kind: "remember";
+                            key: string;
+                            value: string;
+                        } | {
+                            /** @constant */
+                            kind: "append_document_section";
+                            /** Format: uuid */
+                            documentId: string;
+                            heading: string;
+                            body: string;
+                        } | {
+                            /** @constant */
+                            kind: "notify";
+                            /** @enum {string} */
+                            channel: "slack" | "teams" | "email";
+                            target: string;
+                            /** @default  */
+                            subject: string;
+                            body: string;
+                        })[];
+                        /** @default 100 */
+                        dailyLimit: number;
+                        id: string;
+                        ownerId: string;
+                        ownerName: string;
+                        enabled: boolean;
+                        revision: number;
+                        error: string | null;
+                        nextRunAt: string | null;
+                        lastRunAt: string | null;
+                        runsToday: number;
+                        webhookConfigured: boolean;
+                        /** Format: date-time */
+                        createdAt: string;
+                    };
+                };
+            };
+            /** @description Problem details */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    disable_automation: {
+        parameters: {
+            query?: never;
+            header?: {
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                automationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        name: string;
+                        /** Format: uuid */
+                        teamId: string;
+                        trigger: {
+                            /** @constant */
+                            kind: "issue_created";
+                        } | {
+                            /** @constant */
+                            kind: "status_changed";
+                            /** @default [] */
+                            statusIds: string[];
+                        } | {
+                            /** @constant */
+                            kind: "priority_changed";
+                            /** @default [] */
+                            priorities: ("none" | "urgent" | "high" | "normal" | "low")[];
+                        } | {
+                            /** @constant */
+                            kind: "assignee_changed";
+                        } | {
+                            /** @constant */
+                            kind: "label_added";
+                            /** @default [] */
+                            labelIds: string[];
+                        } | {
+                            /** @constant */
+                            kind: "comment_created";
+                            /** @default  */
+                            contains: string;
+                        } | {
+                            /** @constant */
+                            kind: "pull_request_changed";
+                            /** @default [] */
+                            stages: ("attention" | "ready" | "review" | "draft" | "merged" | "closed")[];
+                        } | {
+                            /** @constant */
+                            kind: "schedule";
+                            /** @enum {string} */
+                            frequency: "hourly" | "daily" | "weekdays" | "weekly" | "monthly" | "quarterly";
+                            time: string;
+                            /** @default 1 */
+                            weekday: number;
+                            timeZone: string;
+                            /** @default false */
+                            forEachIssue: boolean;
+                        } | {
+                            /** @constant */
+                            kind: "git_event";
+                            events: ("push" | "branch_created" | "branch_deleted" | "tag_created" | "pull_request_opened" | "pull_request_updated" | "pull_request_ready" | "pull_request_draft" | "pull_request_merged" | "pull_request_closed" | "pull_request_reopened" | "review_approved" | "review_changes_requested" | "review_commented" | "review_dismissed" | "comment_created" | "checks_passed" | "checks_failed" | "sandbox_check_passed" | "sandbox_check_failed" | "merge_conflict" | "stack_base_merged")[];
+                            /** @default [] */
+                            repositoryIds: string[];
+                            /** @default [] */
+                            branches: string[];
+                            /** @default [] */
+                            headBranches: string[];
+                            /** @default [] */
+                            actors: string[];
+                            /** @default  */
+                            contains: string;
+                        } | {
+                            /** @constant */
+                            kind: "release_created";
+                            /** @default [] */
+                            productIds: string[];
+                        } | {
+                            /** @constant */
+                            kind: "automation_finished";
+                            /** @default [] */
+                            automationIds: string[];
+                            /**
+                             * @default [
+                             *       "failed"
+                             *     ]
+                             */
+                            outcomes: ("succeeded" | "failed" | "skipped")[];
+                        } | {
+                            /** @constant */
+                            kind: "webhook";
+                        } | {
+                            /** @constant */
+                            kind: "manual";
+                        } | {
+                            /** @constant */
+                            kind: "issue_triaged";
+                        } | {
+                            /** @constant */
+                            kind: "project_event";
+                            events: ("created" | "updated" | "completed")[];
+                        } | {
+                            /** @constant */
+                            kind: "cycle_event";
+                            events: ("started" | "closed")[];
+                        } | {
+                            /** @constant */
+                            kind: "source_event";
+                            /** @enum {string} */
+                            source: "email" | "sentry" | "grafana" | "teams" | "slack";
+                            /** @default  */
+                            contains: string;
+                        } | {
+                            /** @constant */
+                            kind: "client_event";
+                            events: ("file_changed" | "device_online")[];
+                            /** @default [] */
+                            instanceIds: string[];
+                        } | {
+                            /** @constant */
+                            kind: "release_event";
+                            /** @default [] */
+                            pipelineIds: string[];
+                        };
+                        /** @default [] */
+                        conditions: {
+                            /** @enum {string} */
+                            field: "status" | "assignee" | "creator" | "priority" | "label" | "project" | "cycle" | "estimate" | "due" | "created" | "updated" | "pull_request" | "team" | "milestone" | "initiative" | "delegate" | "blocked" | "blocking" | "has_parent" | "has_sub_issues" | "duplicate" | "automated" | "released_in" | "sla";
+                            negated: boolean;
+                            /** @enum {string} */
+                            operator?: "all" | "empty" | "before" | "after" | "within";
+                            values: string[];
+                        }[];
+                        actions: ({
+                            /** @constant */
+                            kind: "set_status";
+                            /** Format: uuid */
+                            statusId: string;
+                        } | {
+                            /** @constant */
+                            kind: "set_priority";
+                            /** @enum {string} */
+                            priority: "none" | "urgent" | "high" | "normal" | "low";
+                        } | {
+                            /** @constant */
+                            kind: "assign";
+                            assignee: ("trigger_actor" | "unassigned" | "ai") | string;
+                        } | {
+                            /** @constant */
+                            kind: "add_labels";
+                            labelIds: string[];
+                        } | {
+                            /** @constant */
+                            kind: "remove_labels";
+                            labelIds: string[];
+                        } | {
+                            /** @constant */
+                            kind: "comment";
+                            body: string;
+                        } | {
+                            /** @constant */
+                            kind: "create_issue";
+                            title: string;
+                            /** @default  */
+                            description: string;
+                            /** @default null */
+                            statusId: string | null;
+                            /**
+                             * @default none
+                             * @enum {string}
+                             */
+                            priority: "none" | "urgent" | "high" | "normal" | "low";
+                            /** @default null */
+                            assigneeId: string | null;
+                            /** @default [] */
+                            labelIds: string[];
+                            /** @default false */
+                            subIssue: boolean;
+                        } | {
+                            /** @constant */
+                            kind: "ask_agent";
+                            prompt: string;
+                            /** Format: uuid */
+                            providerId: string;
+                            model: string;
+                            /** @default true */
+                            postAnswer: boolean;
+                            /** @default false */
+                            applyProposals: boolean;
+                        } | {
+                            /** @constant */
+                            kind: "delegate";
+                            /** Format: uuid */
+                            profileId: string;
+                            /**
+                             * @default fix
+                             * @enum {string}
+                             */
+                            task: "fix" | "check" | "resolve";
+                            /** @default  */
+                            instructions: string;
+                            /** @default  */
+                            acceptanceCriteria: string;
+                        } | {
+                            /** @constant */
+                            kind: "prepare_release";
+                            /** Format: uuid */
+                            productId: string;
+                            version: string;
+                            /** @default  */
+                            name: string;
+                            /** @default null */
+                            providerId: string | null;
+                            /** @default  */
+                            model: string;
+                            /** @default  */
+                            instructions: string;
+                        } | {
+                            /** @constant */
+                            kind: "write_release_posts";
+                            /** @default [] */
+                            channelKinds: ("linkedin" | "reddit" | "webhook")[];
+                            /** Format: uuid */
+                            providerId: string;
+                            model: string;
+                            /** @default  */
+                            instructions: string;
+                            /**
+                             * @default issues
+                             * @enum {string}
+                             */
+                            measure: "issues" | "points";
+                            /** @default 0 */
+                            minimumChanges: number;
+                        } | {
+                            /** @constant */
+                            kind: "start_client_session";
+                            instanceId: string;
+                            workspace: string;
+                            title: string;
+                            prompt: string;
+                            /** @default false */
+                            goal: boolean;
+                        } | {
+                            /** @constant */
+                            kind: "git_comment";
+                            body: string;
+                        } | {
+                            /** @constant */
+                            kind: "git_review";
+                            /** @enum {string} */
+                            decision: "approve" | "request_changes" | "comment";
+                            /** @default  */
+                            body: string;
+                        } | {
+                            /** @constant */
+                            kind: "git_merge";
+                            /**
+                             * @default squash
+                             * @enum {string}
+                             */
+                            method: "merge" | "squash" | "rebase";
+                        } | {
+                            /** @constant */
+                            kind: "git_update_branch";
+                        } | {
+                            /** @constant */
+                            kind: "git_retarget";
+                        } | {
+                            /** @constant */
+                            kind: "write_project_updates";
+                            /** @default [] */
+                            projectIds: string[];
+                            /** Format: uuid */
+                            providerId: string;
+                            model: string;
+                        } | {
+                            /** @constant */
+                            kind: "run_automation";
+                            /** Format: uuid */
+                            automationId: string;
+                        } | {
+                            /** @constant */
+                            kind: "set_automation_enabled";
+                            /** Format: uuid */
+                            automationId: string;
+                            enabled: boolean;
+                        } | {
+                            /** @constant */
+                            kind: "send_webhook";
+                            /** Format: uri */
+                            url: string;
+                            /** @default  */
+                            body: string;
+                        } | {
+                            /** @constant */
+                            kind: "request_input";
+                            prompt: string;
+                            key: string;
+                        } | {
+                            /** @constant */
+                            kind: "goal";
+                            objective: string;
+                            successCriteria: string;
+                            /** Format: uuid */
+                            providerId: string;
+                            model: string;
+                            /** @default 3 */
+                            maxIterations: number;
+                        } | {
+                            /** @constant */
+                            kind: "fan_out";
+                            /** Format: uuid */
+                            automationId: string;
+                            /** @default [] */
+                            conditions: {
+                                /** @enum {string} */
+                                field: "status" | "assignee" | "creator" | "priority" | "label" | "project" | "cycle" | "estimate" | "due" | "created" | "updated" | "pull_request" | "team" | "milestone" | "initiative" | "delegate" | "blocked" | "blocking" | "has_parent" | "has_sub_issues" | "duplicate" | "automated" | "released_in" | "sla";
+                                negated: boolean;
+                                /** @enum {string} */
+                                operator?: "all" | "empty" | "before" | "after" | "within";
+                                values: string[];
+                            }[];
+                            /** @default 3 */
+                            concurrency: number;
+                        } | {
+                            /** @constant */
+                            kind: "remember";
+                            key: string;
+                            value: string;
+                        } | {
+                            /** @constant */
+                            kind: "append_document_section";
+                            /** Format: uuid */
+                            documentId: string;
+                            heading: string;
+                            body: string;
+                        } | {
+                            /** @constant */
+                            kind: "notify";
+                            /** @enum {string} */
+                            channel: "slack" | "teams" | "email";
+                            target: string;
+                            /** @default  */
+                            subject: string;
+                            body: string;
+                        })[];
+                        /** @default 100 */
+                        dailyLimit: number;
+                        id: string;
+                        ownerId: string;
+                        ownerName: string;
+                        enabled: boolean;
+                        revision: number;
+                        error: string | null;
+                        nextRunAt: string | null;
+                        lastRunAt: string | null;
+                        runsToday: number;
+                        webhookConfigured: boolean;
+                        /** Format: date-time */
+                        createdAt: string;
+                    };
+                };
+            };
+            /** @description Problem details */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    rotate_automation_webhook: {
+        parameters: {
+            query?: never;
+            header?: {
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                automationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        webhookUrl: string;
+                    };
+                };
+            };
+            /** @description Problem details */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    run_automation: {
+        parameters: {
+            query?: never;
+            header?: {
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                automationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    /** @default null */
+                    issueId?: string | null;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        runIds: string[];
                     };
                 };
             };

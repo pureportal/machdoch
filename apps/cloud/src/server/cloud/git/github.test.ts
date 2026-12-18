@@ -727,7 +727,7 @@ it("lists, details and changes pull requests only for people who can see a linke
   const filtered = (values: string[], negated = false) =>
     runtime.planning
       .listIssueSummaries(owner, {
-        conditions: [{ field: "pullRequest", negated, values }],
+        conditions: [{ field: "pull_request", negated, values }],
       })
       .then((issues) => issues.map((entry) => entry.identifier).sort());
   expect(await filtered(["attention"])).toEqual(["SEC-1"]);

@@ -242,7 +242,7 @@ export function filterFieldDefinitions(
       ],
     },
     {
-      field: "pullRequest",
+      field: "pull_request",
       label: "Pull request",
       icon: GitPullRequest,
       options: [
@@ -288,7 +288,7 @@ export function filterFieldDefinitions(
       ],
     },
     {
-      field: "releasedIn",
+      field: "released_in",
       label: "Released in",
       icon: Rocket,
       options: [
@@ -316,9 +316,9 @@ export function filterFieldDefinitions(
     },
     { field: "blocked", label: "Blocked", icon: Ban, options: flag },
     { field: "blocking", label: "Blocking", icon: OctagonAlert, options: flag },
-    { field: "hasParent", label: "Has parent", icon: Network, options: flag },
+    { field: "has_parent", label: "Has parent", icon: Network, options: flag },
     {
-      field: "hasSubIssues",
+      field: "has_sub_issues",
       label: "Has sub-issues",
       icon: ListTree,
       options: flag,

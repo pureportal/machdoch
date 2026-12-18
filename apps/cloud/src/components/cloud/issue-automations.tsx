@@ -8,7 +8,8 @@ import type {
   CloudAutomation,
   CloudAutomationRun,
 } from "@/lib/cloud-automation-contract";
-import { CloudRequestError, cloudRequest } from "./api-client";
+import { api, call } from "@/api/client";
+import { CloudRequestError } from "./api-client";
 import { PropertyMenu } from "./property-menu";
 import { useToast } from "./toast";
 
@@ -23,10 +24,13 @@ export function IssueAutomations({ issueId }: { issueId: string }) {
   const tracking = useRef<AbortController | null>(null);
   useEffect(() => {
     const abort = new AbortController();
-    cloudRequest<CloudAutomation[]>(`automations/manual?issueId=${issueId}`, {
-      signal: abort.signal,
-    })
-      .then(setAutomations)
+    call(
+      api.GET("/manual-automations", {
+        params: { query: { issueId, limit: 100 } },
+        signal: abort.signal,
+      }),
+    )
+      .then((page) => setAutomations(page.items))
       .catch(() => setAutomations([]));
     return () => {
       abort.abort();
@@ -41,9 +45,11 @@ export function IssueAutomations({ issueId }: { issueId: string }) {
     for (let poll = 0; poll < maximumPolls; poll++) {
       await new Promise((resolve) => setTimeout(resolve, pollMs));
       if (signal.aborted) return null;
-      const runs = await cloudRequest<CloudAutomationRun[]>(
-        `automations/runs?issueId=${issueId}`,
-        { signal },
+      const runs = await call(
+        api.GET("/automation-runs", {
+          params: { query: { issueId, limit: 100 } },
+          signal,
+        }),
       ).catch((reason: unknown) => {
         if (
           reason instanceof CloudRequestError &&
@@ -52,7 +58,7 @@ export function IssueAutomations({ issueId }: { issueId: string }) {
           return null;
         throw reason;
       });
-      const current = runs?.find((entry) => entry.id === runId);
+      const current = runs?.items.find((entry) => entry.id === runId);
       if (current && !["queued", "running", "waiting"].includes(current.state))
         return current;
     }
@@ -64,14 +70,12 @@ export function IssueAutomations({ issueId }: { issueId: string }) {
     tracking.current = abort;
     setRunning(true);
     try {
-      const { runIds } = await cloudRequest<{ runIds: string[] }>(
-        `automations/${automation.id}/run`,
-        {
-          method: "POST",
-          key: crypto.randomUUID(),
+      const { runIds } = await call(
+        api.POST("/automations/{automationId}/run", {
+          params: { path: { automationId: automation.id } },
           body: { issueId },
           signal: abort.signal,
-        },
+        }),
       );
       const [runId] = runIds;
       if (!runId) {

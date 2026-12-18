@@ -40,12 +40,27 @@ describe("issue filter conditions", () => {
   it("round-trips operators, negation and OR groups through the filter parameter", () => {
     const tree: IssueFilterTree = {
       conditions: [
-        { field: "label", negated: false, operator: "all", values: [first, second] },
+        {
+          field: "label",
+          negated: false,
+          operator: "all",
+          values: [first, second],
+        },
         { field: "estimate", negated: true, values: ["3", "5"] },
         { field: "blocked", negated: true, values: ["yes"] },
         { field: "assignee", negated: false, operator: "empty", values: [] },
-        { field: "due", negated: false, operator: "before", values: ["2026-03-01"] },
-        { field: "created", negated: false, operator: "within", values: ["14"] },
+        {
+          field: "due",
+          negated: false,
+          operator: "before",
+          values: ["2026-03-01"],
+        },
+        {
+          field: "created",
+          negated: false,
+          operator: "within",
+          values: ["14"],
+        },
       ],
       groups: [
         [
@@ -62,13 +77,17 @@ describe("issue filter conditions", () => {
   it("replaces legacy keys with one filter parameter and keeps other parameters", () => {
     const search = new URLSearchParams({ teamId: first, priority: "low" });
     const next = withIssueFilterTree(search, {
-      conditions: [{ field: "priority", negated: true, values: ["low", "none"] }],
+      conditions: [
+        { field: "priority", negated: true, values: ["low", "none"] },
+      ],
       groups: [],
     });
     expect(next.get("priority")).toBeNull();
     expect(next.get("teamId")).toBe(first);
     expect(parseIssueFilterTree(Object.fromEntries(next))).toEqual({
-      conditions: [{ field: "priority", negated: true, values: ["low", "none"] }],
+      conditions: [
+        { field: "priority", negated: true, values: ["low", "none"] },
+      ],
       groups: [],
     });
     expect(
@@ -79,7 +98,9 @@ describe("issue filter conditions", () => {
 
   it("ignores malformed terms and collapses single-member groups", () => {
     expect(
-      decodeIssueFilter(`bogus:1;priority:high;(status:${first});label.before:x`),
+      decodeIssueFilter(
+        `bogus:1;priority:high;(status:${first});label.before:x`,
+      ),
     ).toEqual({
       conditions: [
         { field: "priority", negated: false, values: ["high"] },
@@ -90,30 +111,100 @@ describe("issue filter conditions", () => {
   });
 
   it("validates values and operators per field", () => {
-    expect(valid({ field: "creator", negated: false, values: ["none"] })).toBe(false);
-    expect(valid({ field: "status", negated: false, values: [first, first] })).toBe(false);
-    expect(valid({ field: "due", negated: true, values: ["overdue", "none"] })).toBe(true);
-    expect(valid({ field: "status", negated: false, operator: "all", values: [first] })).toBe(false);
-    expect(valid({ field: "label", negated: false, operator: "all", values: [first] })).toBe(true);
-    expect(valid({ field: "label", negated: false, operator: "empty", values: [first] })).toBe(false);
-    expect(valid({ field: "creator", negated: false, operator: "empty", values: [] })).toBe(false);
-    expect(valid({ field: "due", negated: false, operator: "after", values: ["2026-02-30"] })).toBe(false);
-    expect(valid({ field: "updated", negated: false, operator: "within", values: ["0"] })).toBe(false);
-    expect(valid({ field: "updated", negated: false, operator: "within", values: ["30"] })).toBe(true);
-    expect(valid({ field: "blocking", negated: false, values: ["no"] })).toBe(false);
-    expect(valid({ field: "estimate", negated: false, values: ["a,b"] })).toBe(false);
-    expect(valid({ field: "cycle", negated: false, values: ["previous", first] })).toBe(true);
+    expect(valid({ field: "creator", negated: false, values: ["none"] })).toBe(
+      false,
+    );
+    expect(
+      valid({ field: "status", negated: false, values: [first, first] }),
+    ).toBe(false);
+    expect(
+      valid({ field: "due", negated: true, values: ["overdue", "none"] }),
+    ).toBe(true);
+    expect(
+      valid({
+        field: "status",
+        negated: false,
+        operator: "all",
+        values: [first],
+      }),
+    ).toBe(false);
+    expect(
+      valid({
+        field: "label",
+        negated: false,
+        operator: "all",
+        values: [first],
+      }),
+    ).toBe(true);
+    expect(
+      valid({
+        field: "label",
+        negated: false,
+        operator: "empty",
+        values: [first],
+      }),
+    ).toBe(false);
+    expect(
+      valid({
+        field: "creator",
+        negated: false,
+        operator: "empty",
+        values: [],
+      }),
+    ).toBe(false);
+    expect(
+      valid({
+        field: "due",
+        negated: false,
+        operator: "after",
+        values: ["2026-02-30"],
+      }),
+    ).toBe(false);
+    expect(
+      valid({
+        field: "updated",
+        negated: false,
+        operator: "within",
+        values: ["0"],
+      }),
+    ).toBe(false);
+    expect(
+      valid({
+        field: "updated",
+        negated: false,
+        operator: "within",
+        values: ["30"],
+      }),
+    ).toBe(true);
+    expect(valid({ field: "blocking", negated: false, values: ["no"] })).toBe(
+      false,
+    );
+    expect(valid({ field: "estimate", negated: false, values: ["a,b"] })).toBe(
+      false,
+    );
+    expect(
+      valid({ field: "cycle", negated: false, values: ["previous", first] }),
+    ).toBe(true);
     expect(issueFilterOperatorsFor("label")).toEqual(["all", "empty"]);
-    expect(issueFilterOperatorsFor("due")).toEqual(["empty", "before", "after", "within"]);
-    expect(issueFilterOperatorsFor("hasParent")).toEqual([]);
+    expect(issueFilterOperatorsFor("due")).toEqual([
+      "empty",
+      "before",
+      "after",
+      "within",
+    ]);
+    expect(issueFilterOperatorsFor("has_parent")).toEqual([]);
   });
 
   it("requires OR groups to hold two to ten valid conditions", () => {
     const condition = { field: "priority", negated: false, values: ["high"] };
     expect(issueFilterGroupSchema.safeParse([condition]).success).toBe(false);
-    expect(issueFilterGroupSchema.safeParse([condition, condition]).success).toBe(true);
     expect(
-      issueFilterGroupSchema.safeParse(Array.from({ length: 11 }, () => condition)).success,
+      issueFilterGroupSchema.safeParse([condition, condition]).success,
+    ).toBe(true);
+    expect(
+      issueFilterGroupSchema.safeParse(
+        Array.from({ length: 11 }, () => condition),
+      ).success,
     ).toBe(false);
   });
 });

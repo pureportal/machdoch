@@ -288,7 +288,11 @@ export class CloudAutomations {
     actor: CloudActor,
     key: string,
     id: string,
-    input: { revision: number; automation: AutomationInput; change: RevisionChange },
+    input: {
+      revision: number;
+      automation: AutomationInput;
+      change: RevisionChange;
+    },
   ): Promise<AutomationSecret> {
     return this.database.transaction(async (sql) => {
       const current = await readAutomation(sql, actor, id, true);
@@ -375,7 +379,10 @@ export class CloudAutomations {
     });
   }
 
-  rotateWebhook(actor: CloudActor, id: string): Promise<AutomationSecret> {
+  rotateWebhook(
+    actor: CloudActor,
+    id: string,
+  ): Promise<{ id: string; webhookUrl: string }> {
     return this.database.transaction(async (sql) => {
       const current = await readAutomation(sql, actor, id, true);
       requireOwner(current, actor);

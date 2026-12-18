@@ -129,7 +129,7 @@ async function releasedIn(value: string) {
     await runtime.planning.listIssueSummaries(owner, {
       conditions: [
         issueFilterConditionSchema.parse({
-          field: "releasedIn",
+          field: "released_in",
           negated: false,
           values: [value],
         }),

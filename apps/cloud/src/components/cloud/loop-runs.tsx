@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input";
 import type { CloudAutomationRun } from "@/lib/cloud-automation-contract";
 import type { CloudLoopRunDetail } from "@/lib/cloud-loop-contract";
 import { formatLoopCost } from "@/lib/loop-list";
+import { api, call } from "@/api/client";
 import { cloudRequest, createCommandSender } from "./api-client";
 import { AutomationRuns, runStateLabels } from "./automation-runs";
 import { useToast } from "./toast";
@@ -232,11 +233,12 @@ export function LoopRuns({
   const [openRunId, setOpenRunId] = useState<string | null>(null);
   const [starting, setStarting] = useState(false);
   const load = useCallback(async () => {
-    setRuns(
-      await cloudRequest<CloudAutomationRun[]>(
-        `automations/runs?automationId=${loopId}`,
-      ),
+    const page = await call(
+      api.GET("/automation-runs", {
+        params: { query: { automationId: loopId, limit: 100 } },
+      }),
     );
+    setRuns(page.items);
   }, [loopId]);
   useEffect(() => {
     void load().catch((reason: Error) => toast(reason.message, "error"));

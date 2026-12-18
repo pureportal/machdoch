@@ -1,10 +1,11 @@
-import { noRevisionChange, type RevisionChange } from "@machdoch/fleet-protocol/cloud-execution";
+import {
+  noRevisionChange,
+  revisionChangeSchema,
+  type RevisionChange,
+} from "@machdoch/fleet-protocol/cloud-execution";
 import { randomUUID } from "node:crypto";
 import { expect, it } from "vitest";
-import {
-  automationInputSchema,
-  automationUpdateSchema,
-} from "../../../lib/cloud-automation-contract";
+import { automationInputSchema } from "../../../lib/cloud-automation-contract";
 import {
   loopConfigSchema,
   loopConfigUpdateSchema,
@@ -119,10 +120,10 @@ it("validates and defaults change reasons at the API boundary", () => {
     }),
   ).toThrow();
   expect(() =>
-    automationUpdateSchema.parse({
-      revision: 1,
-      automation: { name: "Loop", teamId, trigger: { kind: "manual" }, actions: [commentAction] },
-      change: { reason: "Fix", expectedEffect: "", extra: true },
+    revisionChangeSchema.parse({
+      reason: "Fix",
+      expectedEffect: "",
+      extra: true,
     }),
   ).toThrow();
 });
@@ -141,16 +142,27 @@ it("records why each revision changed and measures its runs, flagging a success 
     successDropped: false,
   });
 
-  await insertRuns(id, baseline, ["succeeded", "succeeded", "succeeded", "succeeded"], {
-    costCents: 5,
-  });
+  await insertRuns(
+    id,
+    baseline,
+    ["succeeded", "succeeded", "succeeded", "succeeded"],
+    {
+      costCents: 5,
+    },
+  );
   await insertRuns(id, baseline, ["skipped"]);
   await insertRuns(id, baseline, ["failed", "failed"], { dryRun: true });
 
   const changed = await changeConfig(
     id,
-    { reason: "Try a cheaper model", expectedEffect: "Same success rate at lower cost" },
-    (config) => ({ ...config, executor: { ...config.executor, model: "cheaper-model" } }),
+    {
+      reason: "Try a cheaper model",
+      expectedEffect: "Same success rate at lower cost",
+    },
+    (config) => ({
+      ...config,
+      executor: { ...config.executor, model: "cheaper-model" },
+    }),
   );
   expect(changed.revision).toBe(baseline + 1);
   const [waited, approved, messaged] = await insertRuns(
@@ -170,11 +182,18 @@ it("records why each revision changed and measures its runs, flagging a success 
     [{ kind: "comment", body: "Checked again" }],
   );
   await updateAutomation(id, noRevisionChange, [
-    { kind: "ask_agent", prompt: "Review {{issue.title}}", providerId, model: "fixture-model" },
+    {
+      kind: "ask_agent",
+      prompt: "Review {{issue.title}}",
+      providerId,
+      model: "fixture-model",
+    },
   ]);
 
   const loop = await loops().get(owner, id);
-  const byRevision = new Map(loop.revisions.map((entry) => [entry.revision, entry]));
+  const byRevision = new Map(
+    loop.revisions.map((entry) => [entry.revision, entry]),
+  );
   expect(loop.revisions.map((entry) => entry.revision)).toEqual(
     [...loop.revisions.map((entry) => entry.revision)].sort((a, b) => b - a),
   );
@@ -268,7 +287,11 @@ it("requires a reason when Agent proposes a change and carries it into the revis
     {
       text: "",
       toolCalls: [
-        { id: "unexplained", name: "propose_automation", arguments: definition },
+        {
+          id: "unexplained",
+          name: "propose_automation",
+          arguments: definition,
+        },
         {
           id: "explained",
           name: "propose_automation",
@@ -291,7 +314,10 @@ it("requires a reason when Agent proposes a change and carries it into the revis
     context: [],
     attachmentIds: [],
   });
-  await runtime.inference.worker.runOne(owner.organizationId, submission.requestId);
+  await runtime.inference.worker.runOne(
+    owner.organizationId,
+    submission.requestId,
+  );
 
   expect(modelRequests[1]?.userPrompt).toContain(
     "Earlier fix for duplicate comments",
