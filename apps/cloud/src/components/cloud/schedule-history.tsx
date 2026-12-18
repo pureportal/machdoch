@@ -1,9 +1,8 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useId, useRef, useState } from "react";
-import type { ScheduleOccurrence } from "@/lib/cloud-schedule-contract";
+import { api, call, type ScheduleOccurrence } from "@/api/client";
 import { Button } from "@/components/ui/button";
-import { cloudRequest } from "./api-client";
 import { Timestamp } from "./timestamp";
 
 export function ScheduleHistory({ id }: { id: string }) {
@@ -11,7 +10,7 @@ export function ScheduleHistory({ id }: { id: string }) {
     [loading, setLoading] = useState(false),
     [error, setError] = useState("");
   const [items, setItems] = useState<ScheduleOccurrence[]>([]),
-    [more, setMore] = useState(false);
+    [cursor, setCursor] = useState<string | null>(null);
   const region = useId(),
     controller = useRef<AbortController | null>(null);
   useEffect(() => () => controller.current?.abort(), []);
@@ -21,18 +20,24 @@ export function ScheduleHistory({ id }: { id: string }) {
     controller.current = abort;
     setLoading(true);
     setError("");
-    const last = append ? items.at(-1) : null;
-    const cursor = last
-      ? `?beforeAt=${last.at}&beforeRevision=${last.revision}`
-      : "";
-    void cloudRequest<ScheduleOccurrence[]>(
-      `schedules/${id}/history${cursor}`,
-      { signal: abort.signal },
+    void call(
+      api.GET("/schedules/{scheduleId}/occurrences", {
+        params: {
+          path: { scheduleId: id },
+          query: {
+            limit: 100,
+            ...(append && cursor ? { cursor } : {}),
+          },
+        },
+        signal: abort.signal,
+      }),
     )
-      .then((rows) => {
+      .then((page) => {
         if (abort.signal.aborted) return;
-        setItems((previous) => (append ? [...previous, ...rows] : rows));
-        setMore(rows.length === 100);
+        setItems((previous) =>
+          append ? [...previous, ...page.items] : page.items,
+        );
+        setCursor(page.nextCursor);
       })
       .catch((reason: Error) => {
         if (!abort.signal.aborted) setError(reason.message);
@@ -106,7 +111,7 @@ export function ScheduleHistory({ id }: { id: string }) {
           {loading ? (
             <p role="status">Loading…</p>
           ) : (
-            (more || error) && (
+            (cursor || error) && (
               <Button variant="outline" onClick={() => load(items.length > 0)}>
                 {items.length ? "Load earlier" : "Retry history"}
               </Button>

@@ -21,6 +21,7 @@ import { projectStatusesContract } from "./project-statuses";
 import { pulseContract } from "./pulse";
 import { projectsContract } from "./projects";
 import { TITLE } from "./shared";
+import { schedulesContract } from "./schedules";
 import { slasContract } from "./slas";
 import { teamsContract } from "./teams";
 import { viewsContract } from "./views";
@@ -47,6 +48,7 @@ export const contract = {
   emailSettings: emailSettingsContract,
   aiActivity: aiActivityContract,
   agentSettings: agentSettingsContract,
+  schedules: schedulesContract,
   ...connectionsContract,
 };
 

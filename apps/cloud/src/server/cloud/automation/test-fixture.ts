@@ -108,7 +108,7 @@ export function scheduledTaskInput({
       start: new Date(Date.now() - 3600000).toISOString(),
       everyMs: 60000,
     },
-    missed: "bounded-all",
+    missed: "bounded_all",
     catchUpLimit: 3,
     lookbackHours: 1,
   });

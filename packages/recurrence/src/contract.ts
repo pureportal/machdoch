@@ -16,6 +16,7 @@ const instant = z
   }, "Use an ISO instant between 1970 and 2499.");
 const date = z
   .string()
+  .max(10)
   .regex(/^\d{4}-\d{2}-\d{2}$/)
   .refine((value) => {
     try {
@@ -25,7 +26,10 @@ const date = z
       return false;
     }
   }, "Use a valid date.");
-const time = z.string().regex(/^(?:[01]\d|2[0-3]):[0-5]\d$/);
+const time = z
+  .string()
+  .max(5)
+  .regex(/^(?:[01]\d|2[0-3]):[0-5]\d$/);
 const weekday = z.strictObject({
   day: z.number().int().min(1).max(7),
   ordinal: z

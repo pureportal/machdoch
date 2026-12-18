@@ -1,6 +1,11 @@
 import { z } from "zod";
 import type { RecurrenceInput } from "@machdoch/recurrence";
 import { cloudId, issueInputSchema, revision } from "./cloud-contract";
+import {
+  recurrenceFromApi,
+  recurrenceToApi,
+  type ApiRecurrence,
+} from "./cloud-recurrence-contract";
 import { runInputSchema } from "@machdoch/fleet-protocol/cloud-execution";
 
 export const scheduleIssueSchema = issueInputSchema.omit({
@@ -24,6 +29,7 @@ export const scheduleActionSchema = z.discriminatedUnion("kind", [
 ]);
 export type ScheduleAction = z.output<typeof scheduleActionSchema>;
 
+export const scheduleMissedPolicies = ["skip", "latest", "bounded_all"] as const;
 export const scheduleInputSchema = z.strictObject({
   name: z.string().trim().min(1).max(120),
   teamId: cloudId,
@@ -31,52 +37,16 @@ export const scheduleInputSchema = z.strictObject({
   recurrence: z
     .unknown()
     .refine((value) => value !== undefined, "Choose a schedule."),
-  missed: z.enum(["skip", "latest", "bounded-all"]),
+  missed: z.enum(scheduleMissedPolicies),
   catchUpLimit: z.number().int().min(1).max(20),
   lookbackHours: z.number().int().min(1).max(168),
 });
-export const scheduleUpdateSchema = scheduleInputSchema.extend({ revision });
-export const scheduleStateSchema = z.strictObject({
-  revision,
-  enabled: z.boolean(),
-});
-export const scheduleArchiveSchema = z.strictObject({
-  revision,
-  archived: z.boolean(),
-});
-export const scheduleListSchema = z.strictObject({
-  teamId: cloudId.optional(),
-  offset: z.number().int().min(0).max(1_000_000).default(0),
-  archived: z.boolean().default(false),
-});
-export type ScheduleFilters = z.input<typeof scheduleListSchema>;
-export const scheduleQuerySchema = scheduleListSchema.extend({
-  offset: z.coerce
-    .number()
-    .pipe(scheduleListSchema.shape.offset.unwrap())
-    .default(0),
-  archived: z
-    .enum(["true", "false"])
-    .default("false")
-    .transform((value) => value === "true"),
-});
-const historyInstant = z.number().int().min(0).max(16725225599999);
-const completeHistoryCursor = (value: {
-  beforeAt?: number;
-  beforeRevision?: number;
-}) => (value.beforeAt === undefined) === (value.beforeRevision === undefined);
-export const scheduleHistorySchema = z
-  .strictObject({
-    beforeAt: historyInstant.optional(),
-    beforeRevision: revision.optional(),
-  })
-  .refine(completeHistoryCursor, "Provide both history cursor values.");
-export const scheduleHistoryQuerySchema = z
-  .strictObject({
-    beforeAt: z.coerce.number().pipe(historyInstant).optional(),
-    beforeRevision: z.coerce.number().pipe(revision).optional(),
-  })
-  .refine(completeHistoryCursor, "Provide both history cursor values.");
+export interface ScheduleFilters {
+  teamId?: string | undefined;
+  archived?: boolean | undefined;
+  offset?: number | undefined;
+  limit?: number | undefined;
+}
 export type ScheduleInput = z.output<typeof scheduleInputSchema>;
 export interface CloudSchedule {
   id: string;
@@ -115,4 +85,26 @@ export interface ScheduleOccurrence {
   completedAt: number | null;
   usedTokens: number;
   reservedTokens: number;
+}
+
+export type ApiSchedule = Omit<CloudSchedule, "recurrence" | "nextAt"> & {
+  recurrence: ApiRecurrence;
+  nextAt: string | null;
+};
+
+export function scheduleToApi(schedule: CloudSchedule): ApiSchedule {
+  return {
+    ...schedule,
+    recurrence: recurrenceToApi(schedule.recurrence),
+    nextAt:
+      schedule.nextAt === null ? null : new Date(schedule.nextAt).toISOString(),
+  };
+}
+
+export function scheduleFromApi(schedule: ApiSchedule): CloudSchedule {
+  return {
+    ...schedule,
+    recurrence: recurrenceFromApi(schedule.recurrence),
+    nextAt: schedule.nextAt === null ? null : Date.parse(schedule.nextAt),
+  };
 }

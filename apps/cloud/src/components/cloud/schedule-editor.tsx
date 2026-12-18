@@ -3,10 +3,14 @@
 import { useRef, useState } from "react";
 import type { RecurrenceInput } from "@machdoch/recurrence";
 import type { CloudWorkspace } from "@/lib/cloud-contract";
-import type {
-  CloudSchedule,
-  ScheduleInput,
-  ScheduleAction,
+import { api, call, ifMatch } from "@/api/client";
+import { recurrenceToApi } from "@/lib/cloud-recurrence-contract";
+import {
+  scheduleFromApi,
+  type CloudSchedule,
+  type ScheduleAction,
+  type ScheduleInput,
+  type ScheduleIssue,
 } from "@/lib/cloud-schedule-contract";
 import { Field } from "@/components/field";
 import { FormDialog } from "@/components/form-dialog";
@@ -14,12 +18,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import {
-  cloudRequest,
-  CloudRequestError,
-  createCommandSender,
-  formText,
-} from "./api-client";
+import { CloudRequestError, formText } from "./api-client";
 import { ScheduleRecurrence } from "./schedule-recurrence";
 import { ScheduleTaskFields } from "./schedule-task-fields";
 import { ScheduleIssueOptions } from "./schedule-issue-options";
@@ -61,7 +60,6 @@ export function ScheduleEditor({
   const [missed, setMissed] = useState<ScheduleInput["missed"]>(
     schedule?.missed ?? "skip",
   );
-  const sender = useRef(createCommandSender());
   const issueOptions = useRef<HTMLDetailsElement | null>(null);
   return (
     <FormDialog
@@ -78,41 +76,41 @@ export function ScheduleEditor({
         (actionKind === "run-task" && !taskAction)
       }
       onSubmit={async (form) => {
-        const input = {
-          account: {
-            organizationId: workspace.organization.id,
-            userId: workspace.actor.id,
-          },
-          name: formText(form, "name"),
-          teamId,
-          action:
-            actionKind === "run-task"
-              ? taskAction
-              : {
-                  kind: "create-issue",
+        if (!recurrence || (actionKind === "run-task" && !taskAction)) return;
+        const action =
+          actionKind === "run-task" && taskAction
+            ? taskAction
+            : {
+                  kind: "create-issue" as const,
                   issue: {
                     teamId,
                     title: formText(form, "title"),
                     description: formText(form, "description"),
                     acceptanceCriteria: formText(form, "acceptanceCriteria"),
                     status: formIssueStatus(form),
-                    priority: formText(form, "priority"),
+                    priority: formText(form, "priority") as ScheduleIssue["priority"],
                     projectId: formText(form, "project") || null,
                     assigneeId: formText(form, "assignee") || null,
                     estimate: formText(form, "estimate") || null,
                   },
-                },
-          recurrence,
+                };
+        const input = {
+          name: formText(form, "name"),
+          action,
+          recurrence: recurrenceToApi(recurrence),
           missed,
           catchUpLimit: Number(formText(form, "catchUpLimit") || "1"),
           lookbackHours: Number(formText(form, "lookbackHours") || "24"),
-          ...(current ? { revision: current.revision } : {}),
         };
         try {
-          await sender.current(
-            current ? `schedules/${current.id}` : "schedules",
-            input,
-            current ? "PATCH" : "POST",
+          await call(
+            current
+              ? api.PATCH("/schedules/{scheduleId}", {
+                  params: { path: { scheduleId: current.id } },
+                  body: input,
+                  headers: ifMatch(current.revision),
+                })
+              : api.POST("/schedules", { body: { ...input, teamId } }),
           );
           await onSaved();
         } catch (error) {
@@ -122,7 +120,7 @@ export function ScheduleEditor({
           }
           if (
             error instanceof CloudRequestError &&
-            error.code === "revision_conflict" &&
+            error.code === "precondition_failed" &&
             current
           )
             setConflict(true);
@@ -161,8 +159,13 @@ export function ScheduleEditor({
             onClick={() => {
               setLoading(true);
               setLoadError("");
-              void cloudRequest<CloudSchedule>(`schedules/${current!.id}`)
-                .then((next) => {
+              void call(
+                api.GET("/schedules/{scheduleId}", {
+                  params: { path: { scheduleId: current!.id } },
+                }),
+              )
+                .then((record) => {
+                  const next = scheduleFromApi(record);
                   if (next.enabled)
                     throw new Error(
                       "The schedule is active. Pause it before editing.",
@@ -316,7 +319,7 @@ export function ScheduleEditor({
                 ? "Run the latest task"
                 : "Create the latest issue"}
             </option>
-            <option value="bounded-all">
+            <option value="bounded_all">
               {actionKind === "run-task"
                 ? "Run recent tasks"
                 : "Create several recent issues"}
@@ -336,7 +339,7 @@ export function ScheduleEditor({
             />
           </Field>
         )}
-        {missed === "bounded-all" && (
+        {missed === "bounded_all" && (
           <Field
             label="Maximum catch-up occurrences"
             htmlFor="schedule-catchup"

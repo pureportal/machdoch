@@ -2119,6 +2119,174 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/schedules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List schedules
+         * @description Lists recurring schedules that create issues or start AI tasks, newest first.
+         */
+        get: operations["list_schedules"];
+        put?: never;
+        /**
+         * Create a schedule
+         * @description Creates a paused schedule.
+         */
+        post: operations["create_schedule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/schedules/{scheduleId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get a schedule
+         * @description Returns one schedule with its rule, action and budget use.
+         */
+        get: operations["get_schedule"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Edit a schedule
+         * @description Changes a paused schedule. Its team cannot change. Fields you leave out keep their value.
+         */
+        patch: operations["update_schedule"];
+        trace?: never;
+    };
+    "/schedules/{scheduleId}/occurrences": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List a schedule's occurrences
+         * @description Lists what a schedule did at each date, newest first: the issue it created, the task it started or why it skipped.
+         */
+        get: operations["list_schedule_occurrences"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/schedules/{scheduleId}/pause": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Pause a schedule
+         * @description Stops future occurrences. Work already started continues.
+         */
+        post: operations["pause_schedule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/schedules/{scheduleId}/resume": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Resume a schedule
+         * @description Starts the schedule again from its next date.
+         */
+        post: operations["resume_schedule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/schedules/{scheduleId}/archive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Archive a schedule
+         * @description Hides a schedule and stops future occurrences. Work already started continues.
+         */
+        post: operations["archive_schedule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/schedules/{scheduleId}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Restore a schedule
+         * @description Brings an archived schedule back as a paused draft.
+         */
+        post: operations["restore_schedule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/recurrence-previews": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Preview a recurrence rule
+         * @description Returns the next dates a recurrence rule produces.
+         */
+        post: operations["preview_recurrence"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/connected-apps": {
         parameters: {
             query?: never;
@@ -10052,6 +10220,2618 @@ export interface operations {
                     "application/json": {
                         /** @description Repositories the Agent may work in. Empty allows all. */
                         repositoryIds: string[];
+                    };
+                };
+            };
+            /** @description Problem details */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    list_schedules: {
+        parameters: {
+            query?: {
+                teamId?: string;
+                archived?: "true" | "false";
+                cursor?: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            id: string;
+                            name: string;
+                            teamId: string;
+                            ownerId: string;
+                            ownerName: string;
+                            revision: number;
+                            enabled: boolean;
+                            archived: boolean;
+                            action: {
+                                /** @constant */
+                                kind: "create-issue";
+                                issue: {
+                                    /** Format: uuid */
+                                    teamId: string;
+                                    title: string;
+                                    /** @default  */
+                                    description: string;
+                                    /** @default  */
+                                    acceptanceCriteria: string;
+                                    /** @default null */
+                                    status: {
+                                        /** Format: uuid */
+                                        id: string;
+                                        revision: number;
+                                    } | null;
+                                    /**
+                                     * @default none
+                                     * @enum {string}
+                                     */
+                                    priority: "none" | "urgent" | "high" | "normal" | "low";
+                                    /** @default null */
+                                    projectId: string | null;
+                                    /** @default null */
+                                    milestoneId: string | null;
+                                    /** @default null */
+                                    assigneeId: string | null;
+                                    /** @default false */
+                                    aiAssigned: boolean;
+                                    /** @default null */
+                                    estimate: string | null;
+                                };
+                            } | {
+                                /** @constant */
+                                kind: "run-task";
+                                run: {
+                                    /** Format: uuid */
+                                    profileId: string;
+                                    subject: {
+                                        /** @constant */
+                                        kind: "issue";
+                                        /** Format: uuid */
+                                        id: string;
+                                        revision: number;
+                                    } | {
+                                        /** @constant */
+                                        kind: "project";
+                                        /** Format: uuid */
+                                        id: string;
+                                        revision: number;
+                                        /** @enum {string} */
+                                        purpose: "research" | "maintenance" | "test";
+                                        objective: string;
+                                        acceptanceCriteria: string;
+                                    };
+                                };
+                                profileRevision: number;
+                                maxRuns: number;
+                                maxTokens: number;
+                                /** Format: date-time */
+                                expiresAt: string;
+                            };
+                            recurrence: {
+                                /** @constant */
+                                kind: "once";
+                                at: string;
+                            } | {
+                                /** @constant */
+                                kind: "interval";
+                                start: string;
+                                end?: string;
+                                everyMs: number;
+                            } | {
+                                /** @constant */
+                                kind: "fixed-delay";
+                                start: string;
+                                end?: string;
+                                delayMs: number;
+                            } | {
+                                /** @constant */
+                                kind: "calendar";
+                                start: string;
+                                end?: string;
+                                timezone: string;
+                                /**
+                                 * @default earlier
+                                 * @enum {string}
+                                 */
+                                fold: "earlier" | "both";
+                                /**
+                                 * @description What happens to a time that falls into a daylight saving gap.
+                                 * @default skip
+                                 * @enum {string}
+                                 */
+                                gap: "skip" | "shift_forward";
+                                /** @default [] */
+                                excludeDates: string[];
+                                /** @default [] */
+                                excludeInstants: string[];
+                                business?: {
+                                    calendarId: string;
+                                    revision: number;
+                                    workingDays: number[];
+                                    holidays: string[];
+                                    /** @enum {string} */
+                                    policy: "skip" | "next" | "previous";
+                                    /** @default 31 */
+                                    maxShiftDays: number;
+                                };
+                                rules: {
+                                    /** @enum {string} */
+                                    frequency: "daily" | "weekly" | "monthly" | "yearly";
+                                    /** @default 1 */
+                                    interval: number;
+                                    times: string[];
+                                    months?: number[];
+                                    monthDays?: number[];
+                                    weekdays?: {
+                                        day: number;
+                                        ordinal?: number;
+                                    }[];
+                                }[];
+                                count?: number;
+                            } | {
+                                /** @constant */
+                                kind: "cron";
+                                start: string;
+                                end?: string;
+                                timezone: string;
+                                /**
+                                 * @default earlier
+                                 * @enum {string}
+                                 */
+                                fold: "earlier" | "both";
+                                /**
+                                 * @description What happens to a time that falls into a daylight saving gap.
+                                 * @default skip
+                                 * @enum {string}
+                                 */
+                                gap: "skip" | "shift_forward";
+                                /** @default [] */
+                                excludeDates: string[];
+                                /** @default [] */
+                                excludeInstants: string[];
+                                business?: {
+                                    calendarId: string;
+                                    revision: number;
+                                    workingDays: number[];
+                                    holidays: string[];
+                                    /** @enum {string} */
+                                    policy: "skip" | "next" | "previous";
+                                    /** @default 31 */
+                                    maxShiftDays: number;
+                                };
+                                expression: string;
+                            } | {
+                                /** @constant */
+                                kind: "rrule";
+                                start: string;
+                                end?: string;
+                                timezone: string;
+                                /**
+                                 * @default earlier
+                                 * @enum {string}
+                                 */
+                                fold: "earlier" | "both";
+                                /**
+                                 * @description What happens to a time that falls into a daylight saving gap.
+                                 * @default skip
+                                 * @enum {string}
+                                 */
+                                gap: "skip" | "shift_forward";
+                                /** @default [] */
+                                excludeDates: string[];
+                                /** @default [] */
+                                excludeInstants: string[];
+                                business?: {
+                                    calendarId: string;
+                                    revision: number;
+                                    workingDays: number[];
+                                    holidays: string[];
+                                    /** @enum {string} */
+                                    policy: "skip" | "next" | "previous";
+                                    /** @default 31 */
+                                    maxShiftDays: number;
+                                };
+                                rule: string;
+                                /** @default [] */
+                                rdates: string[];
+                            };
+                            /** @enum {string} */
+                            missed: "skip" | "latest" | "bounded_all";
+                            catchUpLimit: number;
+                            lookbackHours: number;
+                            nextAt: string | null;
+                            error: string | null;
+                            providerRevision: number | null;
+                            admittedRuns: number;
+                            usedTokens: number;
+                            reservedTokens: number;
+                            waitingRunId: string | null;
+                            definitionKey: string;
+                            /** Format: date-time */
+                            createdAt: string;
+                        }[];
+                        nextCursor: string | null;
+                    };
+                };
+            };
+            /** @description Problem details */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    create_schedule: {
+        parameters: {
+            query?: never;
+            header?: {
+                "Idempotency-Key"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    name: string;
+                    /** Format: uuid */
+                    teamId: string;
+                    action: {
+                        /** @constant */
+                        kind: "create-issue";
+                        issue: {
+                            /** Format: uuid */
+                            teamId: string;
+                            title: string;
+                            /** @default  */
+                            description?: string;
+                            /** @default  */
+                            acceptanceCriteria?: string;
+                            /** @default null */
+                            status?: {
+                                /** Format: uuid */
+                                id: string;
+                                revision: number;
+                            } | null;
+                            /**
+                             * @default none
+                             * @enum {string}
+                             */
+                            priority?: "none" | "urgent" | "high" | "normal" | "low";
+                            /** @default null */
+                            projectId?: string | null;
+                            /** @default null */
+                            milestoneId?: string | null;
+                            /** @default null */
+                            assigneeId?: string | null;
+                            /** @default false */
+                            aiAssigned?: boolean;
+                            /** @default null */
+                            estimate?: string | null;
+                        };
+                    } | {
+                        /** @constant */
+                        kind: "run-task";
+                        run: {
+                            /** Format: uuid */
+                            profileId: string;
+                            subject: {
+                                /** @constant */
+                                kind: "issue";
+                                /** Format: uuid */
+                                id: string;
+                                revision: number;
+                            } | {
+                                /** @constant */
+                                kind: "project";
+                                /** Format: uuid */
+                                id: string;
+                                revision: number;
+                                /** @enum {string} */
+                                purpose: "research" | "maintenance" | "test";
+                                objective: string;
+                                acceptanceCriteria: string;
+                            };
+                        };
+                        profileRevision: number;
+                        maxRuns: number;
+                        maxTokens: number;
+                        /** Format: date-time */
+                        expiresAt: string;
+                    };
+                    recurrence: {
+                        /** @constant */
+                        kind: "once";
+                        at: string;
+                    } | {
+                        /** @constant */
+                        kind: "interval";
+                        start: string;
+                        end?: string;
+                        everyMs: number;
+                    } | {
+                        /** @constant */
+                        kind: "fixed-delay";
+                        start: string;
+                        end?: string;
+                        delayMs: number;
+                    } | {
+                        /** @constant */
+                        kind: "calendar";
+                        start: string;
+                        end?: string;
+                        timezone: string;
+                        /**
+                         * @default earlier
+                         * @enum {string}
+                         */
+                        fold?: "earlier" | "both";
+                        /**
+                         * @description What happens to a time that falls into a daylight saving gap.
+                         * @default skip
+                         * @enum {string}
+                         */
+                        gap?: "skip" | "shift_forward";
+                        /** @default [] */
+                        excludeDates?: string[];
+                        /** @default [] */
+                        excludeInstants?: string[];
+                        business?: {
+                            calendarId: string;
+                            revision: number;
+                            workingDays: number[];
+                            holidays: string[];
+                            /** @enum {string} */
+                            policy: "skip" | "next" | "previous";
+                            /** @default 31 */
+                            maxShiftDays?: number;
+                        };
+                        rules: {
+                            /** @enum {string} */
+                            frequency: "daily" | "weekly" | "monthly" | "yearly";
+                            /** @default 1 */
+                            interval?: number;
+                            times: string[];
+                            months?: number[];
+                            monthDays?: number[];
+                            weekdays?: {
+                                day: number;
+                                ordinal?: number;
+                            }[];
+                        }[];
+                        count?: number;
+                    } | {
+                        /** @constant */
+                        kind: "cron";
+                        start: string;
+                        end?: string;
+                        timezone: string;
+                        /**
+                         * @default earlier
+                         * @enum {string}
+                         */
+                        fold?: "earlier" | "both";
+                        /**
+                         * @description What happens to a time that falls into a daylight saving gap.
+                         * @default skip
+                         * @enum {string}
+                         */
+                        gap?: "skip" | "shift_forward";
+                        /** @default [] */
+                        excludeDates?: string[];
+                        /** @default [] */
+                        excludeInstants?: string[];
+                        business?: {
+                            calendarId: string;
+                            revision: number;
+                            workingDays: number[];
+                            holidays: string[];
+                            /** @enum {string} */
+                            policy: "skip" | "next" | "previous";
+                            /** @default 31 */
+                            maxShiftDays?: number;
+                        };
+                        expression: string;
+                    } | {
+                        /** @constant */
+                        kind: "rrule";
+                        start: string;
+                        end?: string;
+                        timezone: string;
+                        /**
+                         * @default earlier
+                         * @enum {string}
+                         */
+                        fold?: "earlier" | "both";
+                        /**
+                         * @description What happens to a time that falls into a daylight saving gap.
+                         * @default skip
+                         * @enum {string}
+                         */
+                        gap?: "skip" | "shift_forward";
+                        /** @default [] */
+                        excludeDates?: string[];
+                        /** @default [] */
+                        excludeInstants?: string[];
+                        business?: {
+                            calendarId: string;
+                            revision: number;
+                            workingDays: number[];
+                            holidays: string[];
+                            /** @enum {string} */
+                            policy: "skip" | "next" | "previous";
+                            /** @default 31 */
+                            maxShiftDays?: number;
+                        };
+                        rule: string;
+                        /** @default [] */
+                        rdates?: string[];
+                    };
+                    /** @enum {string} */
+                    missed: "skip" | "latest" | "bounded_all";
+                    catchUpLimit: number;
+                    lookbackHours: number;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            201: {
+                headers: {
+                    Location?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        id: string;
+                        name: string;
+                        teamId: string;
+                        ownerId: string;
+                        ownerName: string;
+                        revision: number;
+                        enabled: boolean;
+                        archived: boolean;
+                        action: {
+                            /** @constant */
+                            kind: "create-issue";
+                            issue: {
+                                /** Format: uuid */
+                                teamId: string;
+                                title: string;
+                                /** @default  */
+                                description: string;
+                                /** @default  */
+                                acceptanceCriteria: string;
+                                /** @default null */
+                                status: {
+                                    /** Format: uuid */
+                                    id: string;
+                                    revision: number;
+                                } | null;
+                                /**
+                                 * @default none
+                                 * @enum {string}
+                                 */
+                                priority: "none" | "urgent" | "high" | "normal" | "low";
+                                /** @default null */
+                                projectId: string | null;
+                                /** @default null */
+                                milestoneId: string | null;
+                                /** @default null */
+                                assigneeId: string | null;
+                                /** @default false */
+                                aiAssigned: boolean;
+                                /** @default null */
+                                estimate: string | null;
+                            };
+                        } | {
+                            /** @constant */
+                            kind: "run-task";
+                            run: {
+                                /** Format: uuid */
+                                profileId: string;
+                                subject: {
+                                    /** @constant */
+                                    kind: "issue";
+                                    /** Format: uuid */
+                                    id: string;
+                                    revision: number;
+                                } | {
+                                    /** @constant */
+                                    kind: "project";
+                                    /** Format: uuid */
+                                    id: string;
+                                    revision: number;
+                                    /** @enum {string} */
+                                    purpose: "research" | "maintenance" | "test";
+                                    objective: string;
+                                    acceptanceCriteria: string;
+                                };
+                            };
+                            profileRevision: number;
+                            maxRuns: number;
+                            maxTokens: number;
+                            /** Format: date-time */
+                            expiresAt: string;
+                        };
+                        recurrence: {
+                            /** @constant */
+                            kind: "once";
+                            at: string;
+                        } | {
+                            /** @constant */
+                            kind: "interval";
+                            start: string;
+                            end?: string;
+                            everyMs: number;
+                        } | {
+                            /** @constant */
+                            kind: "fixed-delay";
+                            start: string;
+                            end?: string;
+                            delayMs: number;
+                        } | {
+                            /** @constant */
+                            kind: "calendar";
+                            start: string;
+                            end?: string;
+                            timezone: string;
+                            /**
+                             * @default earlier
+                             * @enum {string}
+                             */
+                            fold: "earlier" | "both";
+                            /**
+                             * @description What happens to a time that falls into a daylight saving gap.
+                             * @default skip
+                             * @enum {string}
+                             */
+                            gap: "skip" | "shift_forward";
+                            /** @default [] */
+                            excludeDates: string[];
+                            /** @default [] */
+                            excludeInstants: string[];
+                            business?: {
+                                calendarId: string;
+                                revision: number;
+                                workingDays: number[];
+                                holidays: string[];
+                                /** @enum {string} */
+                                policy: "skip" | "next" | "previous";
+                                /** @default 31 */
+                                maxShiftDays: number;
+                            };
+                            rules: {
+                                /** @enum {string} */
+                                frequency: "daily" | "weekly" | "monthly" | "yearly";
+                                /** @default 1 */
+                                interval: number;
+                                times: string[];
+                                months?: number[];
+                                monthDays?: number[];
+                                weekdays?: {
+                                    day: number;
+                                    ordinal?: number;
+                                }[];
+                            }[];
+                            count?: number;
+                        } | {
+                            /** @constant */
+                            kind: "cron";
+                            start: string;
+                            end?: string;
+                            timezone: string;
+                            /**
+                             * @default earlier
+                             * @enum {string}
+                             */
+                            fold: "earlier" | "both";
+                            /**
+                             * @description What happens to a time that falls into a daylight saving gap.
+                             * @default skip
+                             * @enum {string}
+                             */
+                            gap: "skip" | "shift_forward";
+                            /** @default [] */
+                            excludeDates: string[];
+                            /** @default [] */
+                            excludeInstants: string[];
+                            business?: {
+                                calendarId: string;
+                                revision: number;
+                                workingDays: number[];
+                                holidays: string[];
+                                /** @enum {string} */
+                                policy: "skip" | "next" | "previous";
+                                /** @default 31 */
+                                maxShiftDays: number;
+                            };
+                            expression: string;
+                        } | {
+                            /** @constant */
+                            kind: "rrule";
+                            start: string;
+                            end?: string;
+                            timezone: string;
+                            /**
+                             * @default earlier
+                             * @enum {string}
+                             */
+                            fold: "earlier" | "both";
+                            /**
+                             * @description What happens to a time that falls into a daylight saving gap.
+                             * @default skip
+                             * @enum {string}
+                             */
+                            gap: "skip" | "shift_forward";
+                            /** @default [] */
+                            excludeDates: string[];
+                            /** @default [] */
+                            excludeInstants: string[];
+                            business?: {
+                                calendarId: string;
+                                revision: number;
+                                workingDays: number[];
+                                holidays: string[];
+                                /** @enum {string} */
+                                policy: "skip" | "next" | "previous";
+                                /** @default 31 */
+                                maxShiftDays: number;
+                            };
+                            rule: string;
+                            /** @default [] */
+                            rdates: string[];
+                        };
+                        /** @enum {string} */
+                        missed: "skip" | "latest" | "bounded_all";
+                        catchUpLimit: number;
+                        lookbackHours: number;
+                        nextAt: string | null;
+                        error: string | null;
+                        providerRevision: number | null;
+                        admittedRuns: number;
+                        usedTokens: number;
+                        reservedTokens: number;
+                        waitingRunId: string | null;
+                        definitionKey: string;
+                        /** Format: date-time */
+                        createdAt: string;
+                    };
+                };
+            };
+            /** @description Problem details */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_schedule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                scheduleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        id: string;
+                        name: string;
+                        teamId: string;
+                        ownerId: string;
+                        ownerName: string;
+                        revision: number;
+                        enabled: boolean;
+                        archived: boolean;
+                        action: {
+                            /** @constant */
+                            kind: "create-issue";
+                            issue: {
+                                /** Format: uuid */
+                                teamId: string;
+                                title: string;
+                                /** @default  */
+                                description: string;
+                                /** @default  */
+                                acceptanceCriteria: string;
+                                /** @default null */
+                                status: {
+                                    /** Format: uuid */
+                                    id: string;
+                                    revision: number;
+                                } | null;
+                                /**
+                                 * @default none
+                                 * @enum {string}
+                                 */
+                                priority: "none" | "urgent" | "high" | "normal" | "low";
+                                /** @default null */
+                                projectId: string | null;
+                                /** @default null */
+                                milestoneId: string | null;
+                                /** @default null */
+                                assigneeId: string | null;
+                                /** @default false */
+                                aiAssigned: boolean;
+                                /** @default null */
+                                estimate: string | null;
+                            };
+                        } | {
+                            /** @constant */
+                            kind: "run-task";
+                            run: {
+                                /** Format: uuid */
+                                profileId: string;
+                                subject: {
+                                    /** @constant */
+                                    kind: "issue";
+                                    /** Format: uuid */
+                                    id: string;
+                                    revision: number;
+                                } | {
+                                    /** @constant */
+                                    kind: "project";
+                                    /** Format: uuid */
+                                    id: string;
+                                    revision: number;
+                                    /** @enum {string} */
+                                    purpose: "research" | "maintenance" | "test";
+                                    objective: string;
+                                    acceptanceCriteria: string;
+                                };
+                            };
+                            profileRevision: number;
+                            maxRuns: number;
+                            maxTokens: number;
+                            /** Format: date-time */
+                            expiresAt: string;
+                        };
+                        recurrence: {
+                            /** @constant */
+                            kind: "once";
+                            at: string;
+                        } | {
+                            /** @constant */
+                            kind: "interval";
+                            start: string;
+                            end?: string;
+                            everyMs: number;
+                        } | {
+                            /** @constant */
+                            kind: "fixed-delay";
+                            start: string;
+                            end?: string;
+                            delayMs: number;
+                        } | {
+                            /** @constant */
+                            kind: "calendar";
+                            start: string;
+                            end?: string;
+                            timezone: string;
+                            /**
+                             * @default earlier
+                             * @enum {string}
+                             */
+                            fold: "earlier" | "both";
+                            /**
+                             * @description What happens to a time that falls into a daylight saving gap.
+                             * @default skip
+                             * @enum {string}
+                             */
+                            gap: "skip" | "shift_forward";
+                            /** @default [] */
+                            excludeDates: string[];
+                            /** @default [] */
+                            excludeInstants: string[];
+                            business?: {
+                                calendarId: string;
+                                revision: number;
+                                workingDays: number[];
+                                holidays: string[];
+                                /** @enum {string} */
+                                policy: "skip" | "next" | "previous";
+                                /** @default 31 */
+                                maxShiftDays: number;
+                            };
+                            rules: {
+                                /** @enum {string} */
+                                frequency: "daily" | "weekly" | "monthly" | "yearly";
+                                /** @default 1 */
+                                interval: number;
+                                times: string[];
+                                months?: number[];
+                                monthDays?: number[];
+                                weekdays?: {
+                                    day: number;
+                                    ordinal?: number;
+                                }[];
+                            }[];
+                            count?: number;
+                        } | {
+                            /** @constant */
+                            kind: "cron";
+                            start: string;
+                            end?: string;
+                            timezone: string;
+                            /**
+                             * @default earlier
+                             * @enum {string}
+                             */
+                            fold: "earlier" | "both";
+                            /**
+                             * @description What happens to a time that falls into a daylight saving gap.
+                             * @default skip
+                             * @enum {string}
+                             */
+                            gap: "skip" | "shift_forward";
+                            /** @default [] */
+                            excludeDates: string[];
+                            /** @default [] */
+                            excludeInstants: string[];
+                            business?: {
+                                calendarId: string;
+                                revision: number;
+                                workingDays: number[];
+                                holidays: string[];
+                                /** @enum {string} */
+                                policy: "skip" | "next" | "previous";
+                                /** @default 31 */
+                                maxShiftDays: number;
+                            };
+                            expression: string;
+                        } | {
+                            /** @constant */
+                            kind: "rrule";
+                            start: string;
+                            end?: string;
+                            timezone: string;
+                            /**
+                             * @default earlier
+                             * @enum {string}
+                             */
+                            fold: "earlier" | "both";
+                            /**
+                             * @description What happens to a time that falls into a daylight saving gap.
+                             * @default skip
+                             * @enum {string}
+                             */
+                            gap: "skip" | "shift_forward";
+                            /** @default [] */
+                            excludeDates: string[];
+                            /** @default [] */
+                            excludeInstants: string[];
+                            business?: {
+                                calendarId: string;
+                                revision: number;
+                                workingDays: number[];
+                                holidays: string[];
+                                /** @enum {string} */
+                                policy: "skip" | "next" | "previous";
+                                /** @default 31 */
+                                maxShiftDays: number;
+                            };
+                            rule: string;
+                            /** @default [] */
+                            rdates: string[];
+                        };
+                        /** @enum {string} */
+                        missed: "skip" | "latest" | "bounded_all";
+                        catchUpLimit: number;
+                        lookbackHours: number;
+                        nextAt: string | null;
+                        error: string | null;
+                        providerRevision: number | null;
+                        admittedRuns: number;
+                        usedTokens: number;
+                        reservedTokens: number;
+                        waitingRunId: string | null;
+                        definitionKey: string;
+                        /** Format: date-time */
+                        createdAt: string;
+                    };
+                };
+            };
+            /** @description Problem details */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    update_schedule: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path: {
+                scheduleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    name?: string;
+                    action?: {
+                        /** @constant */
+                        kind: "create-issue";
+                        issue: {
+                            /** Format: uuid */
+                            teamId: string;
+                            title: string;
+                            /** @default  */
+                            description?: string;
+                            /** @default  */
+                            acceptanceCriteria?: string;
+                            /** @default null */
+                            status?: {
+                                /** Format: uuid */
+                                id: string;
+                                revision: number;
+                            } | null;
+                            /**
+                             * @default none
+                             * @enum {string}
+                             */
+                            priority?: "none" | "urgent" | "high" | "normal" | "low";
+                            /** @default null */
+                            projectId?: string | null;
+                            /** @default null */
+                            milestoneId?: string | null;
+                            /** @default null */
+                            assigneeId?: string | null;
+                            /** @default false */
+                            aiAssigned?: boolean;
+                            /** @default null */
+                            estimate?: string | null;
+                        };
+                    } | {
+                        /** @constant */
+                        kind: "run-task";
+                        run: {
+                            /** Format: uuid */
+                            profileId: string;
+                            subject: {
+                                /** @constant */
+                                kind: "issue";
+                                /** Format: uuid */
+                                id: string;
+                                revision: number;
+                            } | {
+                                /** @constant */
+                                kind: "project";
+                                /** Format: uuid */
+                                id: string;
+                                revision: number;
+                                /** @enum {string} */
+                                purpose: "research" | "maintenance" | "test";
+                                objective: string;
+                                acceptanceCriteria: string;
+                            };
+                        };
+                        profileRevision: number;
+                        maxRuns: number;
+                        maxTokens: number;
+                        /** Format: date-time */
+                        expiresAt: string;
+                    };
+                    recurrence?: {
+                        /** @constant */
+                        kind: "once";
+                        at: string;
+                    } | {
+                        /** @constant */
+                        kind: "interval";
+                        start: string;
+                        end?: string;
+                        everyMs: number;
+                    } | {
+                        /** @constant */
+                        kind: "fixed-delay";
+                        start: string;
+                        end?: string;
+                        delayMs: number;
+                    } | {
+                        /** @constant */
+                        kind: "calendar";
+                        start: string;
+                        end?: string;
+                        timezone: string;
+                        /**
+                         * @default earlier
+                         * @enum {string}
+                         */
+                        fold?: "earlier" | "both";
+                        /**
+                         * @description What happens to a time that falls into a daylight saving gap.
+                         * @default skip
+                         * @enum {string}
+                         */
+                        gap?: "skip" | "shift_forward";
+                        /** @default [] */
+                        excludeDates?: string[];
+                        /** @default [] */
+                        excludeInstants?: string[];
+                        business?: {
+                            calendarId: string;
+                            revision: number;
+                            workingDays: number[];
+                            holidays: string[];
+                            /** @enum {string} */
+                            policy: "skip" | "next" | "previous";
+                            /** @default 31 */
+                            maxShiftDays?: number;
+                        };
+                        rules: {
+                            /** @enum {string} */
+                            frequency: "daily" | "weekly" | "monthly" | "yearly";
+                            /** @default 1 */
+                            interval?: number;
+                            times: string[];
+                            months?: number[];
+                            monthDays?: number[];
+                            weekdays?: {
+                                day: number;
+                                ordinal?: number;
+                            }[];
+                        }[];
+                        count?: number;
+                    } | {
+                        /** @constant */
+                        kind: "cron";
+                        start: string;
+                        end?: string;
+                        timezone: string;
+                        /**
+                         * @default earlier
+                         * @enum {string}
+                         */
+                        fold?: "earlier" | "both";
+                        /**
+                         * @description What happens to a time that falls into a daylight saving gap.
+                         * @default skip
+                         * @enum {string}
+                         */
+                        gap?: "skip" | "shift_forward";
+                        /** @default [] */
+                        excludeDates?: string[];
+                        /** @default [] */
+                        excludeInstants?: string[];
+                        business?: {
+                            calendarId: string;
+                            revision: number;
+                            workingDays: number[];
+                            holidays: string[];
+                            /** @enum {string} */
+                            policy: "skip" | "next" | "previous";
+                            /** @default 31 */
+                            maxShiftDays?: number;
+                        };
+                        expression: string;
+                    } | {
+                        /** @constant */
+                        kind: "rrule";
+                        start: string;
+                        end?: string;
+                        timezone: string;
+                        /**
+                         * @default earlier
+                         * @enum {string}
+                         */
+                        fold?: "earlier" | "both";
+                        /**
+                         * @description What happens to a time that falls into a daylight saving gap.
+                         * @default skip
+                         * @enum {string}
+                         */
+                        gap?: "skip" | "shift_forward";
+                        /** @default [] */
+                        excludeDates?: string[];
+                        /** @default [] */
+                        excludeInstants?: string[];
+                        business?: {
+                            calendarId: string;
+                            revision: number;
+                            workingDays: number[];
+                            holidays: string[];
+                            /** @enum {string} */
+                            policy: "skip" | "next" | "previous";
+                            /** @default 31 */
+                            maxShiftDays?: number;
+                        };
+                        rule: string;
+                        /** @default [] */
+                        rdates?: string[];
+                    };
+                    /** @enum {string} */
+                    missed?: "skip" | "latest" | "bounded_all";
+                    catchUpLimit?: number;
+                    lookbackHours?: number;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        id: string;
+                        name: string;
+                        teamId: string;
+                        ownerId: string;
+                        ownerName: string;
+                        revision: number;
+                        enabled: boolean;
+                        archived: boolean;
+                        action: {
+                            /** @constant */
+                            kind: "create-issue";
+                            issue: {
+                                /** Format: uuid */
+                                teamId: string;
+                                title: string;
+                                /** @default  */
+                                description: string;
+                                /** @default  */
+                                acceptanceCriteria: string;
+                                /** @default null */
+                                status: {
+                                    /** Format: uuid */
+                                    id: string;
+                                    revision: number;
+                                } | null;
+                                /**
+                                 * @default none
+                                 * @enum {string}
+                                 */
+                                priority: "none" | "urgent" | "high" | "normal" | "low";
+                                /** @default null */
+                                projectId: string | null;
+                                /** @default null */
+                                milestoneId: string | null;
+                                /** @default null */
+                                assigneeId: string | null;
+                                /** @default false */
+                                aiAssigned: boolean;
+                                /** @default null */
+                                estimate: string | null;
+                            };
+                        } | {
+                            /** @constant */
+                            kind: "run-task";
+                            run: {
+                                /** Format: uuid */
+                                profileId: string;
+                                subject: {
+                                    /** @constant */
+                                    kind: "issue";
+                                    /** Format: uuid */
+                                    id: string;
+                                    revision: number;
+                                } | {
+                                    /** @constant */
+                                    kind: "project";
+                                    /** Format: uuid */
+                                    id: string;
+                                    revision: number;
+                                    /** @enum {string} */
+                                    purpose: "research" | "maintenance" | "test";
+                                    objective: string;
+                                    acceptanceCriteria: string;
+                                };
+                            };
+                            profileRevision: number;
+                            maxRuns: number;
+                            maxTokens: number;
+                            /** Format: date-time */
+                            expiresAt: string;
+                        };
+                        recurrence: {
+                            /** @constant */
+                            kind: "once";
+                            at: string;
+                        } | {
+                            /** @constant */
+                            kind: "interval";
+                            start: string;
+                            end?: string;
+                            everyMs: number;
+                        } | {
+                            /** @constant */
+                            kind: "fixed-delay";
+                            start: string;
+                            end?: string;
+                            delayMs: number;
+                        } | {
+                            /** @constant */
+                            kind: "calendar";
+                            start: string;
+                            end?: string;
+                            timezone: string;
+                            /**
+                             * @default earlier
+                             * @enum {string}
+                             */
+                            fold: "earlier" | "both";
+                            /**
+                             * @description What happens to a time that falls into a daylight saving gap.
+                             * @default skip
+                             * @enum {string}
+                             */
+                            gap: "skip" | "shift_forward";
+                            /** @default [] */
+                            excludeDates: string[];
+                            /** @default [] */
+                            excludeInstants: string[];
+                            business?: {
+                                calendarId: string;
+                                revision: number;
+                                workingDays: number[];
+                                holidays: string[];
+                                /** @enum {string} */
+                                policy: "skip" | "next" | "previous";
+                                /** @default 31 */
+                                maxShiftDays: number;
+                            };
+                            rules: {
+                                /** @enum {string} */
+                                frequency: "daily" | "weekly" | "monthly" | "yearly";
+                                /** @default 1 */
+                                interval: number;
+                                times: string[];
+                                months?: number[];
+                                monthDays?: number[];
+                                weekdays?: {
+                                    day: number;
+                                    ordinal?: number;
+                                }[];
+                            }[];
+                            count?: number;
+                        } | {
+                            /** @constant */
+                            kind: "cron";
+                            start: string;
+                            end?: string;
+                            timezone: string;
+                            /**
+                             * @default earlier
+                             * @enum {string}
+                             */
+                            fold: "earlier" | "both";
+                            /**
+                             * @description What happens to a time that falls into a daylight saving gap.
+                             * @default skip
+                             * @enum {string}
+                             */
+                            gap: "skip" | "shift_forward";
+                            /** @default [] */
+                            excludeDates: string[];
+                            /** @default [] */
+                            excludeInstants: string[];
+                            business?: {
+                                calendarId: string;
+                                revision: number;
+                                workingDays: number[];
+                                holidays: string[];
+                                /** @enum {string} */
+                                policy: "skip" | "next" | "previous";
+                                /** @default 31 */
+                                maxShiftDays: number;
+                            };
+                            expression: string;
+                        } | {
+                            /** @constant */
+                            kind: "rrule";
+                            start: string;
+                            end?: string;
+                            timezone: string;
+                            /**
+                             * @default earlier
+                             * @enum {string}
+                             */
+                            fold: "earlier" | "both";
+                            /**
+                             * @description What happens to a time that falls into a daylight saving gap.
+                             * @default skip
+                             * @enum {string}
+                             */
+                            gap: "skip" | "shift_forward";
+                            /** @default [] */
+                            excludeDates: string[];
+                            /** @default [] */
+                            excludeInstants: string[];
+                            business?: {
+                                calendarId: string;
+                                revision: number;
+                                workingDays: number[];
+                                holidays: string[];
+                                /** @enum {string} */
+                                policy: "skip" | "next" | "previous";
+                                /** @default 31 */
+                                maxShiftDays: number;
+                            };
+                            rule: string;
+                            /** @default [] */
+                            rdates: string[];
+                        };
+                        /** @enum {string} */
+                        missed: "skip" | "latest" | "bounded_all";
+                        catchUpLimit: number;
+                        lookbackHours: number;
+                        nextAt: string | null;
+                        error: string | null;
+                        providerRevision: number | null;
+                        admittedRuns: number;
+                        usedTokens: number;
+                        reservedTokens: number;
+                        waitingRunId: string | null;
+                        definitionKey: string;
+                        /** Format: date-time */
+                        createdAt: string;
+                    };
+                };
+            };
+            /** @description Problem details */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    list_schedule_occurrences: {
+        parameters: {
+            query?: {
+                cursor?: string;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                scheduleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            revision: number;
+                            /** Format: date-time */
+                            at: string;
+                            /** @enum {string} */
+                            outcome: "created" | "skipped" | "admitted" | "overlap";
+                            issueId: string | null;
+                            identifier: string | null;
+                            runId: string | null;
+                            runState: string | null;
+                            reason: string | null;
+                            completedAt: string | null;
+                            usedTokens: number;
+                            reservedTokens: number;
+                        }[];
+                        nextCursor: string | null;
+                    };
+                };
+            };
+            /** @description Problem details */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    pause_schedule: {
+        parameters: {
+            query?: never;
+            header?: {
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                scheduleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        id: string;
+                        name: string;
+                        teamId: string;
+                        ownerId: string;
+                        ownerName: string;
+                        revision: number;
+                        enabled: boolean;
+                        archived: boolean;
+                        action: {
+                            /** @constant */
+                            kind: "create-issue";
+                            issue: {
+                                /** Format: uuid */
+                                teamId: string;
+                                title: string;
+                                /** @default  */
+                                description: string;
+                                /** @default  */
+                                acceptanceCriteria: string;
+                                /** @default null */
+                                status: {
+                                    /** Format: uuid */
+                                    id: string;
+                                    revision: number;
+                                } | null;
+                                /**
+                                 * @default none
+                                 * @enum {string}
+                                 */
+                                priority: "none" | "urgent" | "high" | "normal" | "low";
+                                /** @default null */
+                                projectId: string | null;
+                                /** @default null */
+                                milestoneId: string | null;
+                                /** @default null */
+                                assigneeId: string | null;
+                                /** @default false */
+                                aiAssigned: boolean;
+                                /** @default null */
+                                estimate: string | null;
+                            };
+                        } | {
+                            /** @constant */
+                            kind: "run-task";
+                            run: {
+                                /** Format: uuid */
+                                profileId: string;
+                                subject: {
+                                    /** @constant */
+                                    kind: "issue";
+                                    /** Format: uuid */
+                                    id: string;
+                                    revision: number;
+                                } | {
+                                    /** @constant */
+                                    kind: "project";
+                                    /** Format: uuid */
+                                    id: string;
+                                    revision: number;
+                                    /** @enum {string} */
+                                    purpose: "research" | "maintenance" | "test";
+                                    objective: string;
+                                    acceptanceCriteria: string;
+                                };
+                            };
+                            profileRevision: number;
+                            maxRuns: number;
+                            maxTokens: number;
+                            /** Format: date-time */
+                            expiresAt: string;
+                        };
+                        recurrence: {
+                            /** @constant */
+                            kind: "once";
+                            at: string;
+                        } | {
+                            /** @constant */
+                            kind: "interval";
+                            start: string;
+                            end?: string;
+                            everyMs: number;
+                        } | {
+                            /** @constant */
+                            kind: "fixed-delay";
+                            start: string;
+                            end?: string;
+                            delayMs: number;
+                        } | {
+                            /** @constant */
+                            kind: "calendar";
+                            start: string;
+                            end?: string;
+                            timezone: string;
+                            /**
+                             * @default earlier
+                             * @enum {string}
+                             */
+                            fold: "earlier" | "both";
+                            /**
+                             * @description What happens to a time that falls into a daylight saving gap.
+                             * @default skip
+                             * @enum {string}
+                             */
+                            gap: "skip" | "shift_forward";
+                            /** @default [] */
+                            excludeDates: string[];
+                            /** @default [] */
+                            excludeInstants: string[];
+                            business?: {
+                                calendarId: string;
+                                revision: number;
+                                workingDays: number[];
+                                holidays: string[];
+                                /** @enum {string} */
+                                policy: "skip" | "next" | "previous";
+                                /** @default 31 */
+                                maxShiftDays: number;
+                            };
+                            rules: {
+                                /** @enum {string} */
+                                frequency: "daily" | "weekly" | "monthly" | "yearly";
+                                /** @default 1 */
+                                interval: number;
+                                times: string[];
+                                months?: number[];
+                                monthDays?: number[];
+                                weekdays?: {
+                                    day: number;
+                                    ordinal?: number;
+                                }[];
+                            }[];
+                            count?: number;
+                        } | {
+                            /** @constant */
+                            kind: "cron";
+                            start: string;
+                            end?: string;
+                            timezone: string;
+                            /**
+                             * @default earlier
+                             * @enum {string}
+                             */
+                            fold: "earlier" | "both";
+                            /**
+                             * @description What happens to a time that falls into a daylight saving gap.
+                             * @default skip
+                             * @enum {string}
+                             */
+                            gap: "skip" | "shift_forward";
+                            /** @default [] */
+                            excludeDates: string[];
+                            /** @default [] */
+                            excludeInstants: string[];
+                            business?: {
+                                calendarId: string;
+                                revision: number;
+                                workingDays: number[];
+                                holidays: string[];
+                                /** @enum {string} */
+                                policy: "skip" | "next" | "previous";
+                                /** @default 31 */
+                                maxShiftDays: number;
+                            };
+                            expression: string;
+                        } | {
+                            /** @constant */
+                            kind: "rrule";
+                            start: string;
+                            end?: string;
+                            timezone: string;
+                            /**
+                             * @default earlier
+                             * @enum {string}
+                             */
+                            fold: "earlier" | "both";
+                            /**
+                             * @description What happens to a time that falls into a daylight saving gap.
+                             * @default skip
+                             * @enum {string}
+                             */
+                            gap: "skip" | "shift_forward";
+                            /** @default [] */
+                            excludeDates: string[];
+                            /** @default [] */
+                            excludeInstants: string[];
+                            business?: {
+                                calendarId: string;
+                                revision: number;
+                                workingDays: number[];
+                                holidays: string[];
+                                /** @enum {string} */
+                                policy: "skip" | "next" | "previous";
+                                /** @default 31 */
+                                maxShiftDays: number;
+                            };
+                            rule: string;
+                            /** @default [] */
+                            rdates: string[];
+                        };
+                        /** @enum {string} */
+                        missed: "skip" | "latest" | "bounded_all";
+                        catchUpLimit: number;
+                        lookbackHours: number;
+                        nextAt: string | null;
+                        error: string | null;
+                        providerRevision: number | null;
+                        admittedRuns: number;
+                        usedTokens: number;
+                        reservedTokens: number;
+                        waitingRunId: string | null;
+                        definitionKey: string;
+                        /** Format: date-time */
+                        createdAt: string;
+                    };
+                };
+            };
+            /** @description Problem details */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    resume_schedule: {
+        parameters: {
+            query?: never;
+            header?: {
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                scheduleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        id: string;
+                        name: string;
+                        teamId: string;
+                        ownerId: string;
+                        ownerName: string;
+                        revision: number;
+                        enabled: boolean;
+                        archived: boolean;
+                        action: {
+                            /** @constant */
+                            kind: "create-issue";
+                            issue: {
+                                /** Format: uuid */
+                                teamId: string;
+                                title: string;
+                                /** @default  */
+                                description: string;
+                                /** @default  */
+                                acceptanceCriteria: string;
+                                /** @default null */
+                                status: {
+                                    /** Format: uuid */
+                                    id: string;
+                                    revision: number;
+                                } | null;
+                                /**
+                                 * @default none
+                                 * @enum {string}
+                                 */
+                                priority: "none" | "urgent" | "high" | "normal" | "low";
+                                /** @default null */
+                                projectId: string | null;
+                                /** @default null */
+                                milestoneId: string | null;
+                                /** @default null */
+                                assigneeId: string | null;
+                                /** @default false */
+                                aiAssigned: boolean;
+                                /** @default null */
+                                estimate: string | null;
+                            };
+                        } | {
+                            /** @constant */
+                            kind: "run-task";
+                            run: {
+                                /** Format: uuid */
+                                profileId: string;
+                                subject: {
+                                    /** @constant */
+                                    kind: "issue";
+                                    /** Format: uuid */
+                                    id: string;
+                                    revision: number;
+                                } | {
+                                    /** @constant */
+                                    kind: "project";
+                                    /** Format: uuid */
+                                    id: string;
+                                    revision: number;
+                                    /** @enum {string} */
+                                    purpose: "research" | "maintenance" | "test";
+                                    objective: string;
+                                    acceptanceCriteria: string;
+                                };
+                            };
+                            profileRevision: number;
+                            maxRuns: number;
+                            maxTokens: number;
+                            /** Format: date-time */
+                            expiresAt: string;
+                        };
+                        recurrence: {
+                            /** @constant */
+                            kind: "once";
+                            at: string;
+                        } | {
+                            /** @constant */
+                            kind: "interval";
+                            start: string;
+                            end?: string;
+                            everyMs: number;
+                        } | {
+                            /** @constant */
+                            kind: "fixed-delay";
+                            start: string;
+                            end?: string;
+                            delayMs: number;
+                        } | {
+                            /** @constant */
+                            kind: "calendar";
+                            start: string;
+                            end?: string;
+                            timezone: string;
+                            /**
+                             * @default earlier
+                             * @enum {string}
+                             */
+                            fold: "earlier" | "both";
+                            /**
+                             * @description What happens to a time that falls into a daylight saving gap.
+                             * @default skip
+                             * @enum {string}
+                             */
+                            gap: "skip" | "shift_forward";
+                            /** @default [] */
+                            excludeDates: string[];
+                            /** @default [] */
+                            excludeInstants: string[];
+                            business?: {
+                                calendarId: string;
+                                revision: number;
+                                workingDays: number[];
+                                holidays: string[];
+                                /** @enum {string} */
+                                policy: "skip" | "next" | "previous";
+                                /** @default 31 */
+                                maxShiftDays: number;
+                            };
+                            rules: {
+                                /** @enum {string} */
+                                frequency: "daily" | "weekly" | "monthly" | "yearly";
+                                /** @default 1 */
+                                interval: number;
+                                times: string[];
+                                months?: number[];
+                                monthDays?: number[];
+                                weekdays?: {
+                                    day: number;
+                                    ordinal?: number;
+                                }[];
+                            }[];
+                            count?: number;
+                        } | {
+                            /** @constant */
+                            kind: "cron";
+                            start: string;
+                            end?: string;
+                            timezone: string;
+                            /**
+                             * @default earlier
+                             * @enum {string}
+                             */
+                            fold: "earlier" | "both";
+                            /**
+                             * @description What happens to a time that falls into a daylight saving gap.
+                             * @default skip
+                             * @enum {string}
+                             */
+                            gap: "skip" | "shift_forward";
+                            /** @default [] */
+                            excludeDates: string[];
+                            /** @default [] */
+                            excludeInstants: string[];
+                            business?: {
+                                calendarId: string;
+                                revision: number;
+                                workingDays: number[];
+                                holidays: string[];
+                                /** @enum {string} */
+                                policy: "skip" | "next" | "previous";
+                                /** @default 31 */
+                                maxShiftDays: number;
+                            };
+                            expression: string;
+                        } | {
+                            /** @constant */
+                            kind: "rrule";
+                            start: string;
+                            end?: string;
+                            timezone: string;
+                            /**
+                             * @default earlier
+                             * @enum {string}
+                             */
+                            fold: "earlier" | "both";
+                            /**
+                             * @description What happens to a time that falls into a daylight saving gap.
+                             * @default skip
+                             * @enum {string}
+                             */
+                            gap: "skip" | "shift_forward";
+                            /** @default [] */
+                            excludeDates: string[];
+                            /** @default [] */
+                            excludeInstants: string[];
+                            business?: {
+                                calendarId: string;
+                                revision: number;
+                                workingDays: number[];
+                                holidays: string[];
+                                /** @enum {string} */
+                                policy: "skip" | "next" | "previous";
+                                /** @default 31 */
+                                maxShiftDays: number;
+                            };
+                            rule: string;
+                            /** @default [] */
+                            rdates: string[];
+                        };
+                        /** @enum {string} */
+                        missed: "skip" | "latest" | "bounded_all";
+                        catchUpLimit: number;
+                        lookbackHours: number;
+                        nextAt: string | null;
+                        error: string | null;
+                        providerRevision: number | null;
+                        admittedRuns: number;
+                        usedTokens: number;
+                        reservedTokens: number;
+                        waitingRunId: string | null;
+                        definitionKey: string;
+                        /** Format: date-time */
+                        createdAt: string;
+                    };
+                };
+            };
+            /** @description Problem details */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    archive_schedule: {
+        parameters: {
+            query?: never;
+            header?: {
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                scheduleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        id: string;
+                        name: string;
+                        teamId: string;
+                        ownerId: string;
+                        ownerName: string;
+                        revision: number;
+                        enabled: boolean;
+                        archived: boolean;
+                        action: {
+                            /** @constant */
+                            kind: "create-issue";
+                            issue: {
+                                /** Format: uuid */
+                                teamId: string;
+                                title: string;
+                                /** @default  */
+                                description: string;
+                                /** @default  */
+                                acceptanceCriteria: string;
+                                /** @default null */
+                                status: {
+                                    /** Format: uuid */
+                                    id: string;
+                                    revision: number;
+                                } | null;
+                                /**
+                                 * @default none
+                                 * @enum {string}
+                                 */
+                                priority: "none" | "urgent" | "high" | "normal" | "low";
+                                /** @default null */
+                                projectId: string | null;
+                                /** @default null */
+                                milestoneId: string | null;
+                                /** @default null */
+                                assigneeId: string | null;
+                                /** @default false */
+                                aiAssigned: boolean;
+                                /** @default null */
+                                estimate: string | null;
+                            };
+                        } | {
+                            /** @constant */
+                            kind: "run-task";
+                            run: {
+                                /** Format: uuid */
+                                profileId: string;
+                                subject: {
+                                    /** @constant */
+                                    kind: "issue";
+                                    /** Format: uuid */
+                                    id: string;
+                                    revision: number;
+                                } | {
+                                    /** @constant */
+                                    kind: "project";
+                                    /** Format: uuid */
+                                    id: string;
+                                    revision: number;
+                                    /** @enum {string} */
+                                    purpose: "research" | "maintenance" | "test";
+                                    objective: string;
+                                    acceptanceCriteria: string;
+                                };
+                            };
+                            profileRevision: number;
+                            maxRuns: number;
+                            maxTokens: number;
+                            /** Format: date-time */
+                            expiresAt: string;
+                        };
+                        recurrence: {
+                            /** @constant */
+                            kind: "once";
+                            at: string;
+                        } | {
+                            /** @constant */
+                            kind: "interval";
+                            start: string;
+                            end?: string;
+                            everyMs: number;
+                        } | {
+                            /** @constant */
+                            kind: "fixed-delay";
+                            start: string;
+                            end?: string;
+                            delayMs: number;
+                        } | {
+                            /** @constant */
+                            kind: "calendar";
+                            start: string;
+                            end?: string;
+                            timezone: string;
+                            /**
+                             * @default earlier
+                             * @enum {string}
+                             */
+                            fold: "earlier" | "both";
+                            /**
+                             * @description What happens to a time that falls into a daylight saving gap.
+                             * @default skip
+                             * @enum {string}
+                             */
+                            gap: "skip" | "shift_forward";
+                            /** @default [] */
+                            excludeDates: string[];
+                            /** @default [] */
+                            excludeInstants: string[];
+                            business?: {
+                                calendarId: string;
+                                revision: number;
+                                workingDays: number[];
+                                holidays: string[];
+                                /** @enum {string} */
+                                policy: "skip" | "next" | "previous";
+                                /** @default 31 */
+                                maxShiftDays: number;
+                            };
+                            rules: {
+                                /** @enum {string} */
+                                frequency: "daily" | "weekly" | "monthly" | "yearly";
+                                /** @default 1 */
+                                interval: number;
+                                times: string[];
+                                months?: number[];
+                                monthDays?: number[];
+                                weekdays?: {
+                                    day: number;
+                                    ordinal?: number;
+                                }[];
+                            }[];
+                            count?: number;
+                        } | {
+                            /** @constant */
+                            kind: "cron";
+                            start: string;
+                            end?: string;
+                            timezone: string;
+                            /**
+                             * @default earlier
+                             * @enum {string}
+                             */
+                            fold: "earlier" | "both";
+                            /**
+                             * @description What happens to a time that falls into a daylight saving gap.
+                             * @default skip
+                             * @enum {string}
+                             */
+                            gap: "skip" | "shift_forward";
+                            /** @default [] */
+                            excludeDates: string[];
+                            /** @default [] */
+                            excludeInstants: string[];
+                            business?: {
+                                calendarId: string;
+                                revision: number;
+                                workingDays: number[];
+                                holidays: string[];
+                                /** @enum {string} */
+                                policy: "skip" | "next" | "previous";
+                                /** @default 31 */
+                                maxShiftDays: number;
+                            };
+                            expression: string;
+                        } | {
+                            /** @constant */
+                            kind: "rrule";
+                            start: string;
+                            end?: string;
+                            timezone: string;
+                            /**
+                             * @default earlier
+                             * @enum {string}
+                             */
+                            fold: "earlier" | "both";
+                            /**
+                             * @description What happens to a time that falls into a daylight saving gap.
+                             * @default skip
+                             * @enum {string}
+                             */
+                            gap: "skip" | "shift_forward";
+                            /** @default [] */
+                            excludeDates: string[];
+                            /** @default [] */
+                            excludeInstants: string[];
+                            business?: {
+                                calendarId: string;
+                                revision: number;
+                                workingDays: number[];
+                                holidays: string[];
+                                /** @enum {string} */
+                                policy: "skip" | "next" | "previous";
+                                /** @default 31 */
+                                maxShiftDays: number;
+                            };
+                            rule: string;
+                            /** @default [] */
+                            rdates: string[];
+                        };
+                        /** @enum {string} */
+                        missed: "skip" | "latest" | "bounded_all";
+                        catchUpLimit: number;
+                        lookbackHours: number;
+                        nextAt: string | null;
+                        error: string | null;
+                        providerRevision: number | null;
+                        admittedRuns: number;
+                        usedTokens: number;
+                        reservedTokens: number;
+                        waitingRunId: string | null;
+                        definitionKey: string;
+                        /** Format: date-time */
+                        createdAt: string;
+                    };
+                };
+            };
+            /** @description Problem details */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    restore_schedule: {
+        parameters: {
+            query?: never;
+            header?: {
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                scheduleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        id: string;
+                        name: string;
+                        teamId: string;
+                        ownerId: string;
+                        ownerName: string;
+                        revision: number;
+                        enabled: boolean;
+                        archived: boolean;
+                        action: {
+                            /** @constant */
+                            kind: "create-issue";
+                            issue: {
+                                /** Format: uuid */
+                                teamId: string;
+                                title: string;
+                                /** @default  */
+                                description: string;
+                                /** @default  */
+                                acceptanceCriteria: string;
+                                /** @default null */
+                                status: {
+                                    /** Format: uuid */
+                                    id: string;
+                                    revision: number;
+                                } | null;
+                                /**
+                                 * @default none
+                                 * @enum {string}
+                                 */
+                                priority: "none" | "urgent" | "high" | "normal" | "low";
+                                /** @default null */
+                                projectId: string | null;
+                                /** @default null */
+                                milestoneId: string | null;
+                                /** @default null */
+                                assigneeId: string | null;
+                                /** @default false */
+                                aiAssigned: boolean;
+                                /** @default null */
+                                estimate: string | null;
+                            };
+                        } | {
+                            /** @constant */
+                            kind: "run-task";
+                            run: {
+                                /** Format: uuid */
+                                profileId: string;
+                                subject: {
+                                    /** @constant */
+                                    kind: "issue";
+                                    /** Format: uuid */
+                                    id: string;
+                                    revision: number;
+                                } | {
+                                    /** @constant */
+                                    kind: "project";
+                                    /** Format: uuid */
+                                    id: string;
+                                    revision: number;
+                                    /** @enum {string} */
+                                    purpose: "research" | "maintenance" | "test";
+                                    objective: string;
+                                    acceptanceCriteria: string;
+                                };
+                            };
+                            profileRevision: number;
+                            maxRuns: number;
+                            maxTokens: number;
+                            /** Format: date-time */
+                            expiresAt: string;
+                        };
+                        recurrence: {
+                            /** @constant */
+                            kind: "once";
+                            at: string;
+                        } | {
+                            /** @constant */
+                            kind: "interval";
+                            start: string;
+                            end?: string;
+                            everyMs: number;
+                        } | {
+                            /** @constant */
+                            kind: "fixed-delay";
+                            start: string;
+                            end?: string;
+                            delayMs: number;
+                        } | {
+                            /** @constant */
+                            kind: "calendar";
+                            start: string;
+                            end?: string;
+                            timezone: string;
+                            /**
+                             * @default earlier
+                             * @enum {string}
+                             */
+                            fold: "earlier" | "both";
+                            /**
+                             * @description What happens to a time that falls into a daylight saving gap.
+                             * @default skip
+                             * @enum {string}
+                             */
+                            gap: "skip" | "shift_forward";
+                            /** @default [] */
+                            excludeDates: string[];
+                            /** @default [] */
+                            excludeInstants: string[];
+                            business?: {
+                                calendarId: string;
+                                revision: number;
+                                workingDays: number[];
+                                holidays: string[];
+                                /** @enum {string} */
+                                policy: "skip" | "next" | "previous";
+                                /** @default 31 */
+                                maxShiftDays: number;
+                            };
+                            rules: {
+                                /** @enum {string} */
+                                frequency: "daily" | "weekly" | "monthly" | "yearly";
+                                /** @default 1 */
+                                interval: number;
+                                times: string[];
+                                months?: number[];
+                                monthDays?: number[];
+                                weekdays?: {
+                                    day: number;
+                                    ordinal?: number;
+                                }[];
+                            }[];
+                            count?: number;
+                        } | {
+                            /** @constant */
+                            kind: "cron";
+                            start: string;
+                            end?: string;
+                            timezone: string;
+                            /**
+                             * @default earlier
+                             * @enum {string}
+                             */
+                            fold: "earlier" | "both";
+                            /**
+                             * @description What happens to a time that falls into a daylight saving gap.
+                             * @default skip
+                             * @enum {string}
+                             */
+                            gap: "skip" | "shift_forward";
+                            /** @default [] */
+                            excludeDates: string[];
+                            /** @default [] */
+                            excludeInstants: string[];
+                            business?: {
+                                calendarId: string;
+                                revision: number;
+                                workingDays: number[];
+                                holidays: string[];
+                                /** @enum {string} */
+                                policy: "skip" | "next" | "previous";
+                                /** @default 31 */
+                                maxShiftDays: number;
+                            };
+                            expression: string;
+                        } | {
+                            /** @constant */
+                            kind: "rrule";
+                            start: string;
+                            end?: string;
+                            timezone: string;
+                            /**
+                             * @default earlier
+                             * @enum {string}
+                             */
+                            fold: "earlier" | "both";
+                            /**
+                             * @description What happens to a time that falls into a daylight saving gap.
+                             * @default skip
+                             * @enum {string}
+                             */
+                            gap: "skip" | "shift_forward";
+                            /** @default [] */
+                            excludeDates: string[];
+                            /** @default [] */
+                            excludeInstants: string[];
+                            business?: {
+                                calendarId: string;
+                                revision: number;
+                                workingDays: number[];
+                                holidays: string[];
+                                /** @enum {string} */
+                                policy: "skip" | "next" | "previous";
+                                /** @default 31 */
+                                maxShiftDays: number;
+                            };
+                            rule: string;
+                            /** @default [] */
+                            rdates: string[];
+                        };
+                        /** @enum {string} */
+                        missed: "skip" | "latest" | "bounded_all";
+                        catchUpLimit: number;
+                        lookbackHours: number;
+                        nextAt: string | null;
+                        error: string | null;
+                        providerRevision: number | null;
+                        admittedRuns: number;
+                        usedTokens: number;
+                        reservedTokens: number;
+                        waitingRunId: string | null;
+                        definitionKey: string;
+                        /** Format: date-time */
+                        createdAt: string;
+                    };
+                };
+            };
+            /** @description Problem details */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    preview_recurrence: {
+        parameters: {
+            query?: never;
+            header?: {
+                "Idempotency-Key"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    recurrence: {
+                        /** @constant */
+                        kind: "once";
+                        at: string;
+                    } | {
+                        /** @constant */
+                        kind: "interval";
+                        start: string;
+                        end?: string;
+                        everyMs: number;
+                    } | {
+                        /** @constant */
+                        kind: "fixed-delay";
+                        start: string;
+                        end?: string;
+                        delayMs: number;
+                    } | {
+                        /** @constant */
+                        kind: "calendar";
+                        start: string;
+                        end?: string;
+                        timezone: string;
+                        /**
+                         * @default earlier
+                         * @enum {string}
+                         */
+                        fold?: "earlier" | "both";
+                        /**
+                         * @description What happens to a time that falls into a daylight saving gap.
+                         * @default skip
+                         * @enum {string}
+                         */
+                        gap?: "skip" | "shift_forward";
+                        /** @default [] */
+                        excludeDates?: string[];
+                        /** @default [] */
+                        excludeInstants?: string[];
+                        business?: {
+                            calendarId: string;
+                            revision: number;
+                            workingDays: number[];
+                            holidays: string[];
+                            /** @enum {string} */
+                            policy: "skip" | "next" | "previous";
+                            /** @default 31 */
+                            maxShiftDays?: number;
+                        };
+                        rules: {
+                            /** @enum {string} */
+                            frequency: "daily" | "weekly" | "monthly" | "yearly";
+                            /** @default 1 */
+                            interval?: number;
+                            times: string[];
+                            months?: number[];
+                            monthDays?: number[];
+                            weekdays?: {
+                                day: number;
+                                ordinal?: number;
+                            }[];
+                        }[];
+                        count?: number;
+                    } | {
+                        /** @constant */
+                        kind: "cron";
+                        start: string;
+                        end?: string;
+                        timezone: string;
+                        /**
+                         * @default earlier
+                         * @enum {string}
+                         */
+                        fold?: "earlier" | "both";
+                        /**
+                         * @description What happens to a time that falls into a daylight saving gap.
+                         * @default skip
+                         * @enum {string}
+                         */
+                        gap?: "skip" | "shift_forward";
+                        /** @default [] */
+                        excludeDates?: string[];
+                        /** @default [] */
+                        excludeInstants?: string[];
+                        business?: {
+                            calendarId: string;
+                            revision: number;
+                            workingDays: number[];
+                            holidays: string[];
+                            /** @enum {string} */
+                            policy: "skip" | "next" | "previous";
+                            /** @default 31 */
+                            maxShiftDays?: number;
+                        };
+                        expression: string;
+                    } | {
+                        /** @constant */
+                        kind: "rrule";
+                        start: string;
+                        end?: string;
+                        timezone: string;
+                        /**
+                         * @default earlier
+                         * @enum {string}
+                         */
+                        fold?: "earlier" | "both";
+                        /**
+                         * @description What happens to a time that falls into a daylight saving gap.
+                         * @default skip
+                         * @enum {string}
+                         */
+                        gap?: "skip" | "shift_forward";
+                        /** @default [] */
+                        excludeDates?: string[];
+                        /** @default [] */
+                        excludeInstants?: string[];
+                        business?: {
+                            calendarId: string;
+                            revision: number;
+                            workingDays: number[];
+                            holidays: string[];
+                            /** @enum {string} */
+                            policy: "skip" | "next" | "previous";
+                            /** @default 31 */
+                            maxShiftDays?: number;
+                        };
+                        rule: string;
+                        /** @default [] */
+                        rdates?: string[];
+                    };
+                    /** @description Start a fixed delay from now when its start is in the past. */
+                    fromActivation?: boolean;
+                    /** Format: date-time */
+                    after?: string;
+                    /** @default 5 */
+                    count?: number;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        occurrences: {
+                            /** Format: date-time */
+                            at: string;
+                            local: string;
+                            offset: string;
+                            shifted: boolean;
+                        }[];
+                        exhausted: boolean;
+                        waitingForCompletion: boolean;
                     };
                 };
             };

@@ -1,14 +1,20 @@
 "use client";
 import { useEffect, useRef, useState, type RefObject } from "react";
-import type { CloudSchedule } from "@/lib/cloud-schedule-contract";
-import type { CloudWorkspace } from "@/lib/cloud-contract";
+import { api, call, ifMatch } from "@/api/client";
+import {
+  scheduleFromApi,
+  type CloudSchedule,
+} from "@/lib/cloud-schedule-contract";
 import { FormDialog } from "@/components/form-dialog";
 import { Button } from "@/components/ui/button";
-import {
-  cloudRequest,
-  CloudRequestError,
-  createCommandSender,
-} from "./api-client";
+import { CloudRequestError } from "./api-client";
+
+const transitionPaths = {
+  pause: "/schedules/{scheduleId}/pause",
+  resume: "/schedules/{scheduleId}/resume",
+  archive: "/schedules/{scheduleId}/archive",
+  restore: "/schedules/{scheduleId}/restore",
+} as const;
 
 export interface ScheduleTransition {
   schedule: CloudSchedule;
@@ -17,13 +23,11 @@ export interface ScheduleTransition {
 }
 export function ScheduleStateDialog({
   transition,
-  workspace,
   onClose,
   onSaved,
   returnFocus,
 }: {
   transition: ScheduleTransition;
-  workspace: CloudWorkspace;
   onClose: () => void;
   onSaved: () => Promise<void>;
   returnFocus: RefObject<HTMLElement | null>;
@@ -32,8 +36,7 @@ export function ScheduleStateDialog({
     [conflict, setConflict] = useState(false),
     [loading, setLoading] = useState(false),
     [error, setError] = useState("");
-  const controller = useRef<AbortController | null>(null),
-    sender = useRef(createCommandSender());
+  const controller = useRef<AbortController | null>(null);
   useEffect(() => () => controller.current?.abort(), []);
   const { field, target } = transition;
   const label =
@@ -66,22 +69,27 @@ export function ScheduleStateDialog({
       focusWhenOpenerRemoved={returnFocus}
       onSubmit={async () => {
         try {
-          await sender.current(
-            `schedules/${current.id}/${field === "archived" ? "archive" : "state"}`,
-            {
-              account: {
-                organizationId: workspace.organization.id,
-                userId: workspace.actor.id,
-              },
-              revision: current.revision,
-              [field]: target,
-            },
+          const path =
+            transitionPaths[
+              field === "archived"
+                ? target
+                  ? "archive"
+                  : "restore"
+                : target
+                  ? "resume"
+                  : "pause"
+            ];
+          await call(
+            api.POST(path, {
+              params: { path: { scheduleId: current.id } },
+              headers: ifMatch(current.revision),
+            }),
           );
           await onSaved();
         } catch (reason) {
           if (
             reason instanceof CloudRequestError &&
-            reason.code === "revision_conflict"
+            reason.code === "precondition_failed"
           )
             setConflict(true);
           throw reason;
@@ -100,12 +108,15 @@ export function ScheduleStateDialog({
             controller.current = abort;
             setLoading(true);
             setError("");
-            void cloudRequest<CloudSchedule>(`schedules/${current.id}`, {
-              signal: abort.signal,
-            })
+            void call(
+              api.GET("/schedules/{scheduleId}", {
+                params: { path: { scheduleId: current.id } },
+                signal: abort.signal,
+              }),
+            )
               .then((record) => {
                 if (!abort.signal.aborted) {
-                  setCurrent(record);
+                  setCurrent(scheduleFromApi(record));
                   setConflict(false);
                 }
               })

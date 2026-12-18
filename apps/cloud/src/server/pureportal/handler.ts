@@ -23,6 +23,7 @@ import { preferencesRouter } from "../routers/preferences";
 import { projectStatusesRouter } from "../routers/project-statuses";
 import { projectsRouter } from "../routers/projects";
 import { pulseRouter } from "../routers/pulse";
+import { schedulesRouter } from "../routers/schedules";
 import { slasRouter } from "../routers/slas";
 import { teamsRouter } from "../routers/teams";
 import { viewsRouter } from "../routers/views";
@@ -92,6 +93,7 @@ async function createCloudPurePortal(
       emailSettings: emailSettingsRouter(runtime),
       aiActivity: aiActivityRouter(runtime),
       agentSettings: agentSettingsRouter(runtime),
+      schedules: schedulesRouter(runtime),
       ...createConnectionsRouter({ authorizationServer, auditStore }),
     },
     origin: runtime.origin,

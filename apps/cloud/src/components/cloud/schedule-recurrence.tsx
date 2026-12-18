@@ -1,16 +1,16 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import type { RecurrenceInput, previewRecurrence } from "@machdoch/recurrence";
+import type { RecurrenceInput } from "@machdoch/recurrence";
+import { api, call, type RecurrencePreview } from "@/api/client";
+import { recurrenceToApi } from "@/lib/cloud-recurrence-contract";
 import { Field } from "@/components/field";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import { cloudRequest } from "./api-client";
 import { TimezoneSelect } from "./timezone-select";
 
-type Preview = ReturnType<typeof previewRecurrence>;
 type Frequency =
   | "daily"
   | "weekly"
@@ -142,7 +142,7 @@ export function ScheduleRecurrence({
   );
   const [preview, setPreview] = useState<{
     key: string;
-    result: Preview;
+    result: RecurrencePreview;
   } | null>(null);
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
@@ -367,6 +367,7 @@ export function ScheduleRecurrence({
           variant="outline"
           disabled={pending || !input}
           onClick={() => {
+            if (!input) return;
             abort.current?.abort();
             const controller = new AbortController();
             abort.current = controller;
@@ -374,11 +375,16 @@ export function ScheduleRecurrence({
             setPending(true);
             setError("");
             setPreview(null);
-            void cloudRequest<Preview>("recurrence/preview", {
-              method: "POST",
-              body: { recurrence: input, count: 5, fromActivation: true },
-              signal: controller.signal,
-            })
+            void call(
+              api.POST("/recurrence-previews", {
+                body: {
+                  recurrence: recurrenceToApi(input),
+                  count: 5,
+                  fromActivation: true,
+                },
+                signal: controller.signal,
+              }),
+            )
               .then((result) => {
                 if (!controller.signal.aborted && key === latest.current)
                   setPreview({ key, result });

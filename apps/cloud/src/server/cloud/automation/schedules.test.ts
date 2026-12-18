@@ -62,7 +62,7 @@ function input() {
       start: new Date(Date.now() - 3_600_000).toISOString(),
       everyMs: 60_000,
     },
-    missed: "bounded-all",
+    missed: "bounded_all",
     catchUpLimit: 3,
     lookbackHours: 1,
   });
@@ -334,7 +334,7 @@ it("skips an outage, bounds catch-up, and exhausts one-time schedules", () => {
     lookbackHours: 168,
   };
   expect(planSchedule({ ...common, missed: "latest" }).due).toHaveLength(1);
-  expect(planSchedule({ ...common, missed: "bounded-all" }).due).toHaveLength(
+  expect(planSchedule({ ...common, missed: "bounded_all" }).due).toHaveLength(
     4,
   );
   expect(planSchedule({ ...common, missed: "skip" }).due).toHaveLength(1);

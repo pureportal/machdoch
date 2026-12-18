@@ -1,24 +1,57 @@
 import { z } from "zod";
-import { recurrenceInputSchema } from "@machdoch/recurrence";
+import {
+  recurrenceInputSchema,
+  type RecurrenceInput,
+} from "@machdoch/recurrence";
 
-const previewFields = {
-  fromActivation: z
-    .boolean()
-    .describe(
-      "Preview the first fixed-delay occurrence from activation when its start is in the past.",
-    )
-    .optional(),
-  after: z.string().max(40).optional(),
-  count: z.number().int().min(1).max(20).default(5),
-};
-export const recurrencePreviewSchema = z.strictObject({
-  recurrence: z
-    .unknown()
-    .refine((value) => value !== undefined, "Provide a recurrence definition."),
-  ...previewFields,
-});
-export const recurrencePreviewDocumentation = z.strictObject({
-  recurrence: recurrenceInputSchema,
-  ...previewFields,
-});
-export type RecurrencePreviewRequest = z.output<typeof recurrencePreviewSchema>;
+const [once, interval, fixedDelay, calendar, cron, rrule] =
+  recurrenceInputSchema.options;
+const gap = z
+  .enum(["skip", "shift_forward"])
+  .default("skip")
+  .describe("What happens to a time that falls into a daylight saving gap.");
+
+export const apiRecurrenceSchema = z.discriminatedUnion("kind", [
+  once,
+  interval,
+  fixedDelay,
+  calendar.extend({ gap }),
+  cron.extend({ gap }),
+  rrule.extend({ gap }),
+]);
+export type ApiRecurrence = z.input<typeof apiRecurrenceSchema>;
+
+export function recurrenceFromApi(recurrence: ApiRecurrence): RecurrenceInput {
+  switch (recurrence.kind) {
+    case "calendar":
+    case "cron":
+    case "rrule":
+      return {
+        ...recurrence,
+        gap: recurrence.gap === "shift_forward" ? "shift-forward" : "skip",
+      };
+    default:
+      return recurrence;
+  }
+}
+
+export function recurrenceToApi(recurrence: RecurrenceInput): ApiRecurrence {
+  switch (recurrence.kind) {
+    case "calendar":
+    case "cron":
+    case "rrule":
+      return {
+        ...recurrence,
+        gap: recurrence.gap === "shift-forward" ? "shift_forward" : "skip",
+      };
+    default:
+      return recurrence;
+  }
+}
+
+export interface RecurrencePreviewRequest {
+  recurrence: unknown;
+  fromActivation?: boolean | undefined;
+  after?: string | undefined;
+  count: number;
+}

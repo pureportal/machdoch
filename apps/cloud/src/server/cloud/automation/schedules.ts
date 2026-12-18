@@ -54,7 +54,7 @@ export class CloudSchedules {
 
   list(
     actor: CloudActor,
-    { teamId, offset = 0, archived = false }: ScheduleFilters = {},
+    { teamId, offset = 0, archived = false, limit = 200 }: ScheduleFilters = {},
   ): Promise<CloudSchedule[]> {
     return this.database.transaction(async (sql) => {
       await lockExecution(sql, actor.organizationId);
@@ -62,13 +62,14 @@ export class CloudSchedules {
       await requireMembership(sql, actor);
       const rows = (
         await sql.query<CloudSchedule & Record<string, unknown>>(
-          `SELECT ${scheduleColumns} FROM cloud_schedules s JOIN users u ON u.id=s.owner_id JOIN cloud_teams t ON t.id=s.team_id AND t.organization_id=s.organization_id JOIN organization_members m ON m.organization_id=s.organization_id AND m.user_id=$2 WHERE s.organization_id=$1 AND ${teamVisibility} AND ($3::uuid IS NULL OR s.team_id=$3) AND s.archived=$5 ORDER BY s.created_at DESC,s.id LIMIT 200 OFFSET $4 FOR SHARE OF t`,
+          `SELECT ${scheduleColumns} FROM cloud_schedules s JOIN users u ON u.id=s.owner_id JOIN cloud_teams t ON t.id=s.team_id AND t.organization_id=s.organization_id JOIN organization_members m ON m.organization_id=s.organization_id AND m.user_id=$2 WHERE s.organization_id=$1 AND ${teamVisibility} AND ($3::uuid IS NULL OR s.team_id=$3) AND s.archived=$5 ORDER BY s.created_at DESC,s.id LIMIT $6 OFFSET $4 FOR SHARE OF t`,
           [
             actor.organizationId,
             actor.userId,
             teamId ?? null,
             offset,
             archived,
+            limit,
           ],
         )
       ).rows;
@@ -89,17 +90,19 @@ export class CloudSchedules {
     actor: CloudActor,
     id: string,
     cursor?: { beforeAt?: number; beforeRevision?: number },
+    limit = 100,
   ): Promise<ScheduleOccurrence[]> {
     return this.database.transaction(async (sql) => {
       await readSchedule(sql, actor, id);
       return (
         await sql.query<ScheduleOccurrence & Record<string, unknown>>(
-          `SELECT o.revision,o.nominal_at::float8 AS at,o.accounted_through::float8 AS "accountedThrough",o.outcome,o.issue_id AS "issueId",i.identifier,o.run_id AS "runId",r.state AS "runState",o.reason,floor(extract(epoch FROM o.completed_at)*1000)::float8 AS "completedAt",o.used_tokens::float8 AS "usedTokens",o.reserved_tokens::float8 AS "reservedTokens" FROM cloud_schedule_occurrences o LEFT JOIN cloud_issues i ON i.organization_id=o.organization_id AND i.id=o.issue_id LEFT JOIN cloud_runs r ON r.organization_id=o.organization_id AND r.id=o.run_id WHERE o.organization_id=$1 AND o.schedule_id=$2 AND ($3::bigint IS NULL OR (o.nominal_at,o.revision)<($3::bigint,$4::integer)) ORDER BY o.nominal_at DESC,o.revision DESC LIMIT 100`,
+          `SELECT o.revision,o.nominal_at::float8 AS at,o.accounted_through::float8 AS "accountedThrough",o.outcome,o.issue_id AS "issueId",i.identifier,o.run_id AS "runId",r.state AS "runState",o.reason,floor(extract(epoch FROM o.completed_at)*1000)::float8 AS "completedAt",o.used_tokens::float8 AS "usedTokens",o.reserved_tokens::float8 AS "reservedTokens" FROM cloud_schedule_occurrences o LEFT JOIN cloud_issues i ON i.organization_id=o.organization_id AND i.id=o.issue_id LEFT JOIN cloud_runs r ON r.organization_id=o.organization_id AND r.id=o.run_id WHERE o.organization_id=$1 AND o.schedule_id=$2 AND ($3::bigint IS NULL OR (o.nominal_at,o.revision)<($3::bigint,$4::integer)) ORDER BY o.nominal_at DESC,o.revision DESC LIMIT $5`,
           [
             actor.organizationId,
             id,
             cursor?.beforeAt ?? null,
             cursor?.beforeRevision ?? null,
+            limit,
           ],
         )
       ).rows;

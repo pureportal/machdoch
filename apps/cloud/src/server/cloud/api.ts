@@ -1,4 +1,3 @@
-import { readBody } from "./request-body";
 import { requireCloudOrigin } from "./browser-auth";
 import {
   handleGitApi,
@@ -6,8 +5,6 @@ import {
   handleGitOAuthCallback,
   handleGitWebhook,
 } from "./git/api";
-import { recurrencePreviewSchema } from "../../lib/cloud-recurrence-contract";
-import { handleScheduleApi } from "./automation/api";
 import {
   handleCustomerRequestIntake,
   isCustomerRequestIntakeRoute,
@@ -193,8 +190,6 @@ async function route(
     return handlePublicAttachmentApi(runtime, request, path);
   const session = await sessionForRequest(runtime, request, address);
   const actor = session.actor;
-  if (path[0] === "schedules")
-    return handleScheduleApi(runtime, request, actor);
   if (path[0] === "automations")
     return handleAutomationApi(runtime, request, actor);
   if (path[0] === "loops") return handleLoopApi(runtime, request, actor);
@@ -202,14 +197,6 @@ async function route(
     return handleReleaseApi(runtime, request, actor);
   if (isAttachmentRoute(path))
     return handleAttachmentApi(runtime, request, actor, path);
-  if (routeKey === "POST recurrence/preview")
-    return Response.json(
-      await runtime.recurrence.preview(
-        actor,
-        await readBody(request, recurrencePreviewSchema),
-        request.signal,
-      ),
-    );
   if (
     path[0] === "git" ||
     path[0] === "pull-requests" ||

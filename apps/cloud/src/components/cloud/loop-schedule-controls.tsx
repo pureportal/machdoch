@@ -6,9 +6,12 @@ import { useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import type { CloudWorkspace } from "@/lib/cloud-contract";
 import { holderCan } from "@/lib/cloud-permissions";
-import type { CloudSchedule } from "@/lib/cloud-schedule-contract";
+import { api, call } from "@/api/client";
+import {
+  scheduleFromApi,
+  type CloudSchedule,
+} from "@/lib/cloud-schedule-contract";
 import { describeRecurrence } from "@/lib/schedule-summary";
-import { cloudRequest } from "./api-client";
 import { ScheduleEditor } from "./schedule-editor";
 import { ScheduleHistory } from "./schedule-history";
 import {
@@ -54,8 +57,12 @@ export function LoopScheduleControls({
     setPending(true);
     setError("");
     try {
-      const current = await cloudRequest<CloudSchedule>(
-        `schedules/${schedule.id}`,
+      const current = scheduleFromApi(
+        await call(
+          api.GET("/schedules/{scheduleId}", {
+            params: { path: { scheduleId: schedule.id } },
+          }),
+        ),
       );
       if (current.enabled || current.archived) {
         router.refresh();
@@ -204,7 +211,6 @@ export function LoopScheduleControls({
       {transition && (
         <ScheduleStateDialog
           transition={transition}
-          workspace={workspace}
           onClose={() => setTransition(null)}
           onSaved={async () => router.refresh()}
           returnFocus={returnFocus}
