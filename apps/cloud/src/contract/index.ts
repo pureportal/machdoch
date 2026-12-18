@@ -3,6 +3,7 @@ import { connectionsContract } from "@pureportal/server";
 import packageJson from "../../package.json";
 import { cloudSessionCookie } from "../server/cloud/identity";
 import { administrationContract } from "./administration";
+import { aiContract } from "./ai";
 import { commentsContract } from "./comments";
 import { cyclesContract } from "./cycles";
 import { inboxContract } from "./inbox";
@@ -12,6 +13,7 @@ import { labelsContract } from "./labels";
 import { pokerContract } from "./poker";
 import { preferencesContract } from "./preferences";
 import { projectStatusesContract } from "./project-statuses";
+import { pulseContract } from "./pulse";
 import { projectsContract } from "./projects";
 import { TITLE } from "./shared";
 import { slasContract } from "./slas";
@@ -33,6 +35,8 @@ export const contract = {
   preferences: preferencesContract,
   administration: administrationContract,
   slas: slasContract,
+  pulse: pulseContract,
+  ai: aiContract,
   ...connectionsContract,
 };
 

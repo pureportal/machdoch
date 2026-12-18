@@ -1,6 +1,7 @@
 import { readBody } from "./request-body";
 import { requireCloudOrigin } from "./browser-auth";
 import { handleEmailSettingsApi } from "./email/api";
+import { handleNotificationSettingsApi } from "./notification-settings-api";
 import { handleAiActivityApi } from "./activity/api";
 import {
   handleGitApi,
@@ -10,13 +11,11 @@ import {
 } from "./git/api";
 import { recurrencePreviewSchema } from "../../lib/cloud-recurrence-contract";
 import { handleScheduleApi } from "./automation/api";
-import { handlePulseApi } from "./pulse/api";
 import {
   handleCustomerRequestApi,
   handleCustomerRequestIntake,
   isCustomerRequestIntakeRoute,
 } from "./customer-request-api";
-import { handleNotificationSettingsApi } from "./notification-settings-api";
 import {
   handlePublicReleaseApi,
   handleReleaseApi,
@@ -204,7 +203,6 @@ async function route(
   if (path[0] === "automations")
     return handleAutomationApi(runtime, request, actor);
   if (path[0] === "loops") return handleLoopApi(runtime, request, actor);
-  if (path[0] === "pulse") return handlePulseApi(runtime, request, actor);
   if (path[0] === "customers" || path[0] === "customer-requests")
     return handleCustomerRequestApi(runtime, request, actor, path);
   if (path[0] === "notification-settings")

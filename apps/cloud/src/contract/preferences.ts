@@ -20,7 +20,7 @@ export const mySettings = z
     agentInstructions:
       userSettingSchemas["agent.instructions"].describe(instructions),
     agentModel: userSettingSchemas["agent.model"].describe(
-      "Default model for your agent chats, from list_ai_providers.",
+      "Default model for your agent chats, from list_ai_models.",
     ),
     agentHarness: userSettingSchemas["agent.harness"],
     agentPlacement: userSettingSchemas["agent.placement"],

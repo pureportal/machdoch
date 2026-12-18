@@ -2,13 +2,10 @@
 
 import { useEffect, useState } from "react";
 import { FileText } from "lucide-react";
-import {
-  defaultPulseInstructions,
-  type PulseInstructions,
-} from "@/lib/cloud-pulse-contract";
+import { api, call } from "@/api/client";
+import { defaultPulseInstructions } from "@/lib/cloud-pulse-contract";
 import { FormDialog } from "@/components/form-dialog";
 import { Button } from "@/components/ui/button";
-import { cloudRequest } from "./api-client";
 import { MarkdownTextarea } from "./markdown-textarea";
 import { useToast } from "./toast";
 
@@ -20,9 +17,7 @@ export function PulseInstructionsEditor() {
     if (!open) return;
     const abort = new AbortController();
     setText(null);
-    cloudRequest<PulseInstructions>("pulse/instructions", {
-      signal: abort.signal,
-    })
+    call(api.GET("/pulse-instructions", { signal: abort.signal }))
       .then((result) => setText(result.instructions))
       .catch((reason: Error) => {
         if (!abort.signal.aborted) toast(reason.message, "error");
@@ -42,10 +37,11 @@ export function PulseInstructionsEditor() {
         submitLabel="Save"
         submitDisabled={text === null}
         onSubmit={async () => {
-          await cloudRequest("pulse/instructions", {
-            method: "PUT",
-            body: { instructions: text ?? "" },
-          });
+          await call(
+            api.PUT("/pulse-instructions", {
+              body: { instructions: text ?? "" },
+            }),
+          );
           toast("Instructions saved");
         }}
       >

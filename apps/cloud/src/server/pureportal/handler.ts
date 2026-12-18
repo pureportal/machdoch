@@ -6,6 +6,7 @@ import { cloudDocument } from "../../contract";
 import { TITLE } from "../../contract/shared";
 import type { CloudRuntime } from "../cloud/runtime";
 import { administrationRouter } from "../routers/administration";
+import { aiRouter } from "../routers/ai";
 import { commentsRouter } from "../routers/comments";
 import { cyclesRouter } from "../routers/cycles";
 import { inboxRouter } from "../routers/inbox";
@@ -16,6 +17,7 @@ import { pokerRouter } from "../routers/poker";
 import { preferencesRouter } from "../routers/preferences";
 import { projectStatusesRouter } from "../routers/project-statuses";
 import { projectsRouter } from "../routers/projects";
+import { pulseRouter } from "../routers/pulse";
 import { slasRouter } from "../routers/slas";
 import { teamsRouter } from "../routers/teams";
 import { viewsRouter } from "../routers/views";
@@ -78,6 +80,8 @@ async function createCloudPurePortal(
       preferences: preferencesRouter(runtime),
       administration: administrationRouter(runtime),
       slas: slasRouter(runtime),
+      pulse: pulseRouter(runtime),
+      ai: aiRouter(runtime),
       ...createConnectionsRouter({ authorizationServer, auditStore }),
     },
     origin: runtime.origin,

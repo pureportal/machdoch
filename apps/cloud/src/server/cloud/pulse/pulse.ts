@@ -6,7 +6,7 @@ import {
   type PulseJob,
   type PulseWriteInput,
 } from "../../../lib/cloud-pulse-contract";
-import { isCloudError, requireMembership } from "../access";
+import { CloudError, isCloudError, requireMembership } from "../access";
 import { derivedCommandId } from "../command-ids";
 import type { CloudDatabase, CloudSql } from "../database";
 import { readProject } from "../projects";
@@ -131,6 +131,21 @@ export class CloudPulse {
         )
       ).rows;
     });
+  }
+
+  async job(actor: CloudActor, jobId: string): Promise<PulseJob> {
+    const job = await this.database.transaction(async (sql) => {
+      await requireMembership(sql, actor);
+      return (
+        await sql.query<PulseJob & Record<string, unknown>>(
+          `SELECT ${jobColumns} FROM cloud_pulse_jobs WHERE organization_id=$1 AND actor_id=$2 AND id=$3`,
+          [actor.organizationId, actor.userId, jobId],
+        )
+      ).rows[0];
+    });
+    if (!job)
+      throw new CloudError(404, "not_found", "Pulse job is unavailable.");
+    return job;
   }
 
   async start(

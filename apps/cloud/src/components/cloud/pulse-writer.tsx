@@ -4,13 +4,13 @@ import { pollWhileVisible } from "@machdoch/product-ui/view-visibility";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { LoaderCircle, Sparkles } from "lucide-react";
-import type { PulseJob } from "@/lib/cloud-pulse-contract";
+import { api, call, type PulseJob } from "@/api/client";
 import { maximumPulseProjects } from "@/lib/cloud-pulse-contract";
 import { Field } from "@/components/field";
 import { FormDialog } from "@/components/form-dialog";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
-import { cloudRequest, createCommandSender, formText } from "./api-client";
+import { formText } from "./api-client";
 import { parseAgentModelValue, useAgentModels } from "./use-agent-models";
 import { useToast } from "./toast";
 
@@ -28,7 +28,6 @@ export function PulseWriter({
   const [open, setOpen] = useState(false);
   const [jobs, setJobs] = useState<PulseJob[]>([]);
   const models = useAgentModels(open);
-  const sender = useRef(createCommandSender());
   const projectIds = projects.map((project) => project.id).join(",");
   const waiting = jobs.filter(
     (job) =>
@@ -38,16 +37,21 @@ export function PulseWriter({
   const known = useRef<PulseJob[]>([]);
   const refresh = useCallback(
     (signal?: AbortSignal) =>
-      cloudRequest<{ jobs: PulseJob[] }>("pulse/jobs", { signal })
-        .then((result) => {
-          const finished = result.jobs.filter(
+      call(
+        api.GET("/pulse-jobs", {
+          params: { query: { limit: 10 } },
+          signal,
+        }),
+      )
+        .then(({ items }) => {
+          const finished = items.filter(
             (job) =>
               job.state !== "waiting" &&
               known.current.find((entry) => entry.id === job.id)?.state ===
                 "waiting",
           );
-          known.current = result.jobs;
-          setJobs(result.jobs);
+          known.current = items;
+          setJobs(items);
           for (const job of finished)
             if (job.state === "succeeded") toast(job.detail || "Drafted");
             else
@@ -78,14 +82,7 @@ export function PulseWriter({
     );
   return (
     <>
-      <Button
-        variant="ghost"
-        size="sm"
-        onClick={() => {
-          sender.current = createCommandSender();
-          setOpen(true);
-        }}
-      >
+      <Button variant="ghost" size="sm" onClick={() => setOpen(true)}>
         <Sparkles aria-hidden="true" />
         {label}
       </Button>
@@ -110,10 +107,11 @@ export function PulseWriter({
           if (!selected.length) throw new Error("Choose at least one project.");
           if (selected.length > maximumPulseProjects)
             throw new Error(`Choose up to ${maximumPulseProjects} projects.`);
-          const job = await sender.current<PulseJob>("pulse/jobs", {
-            projectIds: selected,
-            ...choice,
-          });
+          const job = await call(
+            api.POST("/pulse-jobs", {
+              body: { projectIds: selected, ...choice },
+            }),
+          );
           known.current = [job, ...known.current];
           setJobs((current) => [job, ...current]);
         }}
