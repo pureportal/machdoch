@@ -4,18 +4,14 @@ import type {
   McpInteractiveOAuthOptions,
 } from "../client.js";
 import { loadUserMcpConfig, updateUserMcpConfig } from "../config.js";
-import { deleteKeychainSecret } from "../keychain.js";
-import type {
-  McpEffectiveServerConfig,
-  McpOAuthConfig,
-  McpServerOverride,
-} from "../types.js";
+import { deleteKeychainSecret, readKeychainSecret } from "../keychain.js";
+import type { McpEffectiveServerConfig, McpServerOverride } from "../types.js";
 import {
   normalizeIntegrationOrigin,
   resolveIntegrationMcpUrl,
 } from "./origin.js";
 import { PUREPORTAL_INTEGRATIONS, usesPairing } from "./presets.js";
-import { revokeOAuthGrant } from "./revoke.js";
+import { revokeAccessToken, revokeOAuthGrant } from "./revoke.js";
 
 export interface IntegrationState {
   slug: string;
@@ -145,14 +141,29 @@ export const connectIntegration = async ({
   return { slug, origin: normalizedOrigin, status: result.status };
 };
 
-const revokeServerGrant = async (
-  auth: McpOAuthConfig,
+const revokePairedToken = async (
+  server: McpEffectiveServerConfig,
+  tokenKeychain: string,
+  fetchFn: typeof fetch,
+): Promise<void> => {
+  const origin = serverOrigin(server);
+  if (!origin) throw new Error("The server address is unknown.");
+  const token = await readKeychainSecret(tokenKeychain);
+  if (!token) throw new Error("The system keychain no longer holds the token.");
+  await revokeAccessToken(origin, token, fetchFn);
+};
+
+const revokeServerAccess = async (
+  server: McpEffectiveServerConfig | undefined,
   fetchFn: typeof fetch,
 ): Promise<
   Pick<IntegrationDisconnectResult, "revoked" | "revocationError">
 > => {
   try {
-    await revokeOAuthGrant(auth, fetchFn);
+    if (server?.auth?.type === "bearer" && server.auth.tokenKeychain)
+      await revokePairedToken(server, server.auth.tokenKeychain, fetchFn);
+    if (server?.auth?.type === "oauth" && hasGrant(server))
+      await revokeOAuthGrant(server.auth, fetchFn);
     return { revoked: true };
   } catch (error) {
     return {
@@ -173,19 +184,15 @@ export const disconnectIntegration = async ({
   manager: McpClientManager;
   fetchFn?: typeof fetch;
 }): Promise<IntegrationDisconnectResult> => {
-  const integration = findIntegration(slug);
+  findIntegration(slug);
   const config = await loadUserMcpConfig();
   const server = config.servers.find((candidate) => candidate.id === slug);
   if (server?.sources.includes("managed"))
     throw new Error("This integration is managed by your organization.");
   await manager.closeServer(workspaceRoot, slug);
+  const revocation = await revokeServerAccess(server, fetchFn);
   if (server?.auth?.type === "bearer" && server.auth.tokenKeychain)
     await deleteKeychainSecret(server.auth.tokenKeychain);
-  const revocation = usesPairing(integration)
-    ? { revoked: false }
-    : server?.auth?.type === "oauth" && hasGrant(server)
-      ? await revokeServerGrant(server.auth, fetchFn)
-      : { revoked: true };
   await updateUserMcpConfig((current) => ({
     ...current,
     servers: (current.servers ?? []).filter((entry) => entry.id !== slug),

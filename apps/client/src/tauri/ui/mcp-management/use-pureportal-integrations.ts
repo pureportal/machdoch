@@ -94,7 +94,7 @@ export const usePurePortalIntegrations = (
         return {
           tone: "notice",
           text: integration?.pairing
-            ? `Disconnected here. Revoke Machdoch's token under Access tokens in ${integration.name}.`
+            ? `Disconnected here. The token stays valid in ${integration.name} until you revoke it there.`
             : "Disconnected here, but the server could not revoke access. Revoke Machdoch under Connected apps in the app.",
         };
       }),

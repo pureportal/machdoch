@@ -4,7 +4,10 @@ import type {
   IntegrationState,
 } from "../../../core/mcp/integrations/connections.js";
 import type { DetectedServers } from "../../../core/mcp/integrations/detected.js";
-import type { PairingResult } from "../../../core/mcp/integrations/pairing.js";
+import type {
+  PairingResult,
+  PairingTicket,
+} from "../../../core/mcp/integrations/pairing.js";
 import { assertMcpDesktopAvailable, runMcpCommand } from "../runtime";
 
 export const listIntegrations = async (
@@ -55,23 +58,33 @@ export const connectDetectedServer = (
     assertMcpDesktopAvailable,
   );
 
-export const pairDetectedServer = (
+export const requestDetectedPairing = (
   workspaceRoot: string | null,
   slug: string,
   url: string,
+): Promise<PairingTicket> =>
+  runMcpCommand(
+    workspaceRoot,
+    ["detected-pair-request", slug, url],
+    assertMcpDesktopAvailable,
+  );
+
+export const waitForDetectedPairing = (
+  workspaceRoot: string | null,
+  ticket: PairingTicket,
 ): Promise<PairingResult> =>
   runMcpCommand(
     workspaceRoot,
-    ["detected-pair", slug, url],
+    ["detected-pair-wait", ticket.slug, JSON.stringify(ticket)],
     assertMcpDesktopAvailable,
   );
 
 export const cancelDetectedPairing = (
   workspaceRoot: string | null,
-  slug: string,
+  ticket: PairingTicket,
 ): Promise<{ slug: string }> =>
   runMcpCommand(
     workspaceRoot,
-    ["detected-pair-cancel", slug],
+    ["detected-pair-cancel", ticket.slug, JSON.stringify(ticket)],
     assertMcpDesktopAvailable,
   );

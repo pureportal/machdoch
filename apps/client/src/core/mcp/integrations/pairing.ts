@@ -1,11 +1,13 @@
-import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { hostname } from "node:os";
-import { dirname, join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import type { Integration } from "@pureportal/catalog";
 import { openExternalUrl, type McpClientManager } from "../client.js";
-import { getUserMcpConfigPath, updateUserMcpConfig } from "../config.js";
-import { saveKeychainSecret } from "../keychain.js";
+import { updateUserMcpConfig } from "../config.js";
+import {
+  deleteKeychainSecret,
+  readKeychainSecret,
+  saveKeychainSecret,
+} from "../keychain.js";
 import { normalizeLanUrl } from "./origin.js";
 import { PUREPORTAL_INTEGRATIONS, usesPairing } from "./presets.js";
 
@@ -14,7 +16,13 @@ const NAME_LIMIT = 64;
 const CLAIM_INTERVAL_MS = 1_500;
 const REQUEST_TIMEOUT_MS = 10_000;
 
-export type PairingStatus = "connected" | "denied" | "expired" | "cancelled";
+export type PairingStatus = "connected" | "denied" | "expired";
+
+export interface PairingTicket {
+  slug: string;
+  url: string;
+  id: string;
+}
 
 export interface PairingResult {
   slug: string;
@@ -22,20 +30,11 @@ export interface PairingResult {
   status: PairingStatus;
 }
 
-interface PairingTicket {
-  id: string;
-  secret: string;
-  approveUrl: string;
-}
-
-type ClaimAnswer =
-  | { status: "pending" }
+type PairingAnswer =
   | { status: "denied" | "expired" }
   | { status: "approved"; token: string };
 
-type PairingAnswer =
-  | Exclude<ClaimAnswer, { status: "pending" }>
-  | { status: "cancelled" };
+type ClaimAnswer = PairingAnswer | { status: "pending" };
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
@@ -46,21 +45,6 @@ const findPairingIntegration = (slug: string): Integration => {
   );
   if (!integration) throw new Error(`${slug} does not connect by pairing.`);
   return integration;
-};
-
-const pendingPath = (slug: string): string =>
-  join(dirname(getUserMcpConfigPath()), "mcp-pairing", `${slug}.json`);
-
-const isPending = async (slug: string, id: string): Promise<boolean> => {
-  try {
-    const marker: unknown = JSON.parse(
-      await readFile(pendingPath(slug), "utf8"),
-    );
-    return isRecord(marker) && marker.id === id;
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ENOENT") return false;
-    throw error;
-  }
 };
 
 const postJson = async (
@@ -87,15 +71,82 @@ const postJson = async (
 const problemText = (body: unknown, fallback: string): string =>
   isRecord(body) && typeof body.detail === "string" ? body.detail : fallback;
 
-const requestPairing = async (
+const ticketUrl = (ticket: PairingTicket, action: "claim" | "cancel"): URL =>
+  new URL(
+    `/api/v1/pairing-requests/${encodeURIComponent(ticket.id)}/${action}`,
+    ticket.url,
+  );
+
+const withdraw = async (
   fetchFn: typeof fetch,
-  origin: string,
-  integration: Integration,
-  deviceName: string,
-): Promise<PairingTicket> => {
+  ticket: PairingTicket,
+  secret: string,
+): Promise<void> => {
   const { status, body } = await postJson(
     fetchFn,
-    new URL("/api/v1/pairing-requests", origin),
+    ticketUrl(ticket, "cancel"),
+    { secret },
+  );
+  if (status !== 204)
+    throw new Error(
+      problemText(body, `Cancelling failed with HTTP ${status}.`),
+    );
+};
+
+const pendingAccount = (slug: string): string => `${slug}-pairing`;
+
+const readPendingSecret = async (
+  ticket: PairingTicket,
+): Promise<string | null> => {
+  const stored = await readKeychainSecret(pendingAccount(ticket.slug));
+  if (!stored) return null;
+  const pending: unknown = JSON.parse(stored);
+  return isRecord(pending) &&
+    pending.id === ticket.id &&
+    typeof pending.secret === "string"
+    ? pending.secret
+    : null;
+};
+
+export const parsePairingTicket = (
+  slug: string,
+  text: string,
+): PairingTicket => {
+  findPairingIntegration(slug);
+  let value: unknown;
+  try {
+    value = JSON.parse(text);
+  } catch {
+    throw new Error("The pairing ticket is not JSON.");
+  }
+  if (
+    !isRecord(value) ||
+    value.slug !== slug ||
+    typeof value.url !== "string" ||
+    typeof value.id !== "string"
+  )
+    throw new Error(`This is not a pairing ticket for ${slug}.`);
+  return { slug, url: normalizeLanUrl(value.url).href, id: value.id };
+};
+
+export const requestPairing = async ({
+  slug,
+  url,
+  fetchFn = fetch,
+  deviceName = hostname(),
+  openApprovalUrl = openExternalUrl,
+}: {
+  slug: string;
+  url: string;
+  fetchFn?: typeof fetch;
+  deviceName?: string;
+  openApprovalUrl?: (url: string) => Promise<void> | void;
+}): Promise<PairingTicket> => {
+  const integration = findPairingIntegration(slug);
+  const mcpUrl = normalizeLanUrl(url);
+  const { status, body } = await postJson(
+    fetchFn,
+    new URL("/api/v1/pairing-requests", mcpUrl.origin),
     {
       deviceName: deviceName.slice(0, NAME_LIMIT),
       clientName: CLIENT_NAME,
@@ -118,22 +169,29 @@ const requestPairing = async (
     throw new Error(
       `${integration.app.name} answered the pairing request without a ticket.`,
     );
-  return { id: body.id, secret: body.secret, approveUrl: body.approveUrl };
+  const ticket = { slug, url: mcpUrl.href, id: body.id };
+  try {
+    await saveKeychainSecret(
+      pendingAccount(slug),
+      JSON.stringify({ id: body.id, secret: body.secret }),
+    );
+    await openApprovalUrl(body.approveUrl);
+  } catch (error) {
+    await withdraw(fetchFn, ticket, body.secret);
+    await deleteKeychainSecret(pendingAccount(slug));
+    throw error;
+  }
+  return ticket;
 };
 
 const claimPairing = async (
   fetchFn: typeof fetch,
-  origin: string,
   ticket: PairingTicket,
+  secret: string,
 ): Promise<ClaimAnswer> => {
-  const { status, body } = await postJson(
-    fetchFn,
-    new URL(
-      `/api/v1/pairing-requests/${encodeURIComponent(ticket.id)}/claim`,
-      origin,
-    ),
-    { secret: ticket.secret },
-  );
+  const { status, body } = await postJson(fetchFn, ticketUrl(ticket, "claim"), {
+    secret,
+  });
   if (status !== 200 || !isRecord(body))
     throw new Error(problemText(body, `Pairing failed with HTTP ${status}.`));
   if (body.status === "approved" && typeof body.token === "string")
@@ -149,84 +207,66 @@ const claimPairing = async (
 
 const waitForAnswer = async (
   fetchFn: typeof fetch,
-  origin: string,
-  slug: string,
   ticket: PairingTicket,
+  secret: string,
   claimIntervalMs: number,
 ): Promise<PairingAnswer> => {
-  for (;;) {
-    if (!(await isPending(slug, ticket.id))) return { status: "cancelled" };
-    const answer = await claimPairing(fetchFn, origin, ticket);
-    if (answer.status !== "pending") return answer;
-    await delay(claimIntervalMs);
+  try {
+    for (;;) {
+      const answer = await claimPairing(fetchFn, ticket, secret);
+      if (answer.status !== "pending") return answer;
+      await delay(claimIntervalMs);
+    }
+  } finally {
+    await deleteKeychainSecret(pendingAccount(ticket.slug));
   }
 };
 
-export const pairIntegration = async ({
+export const waitForPairing = async ({
   workspaceRoot,
-  slug,
-  url,
+  ticket,
   manager,
   fetchFn = fetch,
-  deviceName = hostname(),
-  openApprovalUrl = openExternalUrl,
   claimIntervalMs = CLAIM_INTERVAL_MS,
 }: {
   workspaceRoot: string;
-  slug: string;
-  url: string;
+  ticket: PairingTicket;
   manager: McpClientManager;
   fetchFn?: typeof fetch;
-  deviceName?: string;
-  openApprovalUrl?: (url: string) => Promise<void> | void;
   claimIntervalMs?: number;
 }): Promise<PairingResult> => {
-  const integration = findPairingIntegration(slug);
-  const mcpUrl = normalizeLanUrl(url);
-  const ticket = await requestPairing(
-    fetchFn,
-    mcpUrl.origin,
-    integration,
-    deviceName,
-  );
-  const marker = pendingPath(slug);
-  await mkdir(dirname(marker), { recursive: true });
-  await writeFile(marker, JSON.stringify({ id: ticket.id }));
-  try {
-    await openApprovalUrl(ticket.approveUrl);
-    const answer = await waitForAnswer(
-      fetchFn,
-      mcpUrl.origin,
-      slug,
-      ticket,
-      claimIntervalMs,
-    );
-    if (answer.status !== "approved")
-      return { slug, url: mcpUrl.href, status: answer.status };
-    await saveKeychainSecret(slug, answer.token);
-    await updateUserMcpConfig((config) => ({
-      ...config,
-      servers: [
-        ...(config.servers ?? []).filter((server) => server.id !== slug),
-        {
-          id: slug,
-          preset: slug,
-          enabled: true,
-          transport: { type: "streamable-http", url: mcpUrl.href },
-        },
-      ],
-    }));
-    await manager.closeServer(workspaceRoot, slug);
-    return { slug, url: mcpUrl.href, status: "connected" };
-  } finally {
-    if (await isPending(slug, ticket.id)) await rm(marker, { force: true });
-  }
+  const secret = await readPendingSecret(ticket);
+  if (!secret) return { slug: ticket.slug, url: ticket.url, status: "expired" };
+  const answer = await waitForAnswer(fetchFn, ticket, secret, claimIntervalMs);
+  if (answer.status !== "approved")
+    return { slug: ticket.slug, url: ticket.url, status: answer.status };
+  await saveKeychainSecret(ticket.slug, answer.token);
+  await updateUserMcpConfig((config) => ({
+    ...config,
+    servers: [
+      ...(config.servers ?? []).filter((server) => server.id !== ticket.slug),
+      {
+        id: ticket.slug,
+        preset: ticket.slug,
+        enabled: true,
+        transport: { type: "streamable-http", url: ticket.url },
+      },
+    ],
+  }));
+  await manager.closeServer(workspaceRoot, ticket.slug);
+  return { slug: ticket.slug, url: ticket.url, status: "connected" };
 };
 
-export const cancelPairing = async (
-  slug: string,
-): Promise<{ slug: string }> => {
-  findPairingIntegration(slug);
-  await rm(pendingPath(slug), { force: true });
-  return { slug };
+export const cancelPairing = async ({
+  ticket,
+  fetchFn = fetch,
+}: {
+  ticket: PairingTicket;
+  fetchFn?: typeof fetch;
+}): Promise<{ slug: string }> => {
+  const secret = await readPendingSecret(ticket);
+  if (!secret) return { slug: ticket.slug };
+  await withdraw(fetchFn, ticket, secret);
+  await deleteKeychainSecret(pendingAccount(ticket.slug));
+  return { slug: ticket.slug };
 };

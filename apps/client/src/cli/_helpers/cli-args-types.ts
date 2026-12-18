@@ -119,7 +119,8 @@ export type McpCliAction =
   | "integration-disconnect"
   | "detected"
   | "detected-connect"
-  | "detected-pair"
+  | "detected-pair-request"
+  | "detected-pair-wait"
   | "detected-pair-cancel";
 
 export type ProviderSyncCliAction =

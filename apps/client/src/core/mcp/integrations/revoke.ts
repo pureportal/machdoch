@@ -45,3 +45,21 @@ export const revokeOAuthGrant = async (
   if (!response.ok)
     throw new Error(`Revocation failed with HTTP ${response.status}.`);
 };
+
+export const revokeAccessToken = async (
+  origin: string,
+  token: string,
+  fetchFn: typeof fetch,
+): Promise<void> => {
+  const response = await fetchFn(
+    new URL("/api/v1/access-tokens/current", origin),
+    {
+      method: "DELETE",
+      headers: { authorization: `Bearer ${token}` },
+      redirect: "error",
+      signal: AbortSignal.timeout(REVOCATION_TIMEOUT_MS),
+    },
+  );
+  if (response.status !== 204 && response.status !== 401)
+    throw new Error(`Revocation failed with HTTP ${response.status}.`);
+};

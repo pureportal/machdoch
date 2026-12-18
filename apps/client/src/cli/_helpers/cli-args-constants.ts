@@ -111,7 +111,8 @@ export const MCP_ACTIONS: ReadonlySet<McpCliAction> = new Set([
   "integration-disconnect",
   "detected",
   "detected-connect",
-  "detected-pair",
+  "detected-pair-request",
+  "detected-pair-wait",
   "detected-pair-cancel",
 ]);
 export const MCP_ACTIONS_REQUIRING_SERVER: ReadonlySet<McpCliAction> = new Set([
@@ -127,7 +128,8 @@ export const MCP_ACTIONS_REQUIRING_SERVER: ReadonlySet<McpCliAction> = new Set([
   "integration-connect",
   "integration-disconnect",
   "detected-connect",
-  "detected-pair",
+  "detected-pair-request",
+  "detected-pair-wait",
   "detected-pair-cancel",
 ]);
 export const MCP_ACTIONS_WITH_OPTIONAL_TARGET: ReadonlySet<McpCliAction> =
@@ -138,7 +140,9 @@ export const MCP_ACTIONS_REQUIRING_TARGET: ReadonlySet<McpCliAction> = new Set([
   "read-resource",
   "get-prompt",
   "detected-connect",
-  "detected-pair",
+  "detected-pair-request",
+  "detected-pair-wait",
+  "detected-pair-cancel",
 ]);
 export const PROVIDER_SYNC_ACTIONS: ReadonlySet<ProviderSyncCliAction> =
   new Set([

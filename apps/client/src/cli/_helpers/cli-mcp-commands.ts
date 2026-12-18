@@ -278,7 +278,8 @@ export const printMcpSummary = async (args: ParsedCliArgs): Promise<void> => {
       case "integration-disconnect":
       case "detected":
       case "detected-connect":
-      case "detected-pair":
+      case "detected-pair-request":
+      case "detected-pair-wait":
       case "detected-pair-cancel": {
         await runMcpIntegrationCommand(args, options);
         return;

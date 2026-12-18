@@ -1,14 +1,23 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { DetectedServer } from "../../../core/mcp/integrations/detected.js";
-import type { PairingStatus } from "../../../core/mcp/integrations/pairing.js";
+import type {
+  PairingStatus,
+  PairingTicket,
+} from "../../../core/mcp/integrations/pairing.js";
 import {
   cancelDetectedPairing,
   connectDetectedServer,
   listDetectedServers,
-  pairDetectedServer,
+  requestDetectedPairing,
+  waitForDetectedPairing,
 } from "./integration-runtime";
 
 export type LanDetectedServer = Extract<DetectedServer, { source: "lan" }>;
+
+interface PairingAttempt {
+  ticket: PairingTicket | null;
+  cancelled: boolean;
+}
 
 export interface DetectedServersState {
   servers: readonly DetectedServer[];
@@ -41,6 +50,7 @@ export const useDetectedServers = (
   const [busySlug, setBusySlug] = useState<string | null>(null);
   const [pairingOrigin, setPairingOrigin] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const attemptRef = useRef<PairingAttempt | null>(null);
   const onChangedRef = useRef(onChanged);
   onChangedRef.current = onChanged;
 
@@ -75,23 +85,34 @@ export const useDetectedServers = (
 
   const pair = useCallback(
     async (server: LanDetectedServer): Promise<void> => {
+      const attempt: PairingAttempt = { ticket: null, cancelled: false };
+      attemptRef.current = attempt;
       setBusySlug(server.slug);
       setPairingOrigin(server.origin);
       setError(null);
       try {
-        const result = await pairDetectedServer(
+        attempt.ticket = await requestDetectedPairing(
           workspaceRoot,
           server.slug,
           server.url,
         );
-        setError(pairingError(result.status, server));
+        if (attempt.cancelled) {
+          await cancelDetectedPairing(workspaceRoot, attempt.ticket);
+          return;
+        }
+        const result = await waitForDetectedPairing(
+          workspaceRoot,
+          attempt.ticket,
+        );
         if (result.status === "connected") {
           onChangedRef.current();
           await refresh();
         }
+        if (!attempt.cancelled) setError(pairingError(result.status, server));
       } catch (pairError) {
         setError(errorText(pairError));
       } finally {
+        attemptRef.current = null;
         setBusySlug(null);
         setPairingOrigin(null);
       }
@@ -100,13 +121,16 @@ export const useDetectedServers = (
   );
 
   const cancelPairing = useCallback(async (): Promise<void> => {
-    if (!busySlug) return;
+    const attempt = attemptRef.current;
+    if (!attempt || attempt.cancelled) return;
+    attempt.cancelled = true;
+    if (!attempt.ticket) return;
     try {
-      await cancelDetectedPairing(workspaceRoot, busySlug);
+      await cancelDetectedPairing(workspaceRoot, attempt.ticket);
     } catch (cancelError) {
       setError(errorText(cancelError));
     }
-  }, [busySlug, workspaceRoot]);
+  }, [workspaceRoot]);
 
   return {
     servers,

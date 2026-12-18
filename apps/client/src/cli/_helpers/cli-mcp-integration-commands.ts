@@ -10,7 +10,10 @@ import {
 } from "../../core/mcp/integrations/detected.js";
 import {
   cancelPairing,
-  pairIntegration,
+  type PairingTicket,
+  parsePairingTicket,
+  requestPairing,
+  waitForPairing,
 } from "../../core/mcp/integrations/pairing.js";
 import type { McpCliOptions, ParsedCliArgs } from "./cli-args-types.js";
 import { writeStdoutLine } from "./cli-io.js";
@@ -22,6 +25,11 @@ const print = (args: ParsedCliArgs, value: unknown, line: string): void => {
 const requireSlug = (options: McpCliOptions): string => {
   if (!options.serverId) throw new Error("Expected an integration slug.");
   return options.serverId;
+};
+
+const requireTicket = (options: McpCliOptions): PairingTicket => {
+  if (!options.target) throw new Error("Expected the pairing ticket.");
+  return parsePairingTicket(requireSlug(options), options.target);
 };
 
 export const runMcpIntegrationCommand = async (
@@ -90,19 +98,26 @@ export const runMcpIntegrationCommand = async (
       print(args, result, `${result.slug} connected`);
       return;
     }
-    case "detected-pair": {
+    case "detected-pair-request": {
       if (!options.target) throw new Error("Expected the MCP URL.");
-      const result = await pairIntegration({
-        workspaceRoot: args.workspaceRoot,
+      const ticket = await requestPairing({
         slug: requireSlug(options),
         url: options.target,
+      });
+      print(args, ticket, JSON.stringify(ticket));
+      return;
+    }
+    case "detected-pair-wait": {
+      const result = await waitForPairing({
+        workspaceRoot: args.workspaceRoot,
+        ticket: requireTicket(options),
         manager: mcpClientManager,
       });
       print(args, result, `${result.slug} ${result.status} ${result.url}`);
       return;
     }
     case "detected-pair-cancel": {
-      const result = await cancelPairing(requireSlug(options));
+      const result = await cancelPairing({ ticket: requireTicket(options) });
       print(args, result, `${result.slug} cancelled`);
       return;
     }

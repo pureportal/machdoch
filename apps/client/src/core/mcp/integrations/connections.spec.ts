@@ -2,7 +2,7 @@ import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { McpClientManager } from "../client.ts";
-import { deleteKeychainSecret } from "../keychain.ts";
+import { deleteKeychainSecret, readKeychainSecret } from "../keychain.ts";
 import {
   connectIntegration,
   disconnectIntegration,
@@ -251,8 +251,8 @@ describe("disconnectIntegration", () => {
     expect(await readUserServers()).toEqual([]);
   });
 
-  it("forgets a paired app's token, which only its dashboard can revoke", async () => {
-    await writeFile(
+  const writePairedConfig = () =>
+    writeFile(
       userConfigPath(),
       JSON.stringify({
         schemaVersion: 1,
@@ -269,6 +269,9 @@ describe("disconnectIntegration", () => {
         ],
       }),
     );
+
+  it("revokes a paired app's token with the token itself before forgetting it", async () => {
+    await writePairedConfig();
     expect(
       (await listIntegrationStates()).find((state) => state.slug === "hearth"),
     ).toMatchObject({
@@ -276,7 +279,11 @@ describe("disconnectIntegration", () => {
       pairing: true,
       origin: "http://192.168.1.20:8420",
     });
-    const fetchFn = vi.fn<typeof fetch>();
+    vi.mocked(readKeychainSecret).mockResolvedValueOnce("hearth_abc");
+    vi.mocked(deleteKeychainSecret).mockClear();
+    const fetchFn = vi.fn<typeof fetch>(
+      async () => new Response(null, { status: 204 }),
+    );
 
     await expect(
       disconnectIntegration({
@@ -285,9 +292,42 @@ describe("disconnectIntegration", () => {
         manager: fakeManager(),
         fetchFn,
       }),
-    ).resolves.toEqual({ slug: "hearth", revoked: false });
+    ).resolves.toEqual({ slug: "hearth", revoked: true });
+    const [url, init] = fetchFn.mock.calls[0] as unknown as [URL, RequestInit];
+    expect(url.href).toBe(
+      "http://192.168.1.20:8420/api/v1/access-tokens/current",
+    );
+    expect(init).toMatchObject({
+      method: "DELETE",
+      headers: { authorization: "Bearer hearth_abc" },
+    });
     expect(deleteKeychainSecret).toHaveBeenCalledWith("hearth");
-    expect(fetchFn).not.toHaveBeenCalled();
+    expect(fetchFn.mock.invocationCallOrder[0]).toBeLessThan(
+      vi.mocked(deleteKeychainSecret).mock.invocationCallOrder[0] ?? 0,
+    );
+    expect(await readUserServers()).toEqual([]);
+  });
+
+  it("forgets a paired app's token when the app is unreachable", async () => {
+    await writePairedConfig();
+    vi.mocked(readKeychainSecret).mockResolvedValueOnce("hearth_abc");
+    vi.mocked(deleteKeychainSecret).mockClear();
+
+    await expect(
+      disconnectIntegration({
+        workspaceRoot: directory,
+        slug: "hearth",
+        manager: fakeManager(),
+        fetchFn: vi.fn<typeof fetch>(async () => {
+          throw new TypeError("fetch failed");
+        }),
+      }),
+    ).resolves.toEqual({
+      slug: "hearth",
+      revoked: false,
+      revocationError: "fetch failed",
+    });
+    expect(deleteKeychainSecret).toHaveBeenCalledWith("hearth");
     expect(await readUserServers()).toEqual([]);
   });
 
