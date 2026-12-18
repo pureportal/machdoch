@@ -6,7 +6,7 @@ import {
   type CloudActor,
   type IssueFilters,
 } from "../../lib/cloud-contract";
-import { initiativeInputSchema } from "../../lib/cloud-initiative-contract";
+import type { InitiativeInput } from "../../lib/cloud-initiative-contract";
 import { issueGroupSummary } from "../../lib/issue-group-summary";
 import {
   encodeIssueFilter,
@@ -17,6 +17,19 @@ import {
 import { issueFiltersFromParameters } from "../../lib/issue-scopes";
 import { createCloudRuntime, type CloudRuntime } from "./runtime";
 import { createTestCloudDatabase, testStatusReference } from "./test-database";
+
+function initiativeInput(
+  input: Pick<InitiativeInput, "name"> & Partial<InitiativeInput>,
+): InitiativeInput {
+  return {
+    description: "",
+    status: "planned",
+    ownerId: null,
+    targetOn: null,
+    projectIds: [],
+    ...input,
+  };
+}
 
 let database: Awaited<ReturnType<typeof createTestCloudDatabase>>;
 let runtime: CloudRuntime;
@@ -295,7 +308,7 @@ describe("filter operators", () => {
       await runtime.initiatives.create(
         owner,
         randomUUID(),
-        initiativeInputSchema.parse({
+        initiativeInput({
           name: "Growth",
           ownerId: owner.userId,
           projectIds: [project],

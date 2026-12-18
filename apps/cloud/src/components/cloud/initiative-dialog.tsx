@@ -1,7 +1,6 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useRef } from "react";
 import type { CloudWorkspace } from "@/lib/cloud-contract";
 import {
   initiativeStatusLabels,
@@ -13,7 +12,8 @@ import { FormDialog } from "@/components/form-dialog";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { MarkdownTextarea } from "./markdown-textarea";
-import { createCommandSender, formReference, formText } from "./api-client";
+import { api, call, ifMatch } from "@/api/client";
+import { formReference, formText } from "./api-client";
 
 export function InitiativeDialog({
   open,
@@ -27,35 +27,36 @@ export function InitiativeDialog({
   initiative?: CloudInitiative;
 }) {
   const router = useRouter();
-  const sender = useRef(createCommandSender());
   return (
     <FormDialog
       open={open}
-      onOpenChange={(next) => {
-        onOpenChange(next);
-        if (!next) sender.current = createCommandSender();
-      }}
+      onOpenChange={onOpenChange}
       title={initiative ? "Edit initiative" : "New initiative"}
       submitLabel={initiative ? "Save initiative" : "Create initiative"}
       onSubmit={async (form) => {
         const input = {
-          name: formText(form, "name"),
+          title: formText(form, "name"),
           description: formText(form, "description"),
-          status: formText(form, "status"),
+          status: initiativeStatuses.find(
+            (status) => status === formText(form, "status"),
+          ),
           ownerId: formReference(form, "ownerId"),
           targetOn: formReference(form, "targetOn"),
           projectIds: form.getAll("projectIds").map(String),
         };
-        const result = initiative
-          ? await sender.current<{ id: string }>(
-              `initiatives/${initiative.id}`,
-              { ...input, revision: initiative.revision },
-              "PATCH",
-            )
-          : await sender.current<{ id: string }>("initiatives", input);
-        sender.current = createCommandSender();
-        if (initiative) router.refresh();
-        else router.push(`/cloud/initiatives/${result.id}`);
+        if (initiative) {
+          await call(
+            api.PATCH("/initiatives/{initiativeId}", {
+              params: { path: { initiativeId: initiative.id } },
+              headers: ifMatch(initiative.revision),
+              body: input,
+            }),
+          );
+          router.refresh();
+          return;
+        }
+        const created = await call(api.POST("/initiatives", { body: input }));
+        router.push(`/cloud/initiatives/${created.id}`);
       }}
     >
       <Field label="Name" htmlFor="initiative-name">

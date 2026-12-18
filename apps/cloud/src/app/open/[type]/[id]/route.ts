@@ -4,6 +4,7 @@ import { settingsHref } from "@/lib/settings-navigation";
 const pages: Record<string, (id: string) => string> = {
   comment: (id) => `/cloud/comments/${encodeURIComponent(id)}`,
   cycle: (id) => `/cloud/cycles/${encodeURIComponent(id)}`,
+  initiative: (id) => `/cloud/initiatives/${encodeURIComponent(id)}`,
   issue: (id) => `/cloud/issues/${encodeURIComponent(id)}`,
   label: () => settingsHref("issue-labels"),
   milestone: (id) => `/cloud/milestones/${encodeURIComponent(id)}`,

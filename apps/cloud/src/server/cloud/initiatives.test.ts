@@ -5,9 +5,22 @@ import {
   issueInputSchema,
   type CloudActor,
 } from "../../lib/cloud-contract";
-import { initiativeInputSchema } from "../../lib/cloud-initiative-contract";
+import type { InitiativeInput } from "../../lib/cloud-initiative-contract";
 import { createCloudRuntime, type CloudRuntime } from "./runtime";
 import { createTestCloudDatabase, testStatusReference } from "./test-database";
+
+function initiativeInput(
+  input: Pick<InitiativeInput, "name"> & Partial<InitiativeInput>,
+): InitiativeInput {
+  return {
+    description: "",
+    status: "planned",
+    ownerId: null,
+    targetOn: null,
+    projectIds: [],
+    ...input,
+  };
+}
 
 let database: Awaited<ReturnType<typeof createTestCloudDatabase>>;
 let runtime: CloudRuntime;
@@ -99,7 +112,7 @@ it("groups projects into initiatives without exposing or unlinking inaccessible 
   const { id } = await runtime.initiatives.create(
     owner,
     randomUUID(),
-    initiativeInputSchema.parse({
+    initiativeInput({
       name: "Growth",
       ownerId: member.userId,
       projectIds: [visible, hidden],
@@ -109,14 +122,14 @@ it("groups projects into initiatives without exposing or unlinking inaccessible 
     runtime.initiatives.create(
       viewer,
       randomUUID(),
-      initiativeInputSchema.parse({ name: "Nope" }),
+      initiativeInput({ name: "Nope" }),
     ),
   ).rejects.toMatchObject({ status: 403 });
   await expect(
     runtime.initiatives.create(
       member,
       randomUUID(),
-      initiativeInputSchema.parse({ name: "Leak", projectIds: [hidden] }),
+      initiativeInput({ name: "Leak", projectIds: [hidden] }),
     ),
   ).rejects.toMatchObject({ code: "invalid_reference" });
   expect(await runtime.initiatives.get(owner, id)).toMatchObject({

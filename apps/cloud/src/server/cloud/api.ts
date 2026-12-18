@@ -51,10 +51,6 @@ import {
 import { inboxUpdateSchema } from "../../lib/cloud-inbox-contract";
 import { favoriteInputSchema } from "../../lib/cloud-favorite-contract";
 import {
-  initiativeInputSchema,
-  initiativeUpdateSchema,
-} from "../../lib/cloud-initiative-contract";
-import {
   pinnedViewsInputSchema,
   savedViewInputSchema,
 } from "../../lib/cloud-view-contract";
@@ -302,14 +298,6 @@ async function route(
         : null,
     });
   }
-  if (routeKey === "GET initiatives")
-    return Response.json({
-      initiatives: await runtime.initiatives.list(actor),
-    });
-  if (method === "GET" && path[0] === "initiatives" && path.length === 2)
-    return Response.json(
-      await runtime.initiatives.get(actor, cloudId.parse(path[1])),
-    );
   if (routeKey === "GET favorites")
     return Response.json({ favorites: await runtime.favorites.list(actor) });
   if (routeKey === "POST favorites")
@@ -392,24 +380,6 @@ async function route(
           key.data,
           cloudId.parse(path[1]),
           await readBody(request, memberUpdateSchema),
-        ),
-      );
-    if (routeKey === "POST initiatives")
-      return Response.json(
-        await runtime.initiatives.create(
-          actor,
-          key.data,
-          await readBody(request, initiativeInputSchema),
-        ),
-        { status: 201 },
-      );
-    if (method === "PATCH" && path[0] === "initiatives" && path.length === 2)
-      return Response.json(
-        await runtime.initiatives.update(
-          actor,
-          key.data,
-          cloudId.parse(path[1]),
-          await readBody(request, initiativeUpdateSchema),
         ),
       );
     if (routeKey === "POST poker") {

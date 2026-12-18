@@ -4,6 +4,7 @@ import packageJson from "../../package.json";
 import { cloudSessionCookie } from "../server/cloud/identity";
 import { commentsContract } from "./comments";
 import { cyclesContract } from "./cycles";
+import { initiativesContract } from "./initiatives";
 import { issuesContract } from "./issues";
 import { labelsContract } from "./labels";
 import { projectStatusesContract } from "./project-statuses";
@@ -19,6 +20,7 @@ export const contract = {
   projects: projectsContract,
   projectStatuses: projectStatusesContract,
   cycles: cyclesContract,
+  initiatives: initiativesContract,
   ...connectionsContract,
 };
 

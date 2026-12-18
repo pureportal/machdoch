@@ -9,6 +9,7 @@ import {
   checkRevision,
   CloudError,
   command,
+  isoTimestamp,
   recordEvent,
   requireMembership,
   teamVisibility,
@@ -21,6 +22,7 @@ const visibleProjects = `SELECT p.id FROM cloud_projects p
   WHERE p.organization_id=$1 AND ${teamVisibility}`;
 
 const initiativeColumns = `n.id,n.name,n.description,n.status,n.owner_id AS "ownerId",to_char(n.target_on,'YYYY-MM-DD') AS "targetOn",n.revision,
+  ${isoTimestamp("n.created_at")} AS "createdAt",${isoTimestamp("n.updated_at")} AS "updatedAt",
   COALESCE((SELECT array_agg(l.project_id ORDER BY l.project_id) FROM cloud_initiative_projects l
     WHERE l.organization_id=n.organization_id AND l.initiative_id=n.id AND l.project_id IN (${visibleProjects})),'{}') AS "projectIds",
   (SELECT count(*)::integer FROM cloud_initiative_projects l JOIN cloud_issues i ON i.organization_id=l.organization_id AND i.project_id=l.project_id
