@@ -1,23 +1,22 @@
 "use client";
 
-import { useRef, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import { X } from "lucide-react";
-import type { AgentMcpConnector } from "@/lib/agent-personalization";
+import { api, call, type AgentConnector } from "@/api/client";
 import { Field } from "@/components/field";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { createCommandSender, formText } from "./api-client";
+import { formText } from "./api-client";
 import { useToast } from "./toast";
 
 export function McpConnectorSettings({
   initial,
 }: {
-  initial: AgentMcpConnector[];
+  initial: AgentConnector[];
 }) {
   const [connectors, setConnectors] = useState(initial);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
-  const sender = useRef(createCommandSender());
   const toast = useToast();
   async function add(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -26,13 +25,14 @@ export function McpConnectorSettings({
     setPending(true);
     setError("");
     try {
-      const created = await sender.current<AgentMcpConnector>(
-        "agent-personalization/connectors",
-        {
-          name: formText(data, "name"),
-          url: formText(data, "url"),
-          token: formText(data, "token") || null,
-        },
+      const created = await call(
+        api.POST("/agent-connectors", {
+          body: {
+            name: formText(data, "name"),
+            url: formText(data, "url"),
+            token: formText(data, "token") || null,
+          },
+        }),
       );
       setConnectors((current) =>
         [...current, created].sort((left, right) =>
@@ -46,11 +46,12 @@ export function McpConnectorSettings({
       setPending(false);
     }
   }
-  async function remove(connector: AgentMcpConnector) {
+  async function remove(connector: AgentConnector) {
     try {
-      await sender.current(
-        `agent-personalization/connectors/${connector.id}/remove`,
-        {},
+      await call(
+        api.DELETE("/agent-connectors/{connectorId}", {
+          params: { path: { connectorId: connector.id } },
+        }),
       );
       setConnectors((current) =>
         current.filter((entry) => entry.id !== connector.id),

@@ -28,6 +28,7 @@ export type EmailSettings = Json<"get_email_settings">;
 export type AiActivityPage = Json<"list_ai_activity">;
 export type AiActivityEntry = AiActivityPage["items"][number];
 export type MimoriiSettings = Json<"get_mimorii_settings">;
+export type AgentConnector = Json<"list_agent_connectors">["items"][number];
 export type ConnectedApp = Json<"list_connected_apps">["items"][number];
 export type ConnectionScope = ConnectedApp["scopes"][number];
 export type ConnectionTrust = NonNullable<ConnectedApp["trust"]>;

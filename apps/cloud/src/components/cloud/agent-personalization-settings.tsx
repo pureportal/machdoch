@@ -1,9 +1,9 @@
 "use client";
 
-import { useRef, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
+import { api, call } from "@/api/client";
 import type { GitRepositoryOption } from "@/lib/cloud-git-contract";
 import { Button } from "@/components/ui/button";
-import { createCommandSender } from "./api-client";
 import { useToast } from "./toast";
 
 function AgentRepositories({
@@ -14,7 +14,6 @@ function AgentRepositories({
   initial: string[];
 }) {
   const [pending, setPending] = useState(false);
-  const sender = useRef(createCommandSender());
   const toast = useToast();
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -23,11 +22,7 @@ function AgentRepositories({
       .map(String);
     setPending(true);
     try {
-      await sender.current(
-        "agent-personalization/repositories",
-        { repositoryIds },
-        "PUT",
-      );
+      await call(api.PUT("/agent-repositories", { body: { repositoryIds } }));
       toast("Saved");
     } catch (reason) {
       toast((reason as Error).message, "error");

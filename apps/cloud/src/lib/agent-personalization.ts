@@ -7,6 +7,7 @@ export const mcpConnectorInputSchema = z.strictObject({
   name: z
     .string()
     .trim()
+    .max(24)
     .regex(
       /^[a-z0-9][a-z0-9-]{0,23}$/u,
       "Use up to 24 lowercase letters, digits or hyphens.",

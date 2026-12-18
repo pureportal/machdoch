@@ -26,7 +26,6 @@ import { handleLoopApi, handleLoopSourceEvent } from "./loops/loop-api";
 import { handlePurePortal } from "../pureportal/handler";
 import { handleExecutionApi, handleRunnerApi } from "./execution/api";
 import { handleAiProviderApi } from "./ai/api";
-import { handleAgentPersonalizationApi } from "./ai/personalization-api";
 import { handleChatApi } from "./ai/chat-api";
 import {
   handleAttachmentApi,
@@ -231,8 +230,6 @@ async function route(
     return handleChatApi(runtime, request, actor);
   if (path[0] === "ai-providers")
     return handleAiProviderApi(runtime, request, actor);
-  if (path[0] === "agent-personalization")
-    return handleAgentPersonalizationApi(runtime, request, actor);
   if (
     [
       "execution-profiles",
