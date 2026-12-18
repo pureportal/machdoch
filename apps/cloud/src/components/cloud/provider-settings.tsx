@@ -31,9 +31,8 @@ function ProviderCard({
   onEdit: () => void;
   onSignInStarted: () => void;
 }) {
-  const login = useCliLogin(
-    provider.signIn ? `ai-providers/${provider.id}/login` : null,
-  );
+  const cli = isCloudCliProvider(provider.provider);
+  const login = useCliLogin(cli ? `ai-providers/${provider.id}/login` : null);
   const [signingIn, setSigningIn] = useState(false);
   const signedIn = login.login?.state === "signed-in";
   function openSignIn() {
@@ -45,7 +44,7 @@ function ProviderCard({
     onSignInStarted();
     openSignIn();
   });
-  const Icon = isCloudCliProvider(provider.provider) ? SquareTerminal : Cpu;
+  const Icon = cli ? SquareTerminal : Cpu;
   const description = [
     providerLabels[provider.provider] !== provider.name &&
       providerLabels[provider.provider],
@@ -63,14 +62,14 @@ function ProviderCard({
         {!provider.enabled && <span>Disabled</span>}
       </div>
       {description && <p>{description}</p>}
-      {provider.signIn && <CliLoginStatus login={login.login} />}
+      {cli && <CliLoginStatus login={login.login} />}
       <ul className="cloud-provider-models">
         {provider.models.map((model) => (
           <li key={model}>{model}</li>
         ))}
       </ul>
       <div className="cloud-card-actions">
-        {provider.signIn && (
+        {cli && (
           <Button
             variant={signedIn ? "outline" : "default"}
             disabled={!editable || !login.login}
@@ -143,6 +142,7 @@ export function AiProviderSettings({
       {editing && (
         <ProviderDialog
           provider={editing === "new" ? null : editing}
+          cliAvailable={settings.cliAvailable}
           onClose={() => setEditing(null)}
           onSaved={(id, signIn) => {
             setEditing(null);

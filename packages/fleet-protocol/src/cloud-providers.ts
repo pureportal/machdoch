@@ -72,6 +72,13 @@ export const providerInputSchema = providerConfiguration
   .refine(
     (input) => isCloudCliProvider(input.provider) || input.apiKey.length > 0,
     { path: ["apiKey"], message: "Enter an API key." },
+  )
+  .refine(
+    (input) => !isCloudCliProvider(input.provider) || input.apiKey === "",
+    {
+      path: ["apiKey"],
+      message: "CLI providers sign in instead of using a key.",
+    },
   );
 export const providerUpdateSchema = providerConfiguration.extend({
   revision,
@@ -88,11 +95,11 @@ export interface CloudAiProvider extends z.infer<typeof providerConfiguration> {
   revision: number;
   inferenceRevision: number;
   enabled: boolean;
-  signIn: boolean;
 }
 export interface CloudProviderSettings {
   providers: CloudAiProvider[];
   credentialStorageAvailable: boolean;
+  cliAvailable: boolean;
 }
 export const cliLoginStates = [
   "signed-out",

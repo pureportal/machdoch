@@ -26,8 +26,7 @@
   grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
   gap: 6px;
 }
-.cloud-provider-kinds button,
-.cloud-provider-authentication button {
+.cloud-provider-kinds button {
   min-height: 36px;
   padding: 0 12px;
   border: 1px solid var(--border);
@@ -37,23 +36,13 @@
   text-align: left;
   cursor: pointer;
 }
-.cloud-provider-kinds button:hover,
-.cloud-provider-authentication button:hover {
+.cloud-provider-kinds button:hover {
   background: var(--cloud-hover);
 }
-.cloud-provider-kinds button[aria-checked="true"],
-.cloud-provider-authentication button[aria-checked="true"] {
+.cloud-provider-kinds button[aria-checked="true"] {
   border-color: color-mix(in srgb, var(--primary) 55%, var(--border));
   background: color-mix(in srgb, var(--primary) 12%, transparent);
   color: var(--foreground);
-}
-.cloud-provider-authentication {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 6px;
-}
-.cloud-provider-authentication button {
-  text-align: center;
 }
 .cloud-provider-model-field {
   display: grid;

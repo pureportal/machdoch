@@ -182,7 +182,7 @@ it("preserves the key on ordinary edits, rotates it explicitly, rejects stale sa
   ).rejects.toMatchObject({ status: 404 });
 });
 
-it("lets only CLI providers clear their key and fall back to the CLI's own sign-in", async () => {
+it("keeps keys for API providers only and lets CLI providers sign in", async () => {
   const api = await runtime.aiProviders.create(
     owner,
     randomUUID(),
@@ -196,27 +196,42 @@ it("lets only CLI providers clear their key and fall back to the CLI's own sign-
       apiKey: "",
     }),
   ).rejects.toMatchObject({ code: "provider_key" });
+  expect(
+    providerInputSchema.safeParse({
+      ...configuration,
+      provider: "claude-code-cli",
+    }).success,
+  ).toBe(false);
   const cli = await runtime.aiProviders.create(owner, randomUUID(), {
     ...configuration,
     name: "Claude Code",
     provider: "claude-code-cli",
     models: ["sonnet"],
+    apiKey: "",
   });
-  expect(
-    (await runtime.aiProviders.resolve(member, cli.id, "sonnet")).cli?.apiKey,
-  ).toBe(secret);
   const cliMetadata = (
     await runtime.aiProviders.list(owner, true)
   ).providers.find((provider) => provider.id === cli.id)!;
-  expect([apiMetadata.signIn, cliMetadata.signIn]).toEqual([false, false]);
-  await runtime.aiProviders.update(owner, randomUUID(), cli.id, {
-    ...providerUpdateSchema.strip().parse(cliMetadata),
-    apiKey: "",
-  });
+  await expect(
+    runtime.aiProviders.update(owner, randomUUID(), cli.id, {
+      ...providerUpdateSchema.strip().parse(cliMetadata),
+      apiKey: secret,
+    }),
+  ).rejects.toMatchObject({ code: "provider_key" });
   const resolved = await runtime.aiProviders.resolve(member, cli.id, "sonnet");
-  expect(resolved.cli?.apiKey).toBe("");
-  expect(resolved.cli?.home).toContain(cli.id);
-  expect(resolved.configuration.signIn).toBe(true);
+  expect(resolved.cli).toEqual({
+    provider: "claude-code-cli",
+    model: "sonnet",
+    connection: expect.objectContaining({
+      home: expect.stringContaining(cli.id),
+    }),
+  });
+  expect(JSON.stringify(resolved)).not.toContain(secret);
+  const stored = await database.engine.query<{ secret: Uint8Array | null }>(
+    "SELECT secret FROM cloud_ai_providers WHERE id=$1",
+    [cli.id],
+  );
+  expect(stored.rows[0]?.secret).toBeNull();
 });
 
 it("rejects missing or changed storage keys and ciphertext swapped between connections", async () => {

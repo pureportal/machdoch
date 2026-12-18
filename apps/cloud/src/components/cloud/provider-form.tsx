@@ -10,7 +10,6 @@ import {
 import {
   defaultProviderLimits,
   defaultProviderModels,
-  keyLabels,
   keyUrls,
   providerChoices,
   providerLabels,
@@ -24,8 +23,6 @@ import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { createCommandSender, formText } from "./api-client";
 
-type Authentication = "sign-in" | "api-key";
-
 function customModels(text: string): string[] {
   return text
     .split("\n")
@@ -35,41 +32,36 @@ function customModels(text: string): string[] {
 
 export function ProviderDialog({
   provider,
+  cliAvailable,
   onClose,
   onSaved,
 }: {
   provider: CloudAiProvider | null;
+  cliAvailable: boolean;
   onClose: () => void;
   onSaved: (id: string, signIn: boolean) => void;
 }) {
   const sender = useRef(createCommandSender());
+  const choices = providerChoices.filter(
+    (choice) => cliAvailable || !isCloudCliProvider(choice),
+  );
   const initial = provider
     ? splitProviderModels(provider.provider, provider.models)
     : null;
-  const [kind, setKind] = useState<CloudProviderKind>(
-    provider?.provider ?? "claude-code-cli",
-  );
+  const initialKind = provider?.provider ?? choices[0]!;
+  const [kind, setKind] = useState<CloudProviderKind>(initialKind);
   const [name, setName] = useState(
-    provider?.name ?? providerLabels["claude-code-cli"],
-  );
-  const [authentication, setAuthentication] = useState<Authentication>(
-    !provider || provider.signIn ? "sign-in" : "api-key",
+    provider?.name ?? providerLabels[initialKind],
   );
   const [selected, setSelected] = useState<string[]>(
-    initial?.known ?? defaultProviderModels("claude-code-cli"),
+    initial?.known ?? defaultProviderModels(initialKind),
   );
   const [custom, setCustom] = useState(initial?.custom.join("\n") ?? "");
   const [replaceKey, setReplaceKey] = useState(false);
   const [region, setRegion] = useState(provider?.region ?? "eu");
   const [enabled, setEnabled] = useState(provider?.enabled ?? true);
   const cli = isCloudCliProvider(kind);
-  const signIn = cli && authentication === "sign-in";
-  const switchingToKey = !!provider?.signIn && !signIn;
-  const keyChanges = provider
-    ? cli && authentication === "sign-in"
-      ? !provider.signIn
-      : switchingToKey || replaceKey
-    : !signIn;
+  const keyChanges = !cli && (!provider || replaceKey);
   const models = [
     ...providerModelChoices(kind)
       .map((model) => model.id)
@@ -86,7 +78,6 @@ export function ProviderDialog({
     if (name === providerLabels[kind] || !name.trim())
       setName(providerLabels[next]);
     setKind(next);
-    setAuthentication("sign-in");
     setSelected(defaultProviderModels(next));
     setCustom("");
   }
@@ -108,7 +99,7 @@ export function ProviderDialog({
             formText(form, "maxConcurrentRequests"),
           ),
         };
-        const apiKey = signIn ? "" : formText(form, "apiKey");
+        const apiKey = cli ? "" : formText(form, "apiKey");
         const result = await sender.current<{ id: string }>(
           provider ? `ai-providers/${provider.id}` : "ai-providers",
           provider
@@ -121,7 +112,7 @@ export function ProviderDialog({
             : { ...configuration, provider: kind, apiKey },
           provider ? "PATCH" : "POST",
         );
-        onSaved(result.id, signIn);
+        onSaved(result.id, cli);
       }}
     >
       {!provider && (
@@ -130,7 +121,7 @@ export function ProviderDialog({
           role="radiogroup"
           aria-label="Provider"
         >
-          {providerChoices.map((choice) => (
+          {choices.map((choice) => (
             <button
               key={choice}
               type="button"
@@ -152,30 +143,6 @@ export function ProviderDialog({
           onChange={(event) => setName(event.target.value)}
         />
       </Field>
-      {cli && (
-        <div
-          className="cloud-provider-authentication"
-          role="radiogroup"
-          aria-label="Authentication"
-        >
-          {(
-            [
-              ["sign-in", "Sign in"],
-              ["api-key", keyLabels[kind]],
-            ] as const
-          ).map(([value, label]) => (
-            <button
-              key={value}
-              type="button"
-              role="radio"
-              aria-checked={authentication === value}
-              onClick={() => setAuthentication(value)}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
-      )}
       {kind === "langdock" && (
         <Field label="Region" htmlFor="ai-provider-region">
           <Select
@@ -188,18 +155,18 @@ export function ProviderDialog({
           </Select>
         </Field>
       )}
-      {!signIn && provider && !switchingToKey && (
+      {!cli && provider && (
         <label className="flex items-center gap-3">
           <input
             type="checkbox"
             checked={replaceKey}
             onChange={(event) => setReplaceKey(event.target.checked)}
           />
-          Replace {keyLabels[kind].toLowerCase()}
+          Replace API key
         </label>
       )}
-      {!signIn && (!provider || switchingToKey || replaceKey) && (
-        <Field label={keyLabels[kind]} htmlFor="ai-provider-key">
+      {!cli && keyChanges && (
+        <Field label="API key" htmlFor="ai-provider-key">
           <Input
             id="ai-provider-key"
             type="password"
@@ -215,7 +182,7 @@ export function ProviderDialog({
               target="_blank"
               rel="noreferrer"
             >
-              Get {keyLabels[kind]}
+              Get API key
               <ExternalLink size={12} aria-hidden="true" />
             </a>
           )}

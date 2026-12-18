@@ -7,9 +7,13 @@ import type { CloudCliLogin } from "@machdoch/fleet-protocol/cloud-providers";
 import type { CloudActor } from "../../../lib/cloud-contract";
 import { defaultGitApiUrls } from "../../../lib/git-providers";
 import { requireMembership } from "../access";
-import type { CliCommand } from "../ai/cli-process";
 import type { CloudDatabase } from "../database";
 import type { CloudGitAccounts } from "./accounts";
+
+interface CliCommand {
+  file: string;
+  prefixArgs: string[];
+}
 
 const signInTimeoutMs = 15 * 60_000;
 const promptWaitMs = 15_000;

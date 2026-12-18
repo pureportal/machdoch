@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { cliEnabled, type AiConnection } from "@pureportal/ai";
 import { fenceRun, lockExecution, readRun } from "../execution/records";
 import type { CloudActor } from "../../../lib/cloud-contract";
 import {
@@ -11,7 +12,7 @@ import {
   type ProviderUpdate,
 } from "@machdoch/fleet-protocol/cloud-providers";
 import type { CliModelConnection } from "./cli-model";
-import { cliProviderHome } from "./cli-process";
+import { cliConnection } from "./cli-connection";
 import type { ModelConnection } from "@machdoch/model-runtime/connections";
 import type { SettingsCipher } from "../../settings-crypto";
 import {
@@ -30,7 +31,7 @@ export type ResolvedProvider = { configuration: CloudAiProvider } & (
   | { cli: CliModelConnection; connection?: undefined }
 );
 
-export const providerColumns = `id,name,provider,region,models,max_output_tokens AS "maxOutputTokens",daily_token_budget AS "dailyTokenBudget",max_concurrent_requests AS "maxConcurrentRequests",revision,inference_revision AS "inferenceRevision",enabled,sign_in AS "signIn"`;
+export const providerColumns = `id,name,provider,region,models,max_output_tokens AS "maxOutputTokens",daily_token_budget AS "dailyTokenBudget",max_concurrent_requests AS "maxConcurrentRequests",revision,inference_revision AS "inferenceRevision",enabled`;
 
 export class CloudAiProviders {
   constructor(
@@ -54,7 +55,11 @@ export class CloudAiProviders {
           [actor.organizationId, administration],
         )
       ).rows;
-      return { providers, credentialStorageAvailable: this.cipher !== null };
+      return {
+        providers,
+        credentialStorageAvailable: this.cipher !== null,
+        cliAvailable: cliEnabled(),
+      };
     });
   }
 
@@ -81,13 +86,22 @@ export class CloudAiProviders {
           },
         },
         async () => {
+          const cli = isCloudCliProvider(input.provider);
+          if (cli && !cliEnabled())
+            throw new CloudError(
+              422,
+              "cli_disabled",
+              "CLI providers are turned off on this server.",
+            );
           const id = randomUUID();
-          const secret = cipher.encrypt(
-            Buffer.from(input.apiKey),
-            providerSecretContext(actor.organizationId, id, input.provider),
-          );
+          const secret = cli
+            ? null
+            : cipher.encrypt(
+                Buffer.from(input.apiKey),
+                providerSecretContext(actor.organizationId, id, input.provider),
+              );
           await sql.query(
-            "INSERT INTO cloud_ai_providers (organization_id,id,name,provider,region,models,max_output_tokens,daily_token_budget,max_concurrent_requests,secret,sign_in) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)",
+            "INSERT INTO cloud_ai_providers (organization_id,id,name,provider,region,models,max_output_tokens,daily_token_budget,max_concurrent_requests,secret) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)",
             [
               actor.organizationId,
               id,
@@ -99,7 +113,6 @@ export class CloudAiProviders {
               input.dailyTokenBudget,
               input.maxConcurrentRequests,
               secret,
-              isCloudCliProvider(input.provider) && input.apiKey === "",
             ],
           );
           await recordEvent(sql, actor, "ai_provider.created", id, 1, {
@@ -157,7 +170,16 @@ export class CloudAiProviders {
               "provider_region",
               "Select a region only for Langdock.",
             );
-          if (input.apiKey === "" && !isCloudCliProvider(current.provider))
+          if (
+            input.apiKey !== undefined &&
+            isCloudCliProvider(current.provider)
+          )
+            throw new CloudError(
+              422,
+              "provider_key",
+              "CLI providers sign in instead of using a key.",
+            );
+          if (input.apiKey === "")
             throw new CloudError(422, "provider_key", "Enter an API key.");
           const secret =
             input.apiKey === undefined
@@ -171,7 +193,7 @@ export class CloudAiProviders {
                   ),
                 );
           await sql.query(
-            "UPDATE cloud_ai_providers SET name=$3,region=$4,models=$5,max_output_tokens=$6,daily_token_budget=$7,max_concurrent_requests=$8,secret=COALESCE($9,secret),enabled=$10,sign_in=COALESCE($11,sign_in),revision=revision+1,inference_revision=inference_revision+CASE WHEN $9::bytea IS NOT NULL OR region IS DISTINCT FROM $4 OR enabled IS DISTINCT FROM $10 OR NOT (models <@ $5::jsonb) THEN 1 ELSE 0 END WHERE organization_id=$1 AND id=$2",
+            "UPDATE cloud_ai_providers SET name=$3,region=$4,models=$5,max_output_tokens=$6,daily_token_budget=$7,max_concurrent_requests=$8,secret=COALESCE($9,secret),enabled=$10,revision=revision+1,inference_revision=inference_revision+CASE WHEN $9::bytea IS NOT NULL OR region IS DISTINCT FROM $4 OR enabled IS DISTINCT FROM $10 OR NOT (models <@ $5::jsonb) THEN 1 ELSE 0 END WHERE organization_id=$1 AND id=$2",
             [
               actor.organizationId,
               id,
@@ -183,9 +205,6 @@ export class CloudAiProviders {
               input.maxConcurrentRequests,
               secret,
               input.enabled,
-              input.apiKey === undefined
-                ? null
-                : isCloudCliProvider(current.provider) && input.apiKey === "",
             ],
           );
           await recordEvent(
@@ -225,7 +244,7 @@ export class CloudAiProviders {
   cliProvider(
     actor: CloudActor,
     id: string,
-  ): Promise<{ provider: CloudCliProvider; home: string }> {
+  ): Promise<{ provider: CloudCliProvider; connection: AiConnection }> {
     return this.database.transaction(async (sql) => {
       await requireMembership(sql, actor, "ai.manage");
       const row = (
@@ -238,7 +257,7 @@ export class CloudAiProviders {
         throw new CloudError(404, "not_found", "CLI provider is unavailable.");
       return {
         provider: row.provider,
-        home: cliProviderHome(actor.organizationId, id),
+        connection: cliConnection(row.provider, actor.organizationId, id),
       };
     });
   }
@@ -250,10 +269,12 @@ export class CloudAiProviders {
   ): Promise<ResolvedProvider> {
     return this.database.transaction(async (sql) => {
       await requireMembership(sql, actor, "ai.chat");
-      const cipher = await requireCredentialStorage(sql, this.cipher);
       const row = (
         await sql.query<
-          CloudAiProvider & { secret: Uint8Array } & Record<string, unknown>
+          CloudAiProvider & { secret: Uint8Array | null } & Record<
+              string,
+              unknown
+            >
         >(
           `SELECT ${providerColumns},secret FROM cloud_ai_providers WHERE organization_id=$1 AND id=$2 AND enabled FOR SHARE`,
           [actor.organizationId, id],
@@ -267,11 +288,22 @@ export class CloudAiProviders {
           "model_unavailable",
           "Choose a configured model for this provider.",
         );
+      const { secret, ...configuration } = row;
+      if (isCloudCliProvider(row.provider))
+        return {
+          configuration,
+          cli: {
+            provider: row.provider,
+            model,
+            connection: cliConnection(row.provider, actor.organizationId, id),
+          },
+        };
+      const cipher = await requireCredentialStorage(sql, this.cipher);
       let apiKey: string;
       try {
         apiKey = cipher
           .decrypt(
-            Buffer.from(row.secret),
+            Buffer.from(secret!),
             providerSecretContext(actor.organizationId, id, row.provider),
           )
           .toString("utf8");
@@ -282,17 +314,6 @@ export class CloudAiProviders {
           "Provider credentials cannot be unlocked. Contact your administrator.",
         );
       }
-      const { secret: _, ...configuration } = row;
-      if (isCloudCliProvider(row.provider))
-        return {
-          configuration,
-          cli: {
-            provider: row.provider,
-            model,
-            apiKey,
-            home: cliProviderHome(actor.organizationId, id),
-          },
-        };
       return {
         configuration,
         connection: {

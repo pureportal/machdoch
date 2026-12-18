@@ -1,4 +1,7 @@
-import type { CloudProviderKind } from "@machdoch/fleet-protocol/cloud-providers";
+import type {
+  CloudApiProvider,
+  CloudProviderKind,
+} from "@machdoch/fleet-protocol/cloud-providers";
 import {
   getProviderModelMetadata,
   type ConfiguredModelProvider,
@@ -34,20 +37,7 @@ export const providerChoices: CloudProviderKind[] = [
   "langdock",
 ];
 
-export const keyLabels: Record<CloudProviderKind, string> = {
-  "claude-code-cli": "Anthropic API key",
-  "codex-cli": "OpenAI API key",
-  "copilot-cli": "GitHub token",
-  anthropic: "API key",
-  openai: "API key",
-  google: "API key",
-  langdock: "API key",
-};
-
-export const keyUrls: Partial<Record<CloudProviderKind, string>> = {
-  "claude-code-cli": "https://console.anthropic.com/settings/keys",
-  "codex-cli": "https://platform.openai.com/api-keys",
-  "copilot-cli": "https://github.com/settings/personal-access-tokens/new",
+export const keyUrls: Partial<Record<CloudApiProvider, string>> = {
   anthropic: "https://console.anthropic.com/settings/keys",
   openai: "https://platform.openai.com/api-keys",
   google: "https://aistudio.google.com/apikey",
