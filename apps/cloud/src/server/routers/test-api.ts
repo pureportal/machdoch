@@ -25,9 +25,11 @@ export interface ApiTestContext {
   ) => Promise<Response>;
 }
 
-export async function createApiTestContext(): Promise<ApiTestContext> {
+export async function createApiTestContext(
+  options: Parameters<typeof createCloudRuntime>[2] = {},
+): Promise<ApiTestContext> {
   const database = await createTestCloudDatabase();
-  const runtime = createCloudRuntime(database, testOrigin);
+  const runtime = createCloudRuntime(database, testOrigin, options);
   const actor = await createTestOwner(database);
   const teamId = (
     await runtime.planning.createTeam(actor, randomUUID(), {

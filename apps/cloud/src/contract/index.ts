@@ -7,6 +7,7 @@ import { aiContract } from "./ai";
 import { commentsContract } from "./comments";
 import { customerRequestsContract } from "./customer-requests";
 import { cyclesContract } from "./cycles";
+import { emailSettingsContract } from "./email-settings";
 import { inboxContract } from "./inbox";
 import { initiativesContract } from "./initiatives";
 import { issuesContract } from "./issues";
@@ -41,6 +42,7 @@ export const contract = {
   ai: aiContract,
   notificationSettings: notificationSettingsContract,
   customerRequests: customerRequestsContract,
+  emailSettings: emailSettingsContract,
   ...connectionsContract,
 };
 

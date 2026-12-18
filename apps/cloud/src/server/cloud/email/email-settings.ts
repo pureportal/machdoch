@@ -14,6 +14,17 @@ import {
 } from "../access";
 import { requireCredentialStorage } from "../credential-storage";
 import type { CloudDatabase, CloudSql } from "../database";
+import { MailDeliveryError, verifySmtpConnection } from "./smtp";
+
+const connectionFailures = {
+  authentication:
+    "The email server rejected the credentials. Check the username and password.",
+  connection:
+    "The email server could not be reached securely. Check the host, port and TLS settings.",
+  timeout: "The email connection timed out. Check the server and try again.",
+  recipient: "The email server rejected the address. Check the sender address.",
+  failed: "The email connection failed. Check the settings and try again.",
+};
 
 export interface SmtpConnection {
   host: string;
@@ -228,10 +239,40 @@ export class CloudEmailSettingsService {
     });
   }
 
-  connection(actor: CloudActor, revision: number): Promise<SmtpConnection> {
-    return this.database.transaction(async (sql) => {
+  private readonly activeChecks = new Set<string>();
+
+  async checkConnection(
+    actor: CloudActor,
+    revision: number,
+    signal: AbortSignal | undefined,
+  ): Promise<void> {
+    const connection = await this.database.transaction(async (sql) => {
       await requireMembership(sql, actor, "settings.manage");
       return smtpConnection(sql, this.cipher, actor.organizationId, revision);
     });
+    if (
+      this.activeChecks.size >= 2 ||
+      this.activeChecks.has(actor.organizationId)
+    )
+      throw new CloudError(
+        429,
+        "email_check_busy",
+        "An email connection check is already running. Try again shortly.",
+      );
+    this.activeChecks.add(actor.organizationId);
+    try {
+      await verifySmtpConnection(connection, signal);
+    } catch (error) {
+      if (!(error instanceof MailDeliveryError)) throw error;
+      throw new CloudError(
+        422,
+        "email_connection_failed",
+        connectionFailures[error.code],
+      );
+    } finally {
+      this.activeChecks.delete(actor.organizationId);
+    }
+    const current = await this.get(actor);
+    checkRevision(current.settings?.revision ?? 0, revision);
   }
 }

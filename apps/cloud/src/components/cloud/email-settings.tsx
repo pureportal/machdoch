@@ -1,41 +1,39 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import type {
-  CloudEmailAdministration,
-  CloudEmailSettings,
-} from "@/lib/cloud-email-contract";
+import {
+  api,
+  call,
+  ifMatch,
+  type EmailSettings as EmailAdministration,
+} from "@/api/client";
 import { Field } from "@/components/field";
 import { FormDialog } from "@/components/form-dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
-import {
-  CloudRequestError,
-  cloudRequest,
-  createCommandSender,
-  formText,
-} from "./api-client";
+import { CloudRequestError, formText } from "./api-client";
+
+type EmailServer = NonNullable<EmailAdministration["settings"]>;
+const readSettings = (signal?: AbortSignal) =>
+  call(api.GET("/email-settings", { signal }));
 
 export function EmailSettings({ owner }: { owner: boolean }) {
-  const [data, setData] = useState<CloudEmailAdministration | null>(null);
-  const [editing, setEditing] = useState<CloudEmailSettings | null | undefined>(
+  const [data, setData] = useState<EmailAdministration | null>(null);
+  const [editing, setEditing] = useState<EmailServer | null | undefined>(
     undefined,
   );
   const [checking, setChecking] = useState(false);
   const [error, setError] = useState("");
   const [verified, setVerified] = useState(false);
   const [reload, setReload] = useState(0);
-  const sender = useRef(createCommandSender());
   const check = useRef<AbortController | null>(null);
   useEffect(() => () => check.current?.abort(), []);
   useEffect(() => {
     const controller = new AbortController();
     setError("");
     setVerified(false);
-    void cloudRequest<CloudEmailAdministration>("email-settings", {
-      signal: controller.signal,
-    })
+    void readSettings(controller.signal)
       .then((value) => {
         if (!controller.signal.aborted) setData(value);
       })
@@ -60,10 +58,7 @@ export function EmailSettings({ owner }: { owner: boolean }) {
             variant="outline"
             disabled={!data?.credentialStorageAvailable || checking}
             aria-busy={!data && !error}
-            onClick={() => {
-              sender.current = createCommandSender();
-              setEditing(data?.settings ?? null);
-            }}
+            onClick={() => setEditing(data?.settings ?? null)}
           >
             {!data && !error
               ? "Loading…"
@@ -99,11 +94,13 @@ export function EmailSettings({ owner }: { owner: boolean }) {
               setChecking(true);
               setError("");
               setVerified(false);
-              void cloudRequest("email-settings/verify", {
-                method: "POST",
-                body: { revision: settings.revision },
-                signal: controller.signal,
-              })
+              void call(
+                api.POST("/email-settings/check", {
+                  body: {},
+                  headers: ifMatch(settings.revision),
+                  signal: controller.signal,
+                }),
+              )
                 .then(() => {
                   if (!controller.signal.aborted) setVerified(true);
                 })
@@ -141,47 +138,41 @@ export function EmailSettings({ owner }: { owner: boolean }) {
         submitLabel="Save email settings"
         open={owner && editing !== undefined}
         onOpenChange={(open) => {
-          if (!open) {
-            setEditing(undefined);
-            sender.current = createCommandSender();
-          }
+          if (!open) setEditing(undefined);
         }}
         onSubmit={async (form) => {
           if (editing === undefined) return;
           const password = formText(form, "password");
           try {
-            await sender.current(
-              "email-settings",
-              {
-                revision: editing?.revision ?? 0,
-                host: formText(form, "host"),
-                port: Number(formText(form, "port")),
-                security: formText(form, "security"),
-                tlsName: formText(form, "tlsName") || null,
-                username: formText(form, "username") || null,
-                ...(password ? { password } : {}),
-                from: formText(form, "from"),
-                enabled: form.get("enabled") === "on",
-              },
-              "PATCH",
+            await call(
+              api.PUT("/email-settings", {
+                body: {
+                  host: formText(form, "host"),
+                  port: Number(formText(form, "port")),
+                  security:
+                    formText(form, "security") === "tls" ? "tls" : "starttls",
+                  tlsName: formText(form, "tlsName") || null,
+                  username: formText(form, "username") || null,
+                  ...(password ? { password } : {}),
+                  from: formText(form, "from"),
+                  enabled: form.get("enabled") === "on",
+                },
+                headers: ifMatch(editing?.revision ?? 0),
+              }),
             );
           } catch (reason) {
             if (
               reason instanceof CloudRequestError &&
-              reason.code === "revision_conflict"
+              reason.code === "precondition_failed"
             ) {
-              setData(
-                await cloudRequest<CloudEmailAdministration>("email-settings"),
-              );
+              setData(await readSettings());
               throw new Error(
                 "Email settings changed. Close and reopen them to review the latest version.",
               );
             }
             throw reason;
           }
-          setData(
-            await cloudRequest<CloudEmailAdministration>("email-settings"),
-          );
+          setData(await readSettings());
           setVerified(false);
           setError("");
         }}

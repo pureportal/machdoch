@@ -1,6 +1,5 @@
 import { readBody } from "./request-body";
 import { requireCloudOrigin } from "./browser-auth";
-import { handleEmailSettingsApi } from "./email/api";
 import { handleAiActivityApi } from "./activity/api";
 import {
   handleGitApi,
@@ -213,8 +212,6 @@ async function route(
         request.signal,
       ),
     );
-  if (path[0] === "email-settings")
-    return handleEmailSettingsApi(runtime, request, actor);
   if (path[0] === "ai-activity" || path[0] === "mimorii")
     return handleAiActivityApi(runtime, request, actor);
   if (

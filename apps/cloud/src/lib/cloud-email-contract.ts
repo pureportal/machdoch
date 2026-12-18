@@ -1,5 +1,4 @@
 import { z } from "zod";
-import { revision } from "./cloud-contract";
 
 const hostname = z
   .string()
@@ -33,7 +32,6 @@ export const emailSettingsInputSchema = z.strictObject({
     .transform((value) => value.toLowerCase()),
   enabled: z.boolean(),
 });
-export const emailConnectionCheckSchema = z.strictObject({ revision });
 export type EmailSettingsInput = z.infer<typeof emailSettingsInputSchema>;
 export interface CloudEmailSettings extends Omit<
   EmailSettingsInput,
