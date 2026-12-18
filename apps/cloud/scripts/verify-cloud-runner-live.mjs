@@ -42,8 +42,8 @@ async function signInClaude(provider) {
     join(values["claude-config"], ".credentials.json"),
     join(home, ".credentials.json"),
   );
-  const login = await api(`ai-providers/${provider.id}/login`);
-  assert.equal(login.state, "signed-in", JSON.stringify(login));
+  const login = await api(`ai-provider-logins/${provider.id}`);
+  assert.equal(login.state, "signed_in", JSON.stringify(login));
   return login.account;
 }
 const page = await fixture.ownerContext.newPage();

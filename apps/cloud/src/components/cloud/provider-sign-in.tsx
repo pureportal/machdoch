@@ -73,7 +73,7 @@ export function CliLoginStatus({ login }: { login: CloudCliLogin | null }) {
   if (!login) return <span className="cloud-provider-status">Checking…</span>;
   return (
     <span className="cloud-provider-status" data-state={login.state}>
-      {login.state === "signed-in"
+      {login.state === "signed_in"
         ? `Signed in${login.account ? ` · ${login.account}` : ""}`
         : login.state === "waiting"
           ? "Waiting for sign-in"
@@ -114,7 +114,7 @@ export function CliSignInDialog({
       <DialogContent className="max-w-lg" aria-describedby={undefined}>
         <DialogTitle>Sign in to {providerName}</DialogTitle>
         <div className="cloud-sign-in">
-          {login?.state === "signed-in" ? (
+          {login?.state === "signed_in" ? (
             <p className="cloud-sign-in-done" role="status">
               <CircleCheck size={18} aria-hidden="true" />
               Signed in{login.account ? ` as ${login.account}` : ""}
@@ -179,7 +179,7 @@ export function CliSignInDialog({
           )}
         </div>
         <DialogFooter>
-          {login?.state === "signed-in" ? (
+          {login?.state === "signed_in" ? (
             <Button onClick={onClose}>Done</Button>
           ) : (
             !waiting && (

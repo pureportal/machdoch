@@ -84,7 +84,7 @@ it("links a personal GitHub account with a device code", async () => {
   });
   await until(async () => (await signIn.get(owner)).state !== "waiting");
   expect(await signIn.get(owner)).toMatchObject({
-    state: "signed-in",
+    state: "signed_in",
     account: "octocat",
   });
   expect((await runtime.git.accounts.get(owner)).accounts.github).toMatchObject(
@@ -108,7 +108,7 @@ it("cancels sign-in before storing a GitHub account", async () => {
     prefixArgs: [join(directory, "gh.mjs")],
   });
   expect(await signIn.start(owner)).toMatchObject({ state: "waiting" });
-  expect(await signIn.cancel(owner)).toMatchObject({ state: "signed-out" });
+  expect(await signIn.cancel(owner)).toMatchObject({ state: "signed_out" });
   expect(
     (await runtime.git.accounts.get(owner)).accounts.github,
   ).toBeUndefined();

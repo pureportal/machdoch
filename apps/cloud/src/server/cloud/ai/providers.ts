@@ -63,6 +63,21 @@ export class CloudAiProviders {
     });
   }
 
+  get(actor: CloudActor, id: string): Promise<CloudAiProvider> {
+    return this.database.transaction(async (sql) => {
+      await requireMembership(sql, actor, "ai.manage");
+      const provider = (
+        await sql.query<CloudAiProvider & Record<string, unknown>>(
+          `SELECT ${providerColumns} FROM cloud_ai_providers WHERE organization_id=$1 AND id=$2`,
+          [actor.organizationId, id],
+        )
+      ).rows[0];
+      if (!provider)
+        throw new CloudError(404, "not_found", "AI provider is unavailable.");
+      return provider;
+    });
+  }
+
   create(
     actor: CloudActor,
     key: string,

@@ -114,7 +114,7 @@ function AccountSection({
           state={device}
           onClose={() => {
             setDeviceSigningIn(false);
-            if (device.login?.state === "signed-in") void onChanged();
+            if (device.login?.state === "signed_in") void onChanged();
           }}
         />
       )}

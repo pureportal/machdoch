@@ -22605,6 +22605,967 @@
         }
       }
     },
+    "/ai-providers": {
+      "get": {
+        "operationId": "get_ai_providers",
+        "summary": "Get AI providers",
+        "description": "Returns the organization's AI providers. view=manage includes disabled providers. Keys are never returned.",
+        "tags": [
+          "AI"
+        ],
+        "parameters": [
+          {
+            "name": "view",
+            "in": "query",
+            "schema": {
+              "enum": [
+                "manage"
+              ],
+              "type": "string"
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "providers": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 64
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "provider": {
+                            "type": "string",
+                            "maxLength": 40,
+                            "description": "One of openai, anthropic, google, langdock, claude-code-cli, codex-cli, copilot-cli."
+                          },
+                          "region": {
+                            "anyOf": [
+                              {
+                                "enum": [
+                                  "eu",
+                                  "us"
+                                ],
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "models": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          },
+                          "maxOutputTokens": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "dailyTokenBudget": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "maxConcurrentRequests": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "revision": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "inferenceRevision": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "enabled": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "name",
+                          "provider",
+                          "region",
+                          "models",
+                          "maxOutputTokens",
+                          "dailyTokenBudget",
+                          "maxConcurrentRequests",
+                          "revision",
+                          "inferenceRevision",
+                          "enabled"
+                        ]
+                      }
+                    },
+                    "credentialStorageAvailable": {
+                      "type": "boolean"
+                    },
+                    "cliAvailable": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "providers",
+                    "credentialStorageAvailable",
+                    "cliAvailable"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Problem details",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "x-pureportal": {
+          "area": "ai",
+          "mcp": "excluded",
+          "reason": "AI providers, their keys and CLI sign-ins are managed in settings.",
+          "scope": "mcp:read"
+        }
+      },
+      "post": {
+        "operationId": "create_ai_provider",
+        "summary": "Add an AI provider",
+        "description": "Adds an API provider with its key, or a CLI provider that signs in afterwards.",
+        "tags": [
+          "AI"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 120
+                  },
+                  "models": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 50,
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 160,
+                      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:/-]*$"
+                    }
+                  },
+                  "maxOutputTokens": {
+                    "type": "integer",
+                    "minimum": 64,
+                    "maximum": 65536
+                  },
+                  "dailyTokenBudget": {
+                    "type": "integer",
+                    "minimum": 1000,
+                    "maximum": 100000000
+                  },
+                  "maxConcurrentRequests": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 32
+                  },
+                  "provider": {
+                    "type": "string",
+                    "maxLength": 40,
+                    "description": "One of openai, anthropic, google, langdock, claude-code-cli, codex-cli, copilot-cli."
+                  },
+                  "region": {
+                    "anyOf": [
+                      {
+                        "enum": [
+                          "eu",
+                          "us"
+                        ],
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "apiKey": {
+                    "type": "string",
+                    "maxLength": 8192
+                  }
+                },
+                "required": [
+                  "name",
+                  "models",
+                  "maxOutputTokens",
+                  "dailyTokenBudget",
+                  "maxConcurrentRequests",
+                  "provider",
+                  "region",
+                  "apiKey"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 64
+                    }
+                  },
+                  "required": [
+                    "id"
+                  ]
+                }
+              }
+            },
+            "headers": {
+              "Location": {
+                "schema": {
+                  "type": "string",
+                  "maxLength": 2048
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Problem details",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 255
+            }
+          }
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "x-pureportal": {
+          "area": "ai",
+          "mcp": "excluded",
+          "reason": "AI providers, their keys and CLI sign-ins are managed in settings.",
+          "scope": "mcp:write"
+        }
+      }
+    },
+    "/ai-providers/{providerId}": {
+      "patch": {
+        "operationId": "update_ai_provider",
+        "summary": "Update an AI provider",
+        "description": "Changes an AI provider. Leave out apiKey to keep the stored key. Changing access stops active AI work that uses the provider.",
+        "tags": [
+          "AI"
+        ],
+        "parameters": [
+          {
+            "name": "providerId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "AI provider ID. Find providers with list_ai_models."
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 200
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 120
+                  },
+                  "models": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 50,
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 160,
+                      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:/-]*$"
+                    }
+                  },
+                  "maxOutputTokens": {
+                    "type": "integer",
+                    "minimum": 64,
+                    "maximum": 65536
+                  },
+                  "dailyTokenBudget": {
+                    "type": "integer",
+                    "minimum": 1000,
+                    "maximum": 100000000
+                  },
+                  "maxConcurrentRequests": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 32
+                  },
+                  "enabled": {
+                    "type": "boolean"
+                  },
+                  "region": {
+                    "anyOf": [
+                      {
+                        "enum": [
+                          "eu",
+                          "us"
+                        ],
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "apiKey": {
+                    "type": "string",
+                    "maxLength": 8192
+                  }
+                },
+                "required": [
+                  "name",
+                  "models",
+                  "maxOutputTokens",
+                  "dailyTokenBudget",
+                  "maxConcurrentRequests",
+                  "enabled",
+                  "region"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 64
+                    }
+                  },
+                  "required": [
+                    "id"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Problem details",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "x-pureportal": {
+          "area": "ai",
+          "mcp": "excluded",
+          "reason": "AI providers, their keys and CLI sign-ins are managed in settings.",
+          "scope": "mcp:write"
+        }
+      }
+    },
+    "/ai-provider-logins/{providerId}": {
+      "get": {
+        "operationId": "get_ai_provider_login",
+        "summary": "Get a CLI provider's sign-in",
+        "description": "Returns whether a CLI provider is signed in.",
+        "tags": [
+          "AI"
+        ],
+        "parameters": [
+          {
+            "name": "providerId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "AI provider ID. Find providers with list_ai_models."
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "state": {
+                      "enum": [
+                        "signed_out",
+                        "waiting",
+                        "signed_in",
+                        "failed"
+                      ],
+                      "type": "string"
+                    },
+                    "account": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "url": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "code": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "acceptsCode": {
+                      "type": "boolean"
+                    },
+                    "message": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "state",
+                    "account",
+                    "url",
+                    "code",
+                    "acceptsCode",
+                    "message"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Problem details",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "x-pureportal": {
+          "area": "ai",
+          "mcp": "excluded",
+          "reason": "AI providers, their keys and CLI sign-ins are managed in settings.",
+          "scope": "mcp:read"
+        }
+      },
+      "post": {
+        "operationId": "start_ai_provider_login",
+        "summary": "Start a CLI provider's sign-in",
+        "description": "Starts the CLI's own sign-in on the server and returns its sign-in page and code.",
+        "tags": [
+          "AI"
+        ],
+        "parameters": [
+          {
+            "name": "providerId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "AI provider ID. Find providers with list_ai_models."
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 255
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "state": {
+                      "enum": [
+                        "signed_out",
+                        "waiting",
+                        "signed_in",
+                        "failed"
+                      ],
+                      "type": "string"
+                    },
+                    "account": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "url": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "code": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "acceptsCode": {
+                      "type": "boolean"
+                    },
+                    "message": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "state",
+                    "account",
+                    "url",
+                    "code",
+                    "acceptsCode",
+                    "message"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Problem details",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "x-pureportal": {
+          "area": "ai",
+          "mcp": "excluded",
+          "reason": "AI providers, their keys and CLI sign-ins are managed in settings.",
+          "scope": "mcp:write"
+        }
+      }
+    },
+    "/ai-provider-logins/{providerId}/code": {
+      "post": {
+        "operationId": "submit_ai_provider_login_code",
+        "summary": "Enter a CLI sign-in code",
+        "description": "Passes the code shown after signing in to the waiting CLI.",
+        "tags": [
+          "AI"
+        ],
+        "parameters": [
+          {
+            "name": "providerId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "AI provider ID. Find providers with list_ai_models."
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 255
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "code": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 4096
+                  }
+                },
+                "required": [
+                  "code"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "state": {
+                      "enum": [
+                        "signed_out",
+                        "waiting",
+                        "signed_in",
+                        "failed"
+                      ],
+                      "type": "string"
+                    },
+                    "account": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "url": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "code": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "acceptsCode": {
+                      "type": "boolean"
+                    },
+                    "message": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "state",
+                    "account",
+                    "url",
+                    "code",
+                    "acceptsCode",
+                    "message"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Problem details",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "x-pureportal": {
+          "area": "ai",
+          "mcp": "excluded",
+          "reason": "AI providers, their keys and CLI sign-ins are managed in settings.",
+          "scope": "mcp:write"
+        }
+      }
+    },
+    "/ai-provider-logins/{providerId}/cancel": {
+      "post": {
+        "operationId": "cancel_ai_provider_login",
+        "summary": "Cancel a CLI sign-in",
+        "description": "Stops a waiting CLI sign-in.",
+        "tags": [
+          "AI"
+        ],
+        "parameters": [
+          {
+            "name": "providerId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "AI provider ID. Find providers with list_ai_models."
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 255
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "state": {
+                      "enum": [
+                        "signed_out",
+                        "waiting",
+                        "signed_in",
+                        "failed"
+                      ],
+                      "type": "string"
+                    },
+                    "account": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "url": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "code": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "acceptsCode": {
+                      "type": "boolean"
+                    },
+                    "message": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "state",
+                    "account",
+                    "url",
+                    "code",
+                    "acceptsCode",
+                    "message"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Problem details",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "x-pureportal": {
+          "area": "ai",
+          "mcp": "excluded",
+          "reason": "AI providers, their keys and CLI sign-ins are managed in settings.",
+          "scope": "mcp:write"
+        }
+      }
+    },
     "/notification-settings": {
       "get": {
         "operationId": "get_notification_settings",

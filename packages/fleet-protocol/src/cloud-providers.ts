@@ -45,7 +45,7 @@ const modelId = z
     (value) => !value.includes("://") && !value.split("/").includes(".."),
     "Enter a model identifier, not a URL or path traversal.",
   );
-const providerConfiguration = z.strictObject({
+export const providerConfigurationSchema = z.strictObject({
   name: z.string().trim().min(1).max(120),
   models: z
     .array(modelId)
@@ -59,7 +59,7 @@ const providerConfiguration = z.strictObject({
   dailyTokenBudget: z.number().int().min(1000).max(100_000_000),
   maxConcurrentRequests: z.number().int().min(1).max(32),
 });
-export const providerInputSchema = providerConfiguration
+export const providerInputSchema = providerConfigurationSchema
   .extend({
     provider: z.enum(cloudProviderKinds),
     region: z.enum(["eu", "us"]).nullable(),
@@ -80,7 +80,7 @@ export const providerInputSchema = providerConfiguration
       message: "CLI providers sign in instead of using a key.",
     },
   );
-export const providerUpdateSchema = providerConfiguration.extend({
+export const providerUpdateSchema = providerConfigurationSchema.extend({
   revision,
   enabled: z.boolean(),
   region: z.enum(["eu", "us"]).nullable(),
@@ -88,7 +88,9 @@ export const providerUpdateSchema = providerConfiguration.extend({
 });
 export type ProviderInput = z.infer<typeof providerInputSchema>;
 export type ProviderUpdate = z.infer<typeof providerUpdateSchema>;
-export interface CloudAiProvider extends z.infer<typeof providerConfiguration> {
+export interface CloudAiProvider extends z.infer<
+  typeof providerConfigurationSchema
+> {
   id: string;
   provider: CloudProviderKind;
   region: "eu" | "us" | null;
@@ -102,9 +104,9 @@ export interface CloudProviderSettings {
   cliAvailable: boolean;
 }
 export const cliLoginStates = [
-  "signed-out",
+  "signed_out",
   "waiting",
-  "signed-in",
+  "signed_in",
   "failed",
 ] as const;
 export interface CloudCliLogin {

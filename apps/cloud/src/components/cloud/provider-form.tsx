@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { ExternalLink } from "lucide-react";
 import {
   isCloudCliProvider,
@@ -16,12 +16,13 @@ import {
   providerModelChoices,
   splitProviderModels,
 } from "@/lib/cloud-provider-presets";
+import { api, call, ifMatch } from "@/api/client";
 import { Field } from "@/components/field";
 import { FormDialog } from "@/components/form-dialog";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import { createCommandSender, formText } from "./api-client";
+import { formText } from "./api-client";
 
 function customModels(text: string): string[] {
   return text
@@ -41,7 +42,6 @@ export function ProviderDialog({
   onClose: () => void;
   onSaved: (id: string, signIn: boolean) => void;
 }) {
-  const sender = useRef(createCommandSender());
   const choices = providerChoices.filter(
     (choice) => cliAvailable || !isCloudCliProvider(choice),
   );
@@ -100,18 +100,23 @@ export function ProviderDialog({
           ),
         };
         const apiKey = cli ? "" : formText(form, "apiKey");
-        const result = await sender.current<{ id: string }>(
-          provider ? `ai-providers/${provider.id}` : "ai-providers",
-          provider
-            ? {
-                ...configuration,
-                revision: provider.revision,
-                enabled,
-                ...(keyChanges ? { apiKey } : {}),
-              }
-            : { ...configuration, provider: kind, apiKey },
-          provider ? "PATCH" : "POST",
-        );
+        const result = provider
+          ? await call(
+              api.PATCH("/ai-providers/{providerId}", {
+                params: { path: { providerId: provider.id } },
+                body: {
+                  ...configuration,
+                  enabled,
+                  ...(keyChanges ? { apiKey } : {}),
+                },
+                headers: ifMatch(provider.revision),
+              }),
+            )
+          : await call(
+              api.POST("/ai-providers", {
+                body: { ...configuration, provider: kind, apiKey },
+              }),
+            );
         onSaved(result.id, cli);
       }}
     >

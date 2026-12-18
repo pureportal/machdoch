@@ -18,7 +18,7 @@ const loginTimeoutMs = 30 * 60_000;
 const promptWaitMs = 15_000;
 
 const signedOut: CloudCliLogin = {
-  state: "signed-out",
+  state: "signed_out",
   account: null,
   url: null,
   code: null,
@@ -55,7 +55,7 @@ async function signedInLogin(target: CliTarget): Promise<CloudCliLogin | null> {
   return status.signedIn
     ? {
         ...signedOut,
-        state: "signed-in",
+        state: "signed_in",
         account: status.account ?? status.plan,
       }
     : null;

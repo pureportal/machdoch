@@ -36,7 +36,7 @@ const passedEnvironment = [
 const accountScopes = ["repo", "workflow", "read:org"];
 
 const signedOut: CloudCliLogin = {
-  state: "signed-out",
+  state: "signed_out",
   account: null,
   url: null,
   code: null,
@@ -257,7 +257,7 @@ export class CloudGitHubSignIn {
       const token = await readToken(this.command, session.configDirectory);
       if (session.login.state !== "waiting") return;
       const account = await this.link(actor, token);
-      session.login = { ...signedOut, state: "signed-in", account };
+      session.login = { ...signedOut, state: "signed_in", account };
     } catch (error) {
       this.fail(
         session,

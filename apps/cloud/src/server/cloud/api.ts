@@ -24,7 +24,6 @@ import {
   handleRunnerApi,
   isRunArtifactRoute,
 } from "./execution/api";
-import { handleAiProviderApi } from "./ai/api";
 import {
   handleAttachmentFileApi,
   handlePublicAttachmentApi,
@@ -197,8 +196,6 @@ async function route(
     return handleAttachmentFileApi(runtime, request, actor, path);
   if (isGitHubSignInRoute(path))
     return handleGitHubSignIn(runtime, request, actor, path);
-  if (path[0] === "ai-providers")
-    return handleAiProviderApi(runtime, request, actor);
   if (isRunArtifactRoute(path, method))
     return handleRunArtifactDownload(runtime, request, actor, path);
   if (routeKey === "GET workspace")

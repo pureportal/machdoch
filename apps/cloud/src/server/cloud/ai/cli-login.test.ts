@@ -168,7 +168,7 @@ afterEach(() => logins.close());
 describe("CLI sign-in", { timeout: 180_000 }, () => {
   it("relays a pasted Claude code and reports a failed attempt", async () => {
     const id = providers["claude-code-cli"]!;
-    expect((await logins.get(owner, id)).state).toBe("signed-out");
+    expect((await logins.get(owner, id)).state).toBe("signed_out");
     const started = await logins.start(owner, id);
     expect(started).toMatchObject({
       state: "waiting",
@@ -187,7 +187,7 @@ describe("CLI sign-in", { timeout: 180_000 }, () => {
     await logins.start(owner, id);
     await logins.submitCode(owner, id, "good-code");
     expect(await settled(id)).toMatchObject({
-      state: "signed-in",
+      state: "signed_in",
       account: "dev@example.test",
     });
   });
@@ -219,7 +219,7 @@ describe("CLI sign-in", { timeout: 180_000 }, () => {
         acceptsCode: false,
       });
       expect(await settled(id)).toMatchObject({
-        state: "signed-in",
+        state: "signed_in",
         account: expected.account,
       });
     }
@@ -237,7 +237,7 @@ describe("CLI sign-in", { timeout: 180_000 }, () => {
   it("cancels a pending sign-in and reports a missing CLI", async () => {
     const id = providers["claude-code-cli"]!;
     await logins.start(owner, id);
-    expect((await logins.cancel(owner, id)).state).toBe("signed-out");
+    expect((await logins.cancel(owner, id)).state).toBe("signed_out");
     const variable = cliPathVariable("claude");
     const installed = process.env[variable];
     process.env[variable] = join(directory, "missing-cli");

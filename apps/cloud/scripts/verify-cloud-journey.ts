@@ -364,8 +364,8 @@ try {
     join(home, ".credentials.json"),
   );
   assert.equal(
-    (await api(`ai-providers/${provider.id}/login`)).state,
-    "signed-in",
+    (await api(`ai-provider-logins/${provider.id}`)).state,
+    "signed_in",
   );
 
   await step("Connect the local GitHub", async () => {

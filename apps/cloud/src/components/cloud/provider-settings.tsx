@@ -32,9 +32,9 @@ function ProviderCard({
   onSignInStarted: () => void;
 }) {
   const cli = isCloudCliProvider(provider.provider);
-  const login = useCliLogin(cli ? `ai-providers/${provider.id}/login` : null);
+  const login = useCliLogin(cli ? `ai-provider-logins/${provider.id}` : null);
   const [signingIn, setSigningIn] = useState(false);
-  const signedIn = login.login?.state === "signed-in";
+  const signedIn = login.login?.state === "signed_in";
   function openSignIn() {
     setSigningIn(true);
     if (login.login?.state !== "waiting") void login.start();

@@ -1783,6 +1783,114 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/ai-providers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get AI providers
+         * @description Returns the organization's AI providers. view=manage includes disabled providers. Keys are never returned.
+         */
+        get: operations["get_ai_providers"];
+        put?: never;
+        /**
+         * Add an AI provider
+         * @description Adds an API provider with its key, or a CLI provider that signs in afterwards.
+         */
+        post: operations["create_ai_provider"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ai-providers/{providerId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Update an AI provider
+         * @description Changes an AI provider. Leave out apiKey to keep the stored key. Changing access stops active AI work that uses the provider.
+         */
+        patch: operations["update_ai_provider"];
+        trace?: never;
+    };
+    "/ai-provider-logins/{providerId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get a CLI provider's sign-in
+         * @description Returns whether a CLI provider is signed in.
+         */
+        get: operations["get_ai_provider_login"];
+        put?: never;
+        /**
+         * Start a CLI provider's sign-in
+         * @description Starts the CLI's own sign-in on the server and returns its sign-in page and code.
+         */
+        post: operations["start_ai_provider_login"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ai-provider-logins/{providerId}/code": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Enter a CLI sign-in code
+         * @description Passes the code shown after signing in to the waiting CLI.
+         */
+        post: operations["submit_ai_provider_login_code"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ai-provider-logins/{providerId}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancel a CLI sign-in
+         * @description Stops a waiting CLI sign-in.
+         */
+        post: operations["cancel_ai_provider_login"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/notification-settings": {
         parameters: {
             query?: never;
@@ -11864,6 +11972,318 @@ export interface operations {
                         dailyTokenBudget: number;
                         activeRequests: number;
                         maxConcurrentRequests: number;
+                    };
+                };
+            };
+            /** @description Problem details */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_ai_providers: {
+        parameters: {
+            query?: {
+                view?: "manage";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        providers: {
+                            id: string;
+                            name: string;
+                            /** @description One of openai, anthropic, google, langdock, claude-code-cli, codex-cli, copilot-cli. */
+                            provider: string;
+                            region: ("eu" | "us") | null;
+                            models: string[];
+                            maxOutputTokens: number;
+                            dailyTokenBudget: number;
+                            maxConcurrentRequests: number;
+                            revision: number;
+                            inferenceRevision: number;
+                            enabled: boolean;
+                        }[];
+                        credentialStorageAvailable: boolean;
+                        cliAvailable: boolean;
+                    };
+                };
+            };
+            /** @description Problem details */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    create_ai_provider: {
+        parameters: {
+            query?: never;
+            header?: {
+                "Idempotency-Key"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    name: string;
+                    models: string[];
+                    maxOutputTokens: number;
+                    dailyTokenBudget: number;
+                    maxConcurrentRequests: number;
+                    /** @description One of openai, anthropic, google, langdock, claude-code-cli, codex-cli, copilot-cli. */
+                    provider: string;
+                    region: ("eu" | "us") | null;
+                    apiKey: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            201: {
+                headers: {
+                    Location?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        id: string;
+                    };
+                };
+            };
+            /** @description Problem details */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    update_ai_provider: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path: {
+                providerId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    name: string;
+                    models: string[];
+                    maxOutputTokens: number;
+                    dailyTokenBudget: number;
+                    maxConcurrentRequests: number;
+                    enabled: boolean;
+                    region: ("eu" | "us") | null;
+                    apiKey?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        id: string;
+                    };
+                };
+            };
+            /** @description Problem details */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_ai_provider_login: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                providerId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        state: "signed_out" | "waiting" | "signed_in" | "failed";
+                        account: string | null;
+                        url: string | null;
+                        code: string | null;
+                        acceptsCode: boolean;
+                        message: string | null;
+                    };
+                };
+            };
+            /** @description Problem details */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    start_ai_provider_login: {
+        parameters: {
+            query?: never;
+            header?: {
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                providerId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        state: "signed_out" | "waiting" | "signed_in" | "failed";
+                        account: string | null;
+                        url: string | null;
+                        code: string | null;
+                        acceptsCode: boolean;
+                        message: string | null;
+                    };
+                };
+            };
+            /** @description Problem details */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    submit_ai_provider_login_code: {
+        parameters: {
+            query?: never;
+            header?: {
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                providerId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    code: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        state: "signed_out" | "waiting" | "signed_in" | "failed";
+                        account: string | null;
+                        url: string | null;
+                        code: string | null;
+                        acceptsCode: boolean;
+                        message: string | null;
+                    };
+                };
+            };
+            /** @description Problem details */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    cancel_ai_provider_login: {
+        parameters: {
+            query?: never;
+            header?: {
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                providerId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        state: "signed_out" | "waiting" | "signed_in" | "failed";
+                        account: string | null;
+                        url: string | null;
+                        code: string | null;
+                        acceptsCode: boolean;
+                        message: string | null;
                     };
                 };
             };
