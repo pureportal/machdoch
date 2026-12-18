@@ -159,7 +159,6 @@ async function route(
   const url = new URL(request.url);
   const path = url.pathname.slice("/api/v1/".length).split("/");
   const method = request.method;
-  const routeKey = `${method} ${path.join("/")}`;
   if (path[0] === "runner") return handleRunnerApi(runtime, request);
   if (path[0] === "integrations" && path[2] === "webhooks" && path.length === 4)
     return handleGitWebhook(runtime, request, path[1] ?? "", path[3] ?? "");
@@ -198,7 +197,5 @@ async function route(
     return handleGitHubSignIn(runtime, request, actor, path);
   if (isRunArtifactRoute(path, method))
     return handleRunArtifactDownload(runtime, request, actor, path);
-  if (routeKey === "GET workspace")
-    return Response.json(await runtime.planning.workspace(actor));
   throw new CloudError(404, "not_found", "This endpoint does not exist.");
 }
