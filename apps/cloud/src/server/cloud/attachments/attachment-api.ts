@@ -44,12 +44,11 @@ function uploadType(request: Request, name: string): string {
   return attachmentMime(name, request.headers.get("content-type") ?? "");
 }
 
-export function isAttachmentRoute(path: string[]): boolean {
+export function isAttachmentFileRoute(path: string[], method: string): boolean {
   return (
-    path[0] === "attachments" ||
-    (path[0] === "issues" &&
-      path.length === 3 &&
-      (path[2] === "attachments" || path[2] === "attachment-links"))
+    path[0] === "attachments" &&
+    ((path.length === 1 && method === "POST") ||
+      (path.length === 2 && method === "GET"))
   );
 }
 
@@ -77,55 +76,30 @@ export async function handlePublicAttachmentApi(
   );
 }
 
-export async function handleAttachmentApi(
+export async function handleAttachmentFileApi(
   runtime: CloudRuntime,
   request: Request,
   actor: CloudActor,
   path: string[],
 ): Promise<Response> {
-  const { attachments } = runtime;
-  const method = request.method;
-  if (path[0] === "issues") {
-    const issueId = cloudId.parse(path[1]);
-    if (method === "GET" && path[2] === "attachments")
-      return Response.json({
-        attachments: await attachments.list(actor, issueId),
-      });
-    if (method === "POST" && path[2] === "attachment-links") {
-      const link = await attachments.createUploadLink(actor, issueId);
-      return Response.json(
-        {
-          url: `${runtime.origin}/api/v1/attachment-uploads/${link.token}`,
-          expiresAt: link.expiresAt,
-        },
-        { status: 201 },
-      );
-    }
-  }
-  if (path[0] === "attachments" && path.length === 1 && method === "POST") {
-    const query = uploadQuerySchema.parse(
-      Object.fromEntries(new URL(request.url).searchParams),
-    );
-    return Response.json(
-      await attachments.upload(
+  if (path.length === 2)
+    return attachmentResponse(
+      await runtime.attachments.read(
         actor,
-        query.issueId ?? null,
-        { name: query.name, mime: uploadType(request, query.name) },
-        uploadBody(request),
+        cloudId.parse(path[1]),
+        request.headers.get("range"),
       ),
-      { status: 201 },
     );
-  }
-  if (path[0] === "attachments" && path.length === 2) {
-    const id = cloudId.parse(path[1]);
-    if (method === "GET")
-      return attachmentResponse(
-        await attachments.read(actor, id, request.headers.get("range")),
-      );
-    if (method === "DELETE") {
-      await attachments.remove(actor, id);
-      return Response.json({ ok: true });
-    }
-  }
-  throw new CloudError(404, "not_found", "Attachment action is unavailable.");
+  const query = uploadQuerySchema.parse(
+    Object.fromEntries(new URL(request.url).searchParams),
+  );
+  return Response.json(
+    await runtime.attachments.upload(
+      actor,
+      query.issueId ?? null,
+      { name: query.name, mime: uploadType(request, query.name) },
+      uploadBody(request),
+    ),
+    { status: 201 },
+  );
 }

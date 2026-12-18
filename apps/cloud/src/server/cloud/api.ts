@@ -22,9 +22,9 @@ import { handleExecutionApi, handleRunnerApi } from "./execution/api";
 import { handleAiProviderApi } from "./ai/api";
 import { handleChatApi } from "./ai/chat-api";
 import {
-  handleAttachmentApi,
+  handleAttachmentFileApi,
   handlePublicAttachmentApi,
-  isAttachmentRoute,
+  isAttachmentFileRoute,
   isPublicAttachmentRoute,
 } from "./attachments/attachment-api";
 import { z } from "zod";
@@ -189,8 +189,8 @@ async function route(
   const actor = session.actor;
   if (isReleaseFileRoute(path, method))
     return handleReleaseFileApi(runtime, request, actor, path);
-  if (isAttachmentRoute(path))
-    return handleAttachmentApi(runtime, request, actor, path);
+  if (isAttachmentFileRoute(path, method))
+    return handleAttachmentFileApi(runtime, request, actor, path);
   if (
     path[0] === "git" ||
     path[0] === "pull-requests" ||

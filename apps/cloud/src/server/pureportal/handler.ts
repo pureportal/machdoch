@@ -8,6 +8,7 @@ import type { CloudRuntime } from "../cloud/runtime";
 import { administrationRouter } from "../routers/administration";
 import { agentSettingsRouter } from "../routers/agent-settings";
 import { aiRouter } from "../routers/ai";
+import { attachmentsRouter } from "../routers/attachments";
 import { automationsRouter } from "../routers/automations";
 import { loopsRouter } from "../routers/loops";
 import { productsRouter } from "../routers/products";
@@ -80,6 +81,7 @@ async function createCloudPurePortal(
       teams: teamsRouter(runtime),
       issues: issuesRouter(runtime),
       comments: commentsRouter(runtime),
+      attachments: attachmentsRouter(runtime),
       labels: labelsRouter(runtime),
       projects: projectsRouter(runtime),
       projectStatuses: projectStatusesRouter(runtime),

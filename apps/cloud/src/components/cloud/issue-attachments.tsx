@@ -7,7 +7,7 @@ import {
   type CloudAttachment,
 } from "@/lib/cloud-attachment-contract";
 import { ConfirmButton } from "@/components/confirm-button";
-import { cloudRequest } from "./api-client";
+import { allPages, api, call } from "@/api/client";
 import { uploadAttachment } from "./attachment-upload";
 import { attachmentsChangedEvent } from "./events";
 import { useToast } from "./toast";
@@ -49,7 +49,10 @@ export function IssueAttachments({
   >({});
   const pendingUploads = Object.values(uploads);
   const uploading = pendingUploads.length;
-  const uploadTotal = pendingUploads.reduce((sum, entry) => sum + entry.total, 0);
+  const uploadTotal = pendingUploads.reduce(
+    (sum, entry) => sum + entry.total,
+    0,
+  );
   const uploadLoaded = pendingUploads.reduce(
     (sum, entry) => sum + entry.loaded,
     0,
@@ -58,11 +61,15 @@ export function IssueAttachments({
   const picker = useRef<HTMLInputElement>(null);
   const load = useCallback(
     (signal?: AbortSignal) =>
-      cloudRequest<{ attachments: CloudAttachment[] }>(
-        `issues/${issueId}/attachments`,
-        { signal },
+      allPages((cursor) =>
+        call(
+          api.GET("/issues/{issueId}/attachments", {
+            params: { path: { issueId }, query: { cursor, limit: 100 } },
+            signal,
+          }),
+        ),
       )
-        .then((result) => setAttachments(result.attachments))
+        .then(setAttachments)
         .catch((reason: Error) => {
           if (!signal?.aborted) toast(reason.message, "error");
         }),
@@ -202,9 +209,11 @@ export function IssueAttachments({
                 description={`${attachment.name} is removed from this issue. Links to it stop working.`}
                 actionLabel="Delete"
                 onConfirm={async () => {
-                  await cloudRequest(`attachments/${attachment.id}`, {
-                    method: "DELETE",
-                  });
+                  await call(
+                    api.DELETE("/attachments/{attachmentId}", {
+                      params: { path: { attachmentId: attachment.id } },
+                    }),
+                  );
                   setAttachments((current) =>
                     current.filter((entry) => entry.id !== attachment.id),
                   );
