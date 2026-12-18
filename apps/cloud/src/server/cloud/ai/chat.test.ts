@@ -126,9 +126,7 @@ it("admits a request once, charges verified usage and supplies workspace tools w
   expect(start.mock.calls[0]![0]).toMatchObject({
     tools: agentToolSpecs,
     parallelAgentMode: "disabled",
-    maxRequestAttempts: 1,
     maxOutputTokens: 256,
-    storeResponses: false,
   });
   const detail = await runtime.chat.store.get(member, submission.chatId);
   expect(detail.turns).toHaveLength(1);

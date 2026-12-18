@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { AgentModelToolSpec } from "@machdoch/model-runtime/types";
-import { resolveProviderPromptCacheDirectives } from "@machdoch/model-runtime/provider-prompt-cache";
+import { resolveProviderPromptCacheKey } from "@machdoch/model-runtime/provider-prompt-cache";
 
 const tools: AgentModelToolSpec[] = [
   {
@@ -14,50 +14,38 @@ const tools: AgentModelToolSpec[] = [
   },
 ];
 
-describe("provider prompt cache directives", () => {
-  it("creates a stable bounded OpenAI cache key from the reusable prefix", () => {
-    const first = resolveProviderPromptCacheDirectives(
+describe("provider prompt cache key", () => {
+  it("creates a stable bounded key from the reusable prefix", () => {
+    const first = resolveProviderPromptCacheKey(
       "openai",
       "gpt-5.4",
       "Stable system instructions",
       tools,
     );
-    const second = resolveProviderPromptCacheDirectives(
+    const second = resolveProviderPromptCacheKey(
       "openai",
       "gpt-5.4",
       "Stable system instructions",
       structuredClone(tools),
     );
-    const changed = resolveProviderPromptCacheDirectives(
+    const changed = resolveProviderPromptCacheKey(
       "openai",
       "gpt-5.4",
       "Changed system instructions",
       tools,
     );
 
-    expect(first.cacheKey).toBe(second.cacheKey);
-    expect(first.cacheKey).not.toBe(changed.cacheKey);
-    expect(first.cacheKey?.length).toBeLessThanOrEqual(64);
-    expect(first.cacheSystemPrompt).toBe(false);
-  });
-
-  it("uses explicit cache breakpoints only for native Anthropic requests", () => {
+    expect(first).toBe(second);
+    expect(first).not.toBe(changed);
+    expect(first?.length).toBeLessThanOrEqual(64);
     expect(
-      resolveProviderPromptCacheDirectives(
+      resolveProviderPromptCacheKey(
         "anthropic",
         "claude-sonnet-4-6",
         "Stable system instructions",
         tools,
       ),
-    ).toEqual({ cacheSystemPrompt: true });
-    expect(
-      resolveProviderPromptCacheDirectives(
-        "langdock",
-        "claude-sonnet-4-6",
-        "Stable system instructions",
-        tools,
-      ),
-    ).toEqual({ cacheSystemPrompt: false });
+    ).toMatch(/^machdoch-/);
   });
 
   it("leaves providers with automatic or provider-managed caching untouched", () => {
@@ -68,13 +56,13 @@ describe("provider prompt cache directives", () => {
       "copilot-cli",
     ] as const) {
       expect(
-        resolveProviderPromptCacheDirectives(
+        resolveProviderPromptCacheKey(
           provider,
           "fixture-model",
           "Stable system instructions",
           tools,
         ),
-      ).toEqual({ cacheSystemPrompt: false });
+      ).toBeUndefined();
     }
   });
 });

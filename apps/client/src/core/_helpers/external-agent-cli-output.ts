@@ -1,5 +1,5 @@
 import type { AgentModelStreamUsage } from "@machdoch/model-runtime/types";
-import { normalizeAnthropicUsage } from "@machdoch/model-runtime/providers/stream-events";
+import { normalizeAnthropicUsage } from "@machdoch/model-runtime/anthropic-usage";
 
 const MAX_JSON_LINE_CHARS = 2_000_000;
 const MAX_DIAGNOSTIC_LINES = 20;

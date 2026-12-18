@@ -89,11 +89,8 @@ beforeEach(async () => {
   start = vi.fn(async () => output);
   runtime = createCloudRuntime(database, "https://cloud.example.test", {
     credentialsCipher: new SettingsCipher(Buffer.alloc(32, 9)),
-    modelAdapterFactory: async (connection, tools) => {
+    modelAdapterFactory: async (connection) => {
       expect(connection.apiKey).toBe("server-only-credential");
-      expect(tools.map((tool) => tool.name)).toEqual(
-        input.tools.map((tool) => tool.name),
-      );
       return {
         startTurn: start,
         continueTurn: async () => {
@@ -221,8 +218,6 @@ it("persists a duplicate-safe request and delivers validated tools without revea
   expect(request).toMatchObject({
     parallelAgentMode: "disabled",
     maxOutputTokens: 256,
-    maxRequestAttempts: 1,
-    storeResponses: false,
   });
   expect(request.tools.map((tool) => tool.name)).toEqual([
     "read_file",

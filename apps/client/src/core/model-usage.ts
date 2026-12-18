@@ -1,12 +1,24 @@
 import { AsyncLocalStorage } from "node:async_hooks";
-import type { AgentModelRequestAttempt, AgentModelRequestAttemptHandler, AgentModelStreamUsage, AgentModelToolResult, AgentModelToolSpec, AgentModelTurn } from "@machdoch/model-runtime/types";
-import type { TaskExecutionResult, TaskExecutionTokenUsage, TaskModelCallStage, TaskModelRequestAttemptUsage, TaskModelUsageCall, TaskModelUsageReport, TaskModelUsageTotals } from "./types.js";
+import type {
+  AgentModelRequestAttempt,
+  AgentModelRequestAttemptHandler,
+  AgentModelStreamUsage,
+  AgentModelToolResult,
+  AgentModelToolSpec,
+  AgentModelTurn,
+} from "@machdoch/model-runtime/types";
+import type {
+  TaskExecutionResult,
+  TaskExecutionTokenUsage,
+  TaskModelCallStage,
+  TaskModelRequestAttemptUsage,
+  TaskModelUsageCall,
+  TaskModelUsageReport,
+  TaskModelUsageTotals,
+} from "./types.js";
 import type { ModelProvider } from "./runtime-contract.generated.js";
 
 const taskModelUsageStorage = new AsyncLocalStorage<TaskModelUsageRecorder>();
-const providerHttpRequestStorage = new AsyncLocalStorage<
-  (attempt: Omit<AgentModelRequestAttempt, "attempt">) => void
->();
 
 const utf8ByteLength = (value: string): number =>
   Buffer.byteLength(value, "utf8");
@@ -66,42 +78,6 @@ const createAttemptUsage = (
   status: attempt.ok ? "completed" : "failed",
   ...(attempt.errorName ? { errorName: attempt.errorName } : {}),
 });
-
-export const createObservedProviderFetch = (
-  provider: ModelProvider,
-): typeof globalThis.fetch => {
-  const nativeFetch = globalThis.fetch.bind(globalThis);
-  const observedFetch: typeof globalThis.fetch = async (input, init) => {
-    const recordAttempt = providerHttpRequestStorage.getStore();
-    if (!recordAttempt) {
-      return await nativeFetch(input, init);
-    }
-
-    const startedAt = Date.now();
-    try {
-      const response = await nativeFetch(input, init);
-      recordAttempt({
-        provider,
-        operation: "sdkHttpRequest",
-        elapsedMs: Date.now() - startedAt,
-        ok: response.ok,
-        ...(response.ok ? {} : { errorName: `HTTP_${response.status}` }),
-      });
-      return response;
-    } catch (error) {
-      recordAttempt({
-        provider,
-        operation: "sdkHttpRequest",
-        elapsedMs: Date.now() - startedAt,
-        ok: false,
-        errorName: error instanceof Error ? error.name : "FetchError",
-      });
-      throw error;
-    }
-  };
-
-  return observedFetch;
-};
 
 export interface ObservedModelCall {
   stage: TaskModelCallStage;
@@ -342,26 +318,13 @@ export const observeAgentModelCall = async (
   }
 
   const attempts: AgentModelRequestAttempt[] = [];
-  const httpAttempts: AgentModelRequestAttempt[] = [];
   const startedAt = Date.now();
   const observedCallId = recorder.beginObservedCall(call, startedAt);
   const onRequestAttempt: AgentModelRequestAttemptHandler = (attempt) => {
     attempts.push({ ...attempt });
   };
-  const recordHttpAttempt = (
-    attempt: Omit<AgentModelRequestAttempt, "attempt">,
-  ): void => {
-    httpAttempts.push({ ...attempt, attempt: httpAttempts.length + 1 });
-  };
-  const getReportedAttempts = (): AgentModelRequestAttempt[] =>
-    httpAttempts.length > 0 ? httpAttempts : attempts;
-
   try {
-    const turn = await providerHttpRequestStorage.run(
-      recordHttpAttempt,
-      async () => await execute(onRequestAttempt),
-    );
-    const reportedAttempts = getReportedAttempts();
+    const turn = await execute(onRequestAttempt);
     recorder.finishObservedCall(observedCallId, {
       ...call,
       status: "completed",
@@ -371,20 +334,19 @@ export const observeAgentModelCall = async (
         toolCalls: turn.toolCalls,
         stopReason: turn.stopReason,
       }),
-      attempts: reportedAttempts,
-      retryCountReported: reportedAttempts.length > 0,
+      attempts,
+      retryCountReported: attempts.length > 0,
       ...(turn.usage ? { usage: turn.usage } : {}),
     });
     return turn;
   } catch (error) {
-    const reportedAttempts = getReportedAttempts();
     recorder.finishObservedCall(observedCallId, {
       ...call,
       status: "failed",
       durationMs: Date.now() - startedAt,
       responseBytes: 0,
-      attempts: reportedAttempts,
-      retryCountReported: reportedAttempts.length > 0,
+      attempts,
+      retryCountReported: attempts.length > 0,
     });
     throw error;
   }

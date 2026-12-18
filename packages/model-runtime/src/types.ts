@@ -186,8 +186,6 @@ export interface AgentModelStructuredOutput {
 export interface AgentModelStartParams {
   model: string;
   maxOutputTokens?: number;
-  maxRequestAttempts?: number;
-  storeResponses?: boolean;
   toolChoice?: "auto" | "required";
   reasoning?: ReasoningMode;
   parallelAgentMode?: ParallelAgentMode;

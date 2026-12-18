@@ -138,10 +138,7 @@ function runWorker<T>(
 
 export async function createIsolatedModelAdapter(
   connection: ModelConnection,
-  tools: AgentModelToolSpec[],
 ): Promise<AgentModelAdapter> {
-  if (connection.fetch)
-    throw new Error("Isolated provider workers require an HTTP endpoint.");
   return {
     async startTurn(
       parameters: AgentModelStartParams,
@@ -153,7 +150,7 @@ export async function createIsolatedModelAdapter(
         ...request
       } = parameters;
       return runWorker<AgentModelTurn>(
-        { kind: "model", connection, tools, request },
+        { kind: "model", connection, request },
         120000,
         signal,
         onStreamEvent,

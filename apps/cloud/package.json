@@ -81,6 +81,7 @@
     "@orpc/server": "1.17.3",
     "@oxc-node/cli": "^1.0.2",
     "@oxc-node/core": "^1.0.2",
+    "@pureportal/ai": "0.20.0",
     "@pureportal/api": "0.7.2",
     "@pureportal/auth": "0.7.2",
     "@pureportal/auth-react": "0.7.2",

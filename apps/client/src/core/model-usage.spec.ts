@@ -1,6 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
 import {
-  createObservedProviderFetch,
   observeAgentModelCall,
   recordExternalAgentModelCall,
   runWithTaskModelUsageRecording,
@@ -17,58 +16,52 @@ const createResult = (): TaskExecutionResult => ({
 });
 
 describe("task model usage recording", () => {
-  it("counts SDK-managed HTTP retries without changing their retry policy", async () => {
-    const originalFetch = globalThis.fetch;
-    const fetchMock = vi
-      .fn<typeof globalThis.fetch>()
-      .mockResolvedValueOnce(new Response("rate limited", { status: 429 }))
-      .mockResolvedValueOnce(new Response("{}", { status: 200 }));
-    globalThis.fetch = fetchMock;
-
-    try {
-      const observedFetch = createObservedProviderFetch("openai");
-      const result = await runWithTaskModelUsageRecording(async () => {
-        await observeAgentModelCall(
-          {
-            stage: "executor",
+  it("counts provider retries reported by the model adapter", async () => {
+    const result = await runWithTaskModelUsageRecording(async () => {
+      await observeAgentModelCall(
+        {
+          stage: "executor",
+          provider: "openai",
+          model: "gpt-5.5",
+          operation: "startExecutorCycle",
+        },
+        async (onRequestAttempt) => {
+          onRequestAttempt?.({
             provider: "openai",
-            model: "gpt-5.5",
-            operation: "startExecutorCycle",
-          },
-          async (onRequestAttempt) => {
-            await observedFetch("https://provider.invalid/v1/responses");
-            await observedFetch("https://provider.invalid/v1/responses");
-            onRequestAttempt?.({
-              provider: "openai",
-              operation: "startTurn",
-              attempt: 1,
-              elapsedMs: 5,
-              ok: true,
-            });
-            return {
-              text: "done",
-              toolCalls: [],
-              usage: { inputTokens: 10, outputTokens: 2, totalTokens: 12 },
-            };
-          },
-        );
-        return createResult();
-      });
-      const report = result.metadata?.modelUsage as TaskModelUsageReport;
+            operation: "startTurn",
+            attempt: 1,
+            elapsedMs: 3,
+            ok: false,
+            errorName: "rate_limited",
+          });
+          onRequestAttempt?.({
+            provider: "openai",
+            operation: "startTurn",
+            attempt: 2,
+            elapsedMs: 5,
+            ok: true,
+          });
+          return {
+            text: "done",
+            toolCalls: [],
+            usage: { inputTokens: 10, outputTokens: 2, totalTokens: 12 },
+          };
+        },
+      );
+      return createResult();
+    });
+    const report = result.metadata?.modelUsage as TaskModelUsageReport;
 
-      expect(report.calls[0]).toMatchObject({
-        providerRequestCount: 2,
-        providerRequestCountReported: true,
-        retryCount: 1,
-        retryCountReported: true,
-      });
-      expect(report.calls[0]?.attempts).toEqual([
-        expect.objectContaining({ status: "failed", errorName: "HTTP_429" }),
-        expect.objectContaining({ status: "completed" }),
-      ]);
-    } finally {
-      globalThis.fetch = originalFetch;
-    }
+    expect(report.calls[0]).toMatchObject({
+      providerRequestCount: 2,
+      providerRequestCountReported: true,
+      retryCount: 1,
+      retryCountReported: true,
+    });
+    expect(report.calls[0]?.attempts).toEqual([
+      expect.objectContaining({ status: "failed", errorName: "rate_limited" }),
+      expect.objectContaining({ status: "completed" }),
+    ]);
   });
 
   it("reports a complete representative API task across primary and auxiliary stages", async () => {

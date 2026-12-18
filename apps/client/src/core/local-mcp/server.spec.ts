@@ -15,7 +15,6 @@ import type { ConversationMemoryRuntime } from "../_helpers/agent-tools-shared.j
 import { loadWorkspaceMemory } from "../workspace-memory.js";
 import { createLocalToolRuntime } from "./runtime.js";
 import { createLocalMcpServer } from "./server.js";
-import { createOpenAITools } from "@machdoch/model-runtime/providers/openai-adapter";
 
 let root: string;
 const cleanup: Array<() => Promise<void>> = [];
@@ -108,15 +107,7 @@ describe("Machdoch MCP capability parity", () => {
           ["read_chat_history", "search_chat_history"].includes(tool.spec.name),
         )
         .map((tool) => tool.spec);
-      expect(createOpenAITools(historySpecs)).toEqual(
-        historySpecs.map((spec) => ({
-          type: "function",
-          name: spec.name,
-          description: spec.description,
-          parameters: spec.inputSchema,
-          strict: false,
-        })),
-      );
+      expect(historySpecs.map((spec) => spec.strict)).toEqual([false, false]);
       const tools = (await client.listTools()).tools;
       expect(
         tools.find((tool) => tool.name === "read_chat_history")?.annotations

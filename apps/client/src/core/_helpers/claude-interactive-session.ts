@@ -2,7 +2,7 @@ import type {
   AgentModelImageInput,
   AgentModelStreamUsage,
 } from "@machdoch/model-runtime/types";
-import { normalizeAnthropicUsage } from "@machdoch/model-runtime/providers/stream-events";
+import { normalizeAnthropicUsage } from "@machdoch/model-runtime/anthropic-usage";
 import type { AgentLiveQuestion } from "@machdoch/fleet-protocol/task-thinking";
 import { AgentLiveTracker } from "./agent-live-tracker.js";
 import {

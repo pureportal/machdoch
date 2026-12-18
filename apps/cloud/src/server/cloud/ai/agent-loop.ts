@@ -3,7 +3,6 @@ import type {
   AgentModelImageInput,
   AgentModelStartParams,
   AgentModelStreamUsage,
-  AgentModelToolSpec,
 } from "@machdoch/model-runtime/types";
 import type {
   AgentAction,
@@ -72,7 +71,7 @@ type Exchange =
   | { role: "note"; content: string };
 
 export async function runAgent(options: {
-  createAdapter: (tools: AgentModelToolSpec[]) => Promise<AgentModelAdapter>;
+  createAdapter: () => Promise<AgentModelAdapter>;
   request: Omit<
     AgentModelStartParams,
     "userPrompt" | "tools" | "signal" | "onStreamEvent"
@@ -107,7 +106,7 @@ export async function runAgent(options: {
     const tools = finalRound ? [] : options.session.toolSpecs;
     options.signal.throwIfAborted();
     options.onRoundStart();
-    const adapter = await options.createAdapter(tools);
+    const adapter = await options.createAdapter();
     const turn = await adapter.startTurn({
       ...options.request,
       userPrompt: JSON.stringify([

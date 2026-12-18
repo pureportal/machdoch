@@ -1,5 +1,7 @@
 import { FleetDatabase } from "../src/server/database";
 import { randomUUID } from "node:crypto";
+import { createServer } from "node:http";
+import { Readable } from "node:stream";
 import { createModelAdapter } from "@machdoch/model-runtime/connections";
 import { PostgresCloudDatabase } from "../src/server/cloud/database";
 import { cloudCredentialsCipher } from "../src/server/cloud/credential-storage";
@@ -20,10 +22,10 @@ await database.transaction((sql) =>
 
 const transport: typeof fetch = async (_url, options) => {
   const body = JSON.parse(String(options?.body)) as {
-    input: string;
+    input: { content: { text: string }[] }[];
     stream: boolean;
   };
-  const conversation = JSON.parse(body.input) as {
+  const conversation = JSON.parse(body.input.at(-1)!.content.at(-1)!.text) as {
     role: string;
     content: string;
   }[];
@@ -237,6 +239,30 @@ const transport: typeof fetch = async (_url, options) => {
   });
 };
 
+const provider = createServer(async (request, response) => {
+  const chunks: Buffer[] = [];
+  for await (const chunk of request) chunks.push(Buffer.from(chunk));
+  const aborted = new AbortController();
+  response.once("close", () => {
+    if (!response.writableFinished) aborted.abort();
+  });
+  const reply = await transport(request.url ?? "/", {
+    method: request.method,
+    body: Buffer.concat(chunks).toString("utf8"),
+    signal: aborted.signal,
+  });
+  response.writeHead(reply.status, Object.fromEntries(reply.headers));
+  if (!reply.body) response.end();
+  else
+    Readable.fromWeb(reply.body as never)
+      .on("error", () => response.destroy())
+      .pipe(response);
+});
+await new Promise<void>((resolve) => provider.listen(0, "127.0.0.1", resolve));
+const address = provider.address();
+if (!address || typeof address === "string")
+  throw new Error("The fixture provider has no address.");
+
 const runtime = createCloudRuntime(
   database,
   process.env.MACHDOCH_CLOUD_ORIGIN!,
@@ -244,8 +270,12 @@ const runtime = createCloudRuntime(
     credentialsCipher: cloudCredentialsCipher(
       process.env.MACHDOCH_CLOUD_ENCRYPTION_KEY,
     ),
-    modelAdapterFactory: (connection, tools) =>
-      createModelAdapter({ ...connection, fetch: transport }, tools),
+    modelAdapterFactory: (connection) =>
+      createModelAdapter({
+        ...connection,
+        baseUrl: `http://127.0.0.1:${address.port}/v1`,
+        allowPrivateNetwork: true,
+      }),
   },
 );
 await new FleetDatabase(database).initialize();

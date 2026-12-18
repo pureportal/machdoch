@@ -7,6 +7,8 @@ import {
 import type { AgentModelToolSpec } from "@machdoch/model-runtime/types";
 
 const servers: Server[] = [];
+const promptOf = (body: { input: { content: { text: string }[] }[] }) =>
+  body.input.at(-1)?.content.at(-1)?.text;
 afterEach(async () => {
   for (const server of servers.splice(0)) {
     server.closeAllConnections();
@@ -85,7 +87,7 @@ it("terminates pathological validation while the server event loop remains respo
   }
 }, 10000);
 
-it("streams a real SDK request through an isolated provider worker and honors cancellation", async () => {
+it("streams a provider request through an isolated worker and honors cancellation", async () => {
   let started!: () => void;
   const requested = new Promise<void>((resolve) => {
     started = resolve;
@@ -97,7 +99,7 @@ it("streams a real SDK request through an isolated provider worker and honors ca
     const body = JSON.parse(Buffer.concat(chunks).toString("utf8"));
     requests.push(body);
     response.writeHead(200, { "Content-Type": "text/event-stream" });
-    if (body.input === "hold") {
+    if (promptOf(body) === "hold") {
       response.flushHeaders();
       started();
       return;
@@ -106,7 +108,7 @@ it("streams a real SDK request through an isolated provider worker and honors ca
       `data: ${JSON.stringify({ type: "response.created", sequence_number: 0, response: { id: "fixture", status: "in_progress", output: [] } })}\n\n`,
     );
     response.end(
-      `data: ${JSON.stringify({ type: "response.completed", sequence_number: 1, response: { id: "fixture", status: "completed", output: [{ type: "message", id: "message", role: "assistant", status: "completed", content: [{ type: "output_text", text: body.input === "oversized" ? "x".repeat(256 * 1024 + 1) : "Worker response", annotations: [] }] }], usage: { input_tokens: 8, output_tokens: 4, total_tokens: 12 } } })}\n\n`,
+      `data: ${JSON.stringify({ type: "response.completed", sequence_number: 1, response: { id: "fixture", status: "completed", output: [{ type: "message", id: "message", role: "assistant", status: "completed", content: [{ type: "output_text", text: promptOf(body) === "oversized" ? "x".repeat(256 * 1024 + 1) : "Worker response", annotations: [] }] }], usage: { input_tokens: 8, output_tokens: 4, total_tokens: 12 } } })}\n\n`,
     );
   });
   servers.push(server);
@@ -114,21 +116,18 @@ it("streams a real SDK request through an isolated provider worker and honors ca
   const address = server.address();
   if (!address || typeof address === "string")
     throw new Error("Missing test address");
-  const adapter = await createIsolatedModelAdapter(
-    {
-      provider: "openai",
-      model: "gpt-5.5",
-      apiKey: "controlled-fixture-key",
-      baseUrl: `http://127.0.0.1:${address.port}/v1`,
-    },
-    [tool],
-  );
+  const adapter = await createIsolatedModelAdapter({
+    provider: "openai",
+    model: "gpt-5.5",
+    apiKey: "controlled-fixture-key",
+    baseUrl: `http://127.0.0.1:${address.port}/v1`,
+    allowPrivateNetwork: true,
+  });
   const parameters = {
     model: "gpt-5.5",
     systemPrompt: "Test",
     userPrompt: "answer",
     tools: [tool],
-    maxRequestAttempts: 1,
   };
   const answer = await adapter.startTurn(parameters);
   expect(answer.text).toBe("Worker response");
@@ -153,16 +152,20 @@ it("streams a real SDK request through an isolated provider worker and honors ca
   expect(requests).toHaveLength(3);
 }, 10000);
 
-it("stops SDK argument normalization when an untrusted pattern blocks its event loop", async () => {
+it("returns provider tool calls from the isolated worker without evaluating schema patterns", async () => {
   const server = createServer(async (request, response) => {
     for await (const _ of request) {
     }
     response.writeHead(200, { "Content-Type": "text/event-stream" });
     response.write(
-      `data: ${JSON.stringify({ type: "response.created", sequence_number: 0, response: { id: "pattern", status: "in_progress", output: [] } })}\n\n`,
+      `data: ${JSON.stringify({ type: "response.created", sequence_number: 0, response: { id: "pattern", status: "in_progress", output: [] } })}
+
+`,
     );
     response.end(
-      `data: ${JSON.stringify({ type: "response.completed", sequence_number: 1, response: { id: "pattern", status: "completed", output: [{ type: "function_call", id: "item", call_id: "call", name: "read_file", arguments: JSON.stringify({ path: "a".repeat(100) + "!" }), status: "completed" }], usage: { total_tokens: 32, input_tokens: 24, output_tokens: 8 } } })}\n\n`,
+      `data: ${JSON.stringify({ type: "response.completed", sequence_number: 1, response: { id: "pattern", status: "completed", output: [{ type: "function_call", id: "item", call_id: "call", name: "read_file", arguments: JSON.stringify({ path: "a".repeat(100) + "!" }), status: "completed" }], usage: { total_tokens: 32, input_tokens: 24, output_tokens: 8 } } })}
+
+`,
     );
   });
   servers.push(server);
@@ -178,31 +181,24 @@ it("stops SDK argument normalization when an untrusted pattern blocks its event 
       required: ["path"],
     },
   };
-  const adapter = await createIsolatedModelAdapter(
+  const adapter = await createIsolatedModelAdapter({
+    provider: "openai",
+    model: "gpt-5.5",
+    apiKey: "controlled-fixture-key",
+    baseUrl: `http://127.0.0.1:${address.port}/v1`,
+    allowPrivateNetwork: true,
+  });
+  const turn = await adapter.startTurn({
+    model: "gpt-5.5",
+    systemPrompt: "Test",
+    userPrompt: "Test",
+    tools: [unsafe],
+  });
+  expect(turn.toolCalls).toEqual([
     {
-      provider: "openai",
-      model: "gpt-5.5",
-      apiKey: "controlled-fixture-key",
-      baseUrl: `http://127.0.0.1:${address.port}/v1`,
+      id: "call",
+      name: "read_file",
+      arguments: { path: "a".repeat(100) + "!" },
     },
-    [unsafe],
-  );
-  let ticks = 0;
-  const timer = setInterval(() => {
-    ticks++;
-  }, 20);
-  try {
-    await expect(
-      adapter.startTurn({
-        model: "gpt-5.5",
-        systemPrompt: "Test",
-        userPrompt: "Test",
-        tools: [unsafe],
-        maxRequestAttempts: 1,
-      }),
-    ).rejects.toMatchObject({ code: "worker_timeout" });
-    expect(ticks).toBeGreaterThan(10);
-  } finally {
-    clearInterval(timer);
-  }
+  ]);
 }, 10000);

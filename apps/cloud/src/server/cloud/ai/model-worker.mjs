@@ -63,10 +63,7 @@ try {
     }
     parentPort.postMessage({ kind: "result", result: problem });
   } else if (workerData.kind === "model") {
-    const adapter = await createModelAdapter(
-      workerData.connection,
-      workerData.tools,
-    );
+    const adapter = createModelAdapter(workerData.connection);
     const result = await adapter.startTurn({
       ...workerData.request,
       onStreamEvent: streamEvent,
@@ -86,7 +83,10 @@ try {
   parentPort.postMessage({
     kind: "error",
     status,
-    code: outputExceeded ? "output_limit" : "worker_failed",
+    code:
+      outputExceeded || error?.code === "output_limit"
+        ? "output_limit"
+        : "worker_failed",
   });
 } finally {
   clearTimeout(streamTimer);

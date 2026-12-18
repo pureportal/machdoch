@@ -5,7 +5,6 @@ import type {
 } from "@machdoch/model-runtime/types";
 import { createModelAdapter } from "@machdoch/model-runtime/connections";
 import type { RuntimeConfig } from "../runtime-contract.generated.js";
-import { createObservedProviderFetch } from "../model-usage.js";
 import { AsyncLocalStorage } from "node:async_hooks";
 
 type ProviderAdapterFactory = (
@@ -55,17 +54,20 @@ export const createProviderAdapter = async (
         : provider === "anthropic"
           ? env.ANTHROPIC_BASE_URL
           : undefined;
-  return createModelAdapter(
-    {
-      provider,
-      model: config.model,
-      apiKey,
-      reasoningMode: config.reasoningMode ?? "standard",
-      region:
-        env.MACHDOCH_LANGDOCK_REGION?.toLowerCase() === "us" ? "us" : "eu",
-      ...(baseUrl?.trim() ? { baseUrl } : {}),
-      fetch: createObservedProviderFetch(provider),
-    },
-    tools,
-  );
+  return createModelAdapter({
+    provider,
+    model: config.model,
+    apiKey,
+    reasoningMode: config.reasoningMode ?? "standard",
+    ...(provider === "langdock"
+      ? {
+          region:
+            env.MACHDOCH_LANGDOCK_REGION?.trim().toLowerCase() === "us"
+              ? "us"
+              : "eu",
+        }
+      : {}),
+    ...(baseUrl?.trim() ? { baseUrl: baseUrl.trim() } : {}),
+    allowPrivateNetwork: true,
+  });
 };

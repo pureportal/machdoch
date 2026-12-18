@@ -1,4 +1,4 @@
-import type { createModelAdapter } from "@machdoch/model-runtime/connections";
+import type { ModelConnection } from "@machdoch/model-runtime/connections";
 import type {
   AgentModelAdapter,
   AgentModelImageInput,
@@ -6,7 +6,6 @@ import type {
   AgentModelStartParams,
   AgentModelStreamEvent,
   AgentModelToolCall,
-  AgentModelToolSpec,
 } from "@machdoch/model-runtime/types";
 import {
   createIsolatedModelAdapter,
@@ -26,7 +25,9 @@ import {
   maximumModelImages,
 } from "../../../lib/cloud-attachment-contract";
 
-export type CloudModelAdapterFactory = typeof createModelAdapter;
+export type CloudModelAdapterFactory = (
+  connection: ModelConnection,
+) => AgentModelAdapter | Promise<AgentModelAdapter>;
 class InferenceStopped extends Error {
   constructor(readonly code: string) {
     super(code);
@@ -228,12 +229,10 @@ export class CloudInferenceWorker {
       );
       if (resolved.configuration.inferenceRevision !== call.providerRevision)
         throw new InferenceStopped("permission_changed");
-      const createAdapter = async (
-        tools: AgentModelToolSpec[],
-      ): Promise<AgentModelAdapter> =>
+      const createAdapter = async (): Promise<AgentModelAdapter> =>
         resolved.cli
           ? createCliModelAdapter(resolved.cli)
-          : this.factory(resolved.connection, tools);
+          : this.factory(resolved.connection);
       session = call.runId
         ? undefined
         : await this.agentTools.open(actor, {
@@ -277,8 +276,6 @@ export class CloudInferenceWorker {
         systemPrompt: call.systemPrompt,
         parallelAgentMode: "disabled" as const,
         maxOutputTokens: call.maxOutputTokens,
-        maxRequestAttempts: 1,
-        storeResponses: false,
       };
       const response = await Promise.race([
         session
@@ -390,12 +387,12 @@ export class CloudInferenceWorker {
   private async runTask(
     call: ClaimedInference,
     request: Omit<AgentModelStartParams, "userPrompt" | "tools">,
-    createAdapter: (tools: AgentModelToolSpec[]) => Promise<AgentModelAdapter>,
+    createAdapter: () => Promise<AgentModelAdapter>,
     output: InferenceOutput,
     controller: AbortController,
     reportTokens: (tokens: number | null) => void,
   ): Promise<ModelResponse> {
-    const adapter = await createAdapter(call.tools);
+    const adapter = await createAdapter();
     let userPrompt = call.userPrompt;
     let tokens: number | null = null;
     for (let attempt = 1; ; attempt++) {

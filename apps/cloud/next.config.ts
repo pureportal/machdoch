@@ -26,6 +26,7 @@ const nextConfig: NextConfig = {
   outputFileTracingRoot: pureportalWorkspaceRoot,
   turbopack: { root: pureportalWorkspaceRoot },
   serverExternalPackages: [
+    "@pureportal/ai",
     "@pureportal/api",
     "@pureportal/auth",
     "@pureportal/oauth",
@@ -35,7 +36,8 @@ const nextConfig: NextConfig = {
     return [
       { source: "/oauth/consent", destination: "/cloud/connect" },
       {
-        source: "/settings/:section(connected-apps|access-tokens|connect-agent)",
+        source:
+          "/settings/:section(connected-apps|access-tokens|connect-agent)",
         destination: "/cloud/settings/:section",
       },
     ];
