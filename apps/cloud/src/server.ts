@@ -5,6 +5,7 @@ import {
 } from "node:http";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { sendFetchResponse } from "@pureportal/api/node";
 import next from "next";
 import { handleApiRequest } from "./server/api";
 import {
@@ -252,8 +253,7 @@ async function dispatchHttpRequest(
     (pathname.startsWith("/oauth/") && pathname !== "/oauth/consent")
   ) {
     const runtime = getRuntime();
-    await writeWebResponse(
-      response,
+    await sendFetchResponse(
       (await cloud.identity.handle(
         await createWebRequest(
           request,
@@ -262,6 +262,7 @@ async function dispatchHttpRequest(
         ),
         { ip: requestClientAddress(request) },
       )) ?? new Response(null, { status: 404 }),
+      response,
     );
     return;
   }
@@ -277,8 +278,7 @@ async function dispatchHttpRequest(
     response.once("close", disconnected);
     if (response.destroyed) controller.abort();
     try {
-      await writeWebResponse(
-        response,
+      await sendFetchResponse(
         await handleApiRequest(
           await createWebRequest(
             request,
@@ -288,6 +288,7 @@ async function dispatchHttpRequest(
           ),
           { clientAddress: requestClientAddress(request) },
         ),
+        response,
       );
     } finally {
       response.removeListener("close", disconnected);
@@ -295,22 +296,6 @@ async function dispatchHttpRequest(
     return;
   }
   await nextHandler(request, response);
-}
-
-async function writeWebResponse(
-  outgoing: ServerResponse,
-  incoming: Response,
-): Promise<void> {
-  if (outgoing.destroyed) return;
-  const body = Buffer.from(await incoming.arrayBuffer());
-  if (outgoing.destroyed) return;
-  for (const [name, value] of incoming.headers) {
-    if (name !== "set-cookie") outgoing.setHeader(name, value);
-  }
-  const cookies = incoming.headers.getSetCookie();
-  if (cookies.length) outgoing.setHeader("Set-Cookie", cookies);
-  outgoing.writeHead(incoming.status);
-  outgoing.end(body);
 }
 
 function parseCommand(value: string | undefined): Command {
