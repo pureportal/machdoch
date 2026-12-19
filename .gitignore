@@ -90,6 +90,9 @@ apps/fleet-android/**/build/
 apps/fleet-android/local.properties
 
 apps/cloud/data/
+apps/cloud/eval-results/
+apps/cloud/parity-results/
+apps/cloud/test-results/
 apps/*/public/media-studio/
 
 # Downloaded model weights and scratch locks from validation runs

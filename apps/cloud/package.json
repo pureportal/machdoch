@@ -50,7 +50,14 @@
     "verify:cloud:migration": "node --import @oxc-node/core/register scripts/verify-cloud-migration.mjs",
     "openapi": "node --import @oxc-node/core/register scripts/generate-openapi.ts ../../openapi/machdoch-cloud.openapi.json",
     "api:generate": "pureportal-api-style client typescript ../../openapi/machdoch-cloud.openapi.json src/api/generated/schema.ts",
-    "api-style": "pureportal-api-style lint ../../openapi/machdoch-cloud.openapi.json && pureportal-api-style drift ../../openapi/machdoch-cloud.openapi.json -- node --import @oxc-node/core/register scripts/generate-openapi.ts && pnpm run api:generate && git diff --exit-code -- src/api/generated"
+    "api-style": "pureportal-api-style lint ../../openapi/machdoch-cloud.openapi.json && pureportal-api-style drift ../../openapi/machdoch-cloud.openapi.json -- node --import @oxc-node/core/register scripts/generate-openapi.ts && pnpm run api:generate && git diff --exit-code -- src/api/generated",
+    "tools:snapshot": "vitest run --config vitest.snapshot.config.ts",
+    "conformance": "vitest run src/server/pureportal/conformance.test.ts",
+    "test:parity": "playwright test --config playwright.parity.config.ts && pureportal-parity check ../../openapi/machdoch-cloud.openapi.json parity-results && pureportal-parity lint src",
+    "parity:report": "pureportal-parity report ../../openapi/machdoch-cloud.openapi.json ../../openapi/machdoch-cloud.tools.json --out ../../docs/machdoch-cloud/agent-parity.md && pnpm --workspace-root exec oxfmt docs/machdoch-cloud/agent-parity.md",
+    "docs:mcp": "node --import @oxc-node/core/register scripts/generate-mcp-tools-doc.ts && pnpm --workspace-root exec oxfmt docs/machdoch-cloud/mcp-tools.md",
+    "evals": "node --import @oxc-node/core/register ../../node_modules/@pureportal/evals/dist/cli.js run evals/suite.ts --out eval-results",
+    "evals:gate": "pureportal-evals gate eval-results/results.json"
   },
   "nodemonConfig": {
     "watch": [

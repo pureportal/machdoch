@@ -1,0 +1,102 @@
+name: machdoch.cloud agent gate
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - apps/cloud/**
+      - openapi/machdoch-cloud.*
+      - packages/**
+      - pnpm-lock.yaml
+      - .github/workflows/cloud-agent-gate.yml
+  pull_request:
+    paths:
+      - apps/cloud/**
+      - openapi/machdoch-cloud.*
+      - packages/**
+      - pnpm-lock.yaml
+      - .github/workflows/cloud-agent-gate.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: read
+
+concurrency:
+  group: cloud-agent-gate-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  agent-gate:
+    name: Check agent conformance and parity
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_USER: cloud
+          POSTGRES_PASSWORD: gate-password
+          POSTGRES_DB: cloud
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U cloud"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    env:
+      AUTH_SECRET: machdoch-cloud-test-secret-with-32-bytes
+      PASSWORD_BREACH_CHECK: "off"
+      NEXT_TELEMETRY_DISABLED: "1"
+      NODE_OPTIONS: --max-old-space-size=6144
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: package.json
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: pnpm-lock.yaml
+          registry-url: https://npm.pkg.github.com
+          scope: "@pureportal"
+
+      - name: Install dependencies
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: pnpm install --frozen-lockfile
+
+      - name: Install Chromium
+        working-directory: apps/cloud
+        run: pnpm exec playwright install --with-deps chromium
+
+      - name: Build machdoch.cloud
+        run: pnpm --filter @machdoch/cloud build
+
+      - name: Check conformance
+        working-directory: apps/cloud
+        env:
+          MACHDOCH_CLOUD_DATABASE_URL: postgresql://cloud:gate-password@127.0.0.1:5432/cloud
+          MACHDOCH_CLOUD_ORIGIN: https://cloud.example.test
+          MACHDOCH_CLOUD_LISTEN_ADDRESS: 127.0.0.1
+          PORT: "4441"
+          MACHDOCH_CLOUD_CONFORMANCE_PAGES: http://127.0.0.1:4441
+        run: |
+          pnpm start > "$RUNNER_TEMP/server.log" 2>&1 &
+          if ! timeout 180 bash -c 'until curl --silent --fail http://127.0.0.1:4441/healthz > /dev/null; do sleep 2; done'; then
+            cat "$RUNNER_TEMP/server.log"
+            exit 1
+          fi
+          pnpm conformance
+
+      - name: Check agent parity
+        working-directory: apps/cloud
+        env:
+          MACHDOCH_CLOUD_DATABASE_URL: postgresql://cloud:gate-password@127.0.0.1:5432/cloud_parity
+        run: |
+          PGPASSWORD=gate-password createdb --host 127.0.0.1 --username cloud cloud_parity
+          pnpm test:parity

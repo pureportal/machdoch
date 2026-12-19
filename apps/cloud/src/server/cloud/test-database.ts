@@ -84,6 +84,14 @@ export async function createTestSession(
   return { token, cookie: `${cloudSessionCookie}=${token}`, sessionHash };
 }
 
+export async function completeTestSetup(
+  database: CloudDatabase,
+): Promise<void> {
+  await database.pool.query(
+    "INSERT INTO auth_settings (registration,passkey,password,email_code,email_link,pureportal) VALUES ('closed',true,true,true,true,false) ON CONFLICT (id) DO NOTHING",
+  );
+}
+
 export async function createTestOwner(
   database: CloudDatabase,
   email = "owner@example.test",
