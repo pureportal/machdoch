@@ -64,7 +64,7 @@ test("the signed-in UI uses only agent-reachable operations", async ({
     },
   ]);
 
-  await page.goto("/cloud/issues");
+  await page.goto("/cloud/issues", { waitUntil: "networkidle" });
   await page.getByRole("button", { name: "New issue" }).first().click();
   const dialog = page.getByRole("dialog");
   await dialog.getByLabel("Title", { exact: true }).fill("Ship webhooks");
@@ -72,12 +72,12 @@ test("the signed-in UI uses only agent-reachable operations", async ({
   await expect(page).toHaveURL(/\/cloud\/issues\/[0-9a-f-]+$/);
   await expect(page.getByText("Ship webhooks").first()).toBeVisible();
 
-  await page.goto("/settings/access-tokens");
+  await page.goto("/settings/access-tokens", { waitUntil: "networkidle" });
   await page.getByLabel("Name", { exact: true }).fill("Parity");
   await page.getByRole("button", { name: "Create token" }).click();
   await expect(page.getByLabel("Token", { exact: true })).toBeVisible();
 
-  await page.goto("/settings/webhooks");
+  await page.goto("/settings/webhooks", { waitUntil: "networkidle" });
   await page
     .getByLabel("URL", { exact: true })
     .fill("https://hooks.example.com/machdoch-cloud");
@@ -88,8 +88,7 @@ test("the signed-in UI uses only agent-reachable operations", async ({
   await expect(page.getByText("No deliveries yet.")).toBeVisible();
 
   for (const path of PAGES) {
-    const response = await page.goto(path);
+    const response = await page.goto(path, { waitUntil: "networkidle" });
     expect(response?.status(), path).toBe(200);
-    await page.waitForLoadState("networkidle");
   }
 });
