@@ -62,9 +62,18 @@ export async function revokeRemoteTestSessions(): Promise<void> {
   });
 }
 
-export async function createRemoteTestSession(): Promise<string> {
+export function remoteTestOwner(): CloudActor {
   if (!owner) throw new Error("Create the remote test runtime first.");
+  return owner;
+}
+
+export async function createRemoteTestSession(): Promise<string> {
   return (
-    await createTestSession((await getCloudRuntime()).database, owner.userId)
+    await createTestSession(
+      (
+        await getCloudRuntime()
+      ).database,
+      remoteTestOwner().userId,
+    )
   ).cookie;
 }

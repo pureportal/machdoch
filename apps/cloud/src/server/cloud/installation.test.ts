@@ -97,13 +97,13 @@ async function signInMember(
   return (await createTestSession(runtime.database, memberId)).cookie;
 }
 
-async function connectDesktop(
+async function connectAgent(
   userId: string,
   organizationId: string,
 ): Promise<string> {
   const redirectUri = "http://127.0.0.1/callback";
   const registered = await post("/oauth/register", {
-    client_name: "Desktop",
+    client_name: "Agent",
     redirect_uris: [redirectUri],
     application_type: "native",
     token_endpoint_auth_method: "none",
@@ -306,7 +306,7 @@ describe("Cloud installation and remote authentication", () => {
     );
     const { cookie } = await createTestSession(runtime.database, owner.userId);
     const memberId = await addMember(owner.organizationId, "member");
-    const accessToken = await connectDesktop(memberId, owner.organizationId);
+    const accessToken = await connectAgent(memberId, owner.organizationId);
     expect(await runtime.identity.oauth.verifyToken(accessToken)).toMatchObject(
       { userId: memberId, tenantId: owner.organizationId },
     );

@@ -2,13 +2,17 @@ import {
   gatewayProtocolVersion,
   legacyManagedSettingsSchemaVersion,
 } from "@machdoch/fleet-protocol";
+import { createHash, randomBytes } from "node:crypto";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   createRemoteTestRuntime,
   revokeRemoteTestSessions,
   createRemoteTestSession,
+  remoteTestOwner,
 } from "../test/remote-fixture";
 import { handleApiRequest } from "./api";
+import { cloudDesktopClient } from "./cloud/identity";
+import { getCloudRuntime } from "./cloud/runtime";
 import { createSecret } from "./crypto";
 import { nowSeconds } from "./database";
 import { setRuntimeForTests, type FleetRuntime } from "./runtime";
@@ -1470,7 +1474,133 @@ describe("machdoch.cloud API", () => {
       ),
     ).toBe(false);
   });
+
+  it("enrolls a desktop with its first-party sign-in and keeps MCP tokens out of enrollment", async () => {
+    const desktopToken = await signIn(
+      cloudDesktopClient.clientId,
+      `${origin}/api/v1`,
+      "app",
+    );
+    const enrolled = await enrollWithToken(desktopToken);
+    expect(enrolled.status).toBe(200);
+    const { instanceId } = (await enrolled.json()) as { instanceId: string };
+    expect(await runtime!.fleetStore.getInstance(instanceId)).toMatchObject({
+      ownerUserId: remoteTestOwner().userId,
+    });
+
+    const mcp = await handleApiRequest(
+      new Request(`${origin}/mcp`, {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${desktopToken}`,
+          Accept: "application/json, text/event-stream",
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list" }),
+      }),
+      { clientAddress: "198.51.100.10" },
+    );
+    expect(mcp.status).toBe(401);
+
+    const agentToken = await signIn(
+      await registerAgent(),
+      `${origin}/mcp`,
+      "mcp:read mcp:write",
+    );
+    expect((await enrollWithToken(agentToken)).status).toBe(401);
+  });
 });
+
+const loopbackRedirect = "http://127.0.0.1:4711/callback";
+
+async function registerAgent(): Promise<string> {
+  const registered = await (
+    await getCloudRuntime()
+  ).identity.handle(
+    new Request(`${origin}/oauth/register`, {
+      method: "POST",
+      headers: { Origin: origin, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        client_name: "Agent",
+        redirect_uris: [loopbackRedirect],
+        application_type: "native",
+        token_endpoint_auth_method: "none",
+      }),
+    }),
+    { ip: "198.51.100.10" },
+  );
+  return ((await registered!.json()) as { client_id: string }).client_id;
+}
+
+async function signIn(
+  clientId: string,
+  resource: string,
+  scope: string,
+): Promise<string> {
+  const { identity } = await getCloudRuntime();
+  const owner = remoteTestOwner();
+  const verifier = randomBytes(32).toString("base64url");
+  const authorize = await identity.handle(
+    new Request(
+      `${origin}/oauth/authorize?${new URLSearchParams({
+        response_type: "code",
+        client_id: clientId,
+        redirect_uri: loopbackRedirect,
+        state: "state",
+        code_challenge: createHash("sha256")
+          .update(verifier)
+          .digest("base64url"),
+        code_challenge_method: "S256",
+        resource,
+        scope,
+      })}`,
+    ),
+    { ip: "198.51.100.10" },
+  );
+  const requestId = new URL(
+    authorize!.headers.get("location")!,
+  ).searchParams.get("request")!;
+  const redirect = await identity.oauth.decideConsent({
+    requestId,
+    userId: owner.userId,
+    decision: "allow",
+    tenantId: owner.organizationId,
+  });
+  const token = await identity.handle(
+    new Request(`${origin}/oauth/token`, {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({
+        grant_type: "authorization_code",
+        code: new URL(redirect).searchParams.get("code")!,
+        code_verifier: verifier,
+        redirect_uri: loopbackRedirect,
+        client_id: clientId,
+      }),
+    }),
+    { ip: "198.51.100.10" },
+  );
+  return ((await token!.json()) as { access_token: string }).access_token;
+}
+
+function enrollWithToken(accessToken: string): Promise<Response> {
+  return handleApiRequest(
+    new Request(`${origin}/api/enroll`, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        displayName: "Desktop",
+        instanceSecret: createSecret("mch_instance"),
+        productVersion: "7.0.6",
+        protocolVersion: gatewayProtocolVersion,
+      }),
+    }),
+    { clientAddress: "198.51.100.10" },
+  );
+}
 
 interface SettingsProfileResponse {
   profileId: string;

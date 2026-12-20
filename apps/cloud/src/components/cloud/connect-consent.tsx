@@ -13,6 +13,21 @@ import { connectionTrust, scopeLabels } from "./connection-labels";
 
 type ReadyRequest = Extract<AuthorizationRequest, { status: "ready" }>;
 
+const decisionLabels = {
+  mcp: {
+    title: "Connect",
+    deny: "Deny",
+    allow: "Allow",
+    pending: "Connecting…",
+  },
+  first_party: {
+    title: "Sign in to",
+    deny: "Cancel",
+    allow: "Sign in",
+    pending: "Signing in…",
+  },
+} satisfies Record<ReadyRequest["purpose"], Record<string, string>>;
+
 export function ConnectConsent({
   requestId,
   organizations,
@@ -69,6 +84,8 @@ function Decision({
   request: ReadyRequest;
   organizations: ConnectableOrganization[];
 }) {
+  const firstParty = request.purpose === "first_party";
+  const labels = decisionLabels[request.purpose];
   const [scopes, setScopes] = useState<ConnectionScope[]>(request.scopes);
   const [organizationId, setOrganizationId] = useState(organizations[0]!.id);
   const [pending, setPending] = useState(false);
@@ -80,7 +97,9 @@ function Decision({
       const { location: target } = await call(
         api.POST("/authorization-requests/{requestId}/decide", {
           params: { path: { requestId } },
-          body: { decision, scopes, tenantId: organizationId },
+          body: firstParty
+            ? { decision, tenantId: organizationId }
+            : { decision, scopes, tenantId: organizationId },
         }),
       );
       location.replace(target);
@@ -104,7 +123,9 @@ function Decision({
       {request.logoUri && (
         <img src={request.logoUri} alt="" width={48} height={48} />
       )}
-      <h1>Connect {request.clientName}</h1>
+      <h1>
+        {labels.title} {request.clientName}
+      </h1>
       {trust && <p>{trust}</p>}
       {organizations.length > 1 && (
         <label>
@@ -122,26 +143,28 @@ function Decision({
           </select>
         </label>
       )}
-      <fieldset disabled={pending} className="cloud-consent-scopes">
-        <legend>Allow access</legend>
-        {request.scopes.map((scope) => (
-          <label key={scope}>
-            <input
-              type="checkbox"
-              checked={scopes.includes(scope)}
-              disabled={scope === "mcp:read"}
-              onChange={(event) =>
-                setScopes(
-                  event.target.checked
-                    ? [...scopes, scope]
-                    : scopes.filter((item) => item !== scope),
-                )
-              }
-            />
-            {scopeLabels[scope]}
-          </label>
-        ))}
-      </fieldset>
+      {!firstParty && (
+        <fieldset disabled={pending} className="cloud-consent-scopes">
+          <legend>Allow access</legend>
+          {request.scopes.map((scope) => (
+            <label key={scope}>
+              <input
+                type="checkbox"
+                checked={scopes.includes(scope)}
+                disabled={scope === "mcp:read"}
+                onChange={(event) =>
+                  setScopes(
+                    event.target.checked
+                      ? [...scopes, scope]
+                      : scopes.filter((item) => item !== scope),
+                  )
+                }
+              />
+              {scopeLabels[scope]}
+            </label>
+          ))}
+        </fieldset>
+      )}
       {error && (
         <p role="alert" className="cloud-error">
           {error}
@@ -154,10 +177,10 @@ function Decision({
           disabled={pending}
           onClick={() => void decide("deny")}
         >
-          Deny
+          {labels.deny}
         </Button>
         <Button type="submit" disabled={pending}>
-          {pending ? "Connecting…" : "Allow"}
+          {pending ? labels.pending : labels.allow}
         </Button>
       </div>
     </form>

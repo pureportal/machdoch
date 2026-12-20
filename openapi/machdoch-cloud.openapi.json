@@ -57,6 +57,10 @@
           "requestId": {
             "type": "string"
           },
+          "reason": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]*$"
+          },
           "errors": {
             "type": "array",
             "items": {
@@ -99582,6 +99586,13 @@
                             }
                           ]
                         },
+                        "purpose": {
+                          "enum": [
+                            "mcp",
+                            "first_party"
+                          ],
+                          "type": "string"
+                        },
                         "scopes": {
                           "type": "array",
                           "maxItems": 3,
@@ -99600,6 +99611,7 @@
                         "clientName",
                         "logoUri",
                         "trust",
+                        "purpose",
                         "scopes"
                       ]
                     },

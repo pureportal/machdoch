@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { os } from "@orpc/server";
 import {
   actorOf,
+  actsAsSession,
   ApiError,
   type ApiContext,
   type ErrorCode,
@@ -78,7 +79,7 @@ export function cloudActorOf(context: ApiContext): CloudActor {
       "Choose an organization when you connect to machdoch.cloud.",
     );
   const cloudActor = { userId: actor.userId, organizationId: actor.tenantId };
-  return actor.via === "session"
+  return actsAsSession(actor)
     ? cloudActor
     : { ...cloudActor, delegation: { scopes: actor.scopes } };
 }

@@ -30,7 +30,7 @@ vi.mock("@pureportal/oauth", async (original) => {
     CLIENT_DOCUMENT,
     MISMATCHED_DOCUMENT,
   );
-  const guarded = oauth.guardedClientDocumentFetcher(false);
+  const guarded = oauth.guardedClientDocumentFetcher();
   return {
     ...oauth,
     createAuthorizationServer: (

@@ -38,8 +38,10 @@ import {
   composeManagedSettingsLayers,
   toLegacyManagedSettingsDocument,
 } from "@machdoch/fleet-protocol/managed-settings";
+import { AuthenticationError } from "@pureportal/oauth";
 import { z } from "zod";
 import { handleCloudApi } from "./cloud/api";
+import { cloudDesktopClient } from "./cloud/identity";
 import { streamSpeechAudio } from "./speech-audio";
 import { scopeSpeechRequest } from "./speech-identity";
 import {
@@ -807,7 +809,7 @@ async function enroll(
     ? await enrollWithKey(runtime, credential, enrollment)
     : await runtime.fleetStore.enrollOwnedInstance(
         enrollment,
-        await desktopOwner(credential),
+        await desktopOwner(request),
         nowSeconds(),
       );
   return Response.json({
@@ -840,12 +842,17 @@ async function enrollWithKey(
   }
 }
 
-async function desktopOwner(accessToken: string): Promise<string> {
+async function desktopOwner(request: Request): Promise<string> {
   const cloud = await getCloudRuntime();
-  const principal = await cloud.identity.oauth.verifyToken(accessToken);
+  const principal = await cloud.identity.oauth
+    .authenticateApi(request)
+    .catch((error: unknown) => {
+      if (error instanceof AuthenticationError) return null;
+      throw error;
+    });
   if (
-    principal?.kind !== "oauth" ||
-    !principal.scopes.includes("mcp:write") ||
+    principal?.kind !== "first_party" ||
+    principal.clientId !== cloudDesktopClient.clientId ||
     !(await cloud.identity.installationMember(
       principal.userId,
       principal.tenantId,

@@ -5677,6 +5677,7 @@ export interface components {
             /** @enum {string} */
             code: "invalid_input" | "unauthorized" | "forbidden" | "not_found" | "conflict" | "precondition_failed" | "rate_limited" | "unavailable" | "internal";
             requestId: string;
+            reason?: string;
             errors?: {
                 path: string;
                 message: string;
@@ -32204,6 +32205,8 @@ export interface operations {
                             kind: "unverified";
                             redirectHost: string;
                         };
+                        /** @enum {string} */
+                        purpose: "mcp" | "first_party";
                         scopes: ("mcp:read" | "mcp:write" | "mcp:execute")[];
                     } | {
                         /** @constant */

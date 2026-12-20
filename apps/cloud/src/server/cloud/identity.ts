@@ -12,6 +12,7 @@ import {
 import {
   createAuthorizationServer,
   type AuthorizationServer,
+  type FirstPartyClient,
 } from "@pureportal/oauth";
 import { createPgOAuthStore } from "@pureportal/oauth/pg";
 import { SLUG, TITLE } from "../../contract/shared";
@@ -31,11 +32,17 @@ export const cloudAuthSlug = "machdoch-cloud";
 export const cloudSessionCookie = `__Host-${cloudAuthSlug}_session`;
 export const cloudActionPagePath = "/cloud/sign-in/action";
 const legalVersions = { terms: "2026-12", privacy: "2026-12" };
-const grantEndingReasons = new Set([
+export const cloudDesktopClient: FirstPartyClient = {
+  clientId: "machdoch-desktop",
+  name: "Machdoch",
+  redirectUris: ["http://127.0.0.1/callback"],
+};
+const authenticationEndingReasons = new Set([
   "password_changed",
   "factors_reset",
   "recovery",
   "email_change_undone",
+  "organization_removed",
 ]);
 
 export const installationSessionSql = `SELECT s.id_hash FROM auth_sessions s
@@ -110,6 +117,7 @@ export class CloudIdentity {
       tokenPrefix: SLUG,
       secret: requiredSecret("AUTH_SECRET"),
       store: createPgOAuthStore(this.database.pool),
+      firstPartyClients: [cloudDesktopClient],
       tenantAllowed: async (userId, organizationId) =>
         (await connectableOrganizations(this.database, userId, organizationId))
           .length > 0,
@@ -301,9 +309,7 @@ export class CloudIdentity {
         ownerCreated: (user) => this.createInstallationOrganization(user),
         userCreated: (user) => this.nameUser(user),
         sessionsRevoked: async ({ userId, reason }) => {
-          const grantsEnd = grantEndingReasons.has(reason);
-          if (!grantsEnd && reason !== "organization_removed") return;
-          if (grantsEnd) await this.oauth.revokeUser(userId);
+          if (!authenticationEndingReasons.has(reason)) return;
           await this.database.pool.query(
             "UPDATE users SET authentication_epoch=nextval('cloud_authentication_generation') WHERE id=$1",
             [userId],
