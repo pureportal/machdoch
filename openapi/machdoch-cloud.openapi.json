@@ -101981,6 +101981,7 @@
                                   "enum": [
                                     "connected",
                                     "allow",
+                                    "unavailable",
                                     "connect",
                                     "pending"
                                   ],
@@ -102121,6 +102122,7 @@
                             "enum": [
                               "connected",
                               "allow",
+                              "unavailable",
                               "connect",
                               "pending"
                             ],
@@ -102242,6 +102244,7 @@
                             "enum": [
                               "connected",
                               "allow",
+                              "unavailable",
                               "connect",
                               "pending"
                             ],

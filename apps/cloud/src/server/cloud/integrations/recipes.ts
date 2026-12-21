@@ -19,6 +19,7 @@ import type { CloudActor } from "../../../lib/cloud-contract";
 import type { CloudRecipe, CloudRecipeApp } from "../../../lib/cloud-recipes";
 import { CloudError } from "../access";
 import type { CloudAutomations } from "../automation/automations";
+import { loggedError } from "../logged-error";
 import type { CloudIntegrations } from "./cloud-integrations";
 import { acceptAddedTools, SUBSCRIPTION_TOOLS } from "./sender-subscriptions";
 import { completedCall, resultText } from "./tool-results";
@@ -117,12 +118,12 @@ export class CloudRecipes {
     const enabled = await this.automations.recipeAutomations(
       actor.organizationId,
     );
-    const toolNames = new Map<string, Promise<Set<string>>>();
-    const toolsOf = (connectionId: string) => {
-      const known = toolNames.get(connectionId);
+    const toolNames = new Map<string, Promise<Set<string> | null>>();
+    const toolsOf = (connection: ConnectionSummary) => {
+      const known = toolNames.get(connection.id);
       if (known) return known;
-      const loaded = this.toolNames(connectionId);
-      toolNames.set(connectionId, loaded);
+      const loaded = this.toolNames(connection);
+      toolNames.set(connection.id, loaded);
       return loaded;
     };
     return Promise.all(
@@ -136,13 +137,20 @@ export class CloudRecipes {
             const connection = connectionFor(connections, slug);
             if (!connection)
               return { slug, name, state: "connect", connectionId: null };
-            const tools = isEnabled ? null : await toolsOf(connection.id);
+            if (isEnabled)
+              return {
+                slug,
+                name,
+                state: "connected",
+                connectionId: connection.id,
+              };
+            const tools = await toolsOf(connection);
             return {
               slug,
               name,
-              state:
-                !tools ||
-                requiredTools(recipe, slug).every((tool) => tools.has(tool))
+              state: !tools
+                ? "unavailable"
+                : requiredTools(recipe, slug).every((tool) => tools.has(tool))
                   ? "connected"
                   : "allow",
               connectionId: connection.id,
@@ -154,17 +162,22 @@ export class CloudRecipes {
     );
   }
 
-  private async toolNames(connectionId: string): Promise<Set<string>> {
+  private async toolNames(
+    connection: ConnectionSummary,
+  ): Promise<Set<string> | null> {
+    let session: HostSession | undefined;
     try {
-      const session = await this.integrations.host.open(connectionId);
-      try {
-        return new Set((await session.tools()).map((tool) => tool.tool.name));
-      } finally {
-        await session.close();
-      }
+      session = await this.integrations.host.open(connection.id);
+      return new Set((await session.tools()).map((tool) => tool.tool.name));
     } catch (error) {
       if (error instanceof AuthorizationRequiredError) return new Set();
-      throw error;
+      console.error(
+        `Integration ${connection.name} is unavailable:`,
+        loggedError(error),
+      );
+      return null;
+    } finally {
+      await session?.close();
     }
   }
 

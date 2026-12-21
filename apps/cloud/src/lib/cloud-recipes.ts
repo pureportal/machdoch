@@ -1,6 +1,7 @@
 export const recipeAppStates = [
   "connected",
   "allow",
+  "unavailable",
   "connect",
   "pending",
 ] as const;

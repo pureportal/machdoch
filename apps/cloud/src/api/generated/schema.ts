@@ -33367,7 +33367,7 @@ export interface operations {
                                 slug: string;
                                 name: string;
                                 /** @enum {string} */
-                                state: "connected" | "allow" | "connect" | "pending";
+                                state: "connected" | "allow" | "unavailable" | "connect" | "pending";
                                 connectionId: string | null;
                             }[];
                         }[];
@@ -33413,7 +33413,7 @@ export interface operations {
                             slug: string;
                             name: string;
                             /** @enum {string} */
-                            state: "connected" | "allow" | "connect" | "pending";
+                            state: "connected" | "allow" | "unavailable" | "connect" | "pending";
                             connectionId: string | null;
                         }[];
                     };
@@ -33457,7 +33457,7 @@ export interface operations {
                             slug: string;
                             name: string;
                             /** @enum {string} */
-                            state: "connected" | "allow" | "connect" | "pending";
+                            state: "connected" | "allow" | "unavailable" | "connect" | "pending";
                             connectionId: string | null;
                         }[];
                     };

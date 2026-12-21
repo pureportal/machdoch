@@ -12,9 +12,9 @@ function message(reason: unknown, fallback: string): string {
 }
 
 function blocker(app: CloudRecipeApp): string {
-  return app.state === "pending"
-    ? `Waits for ${app.name}`
-    : `Connect ${app.name}`;
+  if (app.state === "pending") return `Waits for ${app.name}`;
+  if (app.state === "unavailable") return `Can't reach ${app.name}`;
+  return `Connect ${app.name}`;
 }
 
 export function RecipeList() {
