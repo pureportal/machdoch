@@ -14,6 +14,7 @@ import type {
   RalphInputValue,
   RalphInterviewState,
   RalphInterviewBlock,
+  RalphMcpToolBlock,
   RalphRepeatedFailureState,
   RalphRunCheckpoint,
   RalphRunEvent,
@@ -59,7 +60,9 @@ const isRecord = (value: unknown): value is Record<string, unknown> => {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 };
 
-export const isRalphInputFieldType = (value: string): value is RalphInputFieldType => {
+export const isRalphInputFieldType = (
+  value: string,
+): value is RalphInputFieldType => {
   return RALPH_INPUT_FIELD_TYPES.includes(value as RalphInputFieldType);
 };
 
@@ -123,7 +126,7 @@ const resolveInputFieldForRequest = <Context extends RalphInputContext>(
 };
 
 export const createInputRequest = <Context extends RalphInputContext>(
-  block: RalphAskUserBlock | RalphInterviewBlock,
+  block: RalphAskUserBlock | RalphInterviewBlock | RalphMcpToolBlock,
   context: Context,
   fields: RalphInputField[],
   resolveTemplateText: RalphTemplateResolver<Context>,
@@ -144,7 +147,9 @@ export const createInputRequest = <Context extends RalphInputContext>(
     blockId: block.id,
     blockType: block.type,
     title: block.title,
-    ...(options.prompt ? { prompt: resolveTemplateText(options.prompt, context) } : {}),
+    ...(options.prompt
+      ? { prompt: resolveTemplateText(options.prompt, context) }
+      : {}),
     fields: fields.map((field) =>
       resolveInputFieldForRequest(field, context, resolveTemplateText),
     ),
@@ -186,7 +191,9 @@ export const getMatchingInputResponse = (
 };
 
 export const isExpiredInputRequest = (request: RalphInputRequest): boolean => {
-  return Boolean(request.expiresAt && Date.parse(request.expiresAt) <= Date.now());
+  return Boolean(
+    request.expiresAt && Date.parse(request.expiresAt) <= Date.now(),
+  );
 };
 
 export const createRunCheckpoint = (
@@ -237,14 +244,16 @@ export const restoreRalphRepeatedFailureMap = (
   values: Record<string, RalphRepeatedFailureState> | undefined,
 ): Map<string, RalphRepeatedFailureState> => {
   return new Map(
-    Object.entries(values ?? {}).filter((entry): entry is [string, RalphRepeatedFailureState] => {
-      const state = entry[1];
+    Object.entries(values ?? {}).filter(
+      (entry): entry is [string, RalphRepeatedFailureState] => {
+        const state = entry[1];
 
-      return (
-        isRecord(state) &&
-        typeof state.signature === "string" &&
-        typeof state.count === "number"
-      );
-    }),
+        return (
+          isRecord(state) &&
+          typeof state.signature === "string" &&
+          typeof state.count === "number"
+        );
+      },
+    ),
   );
 };

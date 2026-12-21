@@ -1,11 +1,12 @@
-import { ErrorCode, McpError } from "@modelcontextprotocol/sdk/types.js";
+import { ProtocolError, ProtocolErrorCode } from "@modelcontextprotocol/client";
 
 const MAX_DISCOVERY_PAGES = 100;
 const MAX_DISCOVERY_ITEMS = 10_000;
 const MAX_DISCOVERY_BYTES = 16 * 1024 * 1024;
 
 const isMethodNotFound = (error: unknown): boolean =>
-  error instanceof McpError && error.code === ErrorCode.MethodNotFound;
+  error instanceof ProtocolError &&
+  error.code === ProtocolErrorCode.MethodNotFound;
 
 export const collectMcpPages = async <T>(
   load: (
@@ -24,16 +25,16 @@ export const collectMcpPages = async <T>(
       },
     );
     if (result.items.length > MAX_DISCOVERY_ITEMS - items.length) {
-      throw new McpError(
-        ErrorCode.InvalidRequest,
+      throw new ProtocolError(
+        ProtocolErrorCode.InvalidRequest,
         "MCP discovery exceeded 10,000 entries.",
       );
     }
     for (const item of result.items) {
       bytes += Buffer.byteLength(JSON.stringify(item) ?? "null", "utf8");
       if (bytes > MAX_DISCOVERY_BYTES) {
-        throw new McpError(
-          ErrorCode.InvalidRequest,
+        throw new ProtocolError(
+          ProtocolErrorCode.InvalidRequest,
           "MCP discovery exceeded 16 MB of metadata.",
         );
       }
@@ -42,15 +43,15 @@ export const collectMcpPages = async <T>(
     cursor = result.nextCursor;
     if (!cursor) return items;
     if (cursors.has(cursor)) {
-      throw new McpError(
-        ErrorCode.InvalidRequest,
+      throw new ProtocolError(
+        ProtocolErrorCode.InvalidRequest,
         "MCP discovery returned a repeated pagination cursor.",
       );
     }
     cursors.add(cursor);
   }
-  throw new McpError(
-    ErrorCode.InvalidRequest,
+  throw new ProtocolError(
+    ProtocolErrorCode.InvalidRequest,
     "MCP discovery exceeded 100 pages.",
   );
 };

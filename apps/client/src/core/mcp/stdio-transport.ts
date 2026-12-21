@@ -1,7 +1,7 @@
 import {
   StdioClientTransport,
   type StdioServerParameters,
-} from "@modelcontextprotocol/sdk/client/stdio.js";
+} from "@modelcontextprotocol/client/stdio";
 import { terminateProcessTree } from "../_helpers/process-tree.js";
 import { Readable } from "node:stream";
 

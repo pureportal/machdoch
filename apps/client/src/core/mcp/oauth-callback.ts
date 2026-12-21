@@ -71,7 +71,7 @@ export function parseOAuthCallback(
     }
     if (!url) {
       validateOAuthCallback(new URLSearchParams(), expected);
-      return { code: value, stateVerified: undefined };
+      return { code: value, iss: undefined, stateVerified: undefined };
     }
     parameters = url.searchParams;
   }
@@ -83,5 +83,9 @@ export function parseOAuthCallback(
   const code = parameters.get("code");
   if (!code)
     throw new Error("OAuth callback URL does not contain a code parameter.");
-  return { code, stateVerified: expected.expectedState ? true : undefined };
+  return {
+    code,
+    iss: parameters.get("iss") ?? undefined,
+    stateVerified: expected.expectedState ? true : undefined,
+  };
 }

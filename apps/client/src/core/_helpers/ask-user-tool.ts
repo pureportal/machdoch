@@ -20,6 +20,11 @@ import {
   type AgentToolDefinition,
   type AgentToolExecutionResult,
 } from "./agent-tools-shared.js";
+import {
+  elicitationQuestionItems,
+  elicitationResult,
+} from "../mcp/elicitation.js";
+import type { McpElicitationHandler } from "../mcp/types.js";
 
 export const ASK_USER_TOOL_NAME = "ask_user";
 
@@ -36,6 +41,7 @@ interface PendingQuestion {
 
 export interface AskUserToolSession {
   readonly definition: AgentToolDefinition;
+  readonly elicit: McpElicitationHandler;
   close(): Promise<void>;
 }
 
@@ -159,7 +165,10 @@ export const createAskUserToolSession = (options: {
       answer: (questionId, answers) => {
         if (!pending || pending.id !== questionId) throw staleQuestionError();
         if (pending.items.some((item) => !answers[item.id]?.trim())) {
-          throw new AgentControlRequestError("Answer every question first.", 400);
+          throw new AgentControlRequestError(
+            "Answer every question first.",
+            400,
+          );
         }
         settlePending({ kind: "answered", answers });
       },
@@ -273,8 +282,17 @@ export const createAskUserToolSession = (options: {
     },
   };
 
+  const elicit: McpElicitationHandler = async (request, signal) => {
+    const items = elicitationQuestionItems(request);
+    const outcome = await ask(items, signal);
+    return outcome.kind === "answered"
+      ? elicitationResult(request, outcome.answers)
+      : { action: "cancel" };
+  };
+
   return {
     definition,
+    elicit,
     close: async () => {
       closed = true;
       settlePending({ kind: "cancelled" });

@@ -1,5 +1,6 @@
 import type { AgentModelStreamUsage } from "@machdoch/model-runtime/types";
 import type { AgentLiveQuestion } from "@machdoch/fleet-protocol/task-thinking";
+import type { ElicitRequestFormParams } from "@modelcontextprotocol/client";
 import { AgentLiveTracker } from "./agent-live-tracker.js";
 import {
   JsonLineSplitter,
@@ -23,6 +24,10 @@ import {
   type AgentTaskControlHandlers,
 } from "./agent-task-control-server.js";
 import { CodexLiveEventReader } from "./codex-live-events.js";
+import {
+  elicitationQuestionItems,
+  elicitationResult,
+} from "../mcp/elicitation.js";
 import {
   CodexCliOutputDecoder,
   type ExternalAgentCliOutputUpdate,
@@ -64,7 +69,13 @@ export class CodexAppServerSession implements InteractiveAgentSession {
   private threadId: string | undefined;
   private activeTurnId: string | undefined;
   private pendingQuestion:
-    | { requestId: RpcId; questionId: string; itemIds: string[] }
+    | {
+        requestId: RpcId;
+        questionId: string;
+        answered(answers: Record<string, string>): Record<string, unknown>;
+        expired(answer: string): Record<string, unknown>;
+        cancelled?(): Record<string, unknown>;
+      }
     | undefined;
   private terminal = false;
   private inputClosed = false;
@@ -72,7 +83,9 @@ export class CodexAppServerSession implements InteractiveAgentSession {
   private readonly queuedSteers: { steerId: string; text: string }[] = [];
   private readonly unattended: boolean;
   private readonly questionTimeout: QuestionTimeout;
-  private readonly onProviderSessionId: ((sessionId: string) => void) | undefined;
+  private readonly onProviderSessionId:
+    | ((sessionId: string) => void)
+    | undefined;
   private resumeRejected = false;
 
   constructor(
@@ -106,7 +119,9 @@ export class CodexAppServerSession implements InteractiveAgentSession {
             ? ["interrupt"]
             : ["steer", "interrupt", "answer"],
         model: options.model,
-        ...(options.fastMode !== undefined ? { fastMode: options.fastMode } : {}),
+        ...(options.fastMode !== undefined
+          ? { fastMode: options.fastMode }
+          : {}),
       },
       publish,
     );
@@ -169,11 +184,17 @@ export class CodexAppServerSession implements InteractiveAgentSession {
     const steerId = `steer-${this.nextSteer++}`;
     this.live.recordSteer(steerId, text, "pending");
     // Steering needs the turn id; messages sent while Codex starts wait for it.
-    if (!this.threadId || !this.activeTurnId) this.queuedSteers.push({ steerId, text });
+    if (!this.threadId || !this.activeTurnId)
+      this.queuedSteers.push({ steerId, text });
     else this.sendSteer(this.threadId, this.activeTurnId, steerId, text);
   }
 
-  private sendSteer(threadId: string, turnId: string, steerId: string, text: string): void {
+  private sendSteer(
+    threadId: string,
+    turnId: string,
+    steerId: string,
+    text: string,
+  ): void {
     this.rpc.request(
       "turn/steer",
       {
@@ -195,14 +216,11 @@ export class CodexAppServerSession implements InteractiveAgentSession {
 
   private answer(questionId: string, answers: Record<string, string>): void {
     const pending = this.pendingQuestion;
-    if (!pending || pending.questionId !== questionId) throw staleQuestionError();
+    if (!pending || pending.questionId !== questionId)
+      throw staleQuestionError();
     this.pendingQuestion = undefined;
     this.questionTimeout.clear();
-    this.rpc.respond(pending.requestId, {
-      answers: Object.fromEntries(
-        Object.entries(answers).map(([id, answer]) => [id, { answers: [answer] }]),
-      ),
-    });
+    this.rpc.respond(pending.requestId, pending.answered(answers));
     settleLiveQuestion(this.live, "answered", answers);
   }
 
@@ -211,7 +229,14 @@ export class CodexAppServerSession implements InteractiveAgentSession {
     if (!pending) return;
     this.pendingQuestion = undefined;
     this.questionTimeout.clear();
-    this.rpc.respondError(pending.requestId, -32800, "The user stopped the turn before answering.");
+    if (pending.cancelled)
+      this.rpc.respond(pending.requestId, pending.cancelled());
+    else
+      this.rpc.respondError(
+        pending.requestId,
+        -32800,
+        "The user stopped the turn before answering.",
+      );
     settleLiveQuestion(this.live, "cancelled");
   }
 
@@ -219,9 +244,16 @@ export class CodexAppServerSession implements InteractiveAgentSession {
     if (this.inputClosed) return;
     this.cancelPendingQuestion();
     for (const { steerId, text } of this.queuedSteers.splice(0)) {
-      this.live.recordSteer(steerId, text, "failed", "The turn ended before Codex started.");
+      this.live.recordSteer(
+        steerId,
+        text,
+        "failed",
+        "The turn ended before Codex started.",
+      );
     }
-    this.live.failPendingSteers("The turn ended before Codex read this message.");
+    this.live.failPendingSteers(
+      "The turn ended before Codex read this message.",
+    );
     this.inputClosed = true;
     this.live.setCapabilities([]);
     this.live.flush();
@@ -247,19 +279,30 @@ export class CodexAppServerSession implements InteractiveAgentSession {
     return update;
   }
 
-  private processLine(line: string, update: ExternalAgentCliOutputUpdate): void {
+  private processLine(
+    line: string,
+    update: ExternalAgentCliOutputUpdate,
+  ): void {
     const message = parseJsonRecord(line);
     const incoming = message ? this.rpc.classify(message) : undefined;
     if (!incoming || this.terminal) return;
     if (incoming.kind === "response") {
       mergeOutputUpdate(
         update,
-        this.handleResponse(incoming.method, incoming.meta, incoming.result, incoming.error),
+        this.handleResponse(
+          incoming.method,
+          incoming.meta,
+          incoming.result,
+          incoming.error,
+        ),
       );
     } else if (incoming.kind === "request") {
       this.handleServerRequest(incoming.id, incoming.method, incoming.params);
     } else {
-      mergeOutputUpdate(update, this.handleNotification(incoming.method, incoming.params));
+      mergeOutputUpdate(
+        update,
+        this.handleNotification(incoming.method, incoming.params),
+      );
     }
   }
 
@@ -272,10 +315,16 @@ export class CodexAppServerSession implements InteractiveAgentSession {
     const empty: ExternalAgentCliOutputUpdate = { displayText: [] };
     if (error !== undefined) {
       if (method === "turn/steer" && meta.steerId) {
-        this.live.recordSteer(meta.steerId, meta.steerText ?? "", "failed", error);
+        this.live.recordSteer(
+          meta.steerId,
+          meta.steerText ?? "",
+          "failed",
+          error,
+        );
         return empty;
       }
-      if (method === "turn/interrupt" || method === "account/rateLimits/read") return empty;
+      if (method === "turn/interrupt" || method === "account/rateLimits/read")
+        return empty;
       if (method === "thread/resume") this.resumeRejected = true;
       return this.fail(error);
     }
@@ -291,7 +340,9 @@ export class CodexAppServerSession implements InteractiveAgentSession {
             // Lets Codex ask clarifying questions outside Plan mode, when
             // someone is there to answer them.
             "features.default_mode_request_user_input": !this.unattended,
-            ...(isRecord(this.input.thread.config) ? this.input.thread.config : {}),
+            ...(isRecord(this.input.thread.config)
+              ? this.input.thread.config
+              : {}),
           },
         };
         if (this.input.resumeThreadId) {
@@ -303,7 +354,10 @@ export class CodexAppServerSession implements InteractiveAgentSession {
           delete resumeParams.ephemeral;
           this.rpc.request("thread/resume", resumeParams);
         } else {
-          this.rpc.request("thread/start", { ephemeral: true, ...threadParams });
+          this.rpc.request("thread/start", {
+            ephemeral: true,
+            ...threadParams,
+          });
         }
         return empty;
       }
@@ -323,17 +377,24 @@ export class CodexAppServerSession implements InteractiveAgentSession {
         }
         // Messages sent while Codex started join the opening request.
         const early = this.queuedSteers.splice(0);
-        for (const { steerId, text } of early) this.live.recordSteer(steerId, text, "delivered");
+        for (const { steerId, text } of early)
+          this.live.recordSteer(steerId, text, "delivered");
         this.rpc.request("turn/start", {
           ...this.input.turn,
           threadId,
           input: [
             {
               type: "text",
-              text: [this.input.prompt, ...early.map((steer) => steer.text)].join("\n\n"),
+              text: [
+                this.input.prompt,
+                ...early.map((steer) => steer.text),
+              ].join("\n\n"),
               text_elements: [],
             },
-            ...this.input.imagePaths.map((path) => ({ type: "localImage", path })),
+            ...this.input.imagePaths.map((path) => ({
+              type: "localImage",
+              path,
+            })),
           ],
         });
         return empty;
@@ -348,7 +409,12 @@ export class CodexAppServerSession implements InteractiveAgentSession {
         return empty;
       }
       case "turn/steer":
-        if (meta.steerId) this.live.recordSteer(meta.steerId, meta.steerText ?? "", "delivered");
+        if (meta.steerId)
+          this.live.recordSteer(
+            meta.steerId,
+            meta.steerText ?? "",
+            "delivered",
+          );
         return empty;
       case "account/rateLimits/read":
         this.events.applyRateLimits(result.rateLimits ?? result);
@@ -358,7 +424,11 @@ export class CodexAppServerSession implements InteractiveAgentSession {
     }
   }
 
-  private handleServerRequest(id: RpcId, method: string, params: Record<string, unknown>): void {
+  private handleServerRequest(
+    id: RpcId,
+    method: string,
+    params: Record<string, unknown>,
+  ): void {
     switch (method) {
       case "item/tool/requestUserInput":
         this.askUser(id, params);
@@ -369,44 +439,121 @@ export class CodexAppServerSession implements InteractiveAgentSession {
         this.rpc.respond(id, { decision: "accept" });
         return;
       case "mcpServer/elicitation/request":
-        this.rpc.respond(id, { action: "decline", content: null, _meta: null });
+        this.elicit(id, params);
         return;
       default:
-        this.rpc.respondError(id, -32601, `machdoch does not handle ${method}.`);
+        this.rpc.respondError(
+          id,
+          -32601,
+          `machdoch does not handle ${method}.`,
+        );
     }
   }
 
   private askUser(id: RpcId, params: Record<string, unknown>): void {
-    const questions = Array.isArray(params.questions) ? params.questions.filter(isRecord) : [];
-    const items: AgentLiveQuestion["items"] = questions.slice(0, 8).flatMap((question, index) => {
-      const text = readString(question, "question");
-      if (!text) return [];
-      const options = readQuestionOptions(question.options);
-      return [
-        {
-          id: readString(question, "id") ?? `q${index + 1}`,
-          question: text,
-          ...(readString(question, "header") ? { header: readString(question, "header") } : {}),
-          options,
-          allowOther: question.isOther === true || options.length === 0,
-          ...(question.isSecret === true ? { secret: true } : {}),
-        },
-      ];
-    });
+    const questions = Array.isArray(params.questions)
+      ? params.questions.filter(isRecord)
+      : [];
+    const items: AgentLiveQuestion["items"] = questions
+      .slice(0, 8)
+      .flatMap((question, index) => {
+        const text = readString(question, "question");
+        if (!text) return [];
+        const options = readQuestionOptions(question.options);
+        return [
+          {
+            id: readString(question, "id") ?? `q${index + 1}`,
+            question: text,
+            ...(readString(question, "header")
+              ? { header: readString(question, "header") }
+              : {}),
+            options,
+            allowOther: question.isOther === true || options.length === 0,
+            ...(question.isSecret === true ? { secret: true } : {}),
+          },
+        ];
+      });
     if (items.length === 0) {
-      this.rpc.respondError(id, -32602, "The question could not be shown to the user.");
+      this.rpc.respondError(
+        id,
+        -32602,
+        "The question could not be shown to the user.",
+      );
       return;
     }
     if (this.unattended) {
       this.rpc.respond(id, {
-        answers: Object.fromEntries(items.map((item) => [item.id, { answers: [UNATTENDED_ANSWER] }])),
+        answers: Object.fromEntries(
+          items.map((item) => [item.id, { answers: [UNATTENDED_ANSWER] }]),
+        ),
       });
       return;
     }
+    const itemIds = items.map((item) => item.id);
+    this.showQuestion(id, items, {
+      answered: (answers) => ({
+        answers: Object.fromEntries(
+          Object.entries(answers).map(([itemId, answer]) => [
+            itemId,
+            { answers: [answer] },
+          ]),
+        ),
+      }),
+      expired: (answer) => ({
+        answers: Object.fromEntries(
+          itemIds.map((itemId) => [itemId, { answers: [answer] }]),
+        ),
+      }),
+    });
+  }
+
+  private elicit(id: RpcId, params: Record<string, unknown>): void {
+    const declined = { action: "decline", content: null, _meta: null };
+    if (
+      params.mode !== "form" ||
+      !isRecord(params.requestedSchema) ||
+      this.unattended
+    ) {
+      this.rpc.respond(id, declined);
+      return;
+    }
+    const request = {
+      mode: "form" as const,
+      message: readString(params, "message") ?? "",
+      requestedSchema:
+        params.requestedSchema as ElicitRequestFormParams["requestedSchema"],
+    };
+    const cancelled = (): Record<string, unknown> => ({
+      action: "cancel",
+      content: null,
+      _meta: null,
+    });
+    this.showQuestion(id, elicitationQuestionItems(request), {
+      answered: (answers) => ({
+        content: null,
+        ...elicitationResult(request, answers),
+        _meta: null,
+      }),
+      expired: cancelled,
+      cancelled,
+    });
+  }
+
+  private showQuestion(
+    id: RpcId,
+    items: AgentLiveQuestion["items"],
+    replies: {
+      answered(answers: Record<string, string>): Record<string, unknown>;
+      expired(answer: string): Record<string, unknown>;
+      cancelled?(): Record<string, unknown>;
+    },
+  ): void {
     this.cancelPendingQuestion();
     const questionId = `codex-${String(id)}`;
-    this.pendingQuestion = { requestId: id, questionId, itemIds: items.map((item) => item.id) };
-    const expiresAt = this.questionTimeout.start((answer) => this.expireQuestion(questionId, answer));
+    this.pendingQuestion = { requestId: id, questionId, ...replies };
+    const expiresAt = this.questionTimeout.start((answer) =>
+      this.expireQuestion(questionId, answer),
+    );
     this.live.setQuestion({
       id: questionId,
       items,
@@ -419,9 +566,7 @@ export class CodexAppServerSession implements InteractiveAgentSession {
     const pending = this.pendingQuestion;
     if (!pending || pending.questionId !== questionId) return;
     this.pendingQuestion = undefined;
-    this.rpc.respond(pending.requestId, {
-      answers: Object.fromEntries(pending.itemIds.map((itemId) => [itemId, { answers: [answer] }])),
-    });
+    this.rpc.respond(pending.requestId, pending.expired(answer));
     settleLiveQuestion(this.live, "expired");
   }
 
@@ -430,7 +575,11 @@ export class CodexAppServerSession implements InteractiveAgentSession {
     params: Record<string, unknown>,
   ): ExternalAgentCliOutputUpdate {
     const empty: ExternalAgentCliOutputUpdate = { displayText: [] };
-    if (typeof params.threadId === "string" && this.threadId && params.threadId !== this.threadId) {
+    if (
+      typeof params.threadId === "string" &&
+      this.threadId &&
+      params.threadId !== this.threadId
+    ) {
       return empty;
     }
     this.events.notification(method, params);
@@ -450,7 +599,11 @@ export class CodexAppServerSession implements InteractiveAgentSession {
           return review
             ? this.output.pushEvent({
                 type: "item.completed",
-                item: { id: readString(item, "id"), type: "agent_message", text: review },
+                item: {
+                  id: readString(item, "id"),
+                  type: "agent_message",
+                  text: review,
+                },
               })
             : empty;
         }
@@ -475,7 +628,9 @@ export class CodexAppServerSession implements InteractiveAgentSession {
           const error = isRecord(turn.error) ? turn.error : {};
           return this.fail(
             readString(error, "message") ??
-              (status === "interrupted" ? "The turn was interrupted." : "The Codex turn failed."),
+              (status === "interrupted"
+                ? "The turn was interrupted."
+                : "The Codex turn failed."),
           );
         }
         this.terminal = true;
@@ -498,7 +653,10 @@ export class CodexAppServerSession implements InteractiveAgentSession {
   private fail(message: string): ExternalAgentCliOutputUpdate {
     if (this.terminal) return { displayText: [] };
     this.terminal = true;
-    const update = this.output.pushEvent({ type: "turn.failed", error: { message } });
+    const update = this.output.pushEvent({
+      type: "turn.failed",
+      error: { message },
+    });
     this.closeInput();
     return update;
   }

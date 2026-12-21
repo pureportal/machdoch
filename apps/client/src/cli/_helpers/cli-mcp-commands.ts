@@ -5,11 +5,17 @@ import {
 } from "../../core/mcp/config.js";
 import { mcpClientManager } from "../../core/mcp/client.js";
 import {
+  elicitationQuestionItems,
+  elicitationResult,
+} from "../../core/mcp/elicitation.js";
+import { createTerminalPrompter } from "./cli-prompter.js";
+import {
   printMcpLifecycleCleanup,
   printMcpLifecycleUsage,
   recordMcpLifecycleHook,
 } from "./cli-mcp-lifecycle-commands.js";
 import type {
+  McpElicitationHandler,
   McpDiscoveryChangeSet,
   McpDiscoveredPrompt,
   McpDiscoveredResource,
@@ -266,6 +272,29 @@ const printUnknownResult = (label: string, result: unknown): void => {
   writeStdoutLine(JSON.stringify(result, null, 2));
 };
 
+const askInTerminal: McpElicitationHandler = async (request) => {
+  const prompter = createTerminalPrompter({ title: "MCP" });
+  try {
+    const answers: Record<string, string> = {};
+    for (const item of elicitationQuestionItems(request)) {
+      const answer = item.allowOther
+        ? await prompter.input(item.question)
+        : await prompter.select(
+            item.question,
+            item.options.map((option) => ({
+              value: option.label,
+              label: option.label,
+            })),
+          );
+      if (answer === undefined) return { action: "cancel" };
+      answers[item.id] = answer;
+    }
+    return elicitationResult(request, answers);
+  } finally {
+    prompter.close();
+  }
+};
+
 export const printMcpSummary = async (args: ParsedCliArgs): Promise<void> => {
   const options: McpCliOptions =
     args.mcp ?? fail("No MCP action was provided.");
@@ -477,6 +506,9 @@ export const printMcpSummary = async (args: ParsedCliArgs): Promise<void> => {
           serverId,
           toolName,
           parseJsonObject(options.argumentsJson, "--arguments-json"),
+          process.stdin.isTTY && process.stdout.isTTY
+            ? { elicit: askInTerminal }
+            : {},
         );
 
         if (args.json) {

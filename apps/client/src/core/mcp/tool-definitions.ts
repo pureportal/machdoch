@@ -1,8 +1,15 @@
 import { captureMcpApp } from "./apps.js";
 import { mcpAppToolUiSchema } from "@machdoch/fleet-protocol/mcp-apps";
 import { createHash, randomUUID } from "node:crypto";
-import type { AgentModelToolImageContent, AgentModelToolResultContent } from "@machdoch/model-runtime/types";
-import type { ToolCallEffect, ToolRiskLevel, TaskExecutionSection } from "../types.js";
+import type {
+  AgentModelToolImageContent,
+  AgentModelToolResultContent,
+} from "@machdoch/model-runtime/types";
+import type {
+  ToolCallEffect,
+  ToolRiskLevel,
+  TaskExecutionSection,
+} from "../types.js";
 import {
   coerceBoolean,
   coerceInteger,
@@ -26,6 +33,7 @@ import {
   loadMcpDiscoveryCacheSync,
 } from "./config.js";
 import { mcpClientManager } from "./client.js";
+import { confirmationRequest, isConfirmed } from "./elicitation.js";
 import { mcpRunCacheManager } from "./run-cache.js";
 import { validateToolArguments } from "@machdoch/model-runtime/tool-argument-validation";
 import type {
@@ -313,15 +321,40 @@ export const createMcpDirectToolMappings = (
 
 const modelVisible = (tool: McpDiscoveredTool): boolean => {
   const parsed = mcpAppToolUiSchema.safeParse(tool._meta?.ui);
-  return tool._meta?.ui === undefined || (parsed.success && (!parsed.data.visibility || parsed.data.visibility.includes("model")));
+  return (
+    tool._meta?.ui === undefined ||
+    (parsed.success &&
+      (!parsed.data.visibility || parsed.data.visibility.includes("model")))
+  );
 };
 
-async function captureApp(context: AgentToolExecutionContext, serverId: string, name: string, args: Record<string, unknown>, result: Record<string, unknown>): Promise<{ mcpAppId?: string; appSections: TaskExecutionSection[] }> {
+async function captureApp(
+  context: AgentToolExecutionContext,
+  serverId: string,
+  name: string,
+  args: Record<string, unknown>,
+  result: Record<string, unknown>,
+): Promise<{ mcpAppId?: string; appSections: TaskExecutionSection[] }> {
   try {
-    const id = await captureMcpApp(context.workspaceRoot, serverId, name, args, result, context.mode !== "machdoch");
+    const id = await captureMcpApp(
+      context.workspaceRoot,
+      serverId,
+      name,
+      args,
+      result,
+      context.mode !== "machdoch",
+    );
     return { ...(id ? { mcpAppId: id } : {}), appSections: [] };
   } catch (error) {
-    return { appSections: [{ title: "Interactive result unavailable", lines: [error instanceof Error ? error.message : String(error)], tone: "warning" }] };
+    return {
+      appSections: [
+        {
+          title: "Interactive result unavailable",
+          lines: [error instanceof Error ? error.message : String(error)],
+          tone: "warning",
+        },
+      ],
+    };
   }
 }
 
@@ -361,8 +394,48 @@ const createMcpOperationOptions = (
 
   return {
     onProgress: createProgressHandler(context),
+    ...(context.elicit ? { elicit: context.elicit } : {}),
     ...(cache ? { cache } : {}),
   };
+};
+
+const confirmationMessage = (
+  serverTitle: string,
+  toolName: string,
+  args: Record<string, unknown>,
+): string =>
+  [
+    `${serverTitle}: ${toolName}`,
+    ...Object.entries(args).map(
+      ([key, value]) =>
+        `${key}: ${typeof value === "string" ? value : JSON.stringify(value)}`,
+    ),
+  ].join("\n");
+
+const refuseUnconfirmedCall = async (
+  context: AgentToolExecutionContext,
+  serverId: string,
+  toolName: string,
+  args: Record<string, unknown>,
+): Promise<string | undefined> => {
+  const server = getEnabledMcpServer(
+    loadMcpConfigSync(context.workspaceRoot),
+    serverId,
+  );
+  if (server?.toolOverrides?.[toolName]?.approval !== "always")
+    return undefined;
+  if (!context.elicit) {
+    return `MCP tool \`${serverId}.${toolName}\` was not called. It needs the user's confirmation, and no one can be asked here.`;
+  }
+  const answer = await context.elicit(
+    confirmationRequest(
+      confirmationMessage(server.title ?? server.id, toolName, args),
+    ),
+    context.signal,
+  );
+  return isConfirmed(answer)
+    ? undefined
+    : `MCP tool \`${serverId}.${toolName}\` was not called. The user did not confirm.`;
 };
 
 const createSuccessfulResult = (
@@ -433,7 +506,8 @@ const searchCachedTools = (
   const maxResults = resolveCatalogLimit(args);
   const matches = getFilteredDiscoveries(discoveries, serverId)
     .flatMap((discovery) =>
-      discovery.tools.filter(modelVisible)
+      discovery.tools
+        .filter(modelVisible)
         .filter((tool) =>
           matchesCatalogQuery(query, [
             discovery.serverId,
@@ -825,7 +899,8 @@ const summarizeDiscovery = (
       : undefined,
     "",
     discovery.tools.filter(modelVisible).length > 0
-      ? `Tools:\n${discovery.tools.filter(modelVisible)
+      ? `Tools:\n${discovery.tools
+          .filter(modelVisible)
           .map((tool) =>
             [
               `- ${tool.name}${tool.description ? `: ${tool.description}` : ""}`,
@@ -1056,6 +1131,13 @@ const executeMcpCall = async (
   }
 
   try {
+    const refusal = await refuseUnconfirmedCall(
+      context,
+      serverId,
+      remoteToolName,
+      remoteArguments.value,
+    );
+    if (refusal) return createToolErrorResult(randomUUID(), toolName, refusal);
     const result = await mcpClientManager.callTool(
       context.workspaceRoot,
       serverId,
@@ -1063,10 +1145,16 @@ const executeMcpCall = async (
       remoteArguments.value,
       options.readOnly
         ? createMcpOperationOptions(context, "tool", true)
-        : { onProgress: createProgressHandler(context) },
+        : createMcpOperationOptions(context),
     );
     const formatted = formatCallToolOutput(result);
-    const app = await captureApp(context, serverId, remoteToolName, remoteArguments.value, result);
+    const app = await captureApp(
+      context,
+      serverId,
+      remoteToolName,
+      remoteArguments.value,
+      result,
+    );
 
     return {
       ...(app.mcpAppId ? { mcpAppId: app.mcpAppId } : {}),
@@ -1076,7 +1164,15 @@ const executeMcpCall = async (
         `mcp_call_tool: ${serverId}.${remoteToolName} -> ${compactTraceText(formatted.output)}`,
         formatted.content,
       ),
-      sections: [...createSuccessfulResult(toolName, formatted.output, "", formatted.content).sections, ...app.appSections],
+      sections: [
+        ...createSuccessfulResult(
+          toolName,
+          formatted.output,
+          "",
+          formatted.content,
+        ).sections,
+        ...app.appSections,
+      ],
       toolResult: {
         callId: randomUUID(),
         name: toolName,
@@ -2049,6 +2145,19 @@ const createDirectToolDefinition = (
       }
 
       try {
+        const refusal = await refuseUnconfirmedCall(
+          context,
+          mapping.serverId,
+          mapping.remoteName,
+          args,
+        );
+        if (refusal) {
+          return createToolErrorResult(
+            randomUUID(),
+            mapping.exposedName,
+            refusal,
+          );
+        }
         const result = await mcpClientManager.callTool(
           context.workspaceRoot,
           mapping.serverId,
@@ -2061,7 +2170,13 @@ const createDirectToolDefinition = (
           ),
         );
         const formatted = formatCallToolOutput(result);
-        const app = await captureApp(context, mapping.serverId, mapping.remoteName, args, result);
+        const app = await captureApp(
+          context,
+          mapping.serverId,
+          mapping.remoteName,
+          args,
+          result,
+        );
 
         return {
           ...(app.mcpAppId ? { mcpAppId: app.mcpAppId } : {}),
@@ -2073,7 +2188,15 @@ const createDirectToolDefinition = (
             )}`,
             formatted.content,
           ),
-          sections: [...createSuccessfulResult(mapping.exposedName, formatted.output, "", formatted.content).sections, ...app.appSections],
+          sections: [
+            ...createSuccessfulResult(
+              mapping.exposedName,
+              formatted.output,
+              "",
+              formatted.content,
+            ).sections,
+            ...app.appSections,
+          ],
           toolResult: {
             callId: randomUUID(),
             name: mapping.exposedName,
@@ -2132,7 +2255,9 @@ export const assertMcpServerEnabled = async (
 export const summarizeMcpDiscoveryForPrompt = (
   discovery: McpServerDiscovery,
 ): string => {
-  const toolLines = discovery.tools.filter(modelVisible).map(formatDiscoveredToolLine);
+  const toolLines = discovery.tools
+    .filter(modelVisible)
+    .map(formatDiscoveredToolLine);
   const resourceLines = discovery.resources.map(formatDiscoveredResourceLine);
   const templateLines = discovery.resourceTemplates.map(
     formatDiscoveredResourceTemplateLine,

@@ -1,5 +1,11 @@
 import type { AgentModelToolCall } from "@machdoch/model-runtime/types";
-import type { TaskActionOutputHandler, ToolCallEffect, ToolRiskLevel, UiControlRuntimeInfo } from "../types.js";
+import type {
+  TaskActionOutputHandler,
+  ToolCallEffect,
+  ToolRiskLevel,
+  UiControlRuntimeInfo,
+} from "../types.js";
+import type { McpElicitationHandler } from "../mcp/types.js";
 import type { RuntimeConfig, ToolName } from "../runtime-contract.generated.js";
 import {
   createToolErrorResult,
@@ -84,7 +90,9 @@ export const resolveActionDecision = (
   };
 };
 
-export const isReadOnlyToolDefinition = (definition: AgentToolDefinition): boolean => {
+export const isReadOnlyToolDefinition = (
+  definition: AgentToolDefinition,
+): boolean => {
   return isReadOnlyAction(definition.effect);
 };
 
@@ -122,7 +130,11 @@ export const createToolDefinitions = (
     ...createDesktopUiToolDefinitions(uiControl),
   ];
 
-  return definitions.filter((definition) => isAgentToolGranted(definition) && (config.mode !== "ask" || isReadOnlyToolDefinition(definition)));
+  return definitions.filter(
+    (definition) =>
+      isAgentToolGranted(definition) &&
+      (config.mode !== "ask" || isReadOnlyToolDefinition(definition)),
+  );
 };
 
 export const executeToolCall = async (
@@ -134,6 +146,7 @@ export const executeToolCall = async (
   onActionOutput?: TaskActionOutputHandler,
   runId?: string,
   signal?: AbortSignal,
+  elicit?: McpElicitationHandler,
 ): Promise<{
   result?: AgentToolExecutionResult;
 }> => {
@@ -206,6 +219,7 @@ export const executeToolCall = async (
     memory,
     mode: config.mode,
     ...(uiControl !== undefined ? { uiControl } : {}),
+    ...(elicit ? { elicit } : {}),
     ...(onActionOutput
       ? {
           onOutput: (output): void => {

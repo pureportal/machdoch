@@ -2420,7 +2420,7 @@ const createDefaultMcpConfig = (): McpConfigFile => {
       roots: "workspace",
       sampling: "disabled",
       tasks: "optional",
-      elicitation: "disabled",
+      elicitation: "form",
     },
     servers: [],
   };
@@ -2529,7 +2529,9 @@ export const createMcpConfigRawWithPreset = (
   presetId: string,
 ): string => {
   const config = parseMcpConfigObject(raw);
-  const preset = THIRD_PARTY_MCP_PRESETS.find((candidate) => candidate.id === presetId);
+  const preset = THIRD_PARTY_MCP_PRESETS.find(
+    (candidate) => candidate.id === presetId,
+  );
 
   if (!preset) {
     throw new Error(`Unknown MCP preset \`${presetId}\`.`);

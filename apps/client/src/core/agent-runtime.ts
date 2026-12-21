@@ -64,6 +64,7 @@ import {
   type ApiEnrollmentSnapshot,
 } from "./provider-enrollment/api-enrollment.js";
 import { renderMcpInitializationInstructionSections } from "./mcp/initialization-instructions.js";
+import type { McpElicitationHandler } from "./mcp/types.js";
 import { createInstructionDeliveryPlanForRuntime } from "./provider-enrollment/instruction-delivery-preflight.js";
 import {
   adaptFrozenInstructionSet,
@@ -1055,6 +1056,7 @@ const runExecutorCycle = async (
   mcpInitializationSections: readonly string[],
   instructionPlan: InstructionDeliveryPlan,
   instructionReceipts: InstructionDeliveryReceipt[],
+  elicit: McpElicitationHandler | undefined,
 ): Promise<ExecutorCycleOutcome> => {
   throwIfExecutionAborted(signal);
 
@@ -1811,6 +1813,7 @@ const runExecutorCycle = async (
         onActionOutput,
         runId,
         signal,
+        elicit,
       );
 
       throwIfExecutionAborted(signal);
@@ -2268,6 +2271,7 @@ const runModelDrivenLoop = async (
   runId: string | undefined,
   providedInstructionPlan: InstructionDeliveryPlan | undefined,
   providedInstructionReceipts: InstructionDeliveryReceipt[] | undefined,
+  elicit: McpElicitationHandler | undefined,
 ): Promise<TaskExecutionResult> => {
   const instructionResolution = taskContext.instructionResolution;
   if (!instructionResolution) {
@@ -2323,6 +2327,7 @@ const runModelDrivenLoop = async (
     mcpInitializationSections,
     instructionPlan,
     instructionReceipts,
+    elicit,
   );
   let executorIterations = 1;
   const decisions: TaskAutopilotDecision[] = [];
@@ -2436,6 +2441,7 @@ const runModelDrivenLoop = async (
       mcpInitializationSections,
       instructionPlan,
       instructionReceipts,
+      elicit,
     );
     executorIterations += 1;
 
@@ -2692,6 +2698,7 @@ export const maybeExecuteModelDrivenTask = async (
       params.runId ?? `task-${randomUUID()}`,
       instructionPlan,
       instructionReceipts,
+      askUser?.elicit,
     ).finally(() => askUser?.close());
     const parallelWorkerFailure = parallelTool?.hasWorkerFailure() ?? false;
     const parallelCompletionBlocker = parallelTool?.getCompletionBlocker();

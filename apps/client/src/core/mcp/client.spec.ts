@@ -1,15 +1,17 @@
 /// <reference types="vitest/globals" />
-import type { Client } from "@modelcontextprotocol/sdk/client/index.js";
-import { ErrorCode, McpError } from "@modelcontextprotocol/sdk/types.js";
-import type {
-  CreateMessageRequest,
-  CreateMessageResult,
-} from "@modelcontextprotocol/sdk/types.js";
 import {
   auth as sdkAuth,
+  ProtocolError,
+  ProtocolErrorCode,
+  SdkError,
+  SdkErrorCode,
+  type Client,
+  type CreateMessageRequest,
+  type CreateMessageResult,
+  type ElicitRequestFormParams,
   type OAuthClientProvider,
-} from "@modelcontextprotocol/sdk/client/auth.js";
-import type { Transport } from "@modelcontextprotocol/sdk/shared/transport.js";
+  type Transport,
+} from "@modelcontextprotocol/client";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { createServer as createHttpServer } from "node:http";
 import { tmpdir } from "node:os";
@@ -22,7 +24,11 @@ import {
   type McpSamplingHandler,
 } from "./client.ts";
 import { mcpRunCacheManager } from "./run-cache.ts";
-import type { McpEffectiveServerConfig } from "./types.ts";
+import type {
+  McpEffectiveServerConfig,
+  McpElicitationHandler,
+  McpOperationOptions,
+} from "./types.ts";
 
 const workspacesToClean: string[] = [];
 const originalUserConfigDir = process.env.MACHDOCH_USER_CONFIG_DIR;
@@ -54,6 +60,7 @@ const createServer = (
   roots: "workspace",
   sampling: "disabled",
   tasks: "optional",
+  elicitation: "disabled",
   sources: ["workspace"],
   ...overrides,
 });
@@ -604,33 +611,33 @@ describe("McpClientManager lifecycle", () => {
     expect(manager.listConnections()).toHaveLength(1);
   });
 
-  it.each([ErrorCode.InvalidParams, ErrorCode.RequestTimeout])(
-    "keeps the server alive after RPC failure %s",
-    async (code) => {
-      const transport = createTransport();
-      const client = createClient({
-        getServerCapabilities: vi.fn(() => ({ tools: {} })),
-        listTools: vi
-          .fn()
-          .mockRejectedValueOnce(new McpError(code, "invalid request"))
-          .mockResolvedValue({ tools: [] }),
-      } as Partial<Client>);
-      const createTransportMock = vi.fn(() => transport);
-      const manager = new McpClientManager({
-        createClient: () => client,
-        createTransport: createTransportMock,
-        loadRuntimeEnvironment: async () => ({}),
-      });
-      const server = createServer();
-      await expect(
-        manager.discoverServer("C:/workspace", server),
-      ).rejects.toThrow("invalid request");
-      expect(transport.close).not.toHaveBeenCalled();
-      await manager.discoverServer("C:/workspace", server);
-      expect(createTransportMock).toHaveBeenCalledTimes(1);
-      await manager.closeAll();
-    },
-  );
+  it.each([
+    new ProtocolError(ProtocolErrorCode.InvalidParams, "invalid request"),
+    new SdkError(SdkErrorCode.RequestTimeout, "invalid request"),
+  ])("keeps the server alive after RPC failure %s", async (failure) => {
+    const transport = createTransport();
+    const client = createClient({
+      getServerCapabilities: vi.fn(() => ({ tools: {} })),
+      listTools: vi
+        .fn()
+        .mockRejectedValueOnce(failure)
+        .mockResolvedValue({ tools: [] }),
+    } as Partial<Client>);
+    const createTransportMock = vi.fn(() => transport);
+    const manager = new McpClientManager({
+      createClient: () => client,
+      createTransport: createTransportMock,
+      loadRuntimeEnvironment: async () => ({}),
+    });
+    const server = createServer();
+    await expect(
+      manager.discoverServer("C:/workspace", server),
+    ).rejects.toThrow("invalid request");
+    expect(transport.close).not.toHaveBeenCalled();
+    await manager.discoverServer("C:/workspace", server);
+    expect(createTransportMock).toHaveBeenCalledTimes(1);
+    await manager.closeAll();
+  });
 
   it("rejects looping discovery without reconnecting to the same broken catalog", async () => {
     const transport = createTransport();
@@ -737,7 +744,10 @@ describe("McpClientManager lifecycle", () => {
 
   it("discovers tools from servers that leave advertised list methods unimplemented", async () => {
     const methodNotFound = async (): Promise<never> => {
-      throw new McpError(ErrorCode.MethodNotFound, "Method not found");
+      throw new ProtocolError(
+        ProtocolErrorCode.MethodNotFound,
+        "Method not found",
+      );
     };
     const client = createClient({
       getServerCapabilities: vi.fn(() => ({
@@ -783,7 +793,8 @@ describe("McpClientManager lifecycle", () => {
 
     await manager.getConnection(workspaceRoot, server);
 
-    const handler = vi.mocked(client.setRequestHandler).mock.calls[0]?.[1] as
+    const handler = vi.mocked(client.setRequestHandler).mock
+      .calls[0]?.[1] as unknown as
       | (() => Promise<{ roots: Array<{ uri: string; name?: string }> }>)
       | undefined;
 
@@ -841,15 +852,16 @@ describe("McpClientManager lifecycle", () => {
 
     await manager.getConnection(workspaceRoot, server);
 
-    const handler = vi.mocked(client.setRequestHandler).mock.calls[1]?.[1] as
+    const handler = vi.mocked(client.setRequestHandler).mock
+      .calls[1]?.[1] as unknown as
       | ((
           request: CreateMessageRequest,
-          extra: { signal?: AbortSignal },
+          context: { mcpReq: { signal: AbortSignal } },
         ) => Promise<CreateMessageResult>)
       | undefined;
 
     await expect(
-      handler?.(createSamplingRequest(), { signal }),
+      handler?.(createSamplingRequest(), { mcpReq: { signal } }),
     ).resolves.toEqual(samplingResult);
     expect(samplingHandler).toHaveBeenCalledWith({
       workspaceRoot,
@@ -881,7 +893,8 @@ describe("McpClientManager lifecycle", () => {
 
     await manager.getConnection(workspaceRoot, server);
 
-    const handler = vi.mocked(client.setRequestHandler).mock.calls[1]?.[1] as
+    const handler = vi.mocked(client.setRequestHandler).mock
+      .calls[1]?.[1] as unknown as
       | ((
           request: CreateMessageRequest,
           extra: { signal?: AbortSignal },
@@ -905,6 +918,136 @@ describe("McpClientManager lifecycle", () => {
       ),
     ).rejects.toThrow("MCP sampling tools are not enabled");
     expect(samplingHandler).not.toHaveBeenCalled();
+  });
+
+  describe("form elicitation", () => {
+    const confirmForm: ElicitRequestFormParams = {
+      mode: "form",
+      message: "Cancel the reservation for table 7?",
+      requestedSchema: {
+        type: "object",
+        properties: { confirm: { type: "boolean" } },
+        required: ["confirm"],
+      },
+    };
+
+    const callElicitingTool = async (
+      options: McpOperationOptions,
+      params: Record<string, unknown> = confirmForm,
+    ): Promise<unknown> => {
+      const workspaceRoot = await createWorkspace();
+      const handlers = new Map<
+        string,
+        (request: unknown, context: unknown) => Promise<unknown>
+      >();
+      const client = createClient({
+        setRequestHandler: vi.fn(
+          (
+            method: string,
+            handler: (request: unknown, context: unknown) => Promise<unknown>,
+          ) => {
+            handlers.set(method, handler);
+          },
+        ),
+        callTool: vi.fn(async () => {
+          const answer = await handlers.get("elicitation/create")?.(
+            { method: "elicitation/create", params },
+            { mcpReq: { signal: new AbortController().signal } },
+          );
+          return { content: [{ type: "text", text: JSON.stringify(answer) }] };
+        }),
+      } as unknown as Partial<Client>);
+      const manager = new McpClientManager({
+        createClient: () => client,
+        createTransport,
+        loadRuntimeEnvironment: async () => ({}),
+      });
+      await writeWorkspaceMcpConfig(workspaceRoot, {
+        enabled: false,
+        ttlMs: 900_000,
+      });
+      await saveWorkspaceMcpDiscovery(workspaceRoot, {
+        serverId: "test",
+        discoveredAt: "2026-12-21T00:00:00.000Z",
+        transportType: "stdio",
+        tools: [
+          {
+            name: "cancel_reservation",
+            inputSchema: { type: "object", additionalProperties: true },
+          },
+        ],
+        resources: [],
+        resourceTemplates: [],
+        prompts: [],
+      });
+      const result = await manager.callTool(
+        workspaceRoot,
+        "test",
+        "cancel_reservation",
+        { reservationId: "r-1" },
+        options,
+      );
+      const [content] = result.content as Array<{ text: string }>;
+      return JSON.parse(content?.text ?? "null");
+    };
+
+    it("asks through the calling operation and returns the accepted answer", async () => {
+      const elicit = vi.fn<McpElicitationHandler>(async () => ({
+        action: "accept",
+        content: { confirm: true },
+      }));
+
+      await expect(callElicitingTool({ elicit })).resolves.toEqual({
+        action: "accept",
+        content: { confirm: true },
+      });
+      expect(elicit).toHaveBeenCalledWith(confirmForm, expect.any(AbortSignal));
+    });
+
+    it("declines when no one can be asked", async () => {
+      await expect(callElicitingTool({})).resolves.toEqual({
+        action: "decline",
+      });
+    });
+
+    it("passes a decline through without content", async () => {
+      const elicit = vi.fn<McpElicitationHandler>(async () => ({
+        action: "decline",
+        content: { confirm: true },
+      }));
+
+      await expect(callElicitingTool({ elicit })).resolves.toEqual({
+        action: "decline",
+      });
+    });
+
+    it("rejects an accepted answer that does not match the requested form", async () => {
+      const elicit = vi.fn<McpElicitationHandler>(async () => ({
+        action: "accept",
+        content: { confirm: "yes" },
+      }));
+
+      await expect(callElicitingTool({ elicit })).rejects.toThrow(
+        "The answer does not match the requested form.",
+      );
+    });
+
+    it("refuses URL elicitations", async () => {
+      const elicit = vi.fn<McpElicitationHandler>();
+
+      await expect(
+        callElicitingTool(
+          { elicit },
+          {
+            mode: "url",
+            message: "Open the app.",
+            url: "https://example.com",
+            elicitationId: "e-1",
+          },
+        ),
+      ).rejects.toThrow("machdoch answers form elicitations only.");
+      expect(elicit).not.toHaveBeenCalled();
+    });
   });
 
   it("passes a config-backed OAuth provider to HTTP transports", async () => {
@@ -945,8 +1088,8 @@ describe("McpClientManager lifecycle", () => {
     }
 
     const authProvider = (
-      capturedTransport as { _authProvider?: OAuthClientProvider }
-    )._authProvider;
+      capturedTransport as { _oauthProvider?: OAuthClientProvider }
+    )._oauthProvider;
 
     if (!authProvider) {
       throw new Error(
@@ -1055,8 +1198,10 @@ describe("McpClientManager lifecycle", () => {
       await manager.getConnection(workspaceRoot, server);
 
       const authProvider = (
-        capturedTransport as { _authProvider?: OAuthClientProvider } | undefined
-      )?._authProvider;
+        capturedTransport as
+          | { _oauthProvider?: OAuthClientProvider }
+          | undefined
+      )?._oauthProvider;
 
       if (!authProvider) {
         throw new Error(
@@ -1135,8 +1280,10 @@ describe("McpClientManager lifecycle", () => {
         }),
       );
       const provider = (
-        capturedTransport as { _authProvider?: OAuthClientProvider } | undefined
-      )?._authProvider;
+        capturedTransport as
+          | { _oauthProvider?: OAuthClientProvider }
+          | undefined
+      )?._oauthProvider;
       if (!provider) throw new Error("Expected an OAuth provider.");
       const fetchFn = vi.fn(async (input: string | URL): Promise<Response> => {
         const url = new URL(String(input));
@@ -1383,40 +1530,17 @@ describe("McpClientManager lifecycle", () => {
       ttl: null,
     };
     const remoteError = new Error(
-      'Tool "long_search" requires task-based execution. Use client.experimental.tasks.callToolStream() instead.',
+      'Tool "long_search" requires task-based execution.',
     );
     const callTool = vi.fn(async () => {
       throw remoteError;
     });
-    const callToolStream = vi.fn(async function* () {
-      yield {
-        type: "taskCreated" as const,
-        task,
-      };
-      yield {
-        type: "taskStatus" as const,
-        task: {
-          ...task,
-          status: "completed" as const,
-          statusMessage: "done",
-        },
-      };
-      yield {
-        type: "result" as const,
-        result: {
-          content: [{ type: "text" as const, text: "streamed result" }],
-        },
-      };
-    });
+    const request = vi.fn(async () => ({ task }));
     const manager = new McpClientManager({
       createClient: () =>
         createClient({
           callTool,
-          experimental: {
-            tasks: {
-              callToolStream,
-            },
-          },
+          request,
         } as unknown as Partial<Client>),
       createTransport,
       loadRuntimeEnvironment: async () => ({}),
@@ -1449,31 +1573,31 @@ describe("McpClientManager lifecycle", () => {
     ).rejects.toBe(remoteError);
 
     expect(callTool).toHaveBeenCalledTimes(1);
-    expect(callToolStream).not.toHaveBeenCalled();
+    expect(request).not.toHaveBeenCalled();
   });
 
-  it("uses cached task metadata to stream required task tools immediately", async () => {
+  it("uses cached task metadata to run required task tools as tasks immediately", async () => {
     const workspaceRoot = await createWorkspace();
     const callTool = vi.fn(async () => ({
       content: [{ type: "text", text: "unexpected" }],
     }));
-    const callToolStream = vi.fn(async function* () {
-      yield {
-        type: "result" as const,
-        result: {
-          content: [{ type: "text" as const, text: "cached task path" }],
-        },
-      };
-    });
+    const task = {
+      taskId: "task-1",
+      status: "completed" as const,
+      createdAt: "2026-06-13T00:00:00.000Z",
+      lastUpdatedAt: "2026-06-13T00:00:00.000Z",
+      ttl: null,
+    };
+    const request = vi.fn(async ({ method }: { method: string }) =>
+      method === "tools/call"
+        ? { task }
+        : { content: [{ type: "text" as const, text: "cached task path" }] },
+    );
     const manager = new McpClientManager({
       createClient: () =>
         createClient({
           callTool,
-          experimental: {
-            tasks: {
-              callToolStream,
-            },
-          },
+          request,
         } as unknown as Partial<Client>),
       createTransport,
       loadRuntimeEnvironment: async () => ({}),
@@ -1516,7 +1640,13 @@ describe("McpClientManager lifecycle", () => {
     });
 
     expect(callTool).not.toHaveBeenCalled();
-    expect(callToolStream).toHaveBeenCalledTimes(1);
+    expect(request.mock.calls.map(([call]) => call)).toEqual([
+      {
+        method: "tools/call",
+        params: { name: "long_search", arguments: { query: "mcp" }, task: {} },
+      },
+      { method: "tasks/result", params: { taskId: "task-1" } },
+    ]);
   });
 
   it.each([
@@ -1630,9 +1760,9 @@ describe("McpClientManager lifecycle", () => {
     expect(callTool).toHaveBeenCalledTimes(1);
   });
 
-  it("delegates task listing to the SDK task client", async () => {
+  it("lists tasks through a tasks/list request", async () => {
     const workspaceRoot = await createWorkspace();
-    const listTasks = vi.fn(async () => ({
+    const request = vi.fn(async () => ({
       tasks: [
         {
           taskId: "task-1",
@@ -1647,11 +1777,7 @@ describe("McpClientManager lifecycle", () => {
     const manager = new McpClientManager({
       createClient: () =>
         createClient({
-          experimental: {
-            tasks: {
-              listTasks,
-            },
-          },
+          request,
         } as unknown as Partial<Client>),
       createTransport,
       loadRuntimeEnvironment: async () => ({}),
@@ -1665,8 +1791,9 @@ describe("McpClientManager lifecycle", () => {
       tasks: [{ taskId: "task-1" }],
       nextCursor: "next",
     });
-    expect(listTasks).toHaveBeenCalledWith(
-      "cursor-1",
+    expect(request).toHaveBeenCalledWith(
+      { method: "tasks/list", params: { cursor: "cursor-1" } },
+      expect.anything(),
       expect.objectContaining({
         timeout: 60_000,
         maxTotalTimeout: 300_000,

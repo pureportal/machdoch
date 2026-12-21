@@ -84,7 +84,11 @@ export const listRecipeStates = async (
 };
 
 const firstItemId = (result: ToolResult): string | undefined => {
-  const items: unknown = result.structuredContent?.items;
+  const content: unknown = result.structuredContent;
+  const items =
+    typeof content === "object" && content !== null && "items" in content
+      ? content.items
+      : undefined;
   const first: unknown = Array.isArray(items) ? items[0] : undefined;
   return typeof first === "object" &&
     first !== null &&

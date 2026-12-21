@@ -4,6 +4,11 @@ import type {
 } from "@machdoch/model-runtime/types";
 import { normalizeAnthropicUsage } from "@machdoch/model-runtime/anthropic-usage";
 import type { AgentLiveQuestion } from "@machdoch/fleet-protocol/task-thinking";
+import type { ElicitRequestFormParams } from "@modelcontextprotocol/client";
+import {
+  elicitationQuestionItems,
+  elicitationResult,
+} from "../mcp/elicitation.js";
 import { AgentLiveTracker } from "./agent-live-tracker.js";
 import {
   JsonLineSplitter,
@@ -84,9 +89,10 @@ type ClaudeUserContentBlock =
 
 interface PendingToolRequest {
   requestId: string;
-  input: Record<string, unknown>;
   questionId: string;
-  questionTexts: Map<string, string>;
+  answered(answers: Record<string, string>): Record<string, unknown>;
+  expired(answer: string): Record<string, unknown>;
+  cancelled(): Record<string, unknown>;
 }
 
 /**
@@ -237,17 +243,9 @@ export class ClaudeInteractiveSession implements InteractiveAgentSession {
     const pending = this.pendingTool;
     if (!pending || pending.questionId !== questionId)
       throw staleQuestionError();
-    const answerMap: Record<string, string> = {};
-    for (const [itemId, answer] of Object.entries(answers)) {
-      const questionText = pending.questionTexts.get(itemId) ?? itemId;
-      answerMap[questionText] = answer;
-    }
     this.pendingTool = undefined;
     this.questionTimeout.clear();
-    this.reply(pending.requestId, {
-      behavior: "allow",
-      updatedInput: { ...pending.input, answers: answerMap },
-    });
+    this.reply(pending.requestId, pending.answered(answers));
     settleLiveQuestion(this.live, "answered", answers);
   }
 
@@ -317,12 +315,7 @@ export class ClaudeInteractiveSession implements InteractiveAgentSession {
     const pending = this.pendingTool;
     this.pendingTool = undefined;
     this.questionTimeout.clear();
-    if (!this.inputClosed) {
-      this.reply(pending.requestId, {
-        behavior: "deny",
-        message: "The user stopped the turn before answering.",
-      });
-    }
+    if (!this.inputClosed) this.reply(pending.requestId, pending.cancelled());
     settleLiveQuestion(this.live, "cancelled");
   }
 
@@ -434,6 +427,10 @@ export class ClaudeInteractiveSession implements InteractiveAgentSession {
     const request = isRecord(event.request) ? event.request : {};
     if (!requestId) return;
     const subtype = readString(request, "subtype");
+    if (subtype === "elicitation") {
+      this.elicit(requestId, request);
+      return;
+    }
     if (subtype !== "can_use_tool") {
       this.replyError(
         requestId,
@@ -479,9 +476,58 @@ export class ClaudeInteractiveSession implements InteractiveAgentSession {
       });
       return;
     }
+    this.showQuestion(requestId, items, {
+      answered: (answers) => ({
+        behavior: "allow",
+        updatedInput: {
+          ...input,
+          answers: Object.fromEntries(
+            Object.entries(answers).map(([itemId, answer]) => [
+              questionTexts.get(itemId) ?? itemId,
+              answer,
+            ]),
+          ),
+        },
+      }),
+      expired: (answer) => ({ behavior: "deny", message: answer }),
+      cancelled: () => ({
+        behavior: "deny",
+        message: "The user stopped the turn before answering.",
+      }),
+    });
+  }
+
+  private elicit(requestId: string, request: Record<string, unknown>): void {
+    if (
+      request.mode === "url" ||
+      !isRecord(request.requested_schema) ||
+      this.unattended
+    ) {
+      this.reply(requestId, { action: "decline" });
+      return;
+    }
+    const form = {
+      mode: "form" as const,
+      message: readString(request, "message") ?? "",
+      requestedSchema:
+        request.requested_schema as ElicitRequestFormParams["requestedSchema"],
+    };
+    const cancelled = (): Record<string, unknown> => ({ action: "cancel" });
+    this.showQuestion(requestId, elicitationQuestionItems(form), {
+      answered: (answers) => ({ ...elicitationResult(form, answers) }),
+      expired: cancelled,
+      cancelled,
+    });
+  }
+
+  private showQuestion(
+    requestId: string,
+    items: AgentLiveQuestion["items"],
+    replies: Omit<PendingToolRequest, "requestId" | "questionId">,
+  ): void {
     this.cancelPendingQuestion();
     const questionId = `claude-${requestId}`;
-    this.pendingTool = { requestId, input, questionId, questionTexts };
+    this.pendingTool = { requestId, questionId, ...replies };
     const expiresAt = this.questionTimeout.start((answer) =>
       this.expireQuestion(questionId, answer),
     );
@@ -497,7 +543,7 @@ export class ClaudeInteractiveSession implements InteractiveAgentSession {
     const pending = this.pendingTool;
     if (!pending || pending.questionId !== questionId) return;
     this.pendingTool = undefined;
-    this.reply(pending.requestId, { behavior: "deny", message: answer });
+    this.reply(pending.requestId, pending.expired(answer));
     settleLiveQuestion(this.live, "expired");
   }
 

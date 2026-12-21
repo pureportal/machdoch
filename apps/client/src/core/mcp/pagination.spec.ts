@@ -1,4 +1,4 @@
-import { ErrorCode, McpError } from "@modelcontextprotocol/sdk/types.js";
+import { ProtocolError, ProtocolErrorCode } from "@modelcontextprotocol/client";
 import { describe, expect, it, vi } from "vitest";
 import { collectMcpPages } from "./pagination.js";
 
@@ -45,7 +45,10 @@ describe("bounded MCP discovery", () => {
 
   it("treats an unimplemented list method as an empty catalog", async () => {
     const load = vi.fn(async () => {
-      throw new McpError(ErrorCode.MethodNotFound, "Method not found");
+      throw new ProtocolError(
+        ProtocolErrorCode.MethodNotFound,
+        "Method not found",
+      );
     });
     await expect(collectMcpPages(load)).resolves.toEqual([]);
   });
@@ -55,7 +58,7 @@ describe("bounded MCP discovery", () => {
       .fn()
       .mockResolvedValueOnce({ items: [1], nextCursor: "next" })
       .mockRejectedValue(
-        new McpError(ErrorCode.MethodNotFound, "Method not found"),
+        new ProtocolError(ProtocolErrorCode.MethodNotFound, "Method not found"),
       );
     await expect(collectMcpPages(load)).rejects.toThrow("Method not found");
   });

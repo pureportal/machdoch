@@ -8,7 +8,12 @@ import {
   createMcpToolDefinitions,
 } from "./tool-definitions.ts";
 import { mcpClientManager } from "./client.ts";
-import type { McpEffectiveConfig, McpServerDiscovery } from "./types.ts";
+import { confirmationRequest } from "./elicitation.ts";
+import type {
+  McpEffectiveConfig,
+  McpElicitationHandler,
+  McpServerDiscovery,
+} from "./types.ts";
 
 const workspacesToClean: string[] = [];
 const originalUserConfigDir = process.env.MACHDOCH_USER_CONFIG_DIR;
@@ -146,6 +151,7 @@ const createConfig = (): McpEffectiveConfig => ({
       roots: "workspace",
       sampling: "disabled",
       tasks: "optional",
+      elicitation: "disabled",
       sources: ["workspace"],
     },
   ],
@@ -630,5 +636,111 @@ describe("createMcpToolDefinitions", () => {
     expect(result.toolResult.output).toContain("- get_issue");
     expect(result.toolResult.output).toContain("inputSchema");
     expect(result.toolResult.output).toContain('"id"');
+  });
+});
+
+describe("MCP tools that always ask", () => {
+  const prepareWorkspace = async (): Promise<string> => {
+    const workspaceRoot = await createWorkspace();
+    const configDirectory = join(workspaceRoot, ".machdoch", "mcp");
+    await mkdir(configDirectory, { recursive: true });
+    await writeFile(
+      join(configDirectory, "mcp.json"),
+      `${JSON.stringify({
+        schemaVersion: 1,
+        servers: [
+          {
+            id: "github",
+            title: "GitHub",
+            enabled: true,
+            transport: {
+              type: "streamable-http",
+              url: "https://example.com/github/mcp/",
+            },
+            toolOverrides: { create_issue: { approval: "always" } },
+          },
+        ],
+      })}\n`,
+      "utf8",
+    );
+    await writeDiscoveryCache(workspaceRoot, discovery);
+    return workspaceRoot;
+  };
+
+  const callCreateIssue = async (
+    workspaceRoot: string,
+    elicit?: McpElicitationHandler,
+  ) => {
+    const mcpCallTool = createMcpToolDefinitions(workspaceRoot).find(
+      (definition) => definition.spec.name === "mcp_call_tool",
+    );
+    if (!mcpCallTool) {
+      throw new Error("Expected mcp_call_tool to be registered.");
+    }
+    return mcpCallTool.execute(
+      {
+        serverId: "github",
+        toolName: "create_issue",
+        arguments: { title: "Bug" },
+      },
+      {
+        ...createExecutionContext(workspaceRoot),
+        ...(elicit ? { elicit } : {}),
+      },
+    );
+  };
+
+  it("asks before the call and calls after a yes", async () => {
+    const workspaceRoot = await prepareWorkspace();
+    const elicit = vi.fn<McpElicitationHandler>(async () => ({
+      action: "accept",
+      content: { confirm: true },
+    }));
+    const callToolSpy = vi
+      .spyOn(mcpClientManager, "callTool")
+      .mockResolvedValue({
+        content: [{ type: "text", text: "Issue created" }],
+      });
+
+    const result = await callCreateIssue(workspaceRoot, elicit);
+
+    expect(result.toolResult.output).toBe("Issue created");
+    expect(elicit).toHaveBeenCalledWith(
+      confirmationRequest("GitHub: create_issue\ntitle: Bug"),
+      undefined,
+    );
+    expect(elicit.mock.invocationCallOrder[0]).toBeLessThan(
+      callToolSpy.mock.invocationCallOrder[0] ?? 0,
+    );
+    expect(callToolSpy).toHaveBeenCalledWith(
+      workspaceRoot,
+      "github",
+      "create_issue",
+      { title: "Bug" },
+      expect.objectContaining({ elicit }),
+    );
+  });
+
+  it("does not call after a decline", async () => {
+    const workspaceRoot = await prepareWorkspace();
+    const callToolSpy = vi.spyOn(mcpClientManager, "callTool");
+
+    const result = await callCreateIssue(
+      workspaceRoot,
+      vi.fn<McpElicitationHandler>(async () => ({ action: "decline" })),
+    );
+
+    expect(result.toolResult.output).toContain("The user did not confirm.");
+    expect(callToolSpy).not.toHaveBeenCalled();
+  });
+
+  it("does not call when no one can be asked", async () => {
+    const workspaceRoot = await prepareWorkspace();
+    const callToolSpy = vi.spyOn(mcpClientManager, "callTool");
+
+    const result = await callCreateIssue(workspaceRoot);
+
+    expect(result.toolResult.output).toContain("no one can be asked here");
+    expect(callToolSpy).not.toHaveBeenCalled();
   });
 });

@@ -4,56 +4,58 @@ import {
   resolveMcpClientName,
   usesMachdochOAuthCallback,
 } from "./client-identity.js";
-import { oauthCallbackExpectation, parseOAuthCallback } from "./oauth-callback.js";
+import {
+  oauthCallbackExpectation,
+  parseOAuthCallback,
+} from "./oauth-callback.js";
 import { createCoordinatedOAuthFetch } from "./oauth-refresh.js";
-import { mcpAppMimeType, mcpAppToolUiSchema } from "@machdoch/fleet-protocol/mcp-apps";
-import { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import {
+  mcpAppMimeType,
+  mcpAppToolUiSchema,
+} from "@machdoch/fleet-protocol/mcp-apps";
 import {
   auth as runOAuthFlow,
+  Client,
+  ProtocolError,
+  ProtocolErrorCode,
+  SdkError,
+  SdkErrorCode,
+  specTypeSchemas,
+  SSEClientTransport,
+  StreamableHTTPClientTransport,
   type AuthResult,
-  OAuthClientProvider,
-  OAuthDiscoveryState,
-} from "@modelcontextprotocol/sdk/client/auth.js";
-import { SSEClientTransport } from "@modelcontextprotocol/sdk/client/sse.js";
-import { getDefaultEnvironment } from "@modelcontextprotocol/sdk/client/stdio.js";
+  type CallToolResult,
+  type CancelTaskResult,
+  type ClientCapabilities,
+  type CreateMessageRequest,
+  type CreateMessageResult,
+  type ElicitRequestFormParams,
+  type ElicitResult,
+  type GetPromptResult,
+  type GetTaskPayloadResult,
+  type GetTaskResult,
+  type ListPromptsResult,
+  type ListResourceTemplatesResult,
+  type ListResourcesResult,
+  type ListRootsResult,
+  type ListTasksResult,
+  type ListToolsResult,
+  type OAuthClientInformationMixed,
+  type OAuthClientMetadata,
+  type OAuthClientProvider,
+  type OAuthDiscoveryState,
+  type OAuthTokens,
+  type ReadResourceResult,
+  type RequestOptions,
+  type SamplingMessage,
+  type SamplingMessageContentBlock,
+  type Transport,
+} from "@modelcontextprotocol/client";
+import { getDefaultEnvironment } from "@modelcontextprotocol/client/stdio";
 import { ManagedMcpStdioTransport } from "./stdio-transport.js";
-import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
-import type { RequestOptions } from "@modelcontextprotocol/sdk/shared/protocol.js";
-import type { ResponseMessage } from "@modelcontextprotocol/sdk/shared/responseMessage.js";
-import type { Transport } from "@modelcontextprotocol/sdk/shared/transport.js";
-import type {
-  OAuthClientInformationMixed,
-  OAuthClientMetadata,
-  OAuthTokens,
-} from "@modelcontextprotocol/sdk/shared/auth.js";
-import {
-  CallToolResultSchema,
-  CreateMessageRequestSchema,
-  ErrorCode,
-  GetTaskPayloadResultSchema,
-  ListRootsRequestSchema,
-  McpError,
-} from "@modelcontextprotocol/sdk/types.js";
-import type {
-  CancelTaskResult,
-  CallToolResult,
-  ClientCapabilities,
-  CreateMessageRequest,
-  CreateMessageResult,
-  GetTaskPayloadResult,
-  GetPromptResult,
-  GetTaskResult,
-  ListRootsResult,
-  ListPromptsResult,
-  ListResourceTemplatesResult,
-  ListResourcesResult,
-  ListTasksResult,
-  ListToolsResult,
-  ReadResourceResult,
-  SamplingMessage,
-  SamplingMessageContentBlock,
-} from "@modelcontextprotocol/sdk/types.js";
+import { AsyncLocalStorage } from "node:async_hooks";
 import { spawn } from "node:child_process";
+import { setTimeout as sleep } from "node:timers/promises";
 import { createHash, randomUUID } from "node:crypto";
 import { collectMcpPages } from "./pagination.js";
 import { basename, isAbsolute, resolve } from "node:path";
@@ -108,6 +110,7 @@ import type {
   McpEffectiveServerConfig,
   McpOAuthFlowResult,
   McpOAuthStatePatch,
+  McpElicitationHandler,
   McpOperationOptions,
   McpOperationCacheOptions,
   McpServerDiscovery,
@@ -429,8 +432,8 @@ const assertSupportedSamplingRequest = (
   request: CreateMessageRequest,
 ): void => {
   if (request.params.tools && request.params.tools.length > 0) {
-    throw new McpError(
-      ErrorCode.InvalidRequest,
+    throw new ProtocolError(
+      ProtocolErrorCode.InvalidRequest,
       "MCP sampling tools are not enabled for this machdoch MCP consumer.",
     );
   }
@@ -448,8 +451,8 @@ export const createProviderSamplingHandler: McpSamplingHandler = async ({
   const internalConfig = resolveInternalTaskRuntimeConfig(config);
 
   if (!internalConfig) {
-    throw new McpError(
-      ErrorCode.InvalidRequest,
+    throw new ProtocolError(
+      ProtocolErrorCode.InvalidRequest,
       "MCP sampling is enabled, but no internal task model is configured.",
     );
   }
@@ -527,17 +530,34 @@ class ConfiguredMcpOAuthProvider implements OAuthClientProvider {
     >,
   ) {
     this.fetch = createCoordinatedOAuthFetch({
-      lockPath: `${getUserMcpConfigPath()}.oauth-${createHash("sha256").update(server.id).digest("hex").slice(0,24)}`,
-      tokenEndpoint: () => this.discoveryState()?.authorizationServerMetadata?.token_endpoint,
+      lockPath: `${getUserMcpConfigPath()}.oauth-${createHash("sha256").update(server.id).digest("hex").slice(0, 24)}`,
+      tokenEndpoint: () =>
+        this.discoveryState()?.authorizationServerMetadata?.token_endpoint,
       readTokens: async () => {
-        const current = (await loadMcpConfig(context.workspaceRoot)).servers.find((entry)=>entry.id===server.id);
-        if(current?.auth?.type!=="oauth" || current.transport.type==="stdio" || server.transport.type==="stdio" ||
-          resolveTemplateValue(current.transport.url,context)!==resolveTemplateValue(server.transport.url,context))
-          throw new Error("OAuth connection settings changed. Reconnect the MCP server.");
-        return new ConfiguredMcpOAuthProvider(current.auth,context,current).tokens();
+        const current = (
+          await loadMcpConfig(context.workspaceRoot)
+        ).servers.find((entry) => entry.id === server.id);
+        if (
+          current?.auth?.type !== "oauth" ||
+          current.transport.type === "stdio" ||
+          server.transport.type === "stdio" ||
+          resolveTemplateValue(current.transport.url, context) !==
+            resolveTemplateValue(server.transport.url, context)
+        )
+          throw new Error(
+            "OAuth connection settings changed. Reconnect the MCP server.",
+          );
+        return new ConfiguredMcpOAuthProvider(
+          current.auth,
+          context,
+          current,
+        ).tokens();
       },
       saveTokens: (tokens) => this.saveTokens(tokens),
-      adoptTokens: (tokens) => {this.savedTokens=tokens;this.coordinatedAccessToken=tokens.access_token;},
+      adoptTokens: (tokens) => {
+        this.savedTokens = tokens;
+        this.coordinatedAccessToken = tokens.access_token;
+      },
     });
     const clientMetadataUrl = this.resolveClientMetadataUrl();
     if (clientMetadataUrl) this.clientMetadataUrl = clientMetadataUrl;
@@ -665,7 +685,7 @@ class ConfiguredMcpOAuthProvider implements OAuthClientProvider {
   }
 
   async saveTokens(tokens: OAuthTokens): Promise<void> {
-    if(this.coordinatedAccessToken===tokens.access_token) return;
+    if (this.coordinatedAccessToken === tokens.access_token) return;
     const refreshToken =
       tokens.refresh_token ??
       this.savedTokens?.refresh_token ??
@@ -909,7 +929,7 @@ const createTransport = (context: McpConnectionContext): Transport => {
     return new StreamableHTTPClientTransport(
       new URL(resolveTemplateValue(transport.url, context)),
       {
-        ...(authProvider ? { authProvider, fetch:authProvider.fetch } : {}),
+        ...(authProvider ? { authProvider, fetch: authProvider.fetch } : {}),
         ...(Object.keys(headers).length > 0
           ? {
               requestInit: {
@@ -928,7 +948,7 @@ const createTransport = (context: McpConnectionContext): Transport => {
   return new SSEClientTransport(
     new URL(resolveTemplateValue(transport.url, context)),
     {
-      ...(authProvider ? { authProvider, fetch:authProvider.fetch } : {}),
+      ...(authProvider ? { authProvider, fetch: authProvider.fetch } : {}),
       ...(Object.keys(headers).length > 0
         ? {
             requestInit: {
@@ -1060,7 +1080,13 @@ const hasUriScheme = (value: string): boolean => {
 const createClientCapabilities = (
   server: McpEffectiveServerConfig,
 ): ClientCapabilities => {
-  const capabilities: ClientCapabilities = mcpAppsEnabled() ? { extensions: { "io.modelcontextprotocol/ui": { mimeTypes: [mcpAppMimeType] } } } : {};
+  const capabilities: ClientCapabilities = mcpAppsEnabled()
+    ? {
+        extensions: {
+          "io.modelcontextprotocol/ui": { mimeTypes: [mcpAppMimeType] },
+        },
+      }
+    : {};
 
   if (server.roots !== "disabled") {
     capabilities.roots = { listChanged: false };
@@ -1077,6 +1103,10 @@ const createClientCapabilities = (
     };
   }
 
+  if (server.elicitation === "form") {
+    capabilities.elicitation = { form: {} };
+  }
+
   return capabilities;
 };
 
@@ -1086,8 +1116,7 @@ const createClient = (context: McpConnectionContext): Client => {
     {
       capabilities: createClientCapabilities(context.server),
       enforceStrictCapabilities: false,
-      defaultTaskPollInterval: 2_500,
-      maxTaskQueueSize: 1_000,
+      versionNegotiation: { mode: "auto" },
     },
   );
 };
@@ -1179,34 +1208,64 @@ const resolveMcpRoots = (
   );
 };
 
+const elicitationScope = new AsyncLocalStorage<McpElicitationHandler>();
+
+const answerElicitation = async (
+  params: ElicitRequestFormParams,
+  signal: AbortSignal,
+): Promise<ElicitResult> => {
+  const elicit = elicitationScope.getStore();
+  if (!elicit) return { action: "decline" };
+  const result = await elicit(params, signal);
+  if (result.action !== "accept") return { action: result.action };
+  const content = result.content ?? {};
+  const invalid = validateToolArguments(params.requestedSchema, content);
+  if (invalid) {
+    throw new ProtocolError(
+      ProtocolErrorCode.InvalidParams,
+      `The answer does not match the requested form. ${invalid}`,
+    );
+  }
+  return { action: "accept", content };
+};
+
 const registerClientRequestHandlers = (
   client: Client,
   context: McpConnectionContext,
   samplingHandler: McpSamplingHandler,
 ): void => {
   if (context.server.roots !== "disabled") {
-    client.setRequestHandler(ListRootsRequestSchema, async () => ({
+    client.setRequestHandler("roots/list", async () => ({
       roots: resolveMcpRoots(context),
     }));
   }
 
   if (context.server.sampling !== "disabled") {
     client.setRequestHandler(
-      CreateMessageRequestSchema,
-      async (request, extra) => {
+      "sampling/createMessage",
+      async (request, handlerContext) => {
         assertSupportedSamplingRequest(request);
-
-        const handlerContext: McpSamplingHandlerContext = {
+        return samplingHandler({
           workspaceRoot: context.workspaceRoot,
           server: context.server,
           request,
-        };
+          signal: handlerContext.mcpReq.signal,
+        });
+      },
+    );
+  }
 
-        if (extra.signal) {
-          handlerContext.signal = extra.signal;
+  if (context.server.elicitation === "form") {
+    client.setRequestHandler(
+      "elicitation/create",
+      (request, handlerContext) => {
+        if (request.params.mode === "url") {
+          throw new ProtocolError(
+            ProtocolErrorCode.InvalidParams,
+            "machdoch answers form elicitations only.",
+          );
         }
-
-        return samplingHandler(handlerContext);
+        return answerElicitation(request.params, handlerContext.mcpReq.signal);
       },
     );
   }
@@ -1312,30 +1371,18 @@ const createRequestOptions = (
   };
 };
 
-const createTaskRequestOptions = (
-  server: McpEffectiveServerConfig,
-  options: McpOperationOptions = {},
-): RequestOptions => {
-  return {
-    ...createRequestOptions(server, options),
-    task: {},
-  };
-};
+const TASK_POLL_INTERVAL_MS = 2_500;
 
-const emitTaskStreamProgress = (
+const emitTaskProgress = (
   options: McpOperationOptions,
-  message: ResponseMessage<CallToolResult>,
+  task: GetTaskResult,
+  created = false,
 ): void => {
-  if (message.type !== "taskCreated" && message.type !== "taskStatus") {
-    return;
-  }
-
-  const task = message.task;
   const statusMessage = task.statusMessage ? `: ${task.statusMessage}` : "";
-  const prefix = message.type === "taskCreated" ? "created" : task.status;
-
   void Promise.resolve(
-    options.onProgress?.(`task ${task.taskId} ${prefix}${statusMessage}`),
+    options.onProgress?.(
+      `task ${task.taskId} ${created ? "created" : task.status}${statusMessage}`,
+    ),
   ).catch(() => undefined);
 };
 
@@ -1346,38 +1393,33 @@ const collectTaskToolResult = async (
   args: Record<string, unknown>,
   options: McpOperationOptions,
 ): Promise<CallToolResult> => {
-  let finalResult: CallToolResult | undefined;
-  const stream = client.experimental.tasks.callToolStream(
+  const requestOptions = createRequestOptions(server, options);
+  const created = await client.request(
     {
-      name: toolName,
-      arguments: args,
-      _meta: {
-        progressToken: randomUUID(),
-      },
+      method: "tools/call",
+      params: { name: toolName, arguments: args, task: {} },
     },
-    CallToolResultSchema,
-    createTaskRequestOptions(server, options),
+    specTypeSchemas.CreateTaskResult,
+    requestOptions,
   );
-
-  for await (const message of stream) {
-    emitTaskStreamProgress(options, message);
-
-    if (message.type === "error") {
-      throw message.error;
-    }
-
-    if (message.type === "result") {
-      finalResult = message.result;
-    }
-  }
-
-  if (!finalResult) {
-    throw new Error(
-      `MCP task tool \`${toolName}\` finished without returning a result.`,
+  let task: GetTaskResult = created.task;
+  emitTaskProgress(options, task, true);
+  while (task.status === "working") {
+    await sleep(task.pollInterval ?? TASK_POLL_INTERVAL_MS, undefined, {
+      ...(options.signal ? { signal: options.signal } : {}),
+    });
+    task = await client.request(
+      { method: "tasks/get", params: { taskId: task.taskId } },
+      specTypeSchemas.GetTaskResult,
+      requestOptions,
     );
+    emitTaskProgress(options, task);
   }
-
-  return finalResult;
+  return client.request(
+    { method: "tasks/result", params: { taskId: task.taskId } },
+    specTypeSchemas.CallToolResult,
+    requestOptions,
+  );
 };
 
 const shouldCacheToolResult = (result: CallToolResult): boolean => {
@@ -1567,7 +1609,8 @@ const normalizePrompt = (
 
 const isMcpRequestFailure = (error: unknown): boolean => {
   return (
-    (error instanceof McpError && error.code !== ErrorCode.ConnectionClosed) ||
+    error instanceof ProtocolError ||
+    (error instanceof SdkError && error.code === SdkErrorCode.RequestTimeout) ||
     (error instanceof Error && error.name === "AbortError")
   );
 };
@@ -1707,8 +1750,8 @@ export class McpClientManager {
   ): Promise<McpConnection> {
     const scope = connectionScopeKey(workspaceRoot, server.id);
     if (this.closingAll || this.closingScopes.has(scope)) {
-      throw new McpError(
-        ErrorCode.ConnectionClosed,
+      throw new SdkError(
+        SdkErrorCode.ConnectionClosed,
         "The MCP connection is shutting down.",
       );
     }
@@ -1726,11 +1769,8 @@ export class McpClientManager {
     }
 
     const controller = new AbortController();
-    const connection = this.createConnection(
-      key,
-      workspaceRoot,
-      server,
-      controller.signal,
+    const connection = elicitationScope.exit(() =>
+      this.createConnection(key, workspaceRoot, server, controller.signal),
     );
     this.pendingConnections.set(key, {
       scope,
@@ -1814,8 +1854,8 @@ export class McpClientManager {
       );
       signal.throwIfAborted();
       if (closed) {
-        throw new McpError(
-          ErrorCode.ConnectionClosed,
+        throw new SdkError(
+          SdkErrorCode.ConnectionClosed,
           "The MCP connection closed during startup.",
         );
       }
@@ -1852,8 +1892,8 @@ export class McpClientManager {
   ): Promise<McpConnectionLease> {
     const connection = await this.getOrCreateConnection(workspaceRoot, server);
     if (this.connections.get(connection.key) !== connection) {
-      throw new McpError(
-        ErrorCode.ConnectionClosed,
+      throw new SdkError(
+        SdkErrorCode.ConnectionClosed,
         "The MCP connection closed before the operation started.",
       );
     }
@@ -1973,8 +2013,8 @@ export class McpClientManager {
       );
       for (const entry of pending)
         entry.controller.abort(
-          new McpError(
-            ErrorCode.ConnectionClosed,
+          new SdkError(
+            SdkErrorCode.ConnectionClosed,
             "MCP server startup was cancelled by shutdown.",
           ),
         );
@@ -2008,8 +2048,8 @@ export class McpClientManager {
       const pending = [...this.pendingConnections.values()];
       for (const entry of pending)
         entry.controller.abort(
-          new McpError(
-            ErrorCode.ConnectionClosed,
+          new SdkError(
+            SdkErrorCode.ConnectionClosed,
             "MCP startup was cancelled by shutdown.",
           ),
         );
@@ -2155,8 +2195,15 @@ export class McpClientManager {
     let authorizationFailure: unknown;
     let authorizationFailed = false;
     try {
-      const authorizedServer = await resolveOperationServer(workspaceRoot,serverId,operationOptions);
-      const expectation = authorizedServer?.auth?.type === "oauth" ? oauthCallbackExpectation(authorizedServer.auth) : {};
+      const authorizedServer = await resolveOperationServer(
+        workspaceRoot,
+        serverId,
+        operationOptions,
+      );
+      const expectation =
+        authorizedServer?.auth?.type === "oauth"
+          ? oauthCallbackExpectation(authorizedServer.auth)
+          : {};
       callbackServer = await createMcpOAuthLoopbackCallbackServer(redirectUrl, {
         ...expectation,
         ...(expectedState ? { expectedState } : {}),
@@ -2236,7 +2283,10 @@ export class McpClientManager {
       );
     }
 
-    const parsed = parseOAuthCallback(authorizationResponse,oauthCallbackExpectation(server.auth));
+    const parsed = parseOAuthCallback(
+      authorizationResponse,
+      oauthCallbackExpectation(server.auth),
+    );
     const stateVerified = parsed.stateVerified;
     const env = await this.loadRuntimeEnvironmentImpl();
     const context: McpConnectionContext = { workspaceRoot, env, server };
@@ -2250,6 +2300,7 @@ export class McpClientManager {
       serverUrl: getOAuthServerUrl(context),
       fetchFn: provider.fetch,
       authorizationCode: parsed.code,
+      ...(parsed.iss ? { iss: parsed.iss } : {}),
       ...(scope ? { scope } : {}),
     });
 
@@ -2400,10 +2451,16 @@ export class McpClientManager {
       args,
     );
     const ui = mcpAppToolUiSchema.safeParse(discoveredTool._meta?.ui);
-    if (discoveredTool._meta?.ui !== undefined && !ui.success) throw new Error("This MCP tool has invalid app visibility metadata.");
-    if (ui.success && ui.data.visibility && !ui.data.visibility.includes(options.caller ?? "model"))
+    if (discoveredTool._meta?.ui !== undefined && !ui.success)
+      throw new Error("This MCP tool has invalid app visibility metadata.");
+    if (
+      ui.success &&
+      ui.data.visibility &&
+      !ui.data.visibility.includes(options.caller ?? "model")
+    )
       throw new Error("This MCP tool is not available to this caller.");
-    if (server.toolOverrides?.[toolName]?.enabled === false) throw new Error("This MCP tool is disabled.");
+    if (server.toolOverrides?.[toolName]?.enabled === false)
+      throw new Error("This MCP tool is disabled.");
     if (argumentValidationError) {
       throw new Error(
         `MCP tool \`${server.id}.${toolName}\` was not called. ${argumentValidationError}`,
@@ -2442,7 +2499,13 @@ export class McpClientManager {
         "cache-hit",
         toolName,
       );
-      return { ...cacheLookup.entry.value, _meta: { ...cacheLookup.entry.value._meta, ...(ui.success ? { "machdoch/toolUi": ui.data } : {}) } };
+      return {
+        ...cacheLookup.entry.value,
+        _meta: {
+          ...cacheLookup.entry.value._meta,
+          ...(ui.success ? { "machdoch/toolUi": ui.data } : {}),
+        },
+      };
     }
 
     const requiresTaskStream = discoveredTool.taskSupport === "required";
@@ -2460,29 +2523,16 @@ export class McpClientManager {
       toolName,
       async () =>
         this.withConnection(workspaceRoot, server, async ({ client }) => {
-          if (requiresTaskStream) {
-            return collectTaskToolResult(
-              client,
-              server,
-              toolName,
-              args,
-              options,
-            );
-          }
-
-          const toolResult = await client.callTool(
-            {
-              name: toolName,
-              arguments: args,
-              _meta: {
-                progressToken: randomUUID(),
-              },
-            },
-            undefined,
-            createRequestOptions(server, options),
-          );
-
-          return toolResult as CallToolResult;
+          const call = (): Promise<CallToolResult> =>
+            requiresTaskStream
+              ? collectTaskToolResult(client, server, toolName, args, options)
+              : (client.callTool(
+                  { name: toolName, arguments: args },
+                  createRequestOptions(server, options),
+                ) as Promise<CallToolResult>);
+          return options.elicit
+            ? elicitationScope.run(options.elicit, call)
+            : elicitationScope.exit(call);
         }),
     );
 
@@ -2501,7 +2551,13 @@ export class McpClientManager {
       );
     }
 
-    return { ...result, _meta: { ...result._meta, ...(ui.success ? { "machdoch/toolUi": ui.data } : {}) } };
+    return {
+      ...result,
+      _meta: {
+        ...result._meta,
+        ...(ui.success ? { "machdoch/toolUi": ui.data } : {}),
+      },
+    };
   }
 
   async listTasks(
@@ -2544,8 +2600,9 @@ export class McpClientManager {
           workspaceRoot,
           server,
           ({ client }) =>
-            client.experimental.tasks.listTasks(
-              cursor,
+            client.request(
+              { method: "tasks/list", params: cursor ? { cursor } : {} },
+              specTypeSchemas.ListTasksResult,
               createRequestOptions(server, options),
             ),
           { retryAfterConnectionFailure: true },
@@ -2587,8 +2644,9 @@ export class McpClientManager {
           workspaceRoot,
           server,
           ({ client }) =>
-            client.experimental.tasks.getTask(
-              taskId,
+            client.request(
+              { method: "tasks/get", params: { taskId } },
+              specTypeSchemas.GetTaskResult,
               createRequestOptions(server, options),
             ),
           { retryAfterConnectionFailure: true },
@@ -2636,9 +2694,9 @@ export class McpClientManager {
           workspaceRoot,
           server,
           ({ client }) =>
-            client.experimental.tasks.getTaskResult(
-              taskId,
-              GetTaskPayloadResultSchema,
+            client.request(
+              { method: "tasks/result", params: { taskId } },
+              specTypeSchemas.GetTaskPayloadResult,
               createRequestOptions(server, options),
             ),
           { retryAfterConnectionFailure: true },
@@ -2683,8 +2741,9 @@ export class McpClientManager {
       "cancel",
       () =>
         this.withConnection(workspaceRoot, server, ({ client }) =>
-          client.experimental.tasks.cancelTask(
-            taskId,
+          client.request(
+            { method: "tasks/cancel", params: { taskId } },
+            specTypeSchemas.CancelTaskResult,
             createRequestOptions(server, options),
           ),
         ),

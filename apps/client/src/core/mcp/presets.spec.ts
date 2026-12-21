@@ -278,6 +278,17 @@ describe("PurePortal presets", () => {
     });
   });
 
+  it("always ask before tools the catalogue marks for approval", () => {
+    const overrides = getMcpPreset("lecka")?.server.toolOverrides;
+
+    expect(overrides?.cancel_reservation).toMatchObject({
+      riskLevel: "high",
+      approval: "always",
+    });
+    expect(overrides?.close_day).toMatchObject({ approval: "always" });
+    expect(overrides?.list_tables).not.toHaveProperty("approval");
+  });
+
   it("stay out of the third-party presets", () => {
     expect(
       THIRD_PARTY_MCP_PRESETS.filter((preset) =>

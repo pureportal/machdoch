@@ -314,7 +314,18 @@ import { isAgentCliProvider } from "./_helpers/agent-cli-providers.js";
 import { resolveReviewModelRuntimeConfig } from "./review-model.js";
 import { isTaskModelUsageReport } from "./model-usage.js";
 import { mcpClientManager } from "./mcp/client.js";
-import { createImageInputUnsupportedModelMessage, getImageInputMediaTypeForPath, getSupportedImageInputExtensions, modelSupportsImageInput, providerSupportsImageInputMediaType } from "@machdoch/model-runtime/model-capabilities";
+import type { McpElicitationHandler } from "./mcp/types.js";
+import {
+  ralphElicitationFields,
+  ralphElicitationResult,
+} from "./_helpers/ralph-mcp-elicitation.helper.js";
+import {
+  createImageInputUnsupportedModelMessage,
+  getImageInputMediaTypeForPath,
+  getSupportedImageInputExtensions,
+  modelSupportsImageInput,
+  providerSupportsImageInputMediaType,
+} from "@machdoch/model-runtime/model-capabilities";
 import {
   getEnabledMcpServer,
   loadMcpDiscoveryCacheSync,
@@ -325,7 +336,17 @@ import type {
   McpOperationCacheOptions,
   McpOperationOptions,
 } from "./mcp/types.js";
-import type { CustomizationDiscoveryResult, TaskExecutionOptions, TaskConversationContext, TaskActionOutput, TaskExecutionProgress, TaskExecutionProgressHandler, TaskExecutionResult, TaskExecutionTimelineEventKind, TaskExecutionTokenUsage } from "./types.js";
+import type {
+  CustomizationDiscoveryResult,
+  TaskExecutionOptions,
+  TaskConversationContext,
+  TaskActionOutput,
+  TaskExecutionProgress,
+  TaskExecutionProgressHandler,
+  TaskExecutionResult,
+  TaskExecutionTimelineEventKind,
+  TaskExecutionTokenUsage,
+} from "./types.js";
 import type { AgentModelImageInput } from "@machdoch/model-runtime/types";
 import type {
   ConfiguredModelProvider,
@@ -13663,7 +13684,7 @@ const executeMcpToolBlock = async (
   config: RuntimeConfig,
   context: RalphResultContext,
   options: RalphRunOptions,
-): Promise<RalphBlockExecutionResult> => {
+): Promise<RalphExecutionStepResult> => {
   const blockConfig = createBlockConfig(config, block, context);
   const serverId = resolveTemplateText(block.serverId, context).trim();
   const toolName = resolveTemplateText(block.toolName, context).trim();
@@ -13698,6 +13719,20 @@ const executeMcpToolBlock = async (
       toolName,
       block.settings?.mcp,
     );
+    const response = getMatchingInputResponse(block, options);
+    let inputRequest: RalphInputRequest | undefined;
+    const elicit: McpElicitationHandler = async (request) => {
+      if (response) return ralphElicitationResult(response);
+      if (context.autonomy) return { action: "decline" };
+      inputRequest = {
+        ...createInputRequest(block, context, [], resolveTemplateText, {
+          cancelLabel: "Decline",
+        }),
+        prompt: request.message,
+        fields: ralphElicitationFields(request),
+      };
+      return { action: "cancel" };
+    };
     const result = await withRalphDeadline(
       getRalphMcpTimeoutMs(block),
       options.signal,
@@ -13707,15 +13742,25 @@ const executeMcpToolBlock = async (
           serverId,
           toolName,
           argumentsValue,
-          createRalphMcpOperationOptions(
-            block,
-            context,
-            { ...options, signal },
-            "tool",
-            readOnly,
-          ),
+          {
+            ...createRalphMcpOperationOptions(
+              block,
+              context,
+              { ...options, signal },
+              "tool",
+              readOnly,
+            ),
+            elicit,
+          },
         ),
     );
+    if (inputRequest) {
+      return {
+        kind: "input-wait",
+        request: inputRequest,
+        summary: `${block.title} is waiting for input.`,
+      };
+    }
     const markdown = formatMcpBlockResult(result);
     const failed = isMcpCallError(result);
 
@@ -17376,6 +17421,10 @@ const runRalphFlowImpl = async (
     }
 
     if (isRalphInputWaitStepResult(stepResult)) {
+      if (effectPolicy === "at-most-once") {
+        resultContext.operationLedger?.delete(operationId);
+        attemptCounts.set(block.id, attempt - 1);
+      }
       await emitRunEvent(
         events,
         {

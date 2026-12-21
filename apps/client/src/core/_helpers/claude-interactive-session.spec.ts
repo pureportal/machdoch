@@ -34,7 +34,13 @@ const createHarness = (
       },
     },
     () => undefined,
-    { model: "opus", captureEvidence: false, fastMode, unattended, questionTimeoutMs },
+    {
+      model: "opus",
+      captureEvidence: false,
+      fastMode,
+      unattended,
+      questionTimeoutMs,
+    },
   );
   const receive = (event: Record<string, unknown>) =>
     session.push(`${JSON.stringify(event)}\n`);
@@ -298,6 +304,67 @@ describe("ClaudeInteractiveSession", () => {
     });
   });
 
+  it("asks the user for an MCP server's form and answers with the typed content", () => {
+    const harness = createHarness();
+    sessions.push(harness.session);
+    harness.session.start();
+    harness.receive({
+      type: "control_request",
+      request_id: "req-11",
+      request: {
+        subtype: "elicitation",
+        mcp_server_name: "lecka",
+        message: "Cancel the reservation for table 7?",
+        mode: "form",
+        requested_schema: {
+          type: "object",
+          properties: { confirm: { type: "boolean" } },
+          required: ["confirm"],
+        },
+      },
+    });
+    const question = harness.session.live.getQuestion();
+    expect(question).toMatchObject({
+      status: "pending",
+      items: [
+        {
+          id: "confirm",
+          options: [{ label: "Yes" }, { label: "No" }, { label: "Decline" }],
+        },
+      ],
+    });
+
+    harness.session.controls.answer?.(question!.id, { confirm: "No" });
+    expect(harness.sent.at(-1)).toMatchObject({
+      type: "control_response",
+      response: {
+        subtype: "success",
+        request_id: "req-11",
+        response: { action: "accept", content: { confirm: false } },
+      },
+    });
+  });
+
+  it("declines an MCP server's form for unattended runs", () => {
+    const harness = createHarness(false, true);
+    sessions.push(harness.session);
+    harness.receive({
+      type: "control_request",
+      request_id: "req-12",
+      request: {
+        subtype: "elicitation",
+        mcp_server_name: "lecka",
+        message: "Close the day?",
+        mode: "form",
+        requested_schema: { type: "object", properties: {} },
+      },
+    });
+    expect(harness.sent.at(-1)).toMatchObject({
+      response: { request_id: "req-12", response: { action: "decline" } },
+    });
+    expect(harness.session.live.getQuestion()).toBeUndefined();
+  });
+
   it("lets Claude decide on its own when a question times out", () => {
     vi.useFakeTimers();
     try {
@@ -330,7 +397,10 @@ describe("ClaudeInteractiveSession", () => {
       });
       expect(harness.session.live.getQuestion()?.status).toBe("expired");
       expect(() =>
-        harness.session.controls.answer?.(harness.session.live.getQuestion()!.id, { q1: "SQLite" }),
+        harness.session.controls.answer?.(
+          harness.session.live.getQuestion()!.id,
+          { q1: "SQLite" },
+        ),
       ).toThrow("no longer waiting");
     } finally {
       vi.useRealTimers();
@@ -811,7 +881,10 @@ describe("ClaudeInteractiveSession", () => {
       });
       harness.receive({
         type: "assistant",
-        message: { id: "message-1", content: [{ type: "text", text: "Done." }] },
+        message: {
+          id: "message-1",
+          content: [{ type: "text", text: "Done." }],
+        },
       });
       const final = harness.receive({
         type: "result",

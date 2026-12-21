@@ -1,3 +1,7 @@
+import type {
+  ElicitRequestFormParams,
+  ElicitResult,
+} from "@modelcontextprotocol/client";
 import type { ToolCallEffect, ToolRiskLevel } from "../types.js";
 
 export const MCP_CONFIG_SCHEMA_VERSION = 1;
@@ -16,7 +20,11 @@ export type McpConfigSource =
   | "override";
 export type McpTransportType = "stdio" | "streamable-http" | "sse";
 export type McpSecurityProfile = "weak" | "balanced" | "strict";
-export type McpElicitationMode = "disabled";
+export type McpElicitationMode = "disabled" | "form";
+export type McpElicitationHandler = (
+  request: ElicitRequestFormParams,
+  signal?: AbortSignal,
+) => Promise<ElicitResult>;
 export type McpSamplingMode = "disabled" | "ask-agent";
 export type McpRootMode = "disabled" | "workspace";
 export type McpTaskMode = "disabled" | "optional";
@@ -122,6 +130,7 @@ export interface McpToolOverride {
   riskLevel?: ToolRiskLevel;
   effect?: ToolCallEffect;
   readOnlyInAskMode?: boolean;
+  approval?: "always";
 }
 
 export interface McpServerConfig {
@@ -144,6 +153,7 @@ export interface McpServerConfig {
   roots?: McpRootMode | string[];
   sampling?: McpSamplingMode;
   tasks?: McpTaskMode;
+  elicitation?: McpElicitationMode;
   notes?: string;
 }
 
@@ -225,6 +235,7 @@ export interface McpEffectiveServerConfig extends Omit<
   | "roots"
   | "sampling"
   | "tasks"
+  | "elicitation"
 > {
   enabled: boolean;
   securityProfile: McpSecurityProfile;
@@ -236,6 +247,7 @@ export interface McpEffectiveServerConfig extends Omit<
   roots: McpRootMode | string[];
   sampling: McpSamplingMode;
   tasks: McpTaskMode;
+  elicitation: McpElicitationMode;
   sources: McpConfigSource[];
 }
 
@@ -371,6 +383,7 @@ export interface McpOperationOptions {
   caller?: "model" | "app";
   signal?: AbortSignal;
   onProgress?: (message: string) => void | Promise<void>;
+  elicit?: McpElicitationHandler;
   configurationScope?: "user";
   configOverride?: McpConfigOverride;
   effectiveServer?: McpEffectiveServerConfig;

@@ -19,7 +19,11 @@ describe("OAuth callback identity", () => {
         }),
         expected,
       ),
-    ).toEqual({ code: "code", stateVerified: true });
+    ).toEqual({
+      code: "code",
+      iss: expected.expectedIssuer,
+      stateVerified: true,
+    });
   });
   it("rejects missing state, bare codes, missing issuer, and normalized issuer variants", () => {
     for (const response of [

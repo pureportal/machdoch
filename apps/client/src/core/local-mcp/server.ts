@@ -13,6 +13,7 @@ import { MACHDOCH_STATE_GUIDANCE } from "../_helpers/machdoch-state-tool-definit
 import { MACHDOCH_AGENT_SESSION_GUIDANCE } from "../_helpers/machdoch-session-tool-definitions.js";
 import { createLocalMcpPrompts } from "./prompts.js";
 import { createLocalMcpResources } from "./resources.js";
+import type { McpElicitationHandler } from "../mcp/types.js";
 import type { LocalToolRuntime } from "./runtime.js";
 
 export const createLocalMcpServer = (runtime: LocalToolRuntime): Server => {
@@ -59,6 +60,14 @@ export const createLocalMcpServer = (runtime: LocalToolRuntime): Server => {
   server.setRequestHandler(CallToolRequestSchema, async (request, extra) => {
     const progressToken = request.params._meta?.progressToken;
     let progress = 0;
+    const elicit: McpElicitationHandler | undefined =
+      server.getClientCapabilities()?.elicitation
+        ? (params, signal) =>
+            server.elicitInput(params, {
+              relatedRequestId: extra.requestId,
+              ...(signal ? { signal } : {}),
+            }) as ReturnType<McpElicitationHandler>
+        : undefined;
     try {
       const { toolResult } = await runtime.call(
         request.params.name,
@@ -75,6 +84,7 @@ export const createLocalMcpServer = (runtime: LocalToolRuntime): Server => {
                   message: output.chunk,
                 },
               }),
+        elicit,
       );
       return {
         content: toolResult.content?.map((item) =>
@@ -112,14 +122,19 @@ export const createLocalMcpServer = (runtime: LocalToolRuntime): Server => {
     server.setRequestHandler(ListResourceTemplatesRequestSchema, async () => ({
       resourceTemplates: resources.templates(),
     }));
-    server.setRequestHandler(ReadResourceRequestSchema, async (request, extra) =>
-      resources.read(request.params.uri, extra.signal),
+    server.setRequestHandler(
+      ReadResourceRequestSchema,
+      async (request, extra) =>
+        resources.read(request.params.uri, extra.signal),
     );
   }
   if (prompts.enabled) {
-    server.setRequestHandler(ListPromptsRequestSchema, async (_request, extra) => ({
-      prompts: await prompts.list(extra.signal),
-    }));
+    server.setRequestHandler(
+      ListPromptsRequestSchema,
+      async (_request, extra) => ({
+        prompts: await prompts.list(extra.signal),
+      }),
+    );
     server.setRequestHandler(GetPromptRequestSchema, async (request, extra) =>
       prompts.get(
         request.params.name,

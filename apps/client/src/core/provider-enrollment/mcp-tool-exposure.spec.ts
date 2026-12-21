@@ -21,6 +21,7 @@ const createServer = (
   roots: "workspace",
   sampling: "disabled",
   tasks: "optional",
+  elicitation: "disabled",
   sources: ["override"],
   ...overrides,
 });

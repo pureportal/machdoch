@@ -71,7 +71,7 @@ const DEFAULT_MCP_DEFAULTS: McpEffectiveDefaults = {
   roots: "workspace",
   sampling: "disabled",
   tasks: "optional",
-  elicitation: "disabled",
+  elicitation: "form",
 };
 const MAX_MCP_CONFIGURATION_FILE_BYTES = 16 * 1024 * 1024;
 
@@ -198,7 +198,7 @@ const isTaskMode = (value: unknown): value is McpTaskMode => {
 };
 
 const isElicitationMode = (value: unknown): value is McpElicitationMode => {
-  return value === "disabled";
+  return value === "disabled" || value === "form";
 };
 
 const isToolEffect = (value: unknown): value is ToolCallEffect => {
@@ -566,6 +566,10 @@ const coerceToolOverrides = (
 
     if (typeof override.readOnlyInAskMode === "boolean") {
       toolOverride.readOnlyInAskMode = override.readOnlyInAskMode;
+    }
+
+    if (override.approval === "always") {
+      toolOverride.approval = "always";
     }
 
     return [[toolName, toolOverride] as const];
@@ -1017,6 +1021,7 @@ const applyServerDefaults = (
     roots: server.roots ?? defaults.roots,
     sampling: server.sampling ?? defaults.sampling,
     tasks: server.tasks ?? defaults.tasks,
+    elicitation: server.elicitation ?? defaults.elicitation,
     sources,
   };
 };
@@ -1130,6 +1135,10 @@ const coerceServerOverride = (
 
   if (isTaskMode(value.tasks)) {
     server.tasks = value.tasks;
+  }
+
+  if (isElicitationMode(value.elicitation)) {
+    server.elicitation = value.elicitation;
   }
 
   if (typeof value.notes === "string") {

@@ -1,9 +1,22 @@
 import { existsSync } from "node:fs";
 import { lstat, readdir, realpath, stat } from "node:fs/promises";
 import { basename, dirname, isAbsolute, relative, resolve } from "node:path";
-import type { AgentModelToolResult, AgentModelToolSpec } from "@machdoch/model-runtime/types";
-import type { ConversationHistoryEntry, ConversationMemoryEntry, TaskActionOutput, TaskExecutionMemoryUpdate, TaskExecutionSection, ToolCallEffect, ToolRiskLevel, UiControlRuntimeInfo } from "../types.js";
+import type {
+  AgentModelToolResult,
+  AgentModelToolSpec,
+} from "@machdoch/model-runtime/types";
+import type {
+  ConversationHistoryEntry,
+  ConversationMemoryEntry,
+  TaskActionOutput,
+  TaskExecutionMemoryUpdate,
+  TaskExecutionSection,
+  ToolCallEffect,
+  ToolRiskLevel,
+  UiControlRuntimeInfo,
+} from "../types.js";
 import type { ToolName } from "../runtime-contract.generated.js";
+import type { McpElicitationHandler } from "../mcp/types.js";
 
 export const MAX_DIRECTORY_ENTRIES = 60;
 export const MAX_SEARCH_RESULTS = 25;
@@ -51,6 +64,7 @@ export interface AgentToolExecutionContext {
   signal?: AbortSignal;
   memory: ConversationMemoryRuntime;
   uiControl?: UiControlRuntimeInfo;
+  elicit?: McpElicitationHandler;
   onOutput?: (
     output: Omit<TaskActionOutput, "toolName">,
   ) => void | Promise<void>;

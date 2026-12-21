@@ -1,4 +1,4 @@
-import type { CreateMessageRequest } from "@modelcontextprotocol/sdk/types.js";
+import type { CreateMessageRequest } from "@modelcontextprotocol/client";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { RuntimeConfig } from "../runtime-contract.generated.js";
 import type { McpEffectiveServerConfig } from "./types.js";
@@ -53,6 +53,7 @@ const server: McpEffectiveServerConfig = {
   roots: "workspace",
   sampling: "ask-agent",
   tasks: "optional",
+  elicitation: "disabled",
   sources: ["workspace"],
 };
 

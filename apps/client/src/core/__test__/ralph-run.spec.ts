@@ -8636,6 +8636,89 @@ describe("runRalphFlow", () => {
     );
   });
 
+  it("waits for the user's answer to an MCP server's form and calls again with it", async () => {
+    const answers: unknown[] = [];
+    vi.mocked(mcpClientManager.callTool).mockImplementation(
+      async (_workspaceRoot, _serverId, _toolName, _args, options) => {
+        const answer = await options?.elicit?.({
+          mode: "form",
+          message: "Cancel the reservation for table 7?",
+          requestedSchema: {
+            type: "object",
+            properties: { confirm: { type: "boolean", title: "Confirm" } },
+            required: ["confirm"],
+          },
+        });
+        answers.push(answer);
+        return {
+          content: [{ type: "text", text: JSON.stringify(answer) }],
+          isError: answer?.action !== "accept",
+        };
+      },
+    );
+    const flow = createFlow({
+      blocks: [
+        { id: "start", type: "START", title: "Start" },
+        {
+          id: "cancel",
+          type: "MCP_TOOL",
+          title: "Cancel reservation",
+          serverId: "lecka",
+          toolName: "cancel_reservation",
+          arguments: { reservationId: "r-1" },
+          settings: { mcp: { servers: [{ id: "lecka", enabled: true }] } },
+        },
+        { id: "success", type: "END", title: "Success", status: "success" },
+      ],
+      edges: [
+        {
+          id: "start-to-cancel",
+          from: "start",
+          fromOutput: "SUCCESS",
+          to: "cancel",
+        },
+        {
+          id: "cancel-to-success",
+          from: "cancel",
+          fromOutput: "SUCCESS",
+          to: "success",
+        },
+      ],
+    });
+
+    const paused = await runRalphFlow(flow, runtimeConfig, customizations, {
+      runId: "ralph-mcp-elicitation",
+    });
+
+    expect(paused.status).toBe("waiting-for-input");
+    expect(paused.pendingInput).toMatchObject({
+      blockId: "cancel",
+      prompt: "Cancel the reservation for table 7?",
+      fields: [
+        { id: "confirm", label: "Confirm", type: "boolean", required: true },
+      ],
+    });
+
+    const resumed = await runRalphFlow(flow, runtimeConfig, customizations, {
+      runId: "ralph-mcp-elicitation",
+      ...(paused.checkpoint ? { checkpoint: paused.checkpoint } : {}),
+      inputResponse: {
+        requestId: paused.pendingInput?.id ?? "",
+        action: "submit",
+        values: { confirm: true },
+      },
+    });
+
+    expect(resumed.status).toBe("completed");
+    expect(answers).toEqual([
+      { action: "cancel" },
+      { action: "accept", content: { confirm: true } },
+    ]);
+    expect(
+      resumed.blockResults.find((entry) => entry.blockId === "cancel"),
+    ).toMatchObject({ output: "SUCCESS", attempt: 1 });
+  });
+
   it("routes MCP tool call errors through ERROR edges", async () => {
     vi.mocked(mcpClientManager.callTool).mockResolvedValue({
       content: [

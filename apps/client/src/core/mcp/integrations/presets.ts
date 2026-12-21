@@ -26,6 +26,9 @@ const toolOverrides = (
         riskLevel: settings.risk,
         readOnlyInAskMode:
           settings.effect === "read" || settings.effect === "external-read",
+        ...(settings.approval === "always"
+          ? { approval: "always" as const }
+          : {}),
       },
     ]),
   );

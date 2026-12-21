@@ -42,7 +42,7 @@ export interface McpProjectionOptions {
 }
 
 const LOCAL_MCP_STARTUP_TIMEOUT_MS = 30_000;
-const ENVIRONMENT_TEMPLATE_PATTERN =/\$\{env:([A-Za-z_][A-Za-z0-9_]*)\}/gu;
+const ENVIRONMENT_TEMPLATE_PATTERN = /\$\{env:([A-Za-z_][A-Za-z0-9_]*)\}/gu;
 const HAS_ENVIRONMENT_TEMPLATE_PATTERN = /\$\{env:[A-Za-z_][A-Za-z0-9_]*\}/u;
 
 const getCapabilities = (
@@ -180,7 +180,8 @@ const shouldProxyServer = (
   return undefined;
 };
 
-export const PROJECTED_MCP_SERVER_KEY_PATTERN = /^machdoch-[a-z0-9_-]{1,4}-[0-9a-f]{8}$/u;
+export const PROJECTED_MCP_SERVER_KEY_PATTERN =
+  /^machdoch-[a-z0-9_-]{1,4}-[0-9a-f]{8}$/u;
 
 const createProjectedServerId = (
   provider: AgentCliProvider,
@@ -313,6 +314,7 @@ const createProxyConfig = (
     roots: "workspace",
     sampling: "disabled",
     tasks: "optional",
+    elicitation: "disabled",
     sources: ["override"],
   };
   const providerConfig = mapNativeServer(provider, proxyServer);
@@ -357,6 +359,7 @@ const createLocalMcpProjection = (
     roots: "workspace",
     sampling: "disabled",
     tasks: "disabled",
+    elicitation: "disabled",
     sources: ["override"],
   };
   return {

@@ -1,7 +1,11 @@
 import { randomUUID } from "node:crypto";
 import type { RuntimeConfig } from "../runtime-contract.generated.js";
 import type { AgentModelToolCall } from "@machdoch/model-runtime/types";
-import type { TaskActionOutputHandler, UiControlRuntimeInfo } from "../types.js";
+import type {
+  TaskActionOutputHandler,
+  UiControlRuntimeInfo,
+} from "../types.js";
+import type { McpElicitationHandler } from "../mcp/types.js";
 import {
   createToolDefinitions,
   executeToolCall,
@@ -47,6 +51,7 @@ export const createLocalToolRuntime = (options: LocalToolRuntimeOptions) => {
       args: Record<string, unknown>,
       signal?: AbortSignal,
       onOutput?: TaskActionOutputHandler,
+      elicit?: McpElicitationHandler,
     ): Promise<AgentToolExecutionResult> {
       const execution = (async () => {
         const signals = [options.signal, signal].filter(
@@ -77,6 +82,7 @@ export const createLocalToolRuntime = (options: LocalToolRuntimeOptions) => {
             : undefined,
           options.runId,
           combinedSignal,
+          elicit,
         );
         combinedSignal.throwIfAborted();
         if (!result) throw new Error(`Tool ${name} did not return a result.`);
