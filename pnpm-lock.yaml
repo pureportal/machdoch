@@ -98,11 +98,11 @@ importers:
         specifier: ^1.32.2
         version: 1.32.2
       '@pureportal/catalog':
-        specifier: 0.22.0
-        version: 0.22.0
+        specifier: 0.28.0
+        version: 0.28.0
       '@pureportal/discovery':
-        specifier: 0.22.0
-        version: 0.22.0
+        specifier: 0.28.0
+        version: 0.28.0
       '@tauri-apps/api':
         specifier: ^2.12.5
         version: 2.12.5
@@ -2221,11 +2221,11 @@ packages:
     peerDependencies:
       pg: ^8.23.1
 
-  '@pureportal/catalog@0.22.0':
-    resolution: {integrity: sha512-aElkq5HJJEqExtLKgCEw+ioKRDL7FYkAA8Se9PqDsvAFA96JEsWafFH7PQtdRJubeQI9rnNCRf3LVDSTG8y4Rw==, tarball: https://npm.pkg.github.com/download/@pureportal/catalog/0.22.0/e3e5c7a0b96a4a793ef13030a34be0ca334c32d0}
-
   '@pureportal/catalog@0.26.0':
     resolution: {integrity: sha512-ROFaVVwvc62bMwcyAeszBhSTuLVcmDWOcQLm3xA1NS7VnIaEyhZny91OZ77dtMUCpmLvSY7GtB0jvyUbPrdeVQ==, tarball: https://npm.pkg.github.com/download/@pureportal/catalog/0.26.0/111e6fb5333fa05a45064c02651fe46a0b216577}
+
+  '@pureportal/catalog@0.28.0':
+    resolution: {integrity: sha512-AKR1d/ogmEYASzUkoeGmdoVIjR6aMJaOhavhrqr/TDcd6+jBGyn7Ib8tMBia3L6zvqnxAzyeNM9265kQrjke1g==, tarball: https://npm.pkg.github.com/download/@pureportal/catalog/0.28.0/3adb69eb03b7b10700bc3139d0d0894ecbb01adf}
 
   '@pureportal/conformance@0.26.0':
     resolution: {integrity: sha512-EnSTQAxrHUTjyalmJcxF5Kp9T+/qAIhYumMxVW702lvObBbJO6QVzn+d0dTx/JwImWlmtEm7MN80sgaG3+si1w==, tarball: https://npm.pkg.github.com/download/@pureportal/conformance/0.26.0/8604026769268beb72964eb6c39258c3e5d87147}
@@ -2233,8 +2233,8 @@ packages:
     peerDependencies:
       vitest: ^5.1.2
 
-  '@pureportal/discovery@0.22.0':
-    resolution: {integrity: sha512-/XkgzJAleTQ3ExaZHCfcG4tWxKAkrxqqibWHgX0p2oZ+TSPoN9tkEUHQ6tmbDrJ7ncfsqlPOCdKeL9OJZ4IsLA==, tarball: https://npm.pkg.github.com/download/@pureportal/discovery/0.22.0/c6333cd6dd718f9342b1f0c10787f9eba89714b9}
+  '@pureportal/discovery@0.28.0':
+    resolution: {integrity: sha512-NwoV5yKGh8/jwjd3XHnakFzAA/ZVdJGH1cUtWjCY0hxGftEXwTc4DzQjr313jdBTaHLGpQzdIpQpC0u86ZnGvg==, tarball: https://npm.pkg.github.com/download/@pureportal/discovery/0.28.0/2dc91155febd9308ebd334762d66342362bdb7ab}
 
   '@pureportal/evals@0.26.0':
     resolution: {integrity: sha512-hs0UZl8pXnFsvk7+UxfMMCFoHD/OkuzjTToF+d9GKCvj2U5Whr/+vkMMUCbfBbjigMs+YyJSjpYa0qPBEevhaQ==, tarball: https://npm.pkg.github.com/download/@pureportal/evals/0.26.0/7af9a670577e825386e7e6a942d9f18f4b02187f}
@@ -8027,9 +8027,9 @@ snapshots:
       - h3
       - hono
 
-  '@pureportal/catalog@0.22.0': {}
-
   '@pureportal/catalog@0.26.0': {}
+
+  '@pureportal/catalog@0.28.0': {}
 
   '@pureportal/conformance@0.26.0(vitest@5.1.2)':
     dependencies:
@@ -8041,7 +8041,7 @@ snapshots:
       - '@cfworker/json-schema'
       - supports-color
 
-  '@pureportal/discovery@0.22.0':
+  '@pureportal/discovery@0.28.0':
     dependencies:
       bonjour-service: 1.4.4
 
