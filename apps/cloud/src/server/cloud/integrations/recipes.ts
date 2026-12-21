@@ -9,7 +9,11 @@ import {
   type RecipeInput,
   type RecipeTemplate,
 } from "@pureportal/catalog";
-import type { ConnectionSummary, HostSession } from "@pureportal/host";
+import {
+  AuthorizationRequiredError,
+  type ConnectionSummary,
+  type HostSession,
+} from "@pureportal/host";
 import { automationInputSchema } from "../../../lib/cloud-automation-contract";
 import type { CloudActor } from "../../../lib/cloud-contract";
 import type { CloudRecipe, CloudRecipeApp } from "../../../lib/cloud-recipes";
@@ -151,11 +155,16 @@ export class CloudRecipes {
   }
 
   private async toolNames(connectionId: string): Promise<Set<string>> {
-    const session = await this.integrations.host.open(connectionId);
     try {
-      return new Set((await session.tools()).map((tool) => tool.tool.name));
-    } finally {
-      await session.close();
+      const session = await this.integrations.host.open(connectionId);
+      try {
+        return new Set((await session.tools()).map((tool) => tool.tool.name));
+      } finally {
+        await session.close();
+      }
+    } catch (error) {
+      if (error instanceof AuthorizationRequiredError) return new Set();
+      throw error;
     }
   }
 
