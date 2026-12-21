@@ -49,8 +49,8 @@ it("retries failed dispatches with a doubling delay capped at one minute and res
     0, 2000, 6000, 14_000, 30_000, 62_000, 122_000, 182_000, 187_000, 189_000,
   ]);
   expect(console.error).toHaveBeenCalledWith(
-    "Schedule dispatch failed",
-    "Error",
+    "Schedule dispatch failed:",
+    "Error: database unavailable",
   );
 });
 

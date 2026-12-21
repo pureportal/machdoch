@@ -1,3 +1,5 @@
+import { loggedError } from "./logged-error";
+
 export const periodicLoopDelays = {
   busy: 1000,
   idle: 5000,
@@ -53,10 +55,7 @@ export class CloudPeriodicLoop {
             : periodicLoopDelays.idle;
         },
         (error: unknown) => {
-          console.error(
-            `${this.name} failed`,
-            error instanceof Error ? error.name : "Unknown error",
-          );
+          console.error(`${this.name} failed:`, loggedError(error));
           const delay = this.retryDelay;
           this.retryDelay = Math.min(
             periodicLoopDelays.maximumRetry,

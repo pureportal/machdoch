@@ -11,6 +11,7 @@ import type { AgentAction } from "../../../lib/cloud-chat-contract";
 import type { CloudActor } from "../../../lib/cloud-contract";
 import type { CloudIntegrations } from "../integrations/cloud-integrations";
 import { completedCall, resultText } from "../integrations/tool-results";
+import { loggedError } from "../logged-error";
 import type { AgentProposal } from "./agent-tool";
 
 const maximumIntegrationToolBytes = 32_000;
@@ -74,8 +75,8 @@ export class AgentIntegrationTools {
       } catch (error) {
         await session?.close();
         console.error(
-          `Integration ${connection.name} is unavailable`,
-          errorText(error),
+          `Integration ${connection.name} is unavailable:`,
+          loggedError(error),
         );
         continue;
       }
