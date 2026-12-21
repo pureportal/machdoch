@@ -246,10 +246,8 @@ export function ExecutionProfileForm({
           </Select>
         ) : (
           <p className="cloud-setup-empty">
-            <Link href="/cloud/settings/integrations">
-              Connect GitHub or GitLab
-            </Link>{" "}
-            to choose a repository.
+            <Link href="/cloud/settings/git">Connect GitHub or GitLab</Link> to
+            choose a repository.
           </p>
         )}
       </Field>

@@ -62,11 +62,19 @@ export const automation = automationFieldsSchema.extend({
   createdAt: z.iso.datetime(),
 });
 
-const savedAutomation = automation.extend({
-  webhookUrl: z
+const automationWebhook = z.object({
+  url: z.string(),
+  secret: z
     .string()
+    .describe("Standard Webhooks signing secret for the sender."),
+});
+
+const savedAutomation = automation.extend({
+  webhook: automationWebhook
     .nullable()
-    .describe("Webhook address. Returned only when a new one is created."),
+    .describe(
+      "Webhook address and signing secret. Returned only when new ones are created.",
+    ),
 });
 
 export const automationRun = z.object({
@@ -241,15 +249,15 @@ export const automationsContract = {
     operationId: "rotate_automation_webhook",
     summary: "Replace an automation's webhook address",
     description:
-      "Creates a new webhook address for a webhook automation. The old address stops working.",
+      "Creates a new webhook address and signing secret for a webhook automation. The old ones stop working.",
     tag: TAG,
     area: AREA,
     mcp: "excluded",
-    reason: "Returns a secret address that is shown once in the browser.",
+    reason: "Returns a signing secret that is shown once in the browser.",
     access: "session",
   })
     .input(z.object({ automationId }))
-    .output(z.object({ webhookUrl: z.string() })),
+    .output(automationWebhook),
   run: operation({
     method: "POST",
     path: "/automations/{automationId}/run",

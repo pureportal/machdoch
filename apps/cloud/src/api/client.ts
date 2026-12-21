@@ -31,7 +31,6 @@ export type MimoriiSettings = Json<"get_mimorii_settings">;
 export type ScheduleOccurrence =
   Json<"list_schedule_occurrences">["items"][number];
 export type RecurrencePreview = Json<"preview_recurrence">;
-export type AgentConnector = Json<"list_agent_connectors">["items"][number];
 export type ConnectedApp = Json<"list_connected_apps">["items"][number];
 export type ConnectionScope = ConnectedApp["scopes"][number];
 export type ConnectionTrust = NonNullable<ConnectedApp["trust"]>;

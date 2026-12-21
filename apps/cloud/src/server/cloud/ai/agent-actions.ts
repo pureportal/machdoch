@@ -1,4 +1,10 @@
+import { ToolUnavailableError } from "@pureportal/host";
 import { automationMarker } from "../../../lib/git-events";
+import {
+  INTEGRATIONS_PATH,
+  type CloudIntegrations,
+} from "../integrations/cloud-integrations";
+import { completedCall, resultText } from "../integrations/tool-results";
 import { issueFilterParameter } from "../../../lib/issue-filter-model";
 import type { CloudGitPullRequests } from "../git/pull-requests";
 import type { CloudActor } from "../../../lib/cloud-contract";
@@ -28,6 +34,7 @@ import {
 
 interface AgentActionServices {
   origin: string;
+  integrations: CloudIntegrations;
   attachments: CloudAttachments;
   clients: CloudClients;
   automations: CloudAutomations;
@@ -258,6 +265,47 @@ export class CloudAgentActions {
       kind: "automation",
       id: action.automationId,
       label: action.automationName,
+    };
+  }
+
+  private async runIntegrationTool(
+    actor: CloudActor,
+    action: Extract<AgentAction, { kind: "integration_tool" }>,
+  ): Promise<AgentAction["result"]> {
+    const { integrations } = this.services;
+    const connection = await integrations.usableConnection(
+      actor,
+      action.connectionId,
+    );
+    const session = await integrations.host.open(connection.id);
+    try {
+      const result = await completedCall(
+        session,
+        action.tool,
+        action.arguments,
+      );
+      if (result.isError)
+        throw new CloudError(
+          422,
+          "integration_failed",
+          resultText(result, 500),
+        );
+    } catch (error) {
+      if (error instanceof ToolUnavailableError)
+        throw new CloudError(
+          409,
+          "integration_tool_unavailable",
+          `${connection.name} changed this tool. Review it in Integrations.`,
+        );
+      throw error;
+    } finally {
+      await session.close();
+    }
+    return {
+      kind: "integration",
+      id: connection.id,
+      label: connection.name,
+      href: INTEGRATIONS_PATH,
     };
   }
 
@@ -567,6 +615,8 @@ ${automationMarker}`,
         label: "Issues",
         href: `/cloud/issues?${new URLSearchParams({ [issueFilterParameter]: action.filter })}`,
       };
+    if (action.kind === "integration_tool")
+      return this.runIntegrationTool(actor, action);
     const adopted = await this.adoptAttachments(
       actor,
       action.id,

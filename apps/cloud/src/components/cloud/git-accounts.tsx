@@ -275,7 +275,7 @@ export function GitAccountSettings({ canManage }: { canManage: boolean }) {
           <h2>Git</h2>
           {canManage && (
             <Button asChild>
-              <Link href="/cloud/settings/integrations?connect=github">
+              <Link href="/cloud/settings/git?connect=github">
                 Connect GitHub
               </Link>
             </Button>

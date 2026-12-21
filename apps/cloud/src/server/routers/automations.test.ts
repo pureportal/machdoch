@@ -23,8 +23,8 @@ it("creates, edits, toggles, runs and deletes an automation", async () => {
     },
   });
   expect(created.status).toBe(201);
-  const { webhookUrl, ...automation } = await created.json();
-  expect(webhookUrl).toBeNull();
+  const { webhook, ...automation } = await created.json();
+  expect(webhook).toBeNull();
   expect(automation).toMatchObject({ name: "Triage", enabled: true });
   expect(created.headers.get("location")).toBe(
     `/api/v1/automations/${automation.id}`,

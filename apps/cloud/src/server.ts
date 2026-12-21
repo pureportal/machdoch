@@ -28,6 +28,7 @@ import { CloudClientMonitor } from "./server/cloud/activity/client-monitor";
 import { CloudPeriodicLoop } from "./server/cloud/periodic-loop";
 import { hostedRunnerOrigin } from "./server/cloud/execution/hosted-runners";
 import { closePurePortal } from "./server/pureportal/handler";
+import { isIntegrationRoute } from "./server/cloud/integrations/integration-routes";
 
 type Command = "dev" | "serve";
 
@@ -250,7 +251,9 @@ async function dispatchHttpRequest(
   }
   if (
     pathname.startsWith("/auth/") ||
-    (pathname.startsWith("/oauth/") && pathname !== "/oauth/consent")
+    (pathname.startsWith("/oauth/") &&
+      pathname !== "/oauth/consent" &&
+      !isIntegrationRoute(pathname))
   ) {
     const runtime = getRuntime();
     await sendFetchResponse(
@@ -270,7 +273,8 @@ async function dispatchHttpRequest(
     pathname === "/api" ||
     pathname.startsWith("/api/") ||
     pathname === "/mcp" ||
-    pathname.startsWith("/.well-known/oauth-")
+    pathname.startsWith("/.well-known/oauth-") ||
+    isIntegrationRoute(pathname)
   ) {
     const runtime = getRuntime();
     const controller = new AbortController();

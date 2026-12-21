@@ -31,7 +31,7 @@ const tokens: AuthTokens = {
   fontFamily: "inherit",
 };
 
-function CloudAuth({ children }: { children: React.ReactNode }) {
+export function CloudAuth({ children }: { children: React.ReactNode }) {
   return (
     <AuthThemeProvider light={tokens} dark={tokens}>
       {children}

@@ -3,6 +3,7 @@ import {
   run,
   type AiConnection,
   type AiErrorCode,
+  type AiMcpServer,
 } from "@pureportal/ai";
 import type { CloudCliProvider } from "@machdoch/fleet-protocol/cloud-providers";
 import { agentModelUsage } from "@machdoch/model-runtime/kit-model-adapter";
@@ -47,6 +48,7 @@ export class CliModelFailure extends Error {
 
 async function runCliTurn(
   cli: CliModelConnection,
+  mcpServers: Readonly<Record<string, AiMcpServer>>,
   parameters: AgentModelStartParams,
 ): Promise<AgentModelTurn> {
   const images = (parameters.imageInputs ?? []).flatMap(
@@ -62,6 +64,7 @@ async function runCliTurn(
     instructions: parameters.systemPrompt,
     prompt: parameters.userPrompt,
     ...(images.length ? { images } : {}),
+    ...(Object.keys(mcpServers).length ? { mcpServers } : {}),
     ...(parameters.tools.length
       ? {
           functionTools: parameters.tools.map(
@@ -105,11 +108,12 @@ async function runCliTurn(
 
 export function createCliModelAdapter(
   cli: CliModelConnection,
+  mcpServers: Readonly<Record<string, AiMcpServer>>,
 ): AgentModelAdapter {
   return {
     async startTurn(parameters): Promise<AgentModelTurn> {
       try {
-        return await runCliTurn(cli, parameters);
+        return await runCliTurn(cli, mcpServers, parameters);
       } catch (error) {
         if (!(error instanceof AiError) || error.code === "canceled")
           throw error;

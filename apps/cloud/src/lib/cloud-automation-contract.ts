@@ -120,7 +120,19 @@ export const automationTriggerSchema = z.discriminatedUnion("kind", [
       .max(automationOutcomes.length)
       .default(["failed"]),
   }),
-  z.strictObject({ kind: z.literal("webhook") }),
+  z.strictObject({
+    kind: z.literal("webhook"),
+    source: z
+      .strictObject({
+        connectionId: z.string().trim().min(1).max(100),
+        eventTypes: z
+          .array(z.string().trim().min(1).max(200))
+          .min(1, "Choose at least one event.")
+          .max(50),
+      })
+      .nullable()
+      .default(null),
+  }),
   z.strictObject({ kind: z.literal("manual") }),
   z.strictObject({ kind: z.literal("issue_triaged") }),
   z.strictObject({
@@ -306,6 +318,14 @@ export const automationActionSchema = z.discriminatedUnion("kind", [
     documentId: cloudId,
     heading: template(200).trim().min(1),
     body: template(50_000).trim().min(1),
+  }),
+  z.strictObject({
+    kind: z.literal("call_tool"),
+    app: z.string().trim().min(1).max(60),
+    connectionId: z.string().trim().min(1).max(100).nullable(),
+    tool: z.string().trim().min(1).max(200),
+    arguments: z.record(z.string(), z.unknown()),
+    inputs: z.record(z.string(), z.string().max(2_000)).default({}),
   }),
   z.strictObject({
     kind: z.literal("notify"),
@@ -537,9 +557,14 @@ export interface CloudAutomationRun {
   finishedAt: string | null;
 }
 
+export interface AutomationWebhook {
+  url: string;
+  secret: string;
+}
+
 export interface AutomationSecret {
   id: string;
-  webhookUrl: string | null;
+  webhook: AutomationWebhook | null;
 }
 
 export const maximumWebhookPayloadBytes = 64 * 1024;

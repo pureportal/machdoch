@@ -1,16 +1,28 @@
-import { API_PREFIX, createApiHandler, type ApiHandler } from "@pureportal/api";
+import {
+  API_PREFIX,
+  ApiError,
+  createApiHandler,
+  type Actor,
+  type ApiHandler,
+} from "@pureportal/api";
 import { createPgIdempotencyStore } from "@pureportal/api/pg";
+import type { IntegrationHost } from "@pureportal/host";
+import { createIntegrationsRouter } from "@pureportal/host/api";
 import { createConnectionsRouter, type McpEndpoint } from "@pureportal/server";
 import { createWebhookRouter } from "@pureportal/webhooks";
 import { cloudDocument } from "../../contract";
 import { cloudEvents } from "../../contract/events";
 import { TITLE } from "../../contract/shared";
+import type { CloudActor } from "../../lib/cloud-contract";
+import { memberOwner } from "../cloud/integrations/cloud-integrations";
+import { THIRD_PARTY_PRESETS } from "../cloud/integrations/presets";
 import type { CloudRuntime } from "../cloud/runtime";
 import { administrationRouter } from "../routers/administration";
 import { agentSettingsRouter } from "../routers/agent-settings";
 import { aiRouter } from "../routers/ai";
 import { attachmentsRouter } from "../routers/attachments";
 import { automationsRouter } from "../routers/automations";
+import { recipesRouter } from "../routers/recipes";
 import { chatsRouter } from "../routers/chats";
 import { loopsRouter } from "../routers/loops";
 import { productsRouter } from "../routers/products";
@@ -53,6 +65,29 @@ function authSecret(): string {
   if (!value || Buffer.byteLength(value) < 32)
     throw new Error("AUTH_SECRET must hold at least 32 bytes.");
   return value;
+}
+
+function memberOf(actor: Actor): CloudActor {
+  if (!actor.tenantId)
+    throw new ApiError("forbidden", "Choose an organization first.");
+  return { organizationId: actor.tenantId, userId: actor.userId };
+}
+
+function integrationsRouter(runtime: CloudRuntime) {
+  const integrations = runtime.integrations.service;
+  const disconnect = async (connectionId: string) => {
+    await runtime.automations.service.removeForConnection(connectionId);
+    return integrations.host.disconnect(connectionId);
+  };
+  return createIntegrationsRouter({
+    host: new Proxy({} as IntegrationHost, {
+      get: (_target, key) =>
+        key === "disconnect" ? disconnect : Reflect.get(integrations.host, key),
+    }),
+    presets: THIRD_PARTY_PRESETS,
+    ownerOf: (actor) => memberOwner(memberOf(actor)),
+    organizationOf: (actor) => integrations.organizationOf(memberOf(actor)),
+  });
 }
 
 function routeMatcher(document: {
@@ -119,6 +154,8 @@ async function createCloudPurePortal(
         store: runtime.webhooks.service.store,
         events: cloudEvents,
       }),
+      integrations: integrationsRouter(runtime),
+      recipes: recipesRouter(runtime),
       ...createConnectionsRouter({ authorizationServer, auditStore }),
     },
     origin: runtime.origin,

@@ -26,7 +26,7 @@ describe("setup checklist", () => {
       ["execution", false],
       ["members", false],
     ]);
-    expect(steps[0]!.href).toBe("/cloud/settings/integrations?connect=github");
+    expect(steps[0]!.href).toBe("/cloud/settings/git?connect=github");
   });
 
   it("adds repository and personal account steps once GitHub is connected", () => {

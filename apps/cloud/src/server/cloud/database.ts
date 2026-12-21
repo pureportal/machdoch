@@ -1,6 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { idempotencyMigrations } from "@pureportal/api/pg";
 import { authMigrations } from "@pureportal/auth";
+import { hostMigrations } from "@pureportal/host/pg";
 import { oauthMigrations } from "@pureportal/oauth/pg";
 import { serverMigrations } from "@pureportal/server/pg";
 import { webhookMigrations } from "@pureportal/webhooks/pg";
@@ -13,6 +14,7 @@ const kitMigrations = new Map(
     ...idempotencyMigrations,
     ...serverMigrations,
     ...webhookMigrations,
+    ...hostMigrations,
   ].map((migration) => [migration.id, migration.sql]),
 );
 
@@ -122,6 +124,7 @@ export const cloudMigrations = [
   "109-cli-provider-sign-in.sql",
   "110-webhook-events.sql",
   "111-connected-app-notifications.sql",
+  "112-integrations.sql",
 ];
 
 export async function cloudMigrationSql(name: string): Promise<string> {

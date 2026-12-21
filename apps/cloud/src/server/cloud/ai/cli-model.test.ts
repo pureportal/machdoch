@@ -16,11 +16,10 @@ let directory: string;
 let home: string;
 
 function adapter(provider: CloudCliProvider, executable: string) {
-  return createCliModelAdapter({
-    provider,
-    model: "sonnet",
-    connection: { executable, home },
-  });
+  return createCliModelAdapter(
+    { provider, model: "sonnet", connection: { executable, home } },
+    {},
+  );
 }
 
 beforeAll(async () => {

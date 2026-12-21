@@ -14,7 +14,7 @@ AUTH_SECRET=<at least 32 random bytes>
 
 Start the container behind an HTTPS reverse proxy and expose port 43188. On first start, Cloud prints a one-time setup link; open it to create the owner account. Cloud generates its credential encryption key in PostgreSQL. When rotating `AUTH_SECRET`, keep the old value in `AUTH_SECRET_PREVIOUS` until existing sessions expire.
 
-Owners can turn on sign-in with PurePortal ID in the sign-in settings. `PUREPORTAL_ACCOUNT_URL` overrides the account server. `PUREPORTAL_ID_CLIENT_ID`, `PUREPORTAL_ACCOUNT_CLIENT_KEY` (PEM private key) and `PUREPORTAL_ACCOUNT_CLIENT_KEY_ID` are only for the hosted machdoch.cloud and are set together. `PASSWORD_BREACH_CHECK=off` disables the breached-password lookup for installations without internet access.
+Owners can turn on sign-in with PurePortal ID in the sign-in settings. `PUREPORTAL_ACCOUNT_URL` overrides the account server. `PUREPORTAL_ID_CLIENT_ID`, `PUREPORTAL_ACCOUNT_CLIENT_KEY` (PEM private key) and `PUREPORTAL_ACCOUNT_CLIENT_KEY_ID` are only for the hosted machdoch.cloud and are set together. `PASSWORD_BREACH_CHECK=off` disables the breached-password lookup for installations without internet access. `MACHDOCH_CLOUD_INTEGRATIONS_PRIVATE_NETWORK=enabled` lets integrations connect to servers on private networks.
 
 ```bash
 docker run --detach --name machdoch-cloud --restart unless-stopped \

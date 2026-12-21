@@ -1,9 +1,6 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { PGlite } from "@electric-sql/pglite";
-import { Client } from "@modelcontextprotocol/sdk/client/index.js";
-import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
-import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import {
   afterAll,
   afterEach,
@@ -13,7 +10,6 @@ import {
   it,
   vi,
 } from "vitest";
-import { z } from "zod";
 import type {
   AgentModelStartParams,
   AgentModelTurn,
@@ -29,7 +25,6 @@ import { cloudMigrationSql, cloudMigrations } from "../database";
 import { FakeGitServer, githubApiUrl } from "../git/test-git-server";
 import { createCloudRuntime, type CloudRuntime } from "../runtime";
 import { createTestCloudDatabase } from "../test-database";
-import type { McpConnectorTarget } from "./agent-connectors";
 
 const repositoryUrl = "https://github.test/acme/app";
 let database: Awaited<ReturnType<typeof createTestCloudDatabase>>;
@@ -40,7 +35,6 @@ let providerId: string;
 let teamId: string;
 let projectId: string;
 let issueId: string;
-let connected: McpConnectorTarget[];
 let server: FakeGitServer;
 const organizationToken = `github_pat_${"o".repeat(40)}`;
 let start: ReturnType<
@@ -58,28 +52,6 @@ function toolCall(name: string, args: Record<string, unknown>): AgentModelTurn {
     toolCalls: [{ id: `call-${randomUUID()}`, name, arguments: args }],
     usage: { totalTokens: 10 },
   };
-}
-
-async function connect(target: McpConnectorTarget): Promise<Client> {
-  connected.push(target);
-  if (target.url.includes("offline")) throw new Error("connection refused");
-  const server = new McpServer({ name: "docs", version: "1.0.0" });
-  server.registerTool(
-    "lookup",
-    {
-      description: "Look up a runbook",
-      inputSchema: { topic: z.string() },
-    },
-    async ({ topic }) => ({
-      content: [{ type: "text", text: `Runbook for ${topic}` }],
-    }),
-  );
-  const [clientTransport, serverTransport] =
-    InMemoryTransport.createLinkedPair();
-  await server.connect(serverTransport);
-  const client = new Client({ name: "machdoch-test", version: "1.0.0" });
-  await client.connect(clientTransport);
-  return client;
 }
 
 async function ask(
@@ -116,7 +88,6 @@ beforeEach(async () => {
   await database.engine.exec(
     "TRUNCATE organizations,users CASCADE; TRUNCATE cloud_credential_key_checks",
   );
-  connected = [];
   const organizationId = randomUUID();
   owner = { userId: randomUUID(), organizationId };
   member = { userId: randomUUID(), organizationId };
@@ -143,7 +114,6 @@ beforeEach(async () => {
   runtime = createCloudRuntime(database, "https://cloud.example.test", {
     credentialsCipher: new SettingsCipher(randomBytes(32)),
     gitFetch: server.transport,
-    mcpConnect: connect,
     modelAdapterFactory: async () => ({
       startTurn: start,
       continueTurn: async () => {
@@ -340,7 +310,7 @@ it("restricts agent tools and handoffs to the allowed repositories", async () =>
   const allowed = await run(owner);
   expect(allowed.steps[0]).toBe("Found 1 pull request");
   expect(allowed.profiles.map((entry) => entry.id)).toEqual([profile.id]);
-  expect((await runtime.chat.personalization.get(owner)).repositoryIds).toEqual(
+  expect(await runtime.chat.personalization.repositoryIds(owner)).toEqual(
     [appId, webId].sort(),
   );
   await expect(
@@ -350,84 +320,7 @@ it("restricts agent tools and handoffs to the allowed repositories", async () =>
   ).rejects.toMatchObject({ status: 422, code: "repository_unavailable" });
 });
 
-it("adds personal MCP connectors whose tools reach only that user's agent sessions", async () => {
-  const key = randomUUID();
-  const input = {
-    name: "docs",
-    url: "https://mcp.example.test/mcp",
-    token: "connector-secret",
-  };
-  const connector = await runtime.chat.personalization.addConnector(
-    owner,
-    key,
-    input,
-  );
-  expect(connector).toMatchObject({
-    name: "docs",
-    url: input.url,
-    authenticated: true,
-  });
-  expect(
-    await runtime.chat.personalization.addConnector(owner, key, input),
-  ).toEqual(connector);
-  await expect(
-    runtime.chat.personalization.addConnector(owner, randomUUID(), input),
-  ).rejects.toMatchObject({ status: 409, code: "connector_exists" });
-  await expect(
-    runtime.chat.personalization.addConnector(owner, randomUUID(), {
-      name: "offline",
-      url: "https://offline.example.test/mcp",
-      token: null,
-    }),
-  ).rejects.toMatchObject({ status: 422, code: "connector_unavailable" });
-  const stored = await database.engine.query<{ token: Uint8Array }>(
-    "SELECT token FROM cloud_agent_mcp_connectors",
-  );
-  expect(Buffer.from(stored.rows[0]!.token).toString("utf8")).not.toContain(
-    "connector-secret",
-  );
-  expect((await runtime.chat.personalization.get(member)).connectors).toEqual(
-    [],
-  );
-
-  connected = [];
-  start
-    .mockResolvedValueOnce(toolCall("mcp_docs_lookup", { topic: "deploys" }))
-    .mockResolvedValueOnce(answer);
-  const turn = await ask(owner);
-  expect(start.mock.calls[0]![0].tools.map((tool) => tool.name)).toContain(
-    "mcp_docs_lookup",
-  );
-  expect(connected).toEqual([
-    { name: "docs", url: input.url, token: "connector-secret" },
-  ]);
-  expect(start.mock.calls[1]![0].userPrompt).toContain("Runbook for deploys");
-  expect(turn.steps.map((step) => step.failed)).toEqual([false]);
-
-  start.mockClear();
-  await ask(member);
-  expect(
-    start.mock.calls[0]![0].tools.some((tool) => tool.name.startsWith("mcp_")),
-  ).toBe(false);
-
-  await runtime.chat.personalization.removeConnector(
-    owner,
-    randomUUID(),
-    connector.id,
-  );
-  expect((await runtime.chat.personalization.get(owner)).connectors).toEqual(
-    [],
-  );
-  await expect(
-    runtime.chat.personalization.removeConnector(
-      owner,
-      randomUUID(),
-      connector.id,
-    ),
-  ).rejects.toMatchObject({ status: 404 });
-});
-
-it("adds the connector and allowed repository tables in migration 085", async () => {
+it("keeps allowed repositories and drops personal connectors after migration 111", async () => {
   const engine = new PGlite();
   await engine.exec(
     await readFile(new URL("./../schema.sql", import.meta.url), "utf8"),
@@ -441,15 +334,7 @@ it("adds the connector and allowed repository tables in migration 085", async ()
         [table],
       )
     ).rows.map((row) => row.column_name);
-  expect(await columns("cloud_agent_mcp_connectors")).toEqual([
-    "organization_id",
-    "id",
-    "user_id",
-    "name",
-    "url",
-    "token",
-    "created_at",
-  ]);
+  expect(await columns("cloud_agent_mcp_connectors")).toEqual([]);
   expect(await columns("cloud_agent_allowed_repositories")).toEqual([
     "organization_id",
     "user_id",

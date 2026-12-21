@@ -110,7 +110,7 @@ export const settingsSections = {
   "connected-accounts": {
     group: "account",
     label: "Linked accounts",
-    keywords: ["github", "gitlab", "mcp connectors"],
+    keywords: ["github", "gitlab"],
     view: null,
     manage: null,
   },
@@ -198,6 +198,13 @@ export const settingsSections = {
     view: ["ai.manage"],
     manage: "ai.manage",
   },
+  integrations: {
+    group: "automation",
+    label: "Integrations",
+    keywords: ["mcp", "connectors", "recipes", "mimorii", "oauth"],
+    view: null,
+    manage: null,
+  },
   automations: {
     group: "automation",
     label: "Automations",
@@ -233,10 +240,10 @@ export const settingsSections = {
     view: null,
     manage: "settings.manage",
   },
-  integrations: {
+  git: {
     group: "workspace",
-    label: "Integrations",
-    keywords: ["github", "gitlab", "webhooks", "repositories", "git"],
+    label: "Git",
+    keywords: ["github", "gitlab", "webhooks", "repositories"],
     view: ["git.view", "git.manage"],
     manage: "git.manage",
   },
@@ -465,7 +472,7 @@ const administrationTabSections: Record<string, SettingsSectionId> = {
   roles: "roles",
   authentication: "sso",
   email: "email",
-  git: "integrations",
+  git: "git",
   mimorii: "mimorii",
 };
 

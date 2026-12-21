@@ -234,6 +234,7 @@ function actionVerb(action: AgentAction): string {
   if (action.kind === "issue_task") return "Start task";
   if (action.kind === "pull_request_comment") return "Post comment";
   if (action.kind === "issue_filter") return "Open filter";
+  if (action.kind === "integration_tool") return "Run";
   if (action.kind === "lesson")
     return action.retire
       ? "Retire lesson"
@@ -269,6 +270,7 @@ function appliedLabel(action: AgentAction): string {
   if (action.kind === "pull_request_comment") return "Commented on";
   if (action.kind === "pull_request_review") return "Reviewed";
   if (action.kind === "issue_filter") return "Opened";
+  if (action.kind === "integration_tool") return "Ran in";
   if (action.kind === "release_notes" || action.kind === "release_post")
     return "Drafted";
   if (action.kind === "link") return action.relationId ? "Unlinked" : "Linked";

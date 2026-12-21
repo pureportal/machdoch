@@ -16,9 +16,9 @@ import {
   isPublicReleaseRoute,
   isReleaseFileRoute,
 } from "./releases/release-api";
-import { handleAutomationWebhook } from "./automation/automation-api";
 import { handleLoopSourceEvent } from "./loops/loop-api";
 import { handlePurePortal } from "../pureportal/handler";
+import { handleIntegrationRoute } from "./integrations/integration-routes";
 import {
   handleRunArtifactDownload,
   handleRunnerApi,
@@ -152,6 +152,8 @@ async function route(
   request: Request,
   address: string,
 ): Promise<Response> {
+  const integration = await handleIntegrationRoute(runtime, request, address);
+  if (integration) return integration;
   const refusal = await stepUpRefusal(runtime, request, address);
   if (refusal) return refusal;
   const kit = await handlePurePortal(runtime, request, address);
@@ -177,8 +179,6 @@ async function route(
     path.length === 4
   )
     return handleGitOAuthCallback(runtime, request, path[1] ?? "");
-  if (path[0] === "automations" && path[1] === "hooks" && path.length === 3)
-    return handleAutomationWebhook(runtime, request, path[2] ?? "");
   if (path[0] === "loops" && path[1] === "sources" && path.length === 5)
     return handleLoopSourceEvent(runtime, request, path);
   if (isCustomerRequestIntakeRoute(path))

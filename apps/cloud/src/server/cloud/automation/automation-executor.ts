@@ -31,6 +31,7 @@ import { gitEventKinds } from "../../../lib/git-events";
 import type { CloudGitPullRequests } from "../git/pull-requests";
 import type { CloudPulse } from "../pulse/pulse";
 import type { CloudAutomations } from "./automations";
+import type { CloudToolSteps } from "../integrations/tool-steps";
 import { executeGitAction } from "./automation-git-actions";
 import {
   pullRequestTaskDefaults,
@@ -73,6 +74,7 @@ export interface AutomationServices {
   pullRequests: CloudGitPullRequests;
   automations: CloudAutomations;
   pulse: CloudPulse;
+  toolSteps: CloudToolSteps;
   fetch: typeof fetch;
 }
 
@@ -496,6 +498,17 @@ export class CloudAutomationExecutor {
         return succeeded("Comment added");
       case "create_issue":
         return this.createIssue(run, automation, owner, action, variables, key);
+      case "call_tool":
+        return succeeded(
+          (
+            await this.services.toolSteps.run(
+              owner,
+              action,
+              variables.payload,
+              key("tool"),
+            )
+          ).slice(0, 500),
+        );
       case "ask_agent":
         return this.askAgent(run, automation, owner, action, variables, key);
       case "delegate": {

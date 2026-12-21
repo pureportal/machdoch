@@ -13,6 +13,7 @@ import {
   ModelWorkerFailure,
 } from "./isolated-model";
 import { CliModelFailure, createCliModelAdapter } from "./cli-model";
+import type { CloudAgentEndpoint } from "../integrations/agent-endpoint";
 import { isCloudError } from "../access";
 import { maximumInferenceAnswerBytes } from "./inference-records";
 import { CloudInferenceStore, type ClaimedInference } from "./inference-store";
@@ -91,6 +92,7 @@ export class CloudInferenceWorker {
     private readonly providers: CloudAiProviders,
     private readonly agentTools: CloudAgentTools,
     private readonly files: CloudAttachments,
+    private readonly agentEndpoint: CloudAgentEndpoint,
     private readonly factory: CloudModelAdapterFactory = createIsolatedModelAdapter,
   ) {}
 
@@ -229,16 +231,20 @@ export class CloudInferenceWorker {
       );
       if (resolved.configuration.inferenceRevision !== call.providerRevision)
         throw new InferenceStopped("permission_changed");
-      const createAdapter = async (): Promise<AgentModelAdapter> =>
-        resolved.cli
-          ? createCliModelAdapter(resolved.cli)
-          : this.factory(resolved.connection);
       session = call.runId
         ? undefined
-        : await this.agentTools.open(actor, {
-            providerId: call.providerId,
-            model: call.model,
-          });
+        : await this.agentTools.open(
+            actor,
+            { providerId: call.providerId, model: call.model },
+            !resolved.cli,
+          );
+      const integrationServers =
+        session && resolved.cli ? await this.agentEndpoint.servers(actor) : {};
+      const integrationNames = Object.keys(integrationServers);
+      const createAdapter = async (): Promise<AgentModelAdapter> =>
+        resolved.cli
+          ? createCliModelAdapter(resolved.cli, integrationServers)
+          : this.factory(resolved.connection);
       const images: AgentModelImageInput[] =
         session && call.turnId
           ? (
@@ -273,7 +279,9 @@ export class CloudInferenceWorker {
         toolChoice: "auto" as const,
         ...call.modelOptions,
         model: call.model,
-        systemPrompt: call.systemPrompt,
+        systemPrompt: integrationNames.length
+          ? `${call.systemPrompt}\n\nConnected integrations are available as MCP servers: ${integrationNames.join(", ")}. Use their tools for questions about data in those apps.`
+          : call.systemPrompt,
         parallelAgentMode: "disabled" as const,
         maxOutputTokens: call.maxOutputTokens,
       };

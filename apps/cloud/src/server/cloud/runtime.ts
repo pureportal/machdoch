@@ -86,7 +86,11 @@ import { CloudAgentActions } from "./ai/agent-actions";
 import { CloudAgentHandoffs } from "./ai/agent-handoffs";
 import { CloudAgentRelays } from "./ai/agent-relays";
 import { CloudAgentPersonalization } from "./ai/agent-personalization";
-import { connectMcp, type McpConnect } from "./ai/agent-connectors";
+import { CloudAgentEndpoint } from "./integrations/agent-endpoint";
+import { CloudIntegrations } from "./integrations/cloud-integrations";
+import { CloudSenderSubscriptions } from "./integrations/sender-subscriptions";
+import { CloudToolSteps } from "./integrations/tool-steps";
+import { CloudRecipes } from "./integrations/recipes";
 import { CloudProjectStatuses } from "./project-statuses";
 import {
   CloudProjectUpdates,
@@ -210,6 +214,11 @@ export interface CloudRuntime {
     store: CloudInferenceStore;
     worker: CloudInferenceWorker;
   };
+  integrations: {
+    service: CloudIntegrations;
+    agents: CloudAgentEndpoint;
+    recipes: CloudRecipes;
+  };
   git: {
     connections: CloudGitConnections;
     apps: CloudGitHubApps;
@@ -286,7 +295,6 @@ export function createCloudRuntime(
     gitCacheDirectory?: string;
     candidatePush?: typeof pushCandidate;
     sandboxLocation?: () => Promise<HostSandboxLocation>;
-    mcpConnect?: McpConnect;
     webhookSend?: Sender;
   } = {},
 ): CloudRuntime {
@@ -297,12 +305,17 @@ export function createCloudRuntime(
   );
   const attachments = new CloudAttachments(database);
   const clients = new CloudClients(database);
-  const chatStore = new CloudChatStore(database, attachments);
-  const agentRelays = new CloudAgentRelays(database, attachments);
-  const agentPersonalization = new CloudAgentPersonalization(
+  const integrations = new CloudIntegrations(
     database,
+    origin,
     options.credentialsCipher ?? null,
-    options.mcpConnect ?? connectMcp,
+  );
+  const chatStore = new CloudChatStore(database, attachments, integrations);
+  const agentRelays = new CloudAgentRelays(database, attachments, integrations);
+  const agentPersonalization = new CloudAgentPersonalization(database);
+  const agentEndpoint = new CloudAgentEndpoint(
+    integrations,
+    options.credentialsCipher ?? null,
   );
   const inference = new CloudInferenceStore(database);
   const recurrence = new CloudRecurrencePreview(database);
@@ -404,9 +417,19 @@ export function createCloudRuntime(
     () => wakeReleases(),
   );
   let wakeAutomations = () => {};
-  const automations = new CloudAutomations(database, origin, () =>
-    wakeAutomations(),
+  const automations = new CloudAutomations(
+    database,
+    origin,
+    () => wakeAutomations(),
+    options.credentialsCipher ?? null,
+    new CloudSenderSubscriptions(integrations),
   );
+  const toolSteps = new CloudToolSteps(integrations, origin, () =>
+    import("../pureportal/handler").then(({ cloudPurePortal }) =>
+      cloudPurePortal(runtime),
+    ),
+  );
+  const recipes = new CloudRecipes(integrations, automations, toolSteps);
   const loops = new CloudLoops(database, () => wakeAutomations());
   const executionProfiles = new CloudExecutionProfiles(
     database,
@@ -415,6 +438,7 @@ export function createCloudRuntime(
   );
   const agentActions = new CloudAgentActions({
     origin,
+    integrations,
     attachments,
     clients,
     automations,
@@ -502,6 +526,7 @@ export function createCloudRuntime(
       pullRequests,
       automations,
       pulse,
+      toolSteps,
       fetch: options.automationFetch ?? fetch,
     }),
   );
@@ -565,13 +590,14 @@ export function createCloudRuntime(
       clients,
     },
     agentPersonalization,
+    integrations,
   );
   const identity = new CloudIdentity(
     database,
     origin,
     options.credentialsCipher ?? null,
   );
-  return {
+  const runtime: CloudRuntime = {
     identity,
     releases: {
       products,
@@ -702,9 +728,11 @@ export function createCloudRuntime(
         aiProviders,
         agentTools,
         attachments,
+        agentEndpoint,
         options.modelAdapterFactory,
       ),
     },
+    integrations: { service: integrations, agents: agentEndpoint, recipes },
     git: {
       connections: gitConnections,
       accounts: gitAccounts,
@@ -779,6 +807,7 @@ export function createCloudRuntime(
       pullRequestFixes: new CloudPullRequestFixes(database, pullRequests),
     },
   };
+  return runtime;
 }
 
 export function setCloudRuntimeForTests(
@@ -812,6 +841,7 @@ export async function closeCloudRuntime(): Promise<void> {
     await current.git.backlinkLoop.close();
     await current.git.reviewGuideLoop.close();
     await current.inference.worker.close();
+    await current.integrations.agents.close();
     await current.database.close();
   }
 }

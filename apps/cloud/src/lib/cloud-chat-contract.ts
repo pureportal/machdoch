@@ -169,6 +169,7 @@ export const agentActionResultKinds = [
   "pull_request",
   "task",
   "filter",
+  "integration",
 ] as const;
 export interface AgentActionResult {
   kind: (typeof agentActionResultKinds)[number];
@@ -308,6 +309,12 @@ export type AgentAction = AgentActionBase &
     | {
         kind: "issue_filter";
         filter: string;
+      }
+    | {
+        kind: "integration_tool";
+        connectionId: string;
+        tool: string;
+        arguments: Record<string, unknown>;
       }
     | {
         kind: "lesson";

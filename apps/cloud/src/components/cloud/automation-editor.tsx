@@ -36,6 +36,7 @@ import {
   ActionCard,
   actionIncomplete,
   defaultAction,
+  type EditableActionKind,
 } from "./automation-action-fields";
 import { actionKinds } from "./automation-display";
 import { RevisionChangeFields } from "./revision-change-fields";
@@ -149,6 +150,7 @@ export function AutomationEditor({
   );
   const addable = actionKinds.filter(
     (entry) =>
+      entry.kind !== "call_tool" &&
       (hasIssue || !entry.issue) &&
       (hasPullRequest ||
         !(pullRequestActionKinds as readonly string[]).includes(entry.kind)) &&
@@ -217,7 +219,7 @@ export function AutomationEditor({
               },
             }),
           );
-          await onSaved({ id: automation!.id, webhookUrl: null });
+          await onSaved({ id: automation!.id, webhook: null });
           return;
         }
         const saved = await call(
@@ -236,7 +238,7 @@ export function AutomationEditor({
               })
             : api.POST("/automations", { body: input }),
         );
-        await onSaved({ id: saved.id, webhookUrl: saved.webhookUrl });
+        await onSaved({ id: saved.id, webhook: saved.webhook });
       }}
     >
       <div className="cloud-automation-editor">
@@ -375,7 +377,7 @@ export function AutomationEditor({
                 update({
                   actions: [
                     ...input.actions,
-                    defaultAction(kind as AutomationAction["kind"], {
+                    defaultAction(kind as EditableActionKind, {
                       statuses,
                       options,
                       teamId: input.teamId,

@@ -8,7 +8,10 @@ import { useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import type { AutomationInput } from "@/lib/cloud-automation-contract";
+import type {
+  AutomationInput,
+  AutomationWebhook,
+} from "@/lib/cloud-automation-contract";
 import type { CloudWorkspace } from "@/lib/cloud-contract";
 import type { CloudLoopSummary } from "@/lib/cloud-loop-contract";
 import { holderCan } from "@/lib/cloud-permissions";
@@ -99,9 +102,10 @@ export function LoopList({
   const [templateTeam, setTemplateTeam] = useState<string | null>(null);
   const [draft, setDraft] = useState<AutomationInput | null>(null);
   const [scheduling, setScheduling] = useState(false);
-  const [created, setCreated] = useState<{ id: string; url: string } | null>(
-    null,
-  );
+  const [created, setCreated] = useState<{
+    id: string;
+    webhook: AutomationWebhook;
+  } | null>(null);
   const canWrite =
     holderCan(workspace.actor, "automations.edit") &&
     workspace.teams.length > 0;
@@ -298,15 +302,15 @@ export function LoopList({
           initial={draft}
           onClose={() => setDraft(null)}
           onSaved={async (secret) => {
-            if (secret.webhookUrl)
-              setCreated({ id: secret.id, url: secret.webhookUrl });
+            if (secret.webhook)
+              setCreated({ id: secret.id, webhook: secret.webhook });
             else router.push(`/cloud/automations/${secret.id}`);
           }}
         />
       )}
       {created && (
         <AutomationWebhookDialog
-          url={created.url}
+          webhook={created.webhook}
           onClose={() => {
             setCreated(null);
             router.push(`/cloud/automations/${created.id}`);

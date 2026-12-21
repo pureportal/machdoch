@@ -681,17 +681,22 @@ export const automationTemplates: AutomationTemplate[] = [
     trigger: "webhook",
     requires: [],
     build: (context) =>
-      automation(context, "Create issues from a webhook", { kind: "webhook" }, [
-        {
-          kind: "create_issue",
-          title: "{{payload.title}}",
-          description: "{{payload.description}}\n\n```json\n{{payload}}\n```",
-          statusId: statusIds(context, "triage", "backlog")[0] ?? null,
-          priority: "none",
-          assigneeId: null,
-          labelIds: [],
-          subIssue: false,
-        },
-      ]),
+      automation(
+        context,
+        "Create issues from a webhook",
+        { kind: "webhook", source: null },
+        [
+          {
+            kind: "create_issue",
+            title: "{{payload.title}}",
+            description: "{{payload.description}}\n\n```json\n{{payload}}\n```",
+            statusId: statusIds(context, "triage", "backlog")[0] ?? null,
+            priority: "none",
+            assigneeId: null,
+            labelIds: [],
+            subIssue: false,
+          },
+        ],
+      ),
   },
 ];

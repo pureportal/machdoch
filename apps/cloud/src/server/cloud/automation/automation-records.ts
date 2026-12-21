@@ -20,7 +20,7 @@ export const automationColumns = `a.id,a.name,a.team_id AS "teamId",a.owner_id A
   a.daily_limit AS "dailyLimit",a.enabled,a.revision,a.error,${timestamp("a.next_run_at")} AS "nextRunAt",
   (SELECT ${timestamp("max(r.created_at)")} FROM cloud_automation_runs r WHERE r.organization_id=a.organization_id AND r.automation_id=a.id) AS "lastRunAt",
   (SELECT count(*)::integer FROM cloud_automation_runs r WHERE r.organization_id=a.organization_id AND r.automation_id=a.id AND r.state<>'skipped' AND NOT r.dry_run AND r.created_at>clock_timestamp()-interval '1 day') AS "runsToday",
-  a.webhook_hash IS NOT NULL AS "webhookConfigured",${timestamp("a.created_at")} AS "createdAt"`;
+  a.webhook_receiver IS NOT NULL AS "webhookConfigured",${timestamp("a.created_at")} AS "createdAt"`;
 
 export const automationFrom = `cloud_automations a JOIN users u ON u.id=a.owner_id
   JOIN cloud_teams t ON t.organization_id=a.organization_id AND t.id=a.team_id

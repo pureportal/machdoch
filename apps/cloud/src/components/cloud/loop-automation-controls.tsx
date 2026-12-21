@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import {
   actionNeedsManualIssue,
   type AutomationInput,
+  type AutomationWebhook,
   type CloudAutomation,
 } from "@/lib/cloud-automation-contract";
 import type { CloudWorkspace } from "@/lib/cloud-contract";
@@ -60,7 +61,7 @@ export function LoopAutomationControls({
   const toast = useToast();
   const [pending, setPending] = useState(false);
   const [editing, setEditing] = useState(false);
-  const [webhookUrl, setWebhookUrl] = useState<string | null>(null);
+  const [webhook, setWebhook] = useState<AutomationWebhook | null>(null);
   const canWrite = holderCan(workspace.actor, "automations.edit");
   const admin = holderCan(workspace.actor, "teams.manage");
   const owner = automation.ownerId === workspace.actor.id;
@@ -140,31 +141,34 @@ export function LoopAutomationControls({
             Edit
           </Button>
         )}
-        {automation.trigger.kind === "webhook" && owned && (
-          <ConfirmButton
-            trigger={
-              <Button size="sm" variant="outline">
-                {automation.webhookConfigured
-                  ? "Replace webhook address"
-                  : "Create webhook address"}
-              </Button>
-            }
-            title="Replace webhook address?"
-            description="The current address stops working."
-            actionLabel="Replace"
-            destructive={false}
-            onConfirm={() =>
-              perform(async () => {
-                const secret = await call(
-                  api.POST("/automations/{automationId}/rotate-webhook", {
-                    params: { path: { automationId: automation.id } },
-                  }),
-                );
-                setWebhookUrl(secret.webhookUrl);
-              })
-            }
-          />
-        )}
+        {automation.trigger.kind === "webhook" &&
+          !automation.trigger.source &&
+          owned && (
+            <ConfirmButton
+              trigger={
+                <Button size="sm" variant="outline">
+                  {automation.webhookConfigured
+                    ? "Replace webhook address"
+                    : "Create webhook address"}
+                </Button>
+              }
+              title="Replace webhook address?"
+              description="The current address stops working."
+              actionLabel="Replace"
+              destructive={false}
+              onConfirm={() =>
+                perform(async () => {
+                  setWebhook(
+                    await call(
+                      api.POST("/automations/{automationId}/rotate-webhook", {
+                        params: { path: { automationId: automation.id } },
+                      }),
+                    ),
+                  );
+                })
+              }
+            />
+          )}
         {(owner || admin) && canWrite && (
           <ConfirmButton
             trigger={
@@ -252,14 +256,14 @@ export function LoopAutomationControls({
           onClose={() => setEditing(false)}
           onSaved={async (secret) => {
             router.refresh();
-            if (secret.webhookUrl) setWebhookUrl(secret.webhookUrl);
+            if (secret.webhook) setWebhook(secret.webhook);
           }}
         />
       )}
-      {webhookUrl && (
+      {webhook && (
         <AutomationWebhookDialog
-          url={webhookUrl}
-          onClose={() => setWebhookUrl(null)}
+          webhook={webhook}
+          onClose={() => setWebhook(null)}
         />
       )}
     </>

@@ -29,7 +29,7 @@ import type { AutomationOptions } from "./use-automation-options";
 const { client } = vi.hoisted(() => {
   const respond = () =>
     vi.fn(async () => ({
-      data: { id: "automation-1", webhookUrl: null },
+      data: { id: "automation-1", webhook: null },
       response: { ok: true, status: 200 },
     }));
   return {

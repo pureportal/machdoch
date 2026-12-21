@@ -1,13 +1,14 @@
 "use client";
 
+import type { AutomationWebhook } from "@/lib/cloud-automation-contract";
 import { CopyField } from "@/components/copy-field";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 
 export function AutomationWebhookDialog({
-  url,
+  webhook,
   onClose,
 }: {
-  url: string;
+  webhook: AutomationWebhook;
   onClose: () => void;
 }) {
   return (
@@ -15,9 +16,10 @@ export function AutomationWebhookDialog({
       <DialogContent aria-describedby={undefined}>
         <DialogTitle>Webhook address</DialogTitle>
         <p className="text-sm text-muted-foreground">
-          Copy it now. It is shown only once.
+          Copy both now. They are shown only once.
         </p>
-        <CopyField label="POST JSON to" value={url} monospace />
+        <CopyField label="POST JSON to" value={webhook.url} monospace />
+        <CopyField label="Signing secret" value={webhook.secret} monospace />
       </DialogContent>
     </Dialog>
   );

@@ -31,6 +31,7 @@ import {
   MessageSquare,
   MessageSquarePlus,
   Rocket,
+  Plug,
   Send,
   Signal,
   Sparkles,
@@ -42,6 +43,7 @@ import {
   X,
   type LucideIcon,
 } from "lucide-react";
+import { appBySlug } from "@pureportal/catalog";
 import type {
   AutomationAction,
   AutomationActionKind,
@@ -332,6 +334,13 @@ export const actionKinds: {
     issue: false,
   },
   {
+    kind: "call_tool",
+    label: "Run integration step",
+    icon: Plug,
+    group: "Integrations",
+    issue: false,
+  },
+  {
     kind: "notify",
     label: "Notify",
     icon: Bell,
@@ -601,6 +610,11 @@ export function describeTrigger(
         trigger.events.map((event) => clientEventLabels[event]),
         "",
       );
+    case "webhook":
+      if (trigger.source) return list(trigger.source.eventTypes, "");
+      return (
+        triggerKinds.find((entry) => entry.kind === trigger.kind)?.label ?? ""
+      );
     default:
       return (
         triggerKinds.find((entry) => entry.kind === trigger.kind)?.label ?? ""
@@ -699,5 +713,7 @@ export function describeAction(
       return `Append “${action.heading}”`;
     case "notify":
       return `Notify ${action.channel === "email" ? action.target : notifyChannelLabels[action.channel]}`;
+    case "call_tool":
+      return `Run ${action.tool} in ${appBySlug(action.app)?.name ?? action.app}`;
   }
 }

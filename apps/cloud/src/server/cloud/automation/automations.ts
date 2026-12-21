@@ -1,13 +1,25 @@
 import type { RevisionChange } from "@machdoch/fleet-protocol/cloud-execution";
-import { createHash, randomBytes, randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
+import { ConnectionNotFoundError } from "@pureportal/host";
+import {
+  generateSecret,
+  verifyWebhook,
+  WebhookVerificationError,
+} from "@pureportal/webhooks";
+import * as z from "zod";
 import type { CloudActor, CloudTeam } from "../../../lib/cloud-contract";
 import {
   actionNeedsManualIssue,
   type AutomationInput,
   type AutomationSecret,
+  type AutomationTrigger,
+  type AutomationWebhook,
   type CloudAutomation,
   type CloudAutomationRun,
 } from "../../../lib/cloud-automation-contract";
+import type { SettingsCipher } from "../../settings-crypto";
+import { requireCredentialStorage } from "../credential-storage";
+import type { CloudSenderSubscriptions } from "../integrations/sender-subscriptions";
 import { nextScheduledRun } from "../../../lib/automation-schedule";
 import type { LoopRejection } from "../../../lib/loop-guardrails";
 import {
@@ -40,6 +52,23 @@ export function hashWebhookToken(token: string): string {
   return createHash("sha256").update(token).digest("hex");
 }
 
+type WebhookSource = Extract<AutomationTrigger, { kind: "webhook" }>["source"];
+
+interface WebhookSubscription {
+  connectionId: string;
+  subscriptionId: string;
+}
+
+function sourceOf(trigger: AutomationTrigger): WebhookSource {
+  return trigger.kind === "webhook" ? trigger.source : null;
+}
+
+function webhookSecretContext(organizationId: string, id: string): Buffer {
+  return Buffer.from(
+    JSON.stringify({ kind: "cloud.automation.webhook", organizationId, id }),
+  );
+}
+
 function nextRunAt(input: AutomationInput, enabled: boolean): Date | null {
   return enabled && input.trigger.kind === "schedule"
     ? new Date(nextScheduledRun(input.trigger, Date.now()))
@@ -61,6 +90,18 @@ function requireOwner(automation: CloudAutomation, actor: CloudActor): void {
     );
 }
 
+function requireManualAutomation(input: AutomationInput): void {
+  if (
+    sourceOf(input.trigger) ||
+    input.actions.some((action) => action.kind === "call_tool")
+  )
+    throw new CloudError(
+      422,
+      "recipe_automation",
+      "Integration steps come from recipes. Enable them in Integrations.",
+    );
+}
+
 export async function writeAutomationDefinition(
   sql: CloudSql,
   actor: CloudActor,
@@ -74,6 +115,7 @@ export async function writeAutomationDefinition(
       "automation_team",
       "An automation stays in its original team.",
     );
+  requireManualAutomation(automation);
   const team = await requireTeam(
     sql,
     actor,
@@ -83,7 +125,8 @@ export async function writeAutomationDefinition(
   await validateAutomation(sql, actor, team, automation);
   await sql.query(
     `UPDATE cloud_automations SET name=$3,trigger_kind=$4,trigger=$5,conditions=$6,actions=$7,daily_limit=$8,next_run_at=$9,
-    webhook_hash=CASE WHEN $4='webhook' THEN webhook_hash END,error=NULL,revision=revision+1 WHERE organization_id=$1 AND id=$2`,
+    webhook_receiver=CASE WHEN $4='webhook' THEN webhook_receiver END,webhook_secret=CASE WHEN $4='webhook' THEN webhook_secret END,
+    error=NULL,revision=revision+1 WHERE organization_id=$1 AND id=$2`,
     [
       actor.organizationId,
       current.id,
@@ -105,12 +148,13 @@ export async function insertAutomation(
   team: CloudTeam,
   input: AutomationInput,
   enabled: boolean,
+  recipeId: string | null = null,
 ): Promise<string> {
   await validateAutomation(sql, actor, team, input);
   const id = randomUUID();
   await sql.query(
-    `INSERT INTO cloud_automations (organization_id,id,team_id,owner_id,name,trigger_kind,trigger,conditions,actions,daily_limit,next_run_at,enabled)
-    VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)`,
+    `INSERT INTO cloud_automations (organization_id,id,team_id,owner_id,name,trigger_kind,trigger,conditions,actions,daily_limit,next_run_at,enabled,recipe_id)
+    VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)`,
     [
       actor.organizationId,
       id,
@@ -124,6 +168,7 @@ export async function insertAutomation(
       input.dailyLimit,
       nextRunAt(input, enabled),
       enabled,
+      recipeId,
     ],
   );
   return id;
@@ -134,23 +179,94 @@ export class CloudAutomations {
     private readonly database: CloudDatabase,
     private readonly origin: string,
     private readonly wake: () => void,
+    private readonly cipher: SettingsCipher | null,
+    private readonly senders: CloudSenderSubscriptions,
   ) {}
 
-  private webhookUrl(token: string): string {
-    return `${this.origin}/api/v1/automations/hooks/${token}`;
+  private async storeWebhook(
+    sql: CloudSql,
+    organizationId: string,
+    id: string,
+    receiver: string,
+    secret: string,
+    subscription: WebhookSubscription | null,
+  ): Promise<void> {
+    const cipher = await requireCredentialStorage(sql, this.cipher);
+    await sql.query(
+      "UPDATE cloud_automations SET webhook_receiver=$3,webhook_secret=$4,webhook_subscription=$5 WHERE organization_id=$1 AND id=$2",
+      [
+        organizationId,
+        id,
+        receiver,
+        cipher.encrypt(
+          Buffer.from(secret),
+          webhookSecretContext(organizationId, id),
+        ),
+        subscription ? JSON.stringify(subscription) : null,
+      ],
+    );
   }
 
   private async issueWebhook(
     sql: CloudSql,
     organizationId: string,
     id: string,
-  ): Promise<string> {
-    const token = randomBytes(32).toString("base64url");
-    await sql.query(
-      "UPDATE cloud_automations SET webhook_hash=$3 WHERE organization_id=$1 AND id=$2",
-      [organizationId, id, hashWebhookToken(token)],
+  ): Promise<AutomationWebhook> {
+    const receiver = randomUUID();
+    const secret = generateSecret();
+    await this.storeWebhook(sql, organizationId, id, receiver, secret, null);
+    return { url: `${this.origin}/webhooks/${receiver}`, secret };
+  }
+
+  private async connectSource(
+    actor: CloudActor,
+    id: string,
+    source: NonNullable<WebhookSource>,
+  ): Promise<void> {
+    const receiver = randomUUID();
+    try {
+      const created = await this.senders.subscribe(
+        source.connectionId,
+        `${this.origin}/webhooks/${receiver}`,
+        source.eventTypes,
+      );
+      await this.database.transaction((sql) =>
+        this.storeWebhook(
+          sql,
+          actor.organizationId,
+          id,
+          receiver,
+          created.secret,
+          { connectionId: source.connectionId, subscriptionId: created.id },
+        ),
+      );
+    } catch (error) {
+      await this.deleteRow(actor.organizationId, id);
+      throw error;
+    }
+  }
+
+  private async unsubscribe(
+    subscription: WebhookSubscription | null,
+  ): Promise<void> {
+    if (!subscription) return;
+    try {
+      await this.senders.unsubscribe(
+        subscription.connectionId,
+        subscription.subscriptionId,
+      );
+    } catch (error) {
+      if (!(error instanceof ConnectionNotFoundError)) throw error;
+    }
+  }
+
+  private async deleteRow(organizationId: string, id: string): Promise<void> {
+    await this.database.transaction((sql) =>
+      sql.query(
+        "DELETE FROM cloud_automations WHERE organization_id=$1 AND id=$2",
+        [organizationId, id],
+      ),
     );
-    return this.webhookUrl(token);
   }
 
   list(
@@ -246,6 +362,7 @@ export class CloudAutomations {
         "automation_owner_required",
         "Create automations in the browser.",
       );
+    requireManualAutomation(input);
     return this.database.transaction(async (sql) => {
       const team = await requireTeam(
         sql,
@@ -274,7 +391,7 @@ export class CloudAutomations {
           const id = await insertAutomation(sql, actor, team, input, true);
           return {
             id,
-            webhookUrl:
+            webhook:
               input.trigger.kind === "webhook"
                 ? await this.issueWebhook(sql, actor.organizationId, id)
                 : null,
@@ -282,6 +399,71 @@ export class CloudAutomations {
         },
       );
     });
+  }
+
+  async createFromRecipe(
+    actor: CloudActor,
+    recipeId: string,
+    input: AutomationInput,
+  ): Promise<string> {
+    const id = await this.database.transaction(async (sql) => {
+      const team = await requireTeam(
+        sql,
+        actor,
+        input.teamId,
+        "automations.edit",
+      );
+      return insertAutomation(sql, actor, team, input, true, recipeId);
+    });
+    const source = sourceOf(input.trigger);
+    if (source) await this.connectSource(actor, id, source);
+    return id;
+  }
+
+  recipeAutomations(organizationId: string): Promise<string[]> {
+    return this.database.transaction(async (sql) =>
+      (
+        await sql.query<{ recipeId: string }>(
+          `SELECT recipe_id AS "recipeId" FROM cloud_automations WHERE organization_id=$1 AND recipe_id IS NOT NULL`,
+          [organizationId],
+        )
+      ).rows.map((row) => row.recipeId),
+    );
+  }
+
+  async removeRecipe(actor: CloudActor, recipeId: string): Promise<void> {
+    const id = await this.database.transaction(
+      async (sql) =>
+        (
+          await sql.query<{ id: string }>(
+            "SELECT id FROM cloud_automations WHERE organization_id=$1 AND recipe_id=$2",
+            [actor.organizationId, recipeId],
+          )
+        ).rows[0]?.id,
+    );
+    if (id) await this.remove(actor, id);
+  }
+
+  async removeForConnection(connectionId: string): Promise<void> {
+    const affected = await this.database.transaction(
+      async (sql) =>
+        (
+          await sql.query<{
+            organizationId: string;
+            id: string;
+            subscription: WebhookSubscription | null;
+          }>(
+            `SELECT organization_id AS "organizationId",id,webhook_subscription AS subscription FROM cloud_automations
+            WHERE trigger->'source'->>'connectionId'=$1
+              OR EXISTS (SELECT 1 FROM jsonb_array_elements(actions) action WHERE action->>'connectionId'=$1)`,
+            [connectionId],
+          )
+        ).rows,
+    );
+    for (const automation of affected) {
+      await this.unsubscribe(automation.subscription);
+      await this.deleteRow(automation.organizationId, automation.id);
+    }
   }
 
   update(
@@ -314,7 +496,7 @@ export class CloudAutomations {
           );
           return {
             id,
-            webhookUrl:
+            webhook:
               automation.trigger.kind === "webhook" &&
               !current.webhookConfigured
                 ? await this.issueWebhook(sql, actor.organizationId, id)
@@ -367,35 +549,33 @@ export class CloudAutomations {
     });
   }
 
-  remove(actor: CloudActor, id: string): Promise<void> {
-    return this.database.transaction(async (sql) => {
+  async remove(actor: CloudActor, id: string): Promise<void> {
+    const subscription = await this.database.transaction(async (sql) => {
       const current = await readAutomation(sql, actor, id, true);
       if (current.ownerId === actor.userId) requireOwner(current, actor);
       else await requireMembership(sql, actor, "teams.manage");
-      await sql.query(
-        "DELETE FROM cloud_automations WHERE organization_id=$1 AND id=$2",
-        [actor.organizationId, id],
-      );
+      return (
+        await sql.query<{ subscription: WebhookSubscription | null }>(
+          "SELECT webhook_subscription AS subscription FROM cloud_automations WHERE organization_id=$1 AND id=$2",
+          [actor.organizationId, id],
+        )
+      ).rows[0]!.subscription;
     });
+    await this.unsubscribe(subscription);
+    await this.deleteRow(actor.organizationId, id);
   }
 
-  rotateWebhook(
-    actor: CloudActor,
-    id: string,
-  ): Promise<{ id: string; webhookUrl: string }> {
+  rotateWebhook(actor: CloudActor, id: string): Promise<AutomationWebhook> {
     return this.database.transaction(async (sql) => {
       const current = await readAutomation(sql, actor, id, true);
       requireOwner(current, actor);
-      if (current.trigger.kind !== "webhook")
+      if (current.trigger.kind !== "webhook" || current.trigger.source)
         throw new CloudError(
           409,
           "webhook_unavailable",
-          "Only webhook automations have a webhook address.",
+          "Only webhook automations without a source app have their own address.",
         );
-      return {
-        id,
-        webhookUrl: await this.issueWebhook(sql, actor.organizationId, id),
-      };
+      return this.issueWebhook(sql, actor.organizationId, id);
     });
   }
 
@@ -486,23 +666,68 @@ export class CloudAutomations {
   }
 
   async receiveWebhook(
-    token: string,
-    payload: unknown,
-  ): Promise<{ runId: string }> {
+    receiverId: string,
+    headers: Headers,
+    body: string,
+  ): Promise<{ runId: string | null }> {
+    if (!z.uuid().safeParse(receiverId).success)
+      throw new CloudError(404, "not_found", "Webhook is unavailable.");
     const result = await this.database.transaction(async (sql) => {
       const automation = (
         await sql.query<
-          StoredAutomation & { organizationId: string } & Record<
-              string,
-              unknown
-            >
+          StoredAutomation & {
+            organizationId: string;
+            secret: Uint8Array;
+          } & Record<string, unknown>
         >(
-          `SELECT ${storedAutomationColumns},organization_id AS "organizationId" FROM cloud_automations WHERE webhook_hash=$1 AND trigger_kind='webhook' FOR SHARE`,
-          [hashWebhookToken(token)],
+          `SELECT ${storedAutomationColumns},organization_id AS "organizationId",webhook_secret AS secret FROM cloud_automations
+          WHERE webhook_receiver=$1 AND trigger_kind='webhook' FOR SHARE`,
+          [receiverId],
         )
       ).rows[0];
       if (!automation)
         throw new CloudError(404, "not_found", "Webhook is unavailable.");
+      const cipher = await requireCredentialStorage(sql, this.cipher);
+      try {
+        verifyWebhook(
+          cipher
+            .decrypt(
+              Buffer.from(automation.secret),
+              webhookSecretContext(automation.organizationId, automation.id),
+            )
+            .toString("utf8"),
+          headers,
+          body,
+        );
+      } catch (error) {
+        if (error instanceof WebhookVerificationError)
+          throw new CloudError(
+            401,
+            "invalid_signature",
+            "The webhook signature is invalid.",
+          );
+        throw error;
+      }
+      let payload: unknown;
+      try {
+        payload = body ? JSON.parse(body) : {};
+      } catch {
+        throw new CloudError(
+          400,
+          "invalid_json",
+          "Send the webhook payload as JSON.",
+        );
+      }
+      const source = sourceOf(automation.trigger);
+      const type =
+        payload && typeof payload === "object" && "type" in payload
+          ? payload.type
+          : null;
+      if (
+        source &&
+        (typeof type !== "string" || !source.eventTypes.includes(type))
+      )
+        return { runId: null };
       if (!automation.enabled)
         throw new CloudError(
           409,
@@ -547,7 +772,7 @@ export class CloudAutomations {
         owner.organizationId,
         automation,
         {
-          dedupeKey: `webhook:${randomUUID()}`,
+          dedupeKey: `webhook:${headers.get("webhook-id")}`,
           trigger: "webhook",
           issueId,
           actorId: null,
@@ -556,7 +781,8 @@ export class CloudAutomations {
           payload: { payload },
         },
       );
-      if (!started.id) throw runRejected(started.rejection);
+      if (!started.id && started.rejection)
+        throw runRejected(started.rejection);
       return { runId: started.id };
     });
     this.wake();

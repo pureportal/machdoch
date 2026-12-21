@@ -36,7 +36,8 @@ import { taskTools } from "./agent-task-tools";
 import { gitTools } from "./agent-git-tools";
 import { filterTools } from "./agent-filter-tools";
 import { agentTool, type AgentServices, type AgentTool } from "./agent-tool";
-import type { AgentConnectorTools } from "./agent-connectors";
+import { AgentIntegrationTools } from "./agent-integration-tools";
+import type { CloudIntegrations } from "../integrations/cloud-integrations";
 import type {
   AgentRepositoryScope,
   CloudAgentPersonalization,
@@ -669,15 +670,15 @@ export class CloudAgentSession {
     readonly workspace: AgentWorkspace,
     readonly model: AgentConversationModel,
     readonly repositories: AgentRepositoryScope,
-    private readonly connectors: AgentConnectorTools,
+    private readonly integrations: AgentIntegrationTools | null,
   ) {}
 
   get toolSpecs(): AgentModelToolSpec[] {
-    return [...agentToolSpecs, ...this.connectors.specs];
+    return [...agentToolSpecs, ...(this.integrations?.specs ?? [])];
   }
 
-  close(): Promise<void> {
-    return this.connectors.close();
+  async close(): Promise<void> {
+    await this.integrations?.close();
   }
 
   async resolveIssue(referenceValue: string) {
@@ -707,13 +708,22 @@ export class CloudAgentSession {
         ? { entities: entities.slice(0, maximumStepEntities) }
         : {}),
     });
-    if (!tool && this.connectors.has(call.name)) {
-      const outcome = await this.connectors.call(call.name, call.arguments);
+    if (!tool && this.integrations?.has(call.name)) {
+      const outcome = await this.integrations.call(call.name, call.arguments);
       return {
         output: outcome.output,
         isError: outcome.isError,
         terminal: false,
         step: step(outcome.label, outcome.isError),
+        action: outcome.proposal
+          ? ({
+              ...outcome.proposal,
+              id: randomUUID(),
+              state: "pending",
+              error: null,
+              result: null,
+            } as AgentAction)
+          : undefined,
       };
     }
     if (!tool)
@@ -774,11 +784,13 @@ export class CloudAgentTools {
   constructor(
     private readonly services: AgentServices,
     private readonly personalization: CloudAgentPersonalization,
+    private readonly integrations: CloudIntegrations,
   ) {}
 
   async open(
     actor: CloudActor,
     model: AgentConversationModel,
+    integrationTools: boolean,
   ): Promise<CloudAgentSession> {
     const [workspace, repositories] = await Promise.all([
       this.services.planning.workspace(actor),
@@ -790,7 +802,9 @@ export class CloudAgentTools {
       new AgentWorkspace(actor, workspace),
       model,
       repositories,
-      await this.personalization.openConnectors(actor),
+      integrationTools
+        ? await AgentIntegrationTools.open(this.integrations, actor)
+        : null,
     );
   }
 }

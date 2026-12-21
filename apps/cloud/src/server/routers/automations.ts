@@ -75,18 +75,18 @@ export function automationsRouter(runtime: CloudRuntime) {
         ),
       ),
       create: api.create.handler(async ({ input, context }) => {
-        const { id, webhookUrl } = await automations.create(
+        const { id, webhook } = await automations.create(
           cloudActorOf(context),
           commandKey(context),
           input,
         );
         setLocation(context, `/api/v1/automations/${id}`);
-        return { ...(await read(context, id)), webhookUrl };
+        return { ...(await read(context, id)), webhook };
       }),
       update: api.update.handler(
         async ({ input: { automationId, change, ...input }, context }) => {
           const current = await read(context, automationId);
-          const { webhookUrl } = await automations.update(
+          const { webhook } = await automations.update(
             cloudActorOf(context),
             commandKey(context),
             automationId,
@@ -103,7 +103,7 @@ export function automationsRouter(runtime: CloudRuntime) {
               change: change ?? noRevisionChange,
             },
           );
-          return { ...(await read(context, automationId)), webhookUrl };
+          return { ...(await read(context, automationId)), webhook };
         },
       ),
       enable: api.enable.handler(setEnabled(true)),
@@ -111,13 +111,9 @@ export function automationsRouter(runtime: CloudRuntime) {
       remove: api.remove.handler(async ({ input, context }) => {
         await automations.remove(cloudActorOf(context), input.automationId);
       }),
-      rotateWebhook: api.rotateWebhook.handler(async ({ input, context }) => {
-        const { webhookUrl } = await automations.rotateWebhook(
-          cloudActorOf(context),
-          input.automationId,
-        );
-        return { webhookUrl };
-      }),
+      rotateWebhook: api.rotateWebhook.handler(({ input, context }) =>
+        automations.rotateWebhook(cloudActorOf(context), input.automationId),
+      ),
       run: api.run.handler(({ input, context }) =>
         automations.run(
           cloudActorOf(context),

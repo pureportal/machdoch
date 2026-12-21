@@ -41,6 +41,7 @@ import {
 import { AuthenticationError } from "@pureportal/oauth";
 import { z } from "zod";
 import { handleCloudApi } from "./cloud/api";
+import { isIntegrationRoute } from "./cloud/integrations/integration-routes";
 import { cloudDesktopClient } from "./cloud/identity";
 import { streamSpeechAudio } from "./speech-audio";
 import { scopeSpeechRequest } from "./speech-identity";
@@ -308,7 +309,8 @@ export async function handleApiRequest(
     pathname.startsWith("/api/v1/") ||
     pathname === "/api/docs" ||
     pathname === "/mcp" ||
-    pathname.startsWith("/.well-known/oauth-")
+    pathname.startsWith("/.well-known/oauth-") ||
+    isIntegrationRoute(pathname)
   )
     return handleCloudApi(request, context.clientAddress);
   let response: Response;
@@ -731,6 +733,20 @@ async function routeApi(
     path.length === 4
   ) {
     return await reportSettingsSync(runtime, request, path[2]);
+  }
+  if (
+    method === "GET" &&
+    path[0] === "client" &&
+    path[1] === "integrations" &&
+    path[2] &&
+    path.length === 3
+  ) {
+    await authenticateSettingsInstance(runtime, request, path[2]);
+    return Response.json({
+      integrations: await (
+        await getCloudRuntime()
+      ).integrations.service.managedIntegrations(),
+    });
   }
   if (path[0] === "gateway" && path[1] === "connect") {
     throw new HttpError(426, "WebSocket upgrade is required.");

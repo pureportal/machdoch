@@ -54,8 +54,11 @@ describe("settings navigation", () => {
           "Initiatives",
         ],
       ],
-      ["Agents & automation", ["Agents & models", "Execution", "Automations"]],
-      ["Workspace", ["Customer feedback", "Releases", "Pulse", "Integrations"]],
+      [
+        "Agents & automation",
+        ["Agents & models", "Execution", "Integrations", "Automations"],
+      ],
+      ["Workspace", ["Customer feedback", "Releases", "Pulse", "Git"]],
       [
         "Administration",
         [
@@ -91,7 +94,7 @@ describe("settings navigation", () => {
       settingsNavigation(holder("member"), "connector").flatMap((group) =>
         group.entries.map((entry) => entry.id),
       ),
-    ).toEqual(["connected-accounts"]);
+    ).toEqual(["integrations"]);
   });
 
   it("filters by role and marks read-only sections", () => {
@@ -130,7 +133,7 @@ describe("settings navigation", () => {
     expect(legacySettingsSection("execution")).toBe("execution");
     expect(legacySettingsSection("settings", "organization")).toBe("branding");
     expect(legacySettingsSection("settings", "authentication")).toBe("sso");
-    expect(legacySettingsSection("settings", "git")).toBe("integrations");
+    expect(legacySettingsSection("settings", "git")).toBe("git");
     expect(legacySettingsSection("settings", "email")).toBe("email");
     expect(legacySettingsSection("settings", "mimorii")).toBe("mimorii");
     expect(legacySettingsSection("settings", "unknown")).toBe("preferences");

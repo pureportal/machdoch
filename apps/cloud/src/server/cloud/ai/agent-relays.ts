@@ -10,6 +10,8 @@ import { usersForLogins } from "../git/accounts";
 import { readUserSettings } from "../settings-store";
 import { conversationChats } from "./chat-records";
 import { reserveMessage } from "./chat-store";
+import { integrationToolBytes } from "./agent-integration-tools";
+import type { CloudIntegrations } from "../integrations/cloud-integrations";
 import { lockInference, reapInference } from "./inference-records";
 
 type RelayOrigin =
@@ -67,9 +69,14 @@ export class CloudAgentRelays {
   constructor(
     private readonly database: CloudDatabase,
     private readonly files: CloudAttachments,
+    private readonly integrations: CloudIntegrations,
   ) {}
 
-  issueComment(actor: CloudActor, commentId: string): Promise<string | null> {
+  async issueComment(
+    actor: CloudActor,
+    commentId: string,
+  ): Promise<string | null> {
+    const toolBytes = await integrationToolBytes(this.integrations, actor);
     return this.database.transaction(async (sql) => {
       const comment = (
         await sql.query<{ issueId: string; body: string; author: string }>(
@@ -82,7 +89,7 @@ export class CloudAgentRelays {
         throw new CloudError(404, "not_found", "Comment is unavailable.");
       const prompt = relayedPrompt(comment.body);
       return prompt
-        ? this.start(sql, actor, {
+        ? this.start(sql, actor, toolBytes, {
             prompt,
             author: comment.author,
             context: [{ kind: "issue", id: comment.issueId }],
@@ -92,13 +99,13 @@ export class CloudAgentRelays {
     });
   }
 
-  pullRequestComment(
+  async pullRequestComment(
     organizationId: string,
     comment: PullRequestComment,
   ): Promise<string | null> {
     const prompt = relayedPrompt(comment.body);
-    if (!prompt) return Promise.resolve(null);
-    return this.database.transaction(async (sql) => {
+    if (!prompt) return null;
+    const target = await this.database.transaction(async (sql) => {
       const userId = (
         await usersForLogins(
           sql,
@@ -114,27 +121,33 @@ export class CloudAgentRelays {
           [organizationId, comment.repositoryId, comment.number],
         )
       ).rows[0];
-      if (!userId || !pullRequest) return null;
-      return this.start(
-        sql,
-        { organizationId, userId },
-        {
-          prompt,
-          author: comment.login,
-          context: [{ kind: "pull_request", id: pullRequest.id }],
-          origin: {
-            source: "pull_request_comment",
-            pullRequestId: pullRequest.id,
-            url: comment.url,
-          },
-        },
-      );
+      return userId && pullRequest
+        ? { actor: { organizationId, userId }, pullRequestId: pullRequest.id }
+        : null;
     });
+    if (!target) return null;
+    const toolBytes = await integrationToolBytes(
+      this.integrations,
+      target.actor,
+    );
+    return this.database.transaction((sql) =>
+      this.start(sql, target.actor, toolBytes, {
+        prompt,
+        author: comment.login,
+        context: [{ kind: "pull_request", id: target.pullRequestId }],
+        origin: {
+          source: "pull_request_comment",
+          pullRequestId: target.pullRequestId,
+          url: comment.url,
+        },
+      }),
+    );
   }
 
   private async start(
     sql: CloudSql,
     actor: CloudActor,
+    toolBytes: number,
     input: {
       prompt: string;
       author: string;
@@ -181,6 +194,7 @@ export class CloudAgentRelays {
         attachmentIds: [],
       },
       this.files,
+      toolBytes,
     );
     await sql.query(
       "INSERT INTO cloud_agent_relays (organization_id,turn_id,source,author,comment_id,pull_request_id,external_url) VALUES ($1,$2,$3,$4,$5,$6,$7)",

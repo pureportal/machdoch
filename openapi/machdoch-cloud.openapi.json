@@ -27424,324 +27424,6 @@
         }
       }
     },
-    "/agent-connectors": {
-      "get": {
-        "operationId": "list_agent_connectors",
-        "summary": "List your Agent's MCP connectors",
-        "description": "Lists the MCP servers your machdoch.cloud Agent can use. Tokens are never returned.",
-        "tags": [
-          "Agent settings"
-        ],
-        "parameters": [
-          {
-            "name": "cursor",
-            "in": "query",
-            "schema": {
-              "type": "string",
-              "maxLength": 500
-            },
-            "allowEmptyValue": true,
-            "allowReserved": true
-          },
-          {
-            "name": "limit",
-            "in": "query",
-            "schema": {
-              "type": "integer",
-              "minimum": 1,
-              "maximum": 100,
-              "default": 25
-            },
-            "allowEmptyValue": true,
-            "allowReserved": true
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "items": {
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "properties": {
-                          "id": {
-                            "type": "string",
-                            "minLength": 1,
-                            "maxLength": 64
-                          },
-                          "name": {
-                            "type": "string"
-                          },
-                          "url": {
-                            "type": "string"
-                          },
-                          "authenticated": {
-                            "type": "boolean"
-                          },
-                          "createdAt": {
-                            "type": "string",
-                            "format": "date-time"
-                          }
-                        },
-                        "required": [
-                          "id",
-                          "name",
-                          "url",
-                          "authenticated",
-                          "createdAt"
-                        ]
-                      }
-                    },
-                    "nextCursor": {
-                      "anyOf": [
-                        {
-                          "type": "string"
-                        },
-                        {
-                          "type": "null"
-                        }
-                      ]
-                    }
-                  },
-                  "required": [
-                    "items",
-                    "nextCursor"
-                  ]
-                }
-              }
-            }
-          },
-          "default": {
-            "description": "Problem details",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          },
-          {
-            "session": []
-          }
-        ],
-        "x-pureportal": {
-          "area": "agent",
-          "mcp": "catalog",
-          "scope": "mcp:read"
-        }
-      },
-      "post": {
-        "operationId": "add_agent_connector",
-        "summary": "Add an MCP connector",
-        "description": "Connects an MCP server to your Agent after checking that it offers tools.",
-        "tags": [
-          "Agent settings"
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "name": {
-                    "type": "string",
-                    "maxLength": 24,
-                    "pattern": "^[a-z0-9][a-z0-9-]{0,23}$"
-                  },
-                  "url": {
-                    "type": "string",
-                    "maxLength": 500,
-                    "format": "uri"
-                  },
-                  "token": {
-                    "anyOf": [
-                      {
-                        "type": "string",
-                        "minLength": 1,
-                        "maxLength": 4000
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
-                  }
-                },
-                "required": [
-                  "name",
-                  "url",
-                  "token"
-                ],
-                "additionalProperties": false
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "id": {
-                      "type": "string",
-                      "minLength": 1,
-                      "maxLength": 64
-                    },
-                    "name": {
-                      "type": "string"
-                    },
-                    "url": {
-                      "type": "string"
-                    },
-                    "authenticated": {
-                      "type": "boolean"
-                    },
-                    "createdAt": {
-                      "type": "string",
-                      "format": "date-time"
-                    }
-                  },
-                  "required": [
-                    "id",
-                    "name",
-                    "url",
-                    "authenticated",
-                    "createdAt"
-                  ]
-                }
-              }
-            },
-            "headers": {
-              "Location": {
-                "schema": {
-                  "type": "string",
-                  "maxLength": 2048
-                }
-              }
-            }
-          },
-          "default": {
-            "description": "Problem details",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        },
-        "parameters": [
-          {
-            "name": "Idempotency-Key",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "type": "string",
-              "maxLength": 255
-            }
-          }
-        ],
-        "security": [
-          {
-            "session": []
-          }
-        ],
-        "x-pureportal": {
-          "area": "agent",
-          "mcp": "excluded",
-          "reason": "Connector tokens are entered in settings.",
-          "scope": "mcp:write"
-        }
-      }
-    },
-    "/agent-connectors/{connectorId}": {
-      "delete": {
-        "operationId": "remove_agent_connector",
-        "summary": "Remove an MCP connector",
-        "description": "Disconnects an MCP server from your Agent.",
-        "tags": [
-          "Agent settings"
-        ],
-        "parameters": [
-          {
-            "name": "connectorId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid",
-              "description": "Connector ID. Find connectors with list_agent_connectors."
-            }
-          },
-          {
-            "name": "If-Match",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "type": "string",
-              "maxLength": 200
-            }
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "anyOf": [
-                    {
-                      "not": {}
-                    },
-                    {
-                      "not": {}
-                    }
-                  ]
-                }
-              }
-            }
-          },
-          "default": {
-            "description": "Problem details",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          },
-          {
-            "session": []
-          }
-        ],
-        "x-pureportal": {
-          "area": "agent",
-          "mcp": "catalog",
-          "scope": "mcp:write"
-        }
-      }
-    },
     "/agent-repositories": {
       "get": {
         "operationId": "get_agent_repositories",
@@ -39024,6 +38706,39 @@
                                 "properties": {
                                   "kind": {
                                     "const": "webhook"
+                                  },
+                                  "source": {
+                                    "anyOf": [
+                                      {
+                                        "type": "object",
+                                        "properties": {
+                                          "connectionId": {
+                                            "type": "string",
+                                            "minLength": 1,
+                                            "maxLength": 100
+                                          },
+                                          "eventTypes": {
+                                            "type": "array",
+                                            "minItems": 1,
+                                            "maxItems": 50,
+                                            "items": {
+                                              "type": "string",
+                                              "minLength": 1,
+                                              "maxLength": 200
+                                            }
+                                          }
+                                        },
+                                        "required": [
+                                          "connectionId",
+                                          "eventTypes"
+                                        ],
+                                        "additionalProperties": false
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ],
+                                    "default": null
                                   }
                                 },
                                 "required": [
@@ -40092,6 +39807,62 @@
                                   "type": "object",
                                   "properties": {
                                     "kind": {
+                                      "const": "call_tool"
+                                    },
+                                    "app": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 60
+                                    },
+                                    "connectionId": {
+                                      "anyOf": [
+                                        {
+                                          "type": "string",
+                                          "minLength": 1,
+                                          "maxLength": 100
+                                        },
+                                        {
+                                          "type": "null"
+                                        }
+                                      ]
+                                    },
+                                    "tool": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 200
+                                    },
+                                    "arguments": {
+                                      "type": "object",
+                                      "propertyNames": {
+                                        "type": "string"
+                                      },
+                                      "additionalProperties": {}
+                                    },
+                                    "inputs": {
+                                      "type": "object",
+                                      "propertyNames": {
+                                        "type": "string"
+                                      },
+                                      "additionalProperties": {
+                                        "type": "string",
+                                        "maxLength": 2000
+                                      },
+                                      "default": {}
+                                    }
+                                  },
+                                  "required": [
+                                    "kind",
+                                    "app",
+                                    "connectionId",
+                                    "tool",
+                                    "arguments"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "kind": {
                                       "const": "notify"
                                     },
                                     "channel": {
@@ -40635,6 +40406,39 @@
                         "properties": {
                           "kind": {
                             "const": "webhook"
+                          },
+                          "source": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "connectionId": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 100
+                                  },
+                                  "eventTypes": {
+                                    "type": "array",
+                                    "minItems": 1,
+                                    "maxItems": 50,
+                                    "items": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 200
+                                    }
+                                  }
+                                },
+                                "required": [
+                                  "connectionId",
+                                  "eventTypes"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "default": null
                           }
                         },
                         "required": [
@@ -41687,6 +41491,62 @@
                           "type": "object",
                           "properties": {
                             "kind": {
+                              "const": "call_tool"
+                            },
+                            "app": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 60
+                            },
+                            "connectionId": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 100
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "tool": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 200
+                            },
+                            "arguments": {
+                              "type": "object",
+                              "propertyNames": {
+                                "type": "string"
+                              },
+                              "additionalProperties": {}
+                            },
+                            "inputs": {
+                              "type": "object",
+                              "propertyNames": {
+                                "type": "string"
+                              },
+                              "additionalProperties": {
+                                "type": "string",
+                                "maxLength": 2000
+                              },
+                              "default": {}
+                            }
+                          },
+                          "required": [
+                            "kind",
+                            "app",
+                            "connectionId",
+                            "tool",
+                            "arguments"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "kind": {
                               "const": "notify"
                             },
                             "channel": {
@@ -42099,6 +41959,39 @@
                           "properties": {
                             "kind": {
                               "const": "webhook"
+                            },
+                            "source": {
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "connectionId": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 100
+                                    },
+                                    "eventTypes": {
+                                      "type": "array",
+                                      "minItems": 1,
+                                      "maxItems": 50,
+                                      "items": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 200
+                                      }
+                                    }
+                                  },
+                                  "required": [
+                                    "connectionId",
+                                    "eventTypes"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "default": null
                             }
                           },
                           "required": [
@@ -43167,6 +43060,62 @@
                             "type": "object",
                             "properties": {
                               "kind": {
+                                "const": "call_tool"
+                              },
+                              "app": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 60
+                              },
+                              "connectionId": {
+                                "anyOf": [
+                                  {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 100
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "tool": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 200
+                              },
+                              "arguments": {
+                                "type": "object",
+                                "propertyNames": {
+                                  "type": "string"
+                                },
+                                "additionalProperties": {}
+                              },
+                              "inputs": {
+                                "type": "object",
+                                "propertyNames": {
+                                  "type": "string"
+                                },
+                                "additionalProperties": {
+                                  "type": "string",
+                                  "maxLength": 2000
+                                },
+                                "default": {}
+                              }
+                            },
+                            "required": [
+                              "kind",
+                              "app",
+                              "connectionId",
+                              "tool",
+                              "arguments"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "kind": {
                                 "const": "notify"
                               },
                               "channel": {
@@ -43277,16 +43226,29 @@
                       "type": "string",
                       "format": "date-time"
                     },
-                    "webhookUrl": {
+                    "webhook": {
                       "anyOf": [
                         {
-                          "type": "string"
+                          "type": "object",
+                          "properties": {
+                            "url": {
+                              "type": "string"
+                            },
+                            "secret": {
+                              "type": "string",
+                              "description": "Standard Webhooks signing secret for the sender."
+                            }
+                          },
+                          "required": [
+                            "url",
+                            "secret"
+                          ]
                         },
                         {
                           "type": "null"
                         }
                       ],
-                      "description": "Webhook address. Returned only when a new one is created."
+                      "description": "Webhook address and signing secret. Returned only when new ones are created."
                     }
                   },
                   "required": [
@@ -43305,7 +43267,7 @@
                     "runsToday",
                     "webhookConfigured",
                     "createdAt",
-                    "webhookUrl"
+                    "webhook"
                   ],
                   "additionalProperties": false
                 }
@@ -43764,6 +43726,39 @@
                                 "properties": {
                                   "kind": {
                                     "const": "webhook"
+                                  },
+                                  "source": {
+                                    "anyOf": [
+                                      {
+                                        "type": "object",
+                                        "properties": {
+                                          "connectionId": {
+                                            "type": "string",
+                                            "minLength": 1,
+                                            "maxLength": 100
+                                          },
+                                          "eventTypes": {
+                                            "type": "array",
+                                            "minItems": 1,
+                                            "maxItems": 50,
+                                            "items": {
+                                              "type": "string",
+                                              "minLength": 1,
+                                              "maxLength": 200
+                                            }
+                                          }
+                                        },
+                                        "required": [
+                                          "connectionId",
+                                          "eventTypes"
+                                        ],
+                                        "additionalProperties": false
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ],
+                                    "default": null
                                   }
                                 },
                                 "required": [
@@ -44832,6 +44827,62 @@
                                   "type": "object",
                                   "properties": {
                                     "kind": {
+                                      "const": "call_tool"
+                                    },
+                                    "app": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 60
+                                    },
+                                    "connectionId": {
+                                      "anyOf": [
+                                        {
+                                          "type": "string",
+                                          "minLength": 1,
+                                          "maxLength": 100
+                                        },
+                                        {
+                                          "type": "null"
+                                        }
+                                      ]
+                                    },
+                                    "tool": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 200
+                                    },
+                                    "arguments": {
+                                      "type": "object",
+                                      "propertyNames": {
+                                        "type": "string"
+                                      },
+                                      "additionalProperties": {}
+                                    },
+                                    "inputs": {
+                                      "type": "object",
+                                      "propertyNames": {
+                                        "type": "string"
+                                      },
+                                      "additionalProperties": {
+                                        "type": "string",
+                                        "maxLength": 2000
+                                      },
+                                      "default": {}
+                                    }
+                                  },
+                                  "required": [
+                                    "kind",
+                                    "app",
+                                    "connectionId",
+                                    "tool",
+                                    "arguments"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "kind": {
                                       "const": "notify"
                                     },
                                     "channel": {
@@ -45385,6 +45436,39 @@
                           "properties": {
                             "kind": {
                               "const": "webhook"
+                            },
+                            "source": {
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "connectionId": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 100
+                                    },
+                                    "eventTypes": {
+                                      "type": "array",
+                                      "minItems": 1,
+                                      "maxItems": 50,
+                                      "items": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 200
+                                      }
+                                    }
+                                  },
+                                  "required": [
+                                    "connectionId",
+                                    "eventTypes"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "default": null
                             }
                           },
                           "required": [
@@ -46453,6 +46537,62 @@
                             "type": "object",
                             "properties": {
                               "kind": {
+                                "const": "call_tool"
+                              },
+                              "app": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 60
+                              },
+                              "connectionId": {
+                                "anyOf": [
+                                  {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 100
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "tool": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 200
+                              },
+                              "arguments": {
+                                "type": "object",
+                                "propertyNames": {
+                                  "type": "string"
+                                },
+                                "additionalProperties": {}
+                              },
+                              "inputs": {
+                                "type": "object",
+                                "propertyNames": {
+                                  "type": "string"
+                                },
+                                "additionalProperties": {
+                                  "type": "string",
+                                  "maxLength": 2000
+                                },
+                                "default": {}
+                              }
+                            },
+                            "required": [
+                              "kind",
+                              "app",
+                              "connectionId",
+                              "tool",
+                              "arguments"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "kind": {
                                 "const": "notify"
                               },
                               "channel": {
@@ -46991,6 +47131,39 @@
                         "properties": {
                           "kind": {
                             "const": "webhook"
+                          },
+                          "source": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "connectionId": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 100
+                                  },
+                                  "eventTypes": {
+                                    "type": "array",
+                                    "minItems": 1,
+                                    "maxItems": 50,
+                                    "items": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 200
+                                    }
+                                  }
+                                },
+                                "required": [
+                                  "connectionId",
+                                  "eventTypes"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "default": null
                           }
                         },
                         "required": [
@@ -48042,6 +48215,62 @@
                           "type": "object",
                           "properties": {
                             "kind": {
+                              "const": "call_tool"
+                            },
+                            "app": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 60
+                            },
+                            "connectionId": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 100
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "tool": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 200
+                            },
+                            "arguments": {
+                              "type": "object",
+                              "propertyNames": {
+                                "type": "string"
+                              },
+                              "additionalProperties": {}
+                            },
+                            "inputs": {
+                              "type": "object",
+                              "propertyNames": {
+                                "type": "string"
+                              },
+                              "additionalProperties": {
+                                "type": "string",
+                                "maxLength": 2000
+                              },
+                              "default": {}
+                            }
+                          },
+                          "required": [
+                            "kind",
+                            "app",
+                            "connectionId",
+                            "tool",
+                            "arguments"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "kind": {
                               "const": "notify"
                             },
                             "channel": {
@@ -48462,6 +48691,39 @@
                           "properties": {
                             "kind": {
                               "const": "webhook"
+                            },
+                            "source": {
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "connectionId": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 100
+                                    },
+                                    "eventTypes": {
+                                      "type": "array",
+                                      "minItems": 1,
+                                      "maxItems": 50,
+                                      "items": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 200
+                                      }
+                                    }
+                                  },
+                                  "required": [
+                                    "connectionId",
+                                    "eventTypes"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "default": null
                             }
                           },
                           "required": [
@@ -49530,6 +49792,62 @@
                             "type": "object",
                             "properties": {
                               "kind": {
+                                "const": "call_tool"
+                              },
+                              "app": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 60
+                              },
+                              "connectionId": {
+                                "anyOf": [
+                                  {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 100
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "tool": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 200
+                              },
+                              "arguments": {
+                                "type": "object",
+                                "propertyNames": {
+                                  "type": "string"
+                                },
+                                "additionalProperties": {}
+                              },
+                              "inputs": {
+                                "type": "object",
+                                "propertyNames": {
+                                  "type": "string"
+                                },
+                                "additionalProperties": {
+                                  "type": "string",
+                                  "maxLength": 2000
+                                },
+                                "default": {}
+                              }
+                            },
+                            "required": [
+                              "kind",
+                              "app",
+                              "connectionId",
+                              "tool",
+                              "arguments"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "kind": {
                                 "const": "notify"
                               },
                               "channel": {
@@ -49640,16 +49958,29 @@
                       "type": "string",
                       "format": "date-time"
                     },
-                    "webhookUrl": {
+                    "webhook": {
                       "anyOf": [
                         {
-                          "type": "string"
+                          "type": "object",
+                          "properties": {
+                            "url": {
+                              "type": "string"
+                            },
+                            "secret": {
+                              "type": "string",
+                              "description": "Standard Webhooks signing secret for the sender."
+                            }
+                          },
+                          "required": [
+                            "url",
+                            "secret"
+                          ]
                         },
                         {
                           "type": "null"
                         }
                       ],
-                      "description": "Webhook address. Returned only when a new one is created."
+                      "description": "Webhook address and signing secret. Returned only when new ones are created."
                     }
                   },
                   "required": [
@@ -49668,7 +49999,7 @@
                     "runsToday",
                     "webhookConfigured",
                     "createdAt",
-                    "webhookUrl"
+                    "webhook"
                   ],
                   "additionalProperties": false
                 }
@@ -49931,6 +50262,7 @@
                                     "fan_out",
                                     "remember",
                                     "append_document_section",
+                                    "call_tool",
                                     "notify"
                                   ],
                                   "type": "string"
@@ -50512,6 +50844,39 @@
                           "properties": {
                             "kind": {
                               "const": "webhook"
+                            },
+                            "source": {
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "connectionId": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 100
+                                    },
+                                    "eventTypes": {
+                                      "type": "array",
+                                      "minItems": 1,
+                                      "maxItems": 50,
+                                      "items": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 200
+                                      }
+                                    }
+                                  },
+                                  "required": [
+                                    "connectionId",
+                                    "eventTypes"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "default": null
                             }
                           },
                           "required": [
@@ -51573,6 +51938,62 @@
                               "documentId",
                               "heading",
                               "body"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "kind": {
+                                "const": "call_tool"
+                              },
+                              "app": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 60
+                              },
+                              "connectionId": {
+                                "anyOf": [
+                                  {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 100
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "tool": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 200
+                              },
+                              "arguments": {
+                                "type": "object",
+                                "propertyNames": {
+                                  "type": "string"
+                                },
+                                "additionalProperties": {}
+                              },
+                              "inputs": {
+                                "type": "object",
+                                "propertyNames": {
+                                  "type": "string"
+                                },
+                                "additionalProperties": {
+                                  "type": "string",
+                                  "maxLength": 2000
+                                },
+                                "default": {}
+                              }
+                            },
+                            "required": [
+                              "kind",
+                              "app",
+                              "connectionId",
+                              "tool",
+                              "arguments"
                             ],
                             "additionalProperties": false
                           },
@@ -52123,6 +52544,39 @@
                           "properties": {
                             "kind": {
                               "const": "webhook"
+                            },
+                            "source": {
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "connectionId": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 100
+                                    },
+                                    "eventTypes": {
+                                      "type": "array",
+                                      "minItems": 1,
+                                      "maxItems": 50,
+                                      "items": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 200
+                                      }
+                                    }
+                                  },
+                                  "required": [
+                                    "connectionId",
+                                    "eventTypes"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "default": null
                             }
                           },
                           "required": [
@@ -53191,6 +53645,62 @@
                             "type": "object",
                             "properties": {
                               "kind": {
+                                "const": "call_tool"
+                              },
+                              "app": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 60
+                              },
+                              "connectionId": {
+                                "anyOf": [
+                                  {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 100
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "tool": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 200
+                              },
+                              "arguments": {
+                                "type": "object",
+                                "propertyNames": {
+                                  "type": "string"
+                                },
+                                "additionalProperties": {}
+                              },
+                              "inputs": {
+                                "type": "object",
+                                "propertyNames": {
+                                  "type": "string"
+                                },
+                                "additionalProperties": {
+                                  "type": "string",
+                                  "maxLength": 2000
+                                },
+                                "default": {}
+                              }
+                            },
+                            "required": [
+                              "kind",
+                              "app",
+                              "connectionId",
+                              "tool",
+                              "arguments"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "kind": {
                                 "const": "notify"
                               },
                               "channel": {
@@ -53354,7 +53864,7 @@
       "post": {
         "operationId": "rotate_automation_webhook",
         "summary": "Replace an automation's webhook address",
-        "description": "Creates a new webhook address for a webhook automation. The old address stops working.",
+        "description": "Creates a new webhook address and signing secret for a webhook automation. The old ones stop working.",
         "tags": [
           "Automations"
         ],
@@ -53387,12 +53897,17 @@
                 "schema": {
                   "type": "object",
                   "properties": {
-                    "webhookUrl": {
+                    "url": {
                       "type": "string"
+                    },
+                    "secret": {
+                      "type": "string",
+                      "description": "Standard Webhooks signing secret for the sender."
                     }
                   },
                   "required": [
-                    "webhookUrl"
+                    "url",
+                    "secret"
                   ]
                 }
               }
@@ -53417,7 +53932,7 @@
         "x-pureportal": {
           "area": "automation",
           "mcp": "excluded",
-          "reason": "Returns a secret address that is shown once in the browser.",
+          "reason": "Returns a signing secret that is shown once in the browser.",
           "scope": "mcp:write"
         }
       }
@@ -60481,6 +60996,39 @@
                             "properties": {
                               "kind": {
                                 "const": "webhook"
+                              },
+                              "source": {
+                                "anyOf": [
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "connectionId": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 100
+                                      },
+                                      "eventTypes": {
+                                        "type": "array",
+                                        "minItems": 1,
+                                        "maxItems": 50,
+                                        "items": {
+                                          "type": "string",
+                                          "minLength": 1,
+                                          "maxLength": 200
+                                        }
+                                      }
+                                    },
+                                    "required": [
+                                      "connectionId",
+                                      "eventTypes"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ],
+                                "default": null
                               }
                             },
                             "required": [
@@ -61526,6 +62074,62 @@
                                 "documentId",
                                 "heading",
                                 "body"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "kind": {
+                                  "const": "call_tool"
+                                },
+                                "app": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 60
+                                },
+                                "connectionId": {
+                                  "anyOf": [
+                                    {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 100
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "tool": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 200
+                                },
+                                "arguments": {
+                                  "type": "object",
+                                  "propertyNames": {
+                                    "type": "string"
+                                  },
+                                  "additionalProperties": {}
+                                },
+                                "inputs": {
+                                  "type": "object",
+                                  "propertyNames": {
+                                    "type": "string"
+                                  },
+                                  "additionalProperties": {
+                                    "type": "string",
+                                    "maxLength": 2000
+                                  },
+                                  "default": {}
+                                }
+                              },
+                              "required": [
+                                "kind",
+                                "app",
+                                "connectionId",
+                                "tool",
+                                "arguments"
                               ],
                               "additionalProperties": false
                             },
@@ -64735,6 +65339,7 @@
                               "fan_out",
                               "remember",
                               "append_document_section",
+                              "call_tool",
                               "notify"
                             ],
                             "type": "string"
@@ -65202,6 +65807,7 @@
                               "fan_out",
                               "remember",
                               "append_document_section",
+                              "call_tool",
                               "notify"
                             ],
                             "type": "string"
@@ -65689,6 +66295,7 @@
                               "fan_out",
                               "remember",
                               "append_document_section",
+                              "call_tool",
                               "notify"
                             ],
                             "type": "string"
@@ -93538,7 +94145,8 @@
                                             "client_session",
                                             "pull_request",
                                             "task",
-                                            "filter"
+                                            "filter",
+                                            "integration"
                                           ],
                                           "type": "string"
                                         },
@@ -94876,7 +95484,8 @@
                                 "client_session",
                                 "pull_request",
                                 "task",
-                                "filter"
+                                "filter",
+                                "integration"
                               ],
                               "type": "string"
                             },
@@ -99412,6 +100021,2282 @@
           "area": "webhooks",
           "mcp": "catalog",
           "openWorld": true,
+          "scope": "mcp:write"
+        }
+      }
+    },
+    "/integrations": {
+      "get": {
+        "operationId": "list_integrations",
+        "summary": "List integrations",
+        "description": "Lists the PurePortal apps and other MCP servers this host connects in one click, PurePortal apps first.",
+        "tags": [
+          "Integrations"
+        ],
+        "parameters": [
+          {
+            "name": "cursor",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 25
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "maxLength": 100
+                          },
+                          "source": {
+                            "enum": [
+                              "pureportal",
+                              "third_party"
+                            ],
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string",
+                            "maxLength": 100
+                          },
+                          "description": {
+                            "type": "string",
+                            "maxLength": 300
+                          },
+                          "iconUrl": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "maxLength": 2048,
+                                "format": "uri"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "serverUrl": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "maxLength": 2048,
+                                "format": "uri"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "source",
+                          "name",
+                          "description",
+                          "iconUrl",
+                          "serverUrl"
+                        ]
+                      }
+                    },
+                    "nextCursor": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "items",
+                    "nextCursor"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Problem details",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "x-pureportal": {
+          "area": "integrations",
+          "mcp": "excluded",
+          "reason": "Only the person connects integrations and decides what they may do",
+          "scope": "mcp:read"
+        }
+      }
+    },
+    "/integration-connections": {
+      "get": {
+        "operationId": "list_integration_connections",
+        "summary": "List integration connections",
+        "description": "Lists the MCP servers the signed-in user and their organization connected, with their status, approval mode and tool changes waiting for review.",
+        "tags": [
+          "Integrations"
+        ],
+        "parameters": [
+          {
+            "name": "cursor",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 25
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 64
+                          },
+                          "name": {
+                            "type": "string",
+                            "maxLength": 100
+                          },
+                          "integration": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "maxLength": 100
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "serverUrl": {
+                            "type": "string",
+                            "maxLength": 2048,
+                            "format": "uri"
+                          },
+                          "auth": {
+                            "enum": [
+                              "oauth",
+                              "bearer",
+                              "none"
+                            ],
+                            "type": "string"
+                          },
+                          "status": {
+                            "enum": [
+                              "pending",
+                              "connected",
+                              "needs_authorization"
+                            ],
+                            "type": "string"
+                          },
+                          "approval": {
+                            "enum": [
+                              "integration",
+                              "ask",
+                              "allow_all"
+                            ],
+                            "type": "string"
+                          },
+                          "owner": {
+                            "enum": [
+                              "user",
+                              "organization"
+                            ],
+                            "type": "string"
+                          },
+                          "toolChanges": {
+                            "type": "array",
+                            "maxItems": 500,
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "name": {
+                                  "type": "string",
+                                  "maxLength": 200
+                                },
+                                "kind": {
+                                  "enum": [
+                                    "added",
+                                    "changed",
+                                    "removed"
+                                  ],
+                                  "type": "string"
+                                },
+                                "before": {
+                                  "anyOf": [
+                                    {
+                                      "type": "object",
+                                      "properties": {
+                                        "title": {
+                                          "anyOf": [
+                                            {
+                                              "type": "string",
+                                              "maxLength": 200
+                                            },
+                                            {
+                                              "type": "null"
+                                            }
+                                          ]
+                                        },
+                                        "description": {
+                                          "anyOf": [
+                                            {
+                                              "type": "string",
+                                              "maxLength": 10000
+                                            },
+                                            {
+                                              "type": "null"
+                                            }
+                                          ]
+                                        },
+                                        "arguments": {
+                                          "type": "array",
+                                          "maxItems": 200,
+                                          "items": {
+                                            "type": "string",
+                                            "maxLength": 200
+                                          }
+                                        },
+                                        "readOnly": {
+                                          "type": "boolean"
+                                        },
+                                        "destructive": {
+                                          "type": "boolean"
+                                        },
+                                        "openWorld": {
+                                          "type": "boolean"
+                                        }
+                                      },
+                                      "required": [
+                                        "title",
+                                        "description",
+                                        "arguments",
+                                        "readOnly",
+                                        "destructive",
+                                        "openWorld"
+                                      ]
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "after": {
+                                  "anyOf": [
+                                    {
+                                      "type": "object",
+                                      "properties": {
+                                        "title": {
+                                          "anyOf": [
+                                            {
+                                              "type": "string",
+                                              "maxLength": 200
+                                            },
+                                            {
+                                              "type": "null"
+                                            }
+                                          ]
+                                        },
+                                        "description": {
+                                          "anyOf": [
+                                            {
+                                              "type": "string",
+                                              "maxLength": 10000
+                                            },
+                                            {
+                                              "type": "null"
+                                            }
+                                          ]
+                                        },
+                                        "arguments": {
+                                          "type": "array",
+                                          "maxItems": 200,
+                                          "items": {
+                                            "type": "string",
+                                            "maxLength": 200
+                                          }
+                                        },
+                                        "readOnly": {
+                                          "type": "boolean"
+                                        },
+                                        "destructive": {
+                                          "type": "boolean"
+                                        },
+                                        "openWorld": {
+                                          "type": "boolean"
+                                        }
+                                      },
+                                      "required": [
+                                        "title",
+                                        "description",
+                                        "arguments",
+                                        "readOnly",
+                                        "destructive",
+                                        "openWorld"
+                                      ]
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "name",
+                                "kind",
+                                "before",
+                                "after"
+                              ]
+                            }
+                          },
+                          "createdAt": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "lastUsedAt": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "format": "date-time"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "name",
+                          "integration",
+                          "serverUrl",
+                          "auth",
+                          "status",
+                          "approval",
+                          "owner",
+                          "toolChanges",
+                          "createdAt",
+                          "lastUsedAt"
+                        ]
+                      }
+                    },
+                    "nextCursor": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "items",
+                    "nextCursor"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Problem details",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "x-pureportal": {
+          "area": "integrations",
+          "mcp": "excluded",
+          "reason": "Only the person connects integrations and decides what they may do",
+          "scope": "mcp:read"
+        }
+      },
+      "post": {
+        "operationId": "create_integration_connection",
+        "summary": "Connect an integration",
+        "description": "Connects an integration from the list, the user's own server of a PurePortal app, or any MCP server by URL, for the user or, by an admin, for the organization. Returns the address of the server's consent page unless an access token is given.",
+        "tags": [
+          "Integrations"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "integration": {
+                    "type": "string",
+                    "maxLength": 100
+                  },
+                  "url": {
+                    "type": "string",
+                    "maxLength": 2048,
+                    "format": "uri"
+                  },
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  },
+                  "token": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 4096
+                  },
+                  "owner": {
+                    "enum": [
+                      "user",
+                      "organization"
+                    ],
+                    "type": "string",
+                    "default": "user"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "connection": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 64
+                        },
+                        "name": {
+                          "type": "string",
+                          "maxLength": 100
+                        },
+                        "integration": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "maxLength": 100
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "serverUrl": {
+                          "type": "string",
+                          "maxLength": 2048,
+                          "format": "uri"
+                        },
+                        "auth": {
+                          "enum": [
+                            "oauth",
+                            "bearer",
+                            "none"
+                          ],
+                          "type": "string"
+                        },
+                        "status": {
+                          "enum": [
+                            "pending",
+                            "connected",
+                            "needs_authorization"
+                          ],
+                          "type": "string"
+                        },
+                        "approval": {
+                          "enum": [
+                            "integration",
+                            "ask",
+                            "allow_all"
+                          ],
+                          "type": "string"
+                        },
+                        "owner": {
+                          "enum": [
+                            "user",
+                            "organization"
+                          ],
+                          "type": "string"
+                        },
+                        "toolChanges": {
+                          "type": "array",
+                          "maxItems": 500,
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "name": {
+                                "type": "string",
+                                "maxLength": 200
+                              },
+                              "kind": {
+                                "enum": [
+                                  "added",
+                                  "changed",
+                                  "removed"
+                                ],
+                                "type": "string"
+                              },
+                              "before": {
+                                "anyOf": [
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "title": {
+                                        "anyOf": [
+                                          {
+                                            "type": "string",
+                                            "maxLength": 200
+                                          },
+                                          {
+                                            "type": "null"
+                                          }
+                                        ]
+                                      },
+                                      "description": {
+                                        "anyOf": [
+                                          {
+                                            "type": "string",
+                                            "maxLength": 10000
+                                          },
+                                          {
+                                            "type": "null"
+                                          }
+                                        ]
+                                      },
+                                      "arguments": {
+                                        "type": "array",
+                                        "maxItems": 200,
+                                        "items": {
+                                          "type": "string",
+                                          "maxLength": 200
+                                        }
+                                      },
+                                      "readOnly": {
+                                        "type": "boolean"
+                                      },
+                                      "destructive": {
+                                        "type": "boolean"
+                                      },
+                                      "openWorld": {
+                                        "type": "boolean"
+                                      }
+                                    },
+                                    "required": [
+                                      "title",
+                                      "description",
+                                      "arguments",
+                                      "readOnly",
+                                      "destructive",
+                                      "openWorld"
+                                    ]
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "after": {
+                                "anyOf": [
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "title": {
+                                        "anyOf": [
+                                          {
+                                            "type": "string",
+                                            "maxLength": 200
+                                          },
+                                          {
+                                            "type": "null"
+                                          }
+                                        ]
+                                      },
+                                      "description": {
+                                        "anyOf": [
+                                          {
+                                            "type": "string",
+                                            "maxLength": 10000
+                                          },
+                                          {
+                                            "type": "null"
+                                          }
+                                        ]
+                                      },
+                                      "arguments": {
+                                        "type": "array",
+                                        "maxItems": 200,
+                                        "items": {
+                                          "type": "string",
+                                          "maxLength": 200
+                                        }
+                                      },
+                                      "readOnly": {
+                                        "type": "boolean"
+                                      },
+                                      "destructive": {
+                                        "type": "boolean"
+                                      },
+                                      "openWorld": {
+                                        "type": "boolean"
+                                      }
+                                    },
+                                    "required": [
+                                      "title",
+                                      "description",
+                                      "arguments",
+                                      "readOnly",
+                                      "destructive",
+                                      "openWorld"
+                                    ]
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              }
+                            },
+                            "required": [
+                              "name",
+                              "kind",
+                              "before",
+                              "after"
+                            ]
+                          }
+                        },
+                        "createdAt": {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        "lastUsedAt": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "format": "date-time"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "name",
+                        "integration",
+                        "serverUrl",
+                        "auth",
+                        "status",
+                        "approval",
+                        "owner",
+                        "toolChanges",
+                        "createdAt",
+                        "lastUsedAt"
+                      ]
+                    },
+                    "authorizationUrl": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "maxLength": 8192,
+                          "format": "uri"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "connection",
+                    "authorizationUrl"
+                  ]
+                }
+              }
+            },
+            "headers": {
+              "Location": {
+                "schema": {
+                  "type": "string",
+                  "maxLength": 2048
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Problem details",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 255
+            }
+          }
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "x-pureportal": {
+          "area": "integrations",
+          "mcp": "excluded",
+          "reason": "Only the person connects integrations and decides what they may do",
+          "scope": "mcp:write"
+        }
+      }
+    },
+    "/integration-connections/{connectionId}": {
+      "patch": {
+        "operationId": "update_integration_connection",
+        "summary": "Change an integration connection",
+        "description": "Changes when the host asks before the agent calls one of the server's tools.",
+        "tags": [
+          "Integrations"
+        ],
+        "parameters": [
+          {
+            "name": "connectionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 200
+            }
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "approval": {
+                    "enum": [
+                      "integration",
+                      "ask",
+                      "allow_all"
+                    ],
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 64
+                    },
+                    "name": {
+                      "type": "string",
+                      "maxLength": 100
+                    },
+                    "integration": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "maxLength": 100
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "serverUrl": {
+                      "type": "string",
+                      "maxLength": 2048,
+                      "format": "uri"
+                    },
+                    "auth": {
+                      "enum": [
+                        "oauth",
+                        "bearer",
+                        "none"
+                      ],
+                      "type": "string"
+                    },
+                    "status": {
+                      "enum": [
+                        "pending",
+                        "connected",
+                        "needs_authorization"
+                      ],
+                      "type": "string"
+                    },
+                    "approval": {
+                      "enum": [
+                        "integration",
+                        "ask",
+                        "allow_all"
+                      ],
+                      "type": "string"
+                    },
+                    "owner": {
+                      "enum": [
+                        "user",
+                        "organization"
+                      ],
+                      "type": "string"
+                    },
+                    "toolChanges": {
+                      "type": "array",
+                      "maxItems": 500,
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "name": {
+                            "type": "string",
+                            "maxLength": 200
+                          },
+                          "kind": {
+                            "enum": [
+                              "added",
+                              "changed",
+                              "removed"
+                            ],
+                            "type": "string"
+                          },
+                          "before": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "title": {
+                                    "anyOf": [
+                                      {
+                                        "type": "string",
+                                        "maxLength": 200
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  },
+                                  "description": {
+                                    "anyOf": [
+                                      {
+                                        "type": "string",
+                                        "maxLength": 10000
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  },
+                                  "arguments": {
+                                    "type": "array",
+                                    "maxItems": 200,
+                                    "items": {
+                                      "type": "string",
+                                      "maxLength": 200
+                                    }
+                                  },
+                                  "readOnly": {
+                                    "type": "boolean"
+                                  },
+                                  "destructive": {
+                                    "type": "boolean"
+                                  },
+                                  "openWorld": {
+                                    "type": "boolean"
+                                  }
+                                },
+                                "required": [
+                                  "title",
+                                  "description",
+                                  "arguments",
+                                  "readOnly",
+                                  "destructive",
+                                  "openWorld"
+                                ]
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "after": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "title": {
+                                    "anyOf": [
+                                      {
+                                        "type": "string",
+                                        "maxLength": 200
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  },
+                                  "description": {
+                                    "anyOf": [
+                                      {
+                                        "type": "string",
+                                        "maxLength": 10000
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  },
+                                  "arguments": {
+                                    "type": "array",
+                                    "maxItems": 200,
+                                    "items": {
+                                      "type": "string",
+                                      "maxLength": 200
+                                    }
+                                  },
+                                  "readOnly": {
+                                    "type": "boolean"
+                                  },
+                                  "destructive": {
+                                    "type": "boolean"
+                                  },
+                                  "openWorld": {
+                                    "type": "boolean"
+                                  }
+                                },
+                                "required": [
+                                  "title",
+                                  "description",
+                                  "arguments",
+                                  "readOnly",
+                                  "destructive",
+                                  "openWorld"
+                                ]
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          }
+                        },
+                        "required": [
+                          "name",
+                          "kind",
+                          "before",
+                          "after"
+                        ]
+                      }
+                    },
+                    "createdAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "lastUsedAt": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name",
+                    "integration",
+                    "serverUrl",
+                    "auth",
+                    "status",
+                    "approval",
+                    "owner",
+                    "toolChanges",
+                    "createdAt",
+                    "lastUsedAt"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Problem details",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "x-pureportal": {
+          "area": "integrations",
+          "mcp": "excluded",
+          "reason": "Only the person connects integrations and decides what they may do",
+          "scope": "mcp:write"
+        }
+      },
+      "delete": {
+        "operationId": "delete_integration_connection",
+        "summary": "Disconnect an integration",
+        "description": "Revokes the grant at the server and deletes the connection.",
+        "tags": [
+          "Integrations"
+        ],
+        "parameters": [
+          {
+            "name": "connectionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 200
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "not": {}
+                    },
+                    {
+                      "not": {}
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Problem details",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "x-pureportal": {
+          "area": "integrations",
+          "mcp": "excluded",
+          "reason": "Only the person connects integrations and decides what they may do",
+          "destructive": true,
+          "scope": "mcp:write"
+        }
+      }
+    },
+    "/integration-connections/{connectionId}/authorize": {
+      "post": {
+        "operationId": "authorize_integration_connection",
+        "summary": "Authorize an integration connection again",
+        "description": "Returns the address of the server's consent page to renew the grant or approve more scopes.",
+        "tags": [
+          "Integrations"
+        ],
+        "parameters": [
+          {
+            "name": "connectionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 255
+            }
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "scopes": {
+                    "type": "array",
+                    "maxItems": 3,
+                    "items": {
+                      "enum": [
+                        "mcp:read",
+                        "mcp:write",
+                        "mcp:execute"
+                      ],
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "authorizationUrl": {
+                      "type": "string",
+                      "maxLength": 8192,
+                      "format": "uri"
+                    }
+                  },
+                  "required": [
+                    "authorizationUrl"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Problem details",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "x-pureportal": {
+          "area": "integrations",
+          "mcp": "excluded",
+          "reason": "Only the person connects integrations and decides what they may do",
+          "scope": "mcp:write"
+        }
+      }
+    },
+    "/integration-connections/{connectionId}/accept-tool-changes": {
+      "post": {
+        "operationId": "accept_integration_tool_changes",
+        "summary": "Accept changed tools",
+        "description": "Trusts the reviewed definitions of added or changed tools, so the agent can call them again.",
+        "tags": [
+          "Integrations"
+        ],
+        "parameters": [
+          {
+            "name": "connectionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 255
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "names": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 500,
+                    "items": {
+                      "type": "string",
+                      "maxLength": 200
+                    }
+                  }
+                },
+                "required": [
+                  "names"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 64
+                    },
+                    "name": {
+                      "type": "string",
+                      "maxLength": 100
+                    },
+                    "integration": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "maxLength": 100
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "serverUrl": {
+                      "type": "string",
+                      "maxLength": 2048,
+                      "format": "uri"
+                    },
+                    "auth": {
+                      "enum": [
+                        "oauth",
+                        "bearer",
+                        "none"
+                      ],
+                      "type": "string"
+                    },
+                    "status": {
+                      "enum": [
+                        "pending",
+                        "connected",
+                        "needs_authorization"
+                      ],
+                      "type": "string"
+                    },
+                    "approval": {
+                      "enum": [
+                        "integration",
+                        "ask",
+                        "allow_all"
+                      ],
+                      "type": "string"
+                    },
+                    "owner": {
+                      "enum": [
+                        "user",
+                        "organization"
+                      ],
+                      "type": "string"
+                    },
+                    "toolChanges": {
+                      "type": "array",
+                      "maxItems": 500,
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "name": {
+                            "type": "string",
+                            "maxLength": 200
+                          },
+                          "kind": {
+                            "enum": [
+                              "added",
+                              "changed",
+                              "removed"
+                            ],
+                            "type": "string"
+                          },
+                          "before": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "title": {
+                                    "anyOf": [
+                                      {
+                                        "type": "string",
+                                        "maxLength": 200
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  },
+                                  "description": {
+                                    "anyOf": [
+                                      {
+                                        "type": "string",
+                                        "maxLength": 10000
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  },
+                                  "arguments": {
+                                    "type": "array",
+                                    "maxItems": 200,
+                                    "items": {
+                                      "type": "string",
+                                      "maxLength": 200
+                                    }
+                                  },
+                                  "readOnly": {
+                                    "type": "boolean"
+                                  },
+                                  "destructive": {
+                                    "type": "boolean"
+                                  },
+                                  "openWorld": {
+                                    "type": "boolean"
+                                  }
+                                },
+                                "required": [
+                                  "title",
+                                  "description",
+                                  "arguments",
+                                  "readOnly",
+                                  "destructive",
+                                  "openWorld"
+                                ]
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "after": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "title": {
+                                    "anyOf": [
+                                      {
+                                        "type": "string",
+                                        "maxLength": 200
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  },
+                                  "description": {
+                                    "anyOf": [
+                                      {
+                                        "type": "string",
+                                        "maxLength": 10000
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  },
+                                  "arguments": {
+                                    "type": "array",
+                                    "maxItems": 200,
+                                    "items": {
+                                      "type": "string",
+                                      "maxLength": 200
+                                    }
+                                  },
+                                  "readOnly": {
+                                    "type": "boolean"
+                                  },
+                                  "destructive": {
+                                    "type": "boolean"
+                                  },
+                                  "openWorld": {
+                                    "type": "boolean"
+                                  }
+                                },
+                                "required": [
+                                  "title",
+                                  "description",
+                                  "arguments",
+                                  "readOnly",
+                                  "destructive",
+                                  "openWorld"
+                                ]
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          }
+                        },
+                        "required": [
+                          "name",
+                          "kind",
+                          "before",
+                          "after"
+                        ]
+                      }
+                    },
+                    "createdAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "lastUsedAt": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name",
+                    "integration",
+                    "serverUrl",
+                    "auth",
+                    "status",
+                    "approval",
+                    "owner",
+                    "toolChanges",
+                    "createdAt",
+                    "lastUsedAt"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Problem details",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "x-pureportal": {
+          "area": "integrations",
+          "mcp": "excluded",
+          "reason": "Only the person connects integrations and decides what they may do",
+          "scope": "mcp:write"
+        }
+      }
+    },
+    "/integration-connections/{connectionId}/views/{toolName}": {
+      "get": {
+        "operationId": "get_integration_view",
+        "summary": "Get an integration view",
+        "description": "Returns the MCP Apps view the connected server links to one of its tools, with the origins it may use, for rendering in the host sandbox.",
+        "tags": [
+          "Integrations"
+        ],
+        "parameters": [
+          {
+            "name": "connectionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            }
+          },
+          {
+            "name": "toolName",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "uri": {
+                      "type": "string",
+                      "maxLength": 2048
+                    },
+                    "html": {
+                      "type": "string",
+                      "maxLength": 5242880
+                    },
+                    "csp": {
+                      "type": "object",
+                      "properties": {
+                        "connectDomains": {
+                          "type": "array",
+                          "maxItems": 32,
+                          "items": {
+                            "type": "string",
+                            "maxLength": 300
+                          }
+                        },
+                        "resourceDomains": {
+                          "type": "array",
+                          "maxItems": 32,
+                          "items": {
+                            "type": "string",
+                            "maxLength": 300
+                          }
+                        },
+                        "frameDomains": {
+                          "type": "array",
+                          "maxItems": 32,
+                          "items": {
+                            "type": "string",
+                            "maxLength": 300
+                          }
+                        },
+                        "baseUriDomains": {
+                          "type": "array",
+                          "maxItems": 32,
+                          "items": {
+                            "type": "string",
+                            "maxLength": 300
+                          }
+                        }
+                      }
+                    },
+                    "permissions": {
+                      "type": "object",
+                      "properties": {
+                        "camera": {
+                          "type": "object"
+                        },
+                        "microphone": {
+                          "type": "object"
+                        },
+                        "geolocation": {
+                          "type": "object"
+                        },
+                        "clipboardWrite": {
+                          "type": "object"
+                        }
+                      }
+                    },
+                    "prefersBorder": {
+                      "anyOf": [
+                        {
+                          "type": "boolean"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "uri",
+                    "html",
+                    "csp",
+                    "permissions",
+                    "prefersBorder"
+                  ]
+                }
+              }
+            },
+            "headers": {
+              "ETag": {
+                "schema": {
+                  "type": "string",
+                  "maxLength": 2048
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Problem details",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "x-pureportal": {
+          "area": "integrations",
+          "mcp": "excluded",
+          "reason": "Only the person connects integrations and decides what they may do",
+          "scope": "mcp:read"
+        }
+      }
+    },
+    "/integration-connections/{connectionId}/view-tool-calls": {
+      "post": {
+        "operationId": "call_integration_view_tool",
+        "summary": "Call a tool from a view",
+        "description": "Calls a tool of the connected server for one of its views. Tools the server offers only to models do not run.",
+        "tags": [
+          "Integrations"
+        ],
+        "parameters": [
+          {
+            "name": "connectionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 255
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  },
+                  "arguments": {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string"
+                    },
+                    "additionalProperties": {}
+                  }
+                },
+                "required": [
+                  "name"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "content": {
+                      "type": "array",
+                      "maxItems": 1000,
+                      "items": {
+                        "type": "object",
+                        "propertyNames": {
+                          "type": "string"
+                        },
+                        "additionalProperties": {}
+                      }
+                    },
+                    "structuredContent": {
+                      "type": "object",
+                      "propertyNames": {
+                        "type": "string"
+                      },
+                      "additionalProperties": {}
+                    },
+                    "isError": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "content",
+                    "isError"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Problem details",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "x-pureportal": {
+          "area": "integrations",
+          "mcp": "excluded",
+          "reason": "Only the person connects integrations and decides what they may do",
+          "scope": "mcp:write"
+        }
+      }
+    },
+    "/recipes": {
+      "get": {
+        "operationId": "list_recipes",
+        "summary": "List recipes",
+        "description": "Lists the recipes machdoch.cloud runs between connected apps, with each app's state.",
+        "tags": [
+          "Recipes"
+        ],
+        "parameters": [
+          {
+            "name": "cursor",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 25
+            },
+            "allowEmptyValue": true,
+            "allowReserved": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "enabled": {
+                            "type": "boolean"
+                          },
+                          "apps": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "slug": {
+                                  "type": "string"
+                                },
+                                "name": {
+                                  "type": "string"
+                                },
+                                "state": {
+                                  "enum": [
+                                    "connected",
+                                    "allow",
+                                    "connect",
+                                    "pending"
+                                  ],
+                                  "type": "string"
+                                },
+                                "connectionId": {
+                                  "anyOf": [
+                                    {
+                                      "type": "string"
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "slug",
+                                "name",
+                                "state",
+                                "connectionId"
+                              ]
+                            }
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "name",
+                          "enabled",
+                          "apps"
+                        ]
+                      }
+                    },
+                    "nextCursor": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "items",
+                    "nextCursor"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Problem details",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": []
+          }
+        ],
+        "x-pureportal": {
+          "area": "automation",
+          "mcp": "catalog",
+          "scope": "mcp:read"
+        }
+      }
+    },
+    "/recipes/{recipeId}/enable": {
+      "post": {
+        "operationId": "enable_recipe",
+        "summary": "Enable a recipe",
+        "description": "Creates the recipe's automation and subscribes to its events at the sending app.",
+        "tags": [
+          "Recipes"
+        ],
+        "parameters": [
+          {
+            "name": "recipeId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100,
+              "description": "Recipe ID. Find recipes with list_recipes."
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 255
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "enabled": {
+                      "type": "boolean"
+                    },
+                    "apps": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "slug": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "state": {
+                            "enum": [
+                              "connected",
+                              "allow",
+                              "connect",
+                              "pending"
+                            ],
+                            "type": "string"
+                          },
+                          "connectionId": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          }
+                        },
+                        "required": [
+                          "slug",
+                          "name",
+                          "state",
+                          "connectionId"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name",
+                    "enabled",
+                    "apps"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Problem details",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "x-pureportal": {
+          "area": "automation",
+          "mcp": "excluded",
+          "reason": "Recipes create automations and webhook subscriptions with your authority, so they are enabled in the browser.",
+          "scope": "mcp:write"
+        }
+      }
+    },
+    "/recipes/{recipeId}/disable": {
+      "post": {
+        "operationId": "disable_recipe",
+        "summary": "Disable a recipe",
+        "description": "Deletes the recipe's automation and its subscriptions at the sending app.",
+        "tags": [
+          "Recipes"
+        ],
+        "parameters": [
+          {
+            "name": "recipeId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100,
+              "description": "Recipe ID. Find recipes with list_recipes."
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 255
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "enabled": {
+                      "type": "boolean"
+                    },
+                    "apps": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "slug": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "state": {
+                            "enum": [
+                              "connected",
+                              "allow",
+                              "connect",
+                              "pending"
+                            ],
+                            "type": "string"
+                          },
+                          "connectionId": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          }
+                        },
+                        "required": [
+                          "slug",
+                          "name",
+                          "state",
+                          "connectionId"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name",
+                    "enabled",
+                    "apps"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Problem details",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "x-pureportal": {
+          "area": "automation",
+          "mcp": "excluded",
+          "reason": "Recipes create automations and webhook subscriptions with your authority, so they are enabled in the browser.",
           "scope": "mcp:write"
         }
       }

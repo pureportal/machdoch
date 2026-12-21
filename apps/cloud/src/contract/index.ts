@@ -1,4 +1,5 @@
 import { generateOpenApiDocument } from "@pureportal/api";
+import { integrationsContract } from "@pureportal/host/api";
 import { connectionsContract } from "@pureportal/server";
 import {
   eventTypesOf,
@@ -12,6 +13,7 @@ import { aiContract } from "./ai";
 import { attachmentsContract } from "./attachments";
 import { agentSettingsContract } from "./agent-settings";
 import { automationsContract } from "./automations";
+import { recipesContract } from "./recipes";
 import { chatsContract } from "./chats";
 import { loopsContract } from "./loops";
 import { productsContract } from "./products";
@@ -76,6 +78,8 @@ export const contract = {
   chats: chatsContract,
   execution: executionContract,
   webhooks: webhookContract(eventTypesOf(cloudEvents)),
+  integrations: integrationsContract,
+  recipes: recipesContract,
   ...connectionsContract,
 };
 

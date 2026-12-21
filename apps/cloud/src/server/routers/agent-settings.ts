@@ -1,9 +1,8 @@
 import { implement } from "@orpc/server";
-import { guard, setLocation, type ApiContext } from "@pureportal/api";
+import { guard, type ApiContext } from "@pureportal/api";
 import { agentSettingsContract } from "../../contract/agent-settings";
 import type { CloudRuntime } from "../cloud/runtime";
 import { cloudActorOf, cloudErrors, commandKey } from "../pureportal/context";
-import { pageOfList } from "../pureportal/entities";
 
 export function agentSettingsRouter(runtime: CloudRuntime) {
   const api = implement(agentSettingsContract)
@@ -14,33 +13,10 @@ export function agentSettingsRouter(runtime: CloudRuntime) {
   return implement(agentSettingsContract)
     .$context<ApiContext>()
     .router({
-      listConnectors: api.listConnectors.handler(async ({ input, context }) =>
-        pageOfList(
-          (await personalization.get(cloudActorOf(context))).connectors,
-          input,
-        ),
-      ),
-      addConnector: api.addConnector.handler(async ({ input, context }) => {
-        const connector = await personalization.addConnector(
-          cloudActorOf(context),
-          commandKey(context),
-          input,
-        );
-        setLocation(context, `/api/v1/agent-connectors/${connector.id}`);
-        return connector;
-      }),
-      removeConnector: api.removeConnector.handler(
-        async ({ input, context }) => {
-          await personalization.removeConnector(
-            cloudActorOf(context),
-            commandKey(context),
-            input.connectorId,
-          );
-        },
-      ),
       getRepositories: api.getRepositories.handler(async ({ context }) => ({
-        repositoryIds: (await personalization.get(cloudActorOf(context)))
-          .repositoryIds,
+        repositoryIds: await personalization.repositoryIds(
+          cloudActorOf(context),
+        ),
       })),
       updateRepositories: api.updateRepositories.handler(({ input, context }) =>
         personalization.setRepositories(

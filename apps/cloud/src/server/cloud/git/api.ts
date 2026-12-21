@@ -64,7 +64,7 @@ function settingsRedirect(
   runtime: CloudRuntime,
   params: Record<string, string>,
 ): Response {
-  const target = new URL("/cloud/settings/integrations", runtime.origin);
+  const target = new URL("/cloud/settings/git", runtime.origin);
   for (const [key, value] of Object.entries(params))
     target.searchParams.set(key, value);
   return new Response(null, {

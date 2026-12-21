@@ -1,56 +1,12 @@
 import { describe, expect, it } from "vitest";
-import {
-  allowedRepositoriesSchema,
-  connectorToolName,
-  maximumMcpConnectors,
-  mcpConnectorInputSchema,
-} from "./agent-personalization";
+import { allowedRepositoriesSchema } from "./agent-personalization";
 import { handoffModel, handoffWhere } from "./agent-handoff";
 
-describe("mcpConnectorInputSchema", () => {
-  it("accepts a named https connector with an optional token", () => {
-    expect(
-      mcpConnectorInputSchema.parse({
-        name: " docs-1 ",
-        url: "https://mcp.example.com/mcp",
-        token: null,
-      }),
-    ).toEqual({
-      name: "docs-1",
-      url: "https://mcp.example.com/mcp",
-      token: null,
-    });
-  });
-
-  it.each([
-    { name: "Docs", url: "https://mcp.example.com", token: null },
-    { name: "-docs", url: "https://mcp.example.com", token: null },
-    { name: "a".repeat(25), url: "https://mcp.example.com", token: null },
-    { name: "docs", url: "http://mcp.example.com", token: null },
-    { name: "docs", url: "https://user:pass@mcp.example.com", token: null },
-    { name: "docs", url: "https://mcp.example.com/#tools", token: null },
-    { name: "docs", url: "https://mcp.example.com", token: " " },
-  ])("rejects %o", (input) => {
-    expect(mcpConnectorInputSchema.safeParse(input).success).toBe(false);
-  });
-
-  it("caps connectors and allowed repositories", () => {
-    expect(maximumMcpConnectors).toBe(8);
+describe("allowedRepositoriesSchema", () => {
+  it("accepts repository IDs only", () => {
     expect(
       allowedRepositoriesSchema.safeParse({ repositoryIds: ["main"] }).success,
     ).toBe(false);
-  });
-});
-
-describe("connectorToolName", () => {
-  it("prefixes tools with their connector and keeps names within 64 characters", () => {
-    expect(connectorToolName("team-docs", "search.pages")).toBe(
-      "mcp_team_docs_search_pages",
-    );
-    expect(connectorToolName("docs", "t".repeat(55))).toBe(
-      `mcp_docs_${"t".repeat(55)}`,
-    );
-    expect(connectorToolName("docs", "t".repeat(56))).toBeNull();
   });
 });
 

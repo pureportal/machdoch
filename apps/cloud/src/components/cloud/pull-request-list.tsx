@@ -145,9 +145,7 @@ export function PullRequestList({
           <GitPullRequest aria-hidden="true" />
           {manageGit ? (
             <p>
-              <Link href="/cloud/settings/integrations">
-                Connect GitHub or GitLab
-              </Link>{" "}
+              <Link href="/cloud/settings/git">Connect GitHub or GitLab</Link>{" "}
               to follow pull requests.
             </p>
           ) : (

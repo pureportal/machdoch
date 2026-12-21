@@ -1,3 +1,8 @@
+import {
+  generateSecret,
+  signWebhook,
+  type SignedHeaders,
+} from "@pureportal/webhooks";
 import { noRevisionChange } from "@machdoch/fleet-protocol/cloud-execution";
 import { randomBytes, randomUUID } from "node:crypto";
 import {
@@ -316,12 +321,12 @@ it("asks Agent on mentions as the commenter and applies proposals", async () => 
   expect(await runtime.chat.store.list(member)).toEqual([]);
 });
 
-it("creates issues from webhooks and rejects unknown tokens", async () => {
-  const secret = await runtime.automations.service.create(
+it("creates issues from signed webhooks and rejects unsigned or replayed ones", async () => {
+  const { webhook } = await runtime.automations.service.create(
     owner,
     randomUUID(),
     automation({
-      trigger: { kind: "webhook" },
+      trigger: { kind: "webhook", source: null },
       actions: [
         {
           kind: "create_issue",
@@ -336,34 +341,45 @@ it("creates issues from webhooks and rejects unknown tokens", async () => {
       ],
     }),
   );
-  const token = secret.webhookUrl!.split("/").at(-1)!;
-  expect(secret.webhookUrl).toBe(
-    `https://cloud.example.test/api/v1/automations/hooks/${token}`,
-  );
-  const response = await handleCloudApi(
-    new Request(
-      `https://cloud.example.test/api/v1/automations/hooks/${token}`,
-      {
+  const receiver = webhook!.url.split("/").at(-1)!;
+  expect(webhook!.url).toBe(`https://cloud.example.test/webhooks/${receiver}`);
+  const body = JSON.stringify({ title: "CPU high", detail: "Node 3" });
+  const send = (headers: Partial<SignedHeaders>) =>
+    handleCloudApi(
+      new Request(webhook!.url, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ title: "CPU high", detail: "Node 3" }),
-      },
-    ),
-    "203.0.113.1",
-    runtime,
-  );
-  expect(response.status).toBe(202);
+        headers: { "Content-Type": "application/json", ...headers },
+        body,
+      }),
+      "203.0.113.1",
+      runtime,
+    );
+  expect((await send({})).status).toBe(401);
+  expect(
+    (await send(signWebhook(generateSecret(), "msg_forged", new Date(), body)))
+      .status,
+  ).toBe(401);
+  const signed = signWebhook(webhook!.secret, "msg_1", new Date(), body);
+  expect((await send(signed)).status).toBe(202);
+  expect((await send(signed)).status).toBe(204);
   await settle();
-  const [summary] = await runtime.planning.listIssueSummaries(owner, {
+  const summaries = await runtime.planning.listIssueSummaries(owner, {
     teamId,
   });
-  expect(await runtime.planning.getIssue(owner, summary!.id)).toMatchObject({
+  expect(summaries).toHaveLength(1);
+  expect(
+    await runtime.planning.getIssue(owner, summaries[0]!.id),
+  ).toMatchObject({
     title: "Alert: CPU high",
     description: "Node 3",
     priority: "high",
   });
   await expect(
-    runtime.automations.service.receiveWebhook("unknown", {}),
+    runtime.automations.service.receiveWebhook(
+      randomUUID(),
+      new Headers(),
+      "{}",
+    ),
   ).rejects.toMatchObject({ status: 404 });
 });
 

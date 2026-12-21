@@ -20,9 +20,9 @@ import { CustomerRequestSettings } from "./customer-request-settings";
 import { ExecutionSettings } from "./execution-settings";
 import { GitAccountSettings } from "./git-accounts";
 import { GitSettings } from "./git-settings";
+import { IntegrationSettings } from "./integration-settings";
 import { LabelManager } from "./label-manager";
 import { LoopSettingsPanel } from "./loop-settings";
-import { McpConnectorSettings } from "./mcp-connector-settings";
 import { NotificationSettingsPanel } from "./notification-settings";
 import { PersonAvatar } from "./person-avatar";
 import { AiProviderSettings } from "./provider-settings";
@@ -171,17 +171,14 @@ export async function SettingsSectionContent({
           })}
         />
       );
-    case "connected-accounts": {
-      const personalization = await runtime.chat.personalization.get(actor);
+    case "connected-accounts":
       return (
         <div className="cloud-settings">
           <GitAccountSettings
             canManage={holderCan(workspace.actor, "git.manage")}
           />
-          <McpConnectorSettings initial={personalization.connectors} />
         </div>
       );
-    }
     case "code-reviews": {
       const personal = await runtime.settings.personal(actor);
       return (
@@ -194,10 +191,10 @@ export async function SettingsSectionContent({
       );
     }
     case "agent-personalization": {
-      const [personal, personalization, providers, repositories] =
+      const [personal, repositoryIds, providers, repositories] =
         await Promise.all([
           runtime.settings.personal(actor),
-          runtime.chat.personalization.get(actor),
+          runtime.chat.personalization.repositoryIds(actor),
           runtime.aiProviders.list(actor),
           holderCan(workspace.actor, "git.view")
             ? runtime.git.connections.repositories(actor)
@@ -220,7 +217,7 @@ export async function SettingsSectionContent({
             placement={personal["agent.placement"] ?? "automatic"}
           />
           <AgentPersonalizationSettings
-            repositoryIds={personalization.repositoryIds}
+            repositoryIds={repositoryIds}
             repositories={repositories}
           />
         </div>
@@ -277,6 +274,12 @@ export async function SettingsSectionContent({
       );
     }
     case "integrations":
+      return (
+        <IntegrationSettings
+          manage={holderCan(workspace.actor, "settings.manage")}
+        />
+      );
+    case "git":
       if (writable) return <GitSettings />;
       return (
         <RepositoryList

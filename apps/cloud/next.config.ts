@@ -29,6 +29,7 @@ const nextConfig: NextConfig = {
     "@pureportal/ai",
     "@pureportal/api",
     "@pureportal/auth",
+    "@pureportal/host",
     "@pureportal/oauth",
     "@pureportal/server",
     "@pureportal/webhooks",
@@ -38,8 +39,12 @@ const nextConfig: NextConfig = {
       { source: "/oauth/consent", destination: "/cloud/connect" },
       {
         source:
-          "/settings/:section(connected-apps|access-tokens|connect-agent|webhooks)",
+          "/settings/:section(connected-apps|access-tokens|connect-agent|webhooks|integrations)",
         destination: "/cloud/settings/:section",
+      },
+      {
+        source: "/settings/integrations/add",
+        destination: "/cloud/settings/integrations",
       },
     ];
   },
@@ -66,6 +71,24 @@ const nextConfig: NextConfig = {
                 page === "/cloud/connect" || page === "/oauth/consent"
                   ? "img-src 'self' data: blob: https:"
                   : "img-src 'self' data: blob:",
+              ),
+          },
+        ],
+      })),
+      ...[
+        "/settings/integrations",
+        "/settings/integrations/add",
+        "/cloud/settings/integrations",
+      ].map((page) => ({
+        source: page,
+        headers: [
+          {
+            key: "Content-Security-Policy",
+            value: securityHeaders
+              .find((header) => header.key === "Content-Security-Policy")!
+              .value.replace(
+                "img-src 'self' data: blob:",
+                "img-src 'self' data: blob: https:",
               ),
           },
         ],

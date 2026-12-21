@@ -28,6 +28,12 @@ export class SettingsCipher {
     );
   }
 
+  derivedSecret(purpose: string): string {
+    return Buffer.from(
+      hkdfSync("sha256", this.key, Buffer.alloc(0), Buffer.from(purpose), 32),
+    ).toString("base64url");
+  }
+
   fingerprint(plaintext: Buffer, associatedData: Buffer): string {
     const size = Buffer.alloc(4);
     size.writeUInt32BE(associatedData.length);

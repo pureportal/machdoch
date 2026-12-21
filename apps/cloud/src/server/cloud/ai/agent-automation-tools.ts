@@ -119,7 +119,9 @@ function describeTrigger(
     case "automation_finished":
       return `${trigger.automationIds.length ? names(lookup.automations, trigger.automationIds) : "Another automation of the team"} finishes as ${trigger.outcomes.join(" or ")}`;
     case "webhook":
-      return "Its webhook is called";
+      return trigger.source
+        ? `${trigger.source.eventTypes.join(" or ")} arrives from an integration`
+        : "Its webhook is called";
     case "manual":
       return "Someone runs it";
     case "issue_triaged":
@@ -208,6 +210,8 @@ function describeAction(
       return `Append “${action.heading}” to a document`;
     case "notify":
       return `Notify ${action.channel === "email" ? action.target : action.channel[0]!.toUpperCase() + action.channel.slice(1)}`;
+    case "call_tool":
+      return `Run ${action.tool} in ${action.app}`;
   }
 }
 
@@ -268,9 +272,15 @@ async function proposeTrial(
       kind: "automation_trial" as const,
       title: `Try changes · ${automation.name}`,
       fields: [
-        ...field("Then", automation.actions
-          .map((action, index) => `${index + 1}. ${describeAction(action, lookup)}`)
-          .join("\n")),
+        ...field(
+          "Then",
+          automation.actions
+            .map(
+              (action, index) =>
+                `${index + 1}. ${describeAction(action, lookup)}`,
+            )
+            .join("\n"),
+        ),
         ...field("Runs per day", String(automation.dailyLimit)),
         ...field("Why", input.reason),
         ...field("Expected", input.expectedEffect),
@@ -681,7 +691,10 @@ export const automationTools: AgentTool[] = [
           fields: [
             ...field("Lesson", title),
             ...field("Now", retire || !current ? null : current.content),
-            ...field(retire ? "Content" : "Guidance", retire ? current?.content : input.content),
+            ...field(
+              retire ? "Content" : "Guidance",
+              retire ? current?.content : input.content,
+            ),
             ...field("Why", input.reason),
           ],
           automationId: automation.id,

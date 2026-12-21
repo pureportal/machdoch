@@ -31,8 +31,10 @@ import { TemplateText } from "./automation-template-text";
 import { priorityOptions } from "./issue-properties";
 import type { AutomationOptions } from "./use-automation-options";
 
+export type EditableActionKind = Exclude<AutomationAction["kind"], "call_tool">;
+
 export function defaultAction(
-  kind: AutomationAction["kind"],
+  kind: EditableActionKind,
   context: {
     statuses: CloudWorkflowStatus[];
     options: AutomationOptions;

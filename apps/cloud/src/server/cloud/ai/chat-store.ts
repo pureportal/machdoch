@@ -45,8 +45,8 @@ import { lockInference, reapInference } from "./inference-records";
 import { agentContext, agentSystemPrompt } from "./agent-context";
 import { agentToolSpecs } from "./agent-tools";
 import { agentInstructions } from "./agent-instructions";
-import { maximumConnectorToolBytes } from "./agent-connectors";
-import { hasConnectors } from "./agent-personalization";
+import { integrationToolBytes } from "./agent-integration-tools";
+import type { CloudIntegrations } from "../integrations/cloud-integrations";
 import { actionActivity, recordAiActivity } from "../activity/journal";
 import type {
   ChatAttachment,
@@ -148,6 +148,7 @@ export async function reserveMessage(
     attachmentIds: string[];
   },
   files: CloudAttachments,
+  toolBytes: number,
   retry?: CloudChatTurn,
 ): Promise<ChatSubmission> {
   const provider = await readInferenceProvider(
@@ -241,10 +242,7 @@ export async function reserveMessage(
     (attachment) => attachment.kind === "image",
   ).length;
   const reservation =
-    2 *
-      (inputBytes +
-        agentToolBytes +
-        ((await hasConnectors(sql, actor)) ? maximumConnectorToolBytes : 0)) +
+    2 * (inputBytes + agentToolBytes + toolBytes) +
     2 * provider.maxOutputTokens +
     Math.min(images, maximumModelImages) * imageReservationTokens +
     4096;
@@ -318,13 +316,15 @@ export class CloudChatStore {
   constructor(
     private readonly database: CloudDatabase,
     private readonly files: CloudAttachments,
+    private readonly integrations: CloudIntegrations,
   ) {}
 
-  submit(
+  async submit(
     actor: CloudActor,
     key: string,
     input: ChatMessage,
   ): Promise<ChatSubmission> {
+    const toolBytes = await integrationToolBytes(this.integrations, actor);
     return this.database.transaction(async (sql) => {
       await lockInference(sql, actor.organizationId);
       await requireMembership(sql, actor, "ai.chat");
@@ -341,7 +341,14 @@ export class CloudChatStore {
           if (chat) {
             if (input.revision !== null)
               checkRevision(chat.revision, input.revision);
-            return reserveMessage(sql, actor, chat.id, input, this.files);
+            return reserveMessage(
+              sql,
+              actor,
+              chat.id,
+              input,
+              this.files,
+              toolBytes,
+            );
           }
           const id = randomUUID();
           await sql.query(
@@ -353,13 +360,13 @@ export class CloudChatStore {
               input.prompt.split("\n", 1)[0]!.slice(0, 120),
             ],
           );
-          return reserveMessage(sql, actor, id, input, this.files);
+          return reserveMessage(sql, actor, id, input, this.files, toolBytes);
         },
       );
     });
   }
 
-  startHiddenChat(
+  async startHiddenChat(
     actor: CloudActor,
     key: string,
     input: {
@@ -374,6 +381,7 @@ export class CloudChatStore {
       context: ChatContextReference[];
     },
   ): Promise<ChatSubmission> {
+    const toolBytes = await integrationToolBytes(this.integrations, actor);
     return this.database.transaction(async (sql) => {
       await lockInference(sql, actor.organizationId);
       await requireMembership(sql, actor, "ai.chat");
@@ -404,18 +412,20 @@ export class CloudChatStore {
             id,
             { ...input, attachmentIds: [] },
             this.files,
+            toolBytes,
           );
         },
       );
     });
   }
 
-  retry(
+  async retry(
     actor: CloudActor,
     key: string,
     turnId: string,
     input: ChatRetryInput,
   ): Promise<ChatSubmission> {
+    const toolBytes = await integrationToolBytes(this.integrations, actor);
     return this.database.transaction(async (sql) => {
       await lockInference(sql, actor.organizationId);
       const turn = await readTurn(sql, actor, turnId, true);
@@ -459,6 +469,7 @@ export class CloudChatStore {
               attachmentIds: [],
             },
             this.files,
+            toolBytes,
             turn,
           );
         },
