@@ -72,6 +72,23 @@ systems are returned as untrusted content.
   first.
 - `review_cycle` reports a team's cycle progress and the issues at risk.
 
+## Views
+
+Clients with MCP Apps show these tools as views. Other clients get the same
+data as `structuredContent` and a text summary.
+
+| Tool         | View                               | Shows                                                                              |
+| ------------ | ---------------------------------- | ---------------------------------------------------------------------------------- |
+| `show_issue` | `ui://machdoch-cloud/issue-card`   | Status, priority, due date and latest agent task; marks the issue done             |
+| `show_run`   | `ui://machdoch-cloud/run-progress` | Stage, latest activity and pull request, refreshed until the task ends; cancels it |
+| `show_board` | `ui://machdoch-cloud/board`        | Issue counts inline; columns in fullscreen, where issues move between statuses     |
+
+Views load nothing from the network and act only through the tools of the
+signed-in client, so every action keeps its scopes and permissions.
+`pnpm build:mcp-views` bundles `src/mcp-views` into `dist/mcp-views`;
+`pnpm build`, `pnpm test` and `pnpm tools:snapshot` run it, and the Docker image
+copies the files.
+
 ## Events
 
 machdoch.cloud sends these events to webhook subscriptions of the
@@ -108,6 +125,7 @@ Every event names its subject with `uri` (`machdoch-cloud://<type>/<id>`),
 | `pnpm test:parity`    | Every API call the signed-in UI makes is reachable by agents; writes `parity-results`                        |
 | `pnpm parity:report`  | Rewrites [agent-parity.md](agent-parity.md)                                                                  |
 | `pnpm evals`          | Agent tasks on Claude Code, Codex and Copilot CLI against an in-memory server; `pnpm evals:gate` scores them |
+| `pnpm test:mcp-views` | Renders each view from fixture results in Chromium after `pnpm build:mcp-views`                              |
 | `pnpm tools:snapshot` | Rewrites `openapi/machdoch-cloud.tools.json` after tool changes                                              |
 
 Run them in `apps/cloud`. Conformance and parity need `pnpm build` and a

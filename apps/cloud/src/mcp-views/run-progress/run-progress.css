@@ -1,0 +1,28 @@
+.stages {
+  display: grid;
+  gap: 6px;
+}
+
+.stage-track {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 4px;
+}
+
+.stage {
+  height: 8px;
+  border-radius: 4px;
+  background: var(--view-surface-sunken);
+}
+
+.stage[data-state="done"] {
+  background: var(--view-good);
+}
+
+.stage[data-state="current"] {
+  background: var(--view-accent);
+}
+
+.facts .wide {
+  grid-column: 1 / -1;
+}

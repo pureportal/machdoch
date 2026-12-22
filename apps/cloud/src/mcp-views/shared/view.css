@@ -1,0 +1,219 @@
+:root {
+  color-scheme: light dark;
+  --view-surface: var(--color-background-primary, light-dark(#ffffff, #17171b));
+  --view-surface-raised: var(
+    --color-background-secondary,
+    light-dark(#f5f5f7, #222227)
+  );
+  --view-surface-sunken: var(
+    --color-background-tertiary,
+    light-dark(#ebebef, #2c2c33)
+  );
+  --view-text: var(--color-text-primary, light-dark(#18181b, #fafafa));
+  --view-text-muted: var(--color-text-secondary, light-dark(#56565e, #b9b9c2));
+  --view-border: var(--color-border-primary, light-dark(#d6d6db, #3b3b43));
+  --view-accent: var(--color-text-info, light-dark(#1d4ed8, #8ab4ff));
+  --view-accent-surface: var(
+    --color-background-info,
+    light-dark(#e6eeff, #1c2a4a)
+  );
+  --view-good: var(--color-text-success, light-dark(#13703f, #62d99a));
+  --view-good-surface: var(
+    --color-background-success,
+    light-dark(#e5f5ec, #173b29)
+  );
+  --view-warning: var(--color-text-warning, light-dark(#875500, #f0bd4c));
+  --view-warning-surface: var(
+    --color-background-warning,
+    light-dark(#fff3d6, #463717)
+  );
+  --view-danger: var(--color-text-danger, light-dark(#b42318, #ff8d86));
+  --view-danger-surface: var(
+    --color-background-danger,
+    light-dark(#ffebe9, #48201f)
+  );
+  --view-radius: var(--border-radius-md, 10px);
+  --view-radius-lg: var(--border-radius-lg, 14px);
+  --view-font: var(
+    --font-sans,
+    ui-sans-serif,
+    system-ui,
+    -apple-system,
+    "Segoe UI",
+    sans-serif
+  );
+  --safe-top: 0px;
+  --safe-right: 0px;
+  --safe-bottom: 0px;
+  --safe-left: 0px;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  min-width: 320px;
+  background: var(--view-surface);
+  color: var(--view-text);
+  font-family: var(--view-font);
+  font-size: 14px;
+  line-height: 1.4;
+}
+
+.view {
+  display: grid;
+  gap: 16px;
+  padding: calc(16px + var(--safe-top)) calc(16px + var(--safe-right))
+    calc(16px + var(--safe-bottom)) calc(16px + var(--safe-left));
+}
+
+.bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.bar h1 {
+  flex: 1 1 200px;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+h1,
+h2 {
+  margin: 0;
+  font-weight: var(--font-weight-semibold, 600);
+}
+
+h1 {
+  font-size: 18px;
+  overflow-wrap: anywhere;
+}
+
+h2 {
+  font-size: 14px;
+}
+
+button {
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--view-border);
+  border-radius: var(--view-radius);
+  background: var(--view-surface-raised);
+  color: var(--view-text);
+  font: inherit;
+  font-weight: var(--font-weight-semibold, 600);
+  cursor: pointer;
+}
+
+button:hover:not(:disabled) {
+  background: var(--view-surface-sunken);
+}
+
+button:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+
+button.primary {
+  border-color: transparent;
+  background: var(--view-text);
+  color: var(--view-surface);
+}
+
+button.primary:hover:not(:disabled) {
+  background: var(--view-text);
+  opacity: 0.85;
+}
+
+button:focus-visible {
+  outline: 2px solid var(--view-accent);
+  outline-offset: 2px;
+}
+
+.muted {
+  color: var(--view-text-muted);
+}
+
+.error {
+  margin: 0;
+  color: var(--view-danger);
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 12px;
+  margin: 0;
+}
+
+.facts dt {
+  color: var(--view-text-muted);
+  font-size: 12px;
+}
+
+.facts dd {
+  margin: 2px 0 0;
+  font-weight: var(--font-weight-medium, 500);
+  overflow-wrap: anywhere;
+}
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 10px;
+  border-radius: var(--border-radius-full, 999px);
+  background: var(--view-surface-raised);
+  font-size: 12px;
+  font-weight: var(--font-weight-semibold, 600);
+  white-space: nowrap;
+}
+
+[data-tone="accent"] {
+  background: var(--view-accent-surface);
+  color: var(--view-accent);
+}
+
+[data-tone="good"] {
+  background: var(--view-good-surface);
+  color: var(--view-good);
+}
+
+[data-tone="warning"] {
+  background: var(--view-warning-surface);
+  color: var(--view-warning);
+}
+
+[data-tone="danger"] {
+  background: var(--view-danger-surface);
+  color: var(--view-danger);
+}
+
+.skeleton {
+  min-height: 96px;
+  border-radius: var(--view-radius-lg);
+  background: var(--view-surface-raised);
+  animation: pulse 1.4s ease-in-out infinite;
+}
+
+@keyframes pulse {
+  50% {
+    opacity: 0.5;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skeleton {
+    animation: none;
+  }
+}

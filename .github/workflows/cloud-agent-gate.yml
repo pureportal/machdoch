@@ -106,6 +106,10 @@ jobs:
       - name: Build machdoch.cloud
         run: pnpm --filter @machdoch/cloud build
 
+      - name: Check MCP views
+        working-directory: apps/cloud
+        run: pnpm test:mcp-views
+
       - name: Check conformance
         working-directory: apps/cloud
         env:

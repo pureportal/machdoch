@@ -2,12 +2,18 @@
 
 | Layer                                    | Count |
 | ---------------------------------------- | ----- |
-| Task tools                               | 0     |
+| Task tools                               | 3     |
 | Operations listed as tools               | 24    |
 | Operations reachable through the catalog | 245   |
 | View operations                          | 0     |
 | Excluded operations                      | 63    |
 | Operations in total                      | 332   |
+
+## Task tools
+
+- `show_issue`
+- `show_run`
+- `show_board`
 
 ## Excluded
 
