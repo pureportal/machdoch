@@ -1,7 +1,7 @@
 use super::*;
 
 fn observed(id:&str,name:&str)->Value{
-    let response=json!({"_id":id,"title":name,"visibility":"private","languages":["de"],"author":{"_id":"author-id","nickname":"Original author"},"samples":[{"audio":"https://samples.example/preview?temporary=not-for-export"}],"source":"voice_design"});
+    let response=json!({"id":id,"name":name,"description":"","visibility":"private","languages":["de"],"previewUrl":"https://samples.example/preview?temporary=not-for-export","author":{"id":"author-id","name":"Original author"},"source":"voice_design","licensed":false,"createdAt":null,"updatedAt":null});
     super::super::super::voice_metadata::normalize(&response,false,"2026-10-20T00:00:00.000Z").unwrap()
 }
 

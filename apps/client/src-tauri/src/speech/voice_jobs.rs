@@ -12,7 +12,7 @@ pub async fn run(service:&Arc<SpeechService>,mut job:Value,snapshot:&Value,cance
     if cancel.is_cancelled(){return Err("Voice request cancelled.".into());}
     if service.with_store(|store|super::job_lifecycle::should_yield(store,&job,false))?{return Ok(RunOutcome::Yielded);}
     let key=settings::credential("fish-cloud")?.ok_or("Save a Fish Audio API key before starting voice work.")?;
-    let response=super::voice_workflow_transport::request(&service.client,&key,snapshot,|id|super::asset_io::open(service,id,Some(&cancel))?.read_bytes(16*1024*1024),cancel.clone(),dispatched).await?;
+    let response=super::voice_workflow_transport::request(&key,snapshot,|id|super::asset_io::open(service,id,Some(&cancel))?.read_bytes(16*1024*1024),cancel.clone(),dispatched).await?;
     service.with_store(|store|super::voice_workflow_results::commit(store,&mut job,response,&timestamp()))?;
     service.emit(&job);Ok(RunOutcome::Completed)
 }

@@ -12,19 +12,19 @@ pub fn commit(store:&mut SpeechStore,job:&mut Value,response:Value,now:&str)->Re
         let preview:String=store.connection.query_row("SELECT json_extract(snapshot,'$.input.text') FROM speech_requests WHERE job_id=?1",[&id],|row|row.get(0)).map_err(|error|error.to_string())?;
         let directory=store.root.join("temporary");std::fs::create_dir_all(&directory).map_err(|_|"Voice working storage is unavailable.")?;
         for (index,candidate) in response["candidates"].as_array().ok_or("The design response is damaged.")?.iter().enumerate(){
-            let bytes=STANDARD.decode(candidate["audio_base64"].as_str().ok_or("The candidate audio is missing.")?).map_err(|_|"The candidate audio encoding is invalid.")?;
+            let bytes=STANDARD.decode(candidate["audio"]["data"].as_str().ok_or("The candidate audio is missing.")?).map_err(|_|"The candidate audio encoding is invalid.")?;
             let temporary=directory.join(format!("voice-{id}-{index}.wav"));
             let mut file=std::fs::OpenOptions::new().write(true).create_new(true).open(&temporary).map_err(|_|"Voice working audio could not be created. Check free disk space and expired working files.")?;
             let save=(||{
                 file.write_all(&bytes).map_err(|_|"Voice working audio could not be saved. Check free disk space.")?;
                 file.sync_all().map_err(|_|"Voice working audio could not be committed.")?;
                 let (duration,rate,channels)=inspect_wav(&temporary)?;
-                if candidate["sample_rate"].as_u64()!=Some(rate as u64)||candidate["duration_ms"].as_f64().is_none_or(|reported|!reported.is_finite()||(reported-duration*1000.0).abs()>1.0){return Err("Fish candidate metadata differs from its actual audio. Review account usage before generating again.".into());}
+                if candidate["sampleRate"].as_u64()!=Some(rate as u64)||candidate["durationMs"].as_f64().is_none_or(|reported|!reported.is_finite()||(reported-duration*1000.0).abs()>1.0){return Err("Fish candidate metadata differs from its actual audio. Review account usage before generating again.".into());}
                 store.put_asset(&temporary,"audio/wav",duration,rate,channels)
             })();
             drop(file);let cleaned=std::fs::remove_file(&temporary).map_err(|_|"Voice working audio could not be removed. Clean expired working audio before retrying.");
             let asset=match(save,cleaned){(Ok(asset),Ok(()))=>asset,(Err(error),Ok(()))=>return Err(error),(Ok(_),Err(error))=>return Err(error.into()),(Err(error),Err(cleanup))=>return Err(format!("{error} {cleanup}"))};
-            let mut metadata=candidate.clone();metadata.as_object_mut().ok_or("The candidate metadata is invalid.")?.remove("audio_base64");
+            let mut metadata=candidate.clone();metadata.as_object_mut().ok_or("The candidate metadata is invalid.")?.remove("audio");
             candidates.push(json!({"id":candidate["id"],"assetId":asset["id"],"previewText":preview,"metadata":metadata}));
         }
         Value::Null

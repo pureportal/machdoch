@@ -52,8 +52,8 @@ pub fn admit(store:&mut SpeechStore,operation:&str,input:Value,settings:Value,no
             let saved:Option<(String,String,String)>=store.connection.query_row("SELECT candidates.asset_id,candidates.metadata,json_extract(request.snapshot,'$.input.text') FROM speech_design_candidates AS candidates JOIN speech_design_origins AS origin ON origin.candidate_id=candidates.id JOIN jobs ON jobs.id=origin.job_id JOIN speech_requests AS request ON request.job_id=jobs.id WHERE candidates.id=?1 AND jobs.owner=?2",params![candidate_id,owner],|row|Ok((row.get(0)?,row.get(1)?,row.get(2)?))).optional().map_err(|error|error.to_string())?;
             let (asset_id,metadata,preview)=saved.ok_or("Choose a saved design candidate owned by this speech session.")?;
             candidate=serde_json::from_str(&metadata).map_err(|_|"The saved design metadata is damaged.")?;
-            if candidate.get("voice_design_signature").is_some_and(|value|!value.is_null()){
-                text(&candidate,"voice_design_signature",32768).map_err(|_|"The returned candidate signature is invalid. Review the candidate metadata before creating a voice.".to_string())?;
+            if candidate.get("signature").is_some_and(|value|!value.is_null()){
+                text(&candidate,"signature",32768).map_err(|_|"The returned candidate signature is invalid. Review the candidate metadata before creating a voice.".to_string())?;
             }
             if preview.trim().is_empty()||preview.chars().count()>150{return Err("The saved design request has an invalid preview transcript.".into());}
             let transcript=preview;
