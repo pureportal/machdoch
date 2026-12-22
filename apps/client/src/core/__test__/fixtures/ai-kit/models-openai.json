@@ -1,0 +1,183 @@
+{
+  "input": {
+    "call": "models",
+    "provider": "openai"
+  },
+  "base": "/v1",
+  "exchanges": [
+    {
+      "method": "GET",
+      "path": "/models",
+      "headers": {
+        "authorization": "Bearer test-key"
+      },
+      "responseHeaders": {
+        "x-request-id": "d5bfde00-2db2-4fa3-9e37-a63c7c540e76"
+      },
+      "json": {
+        "object": "list",
+        "data": [
+          {
+            "id": "text-embedding-3-small",
+            "object": "model",
+            "created": 1705948997,
+            "owned_by": "system",
+            "shutdown_date": null
+          },
+          {
+            "id": "gpt-5.4-mini",
+            "object": "model",
+            "created": 1773451123,
+            "owned_by": "system",
+            "shutdown_date": null
+          },
+          {
+            "id": "gpt-5.6-sol",
+            "object": "model",
+            "created": 1790000000,
+            "owned_by": "system",
+            "shutdown_date": null
+          },
+          {
+            "id": "whisper-1",
+            "object": "model",
+            "created": 1677532384,
+            "owned_by": "openai-internal",
+            "shutdown_date": "2027-02-26"
+          },
+          {
+            "id": "gpt-4.1-mini",
+            "object": "model",
+            "created": 1744318173,
+            "owned_by": "system",
+            "shutdown_date": "2027-01-14"
+          },
+          {
+            "id": "gpt-image-2",
+            "object": "model",
+            "created": 1776399795,
+            "owned_by": "system",
+            "shutdown_date": "2027-02-10"
+          },
+          {
+            "id": "gpt-4o-mini-tts",
+            "object": "model",
+            "created": 1742403959,
+            "owned_by": "system",
+            "shutdown_date": "2027-01-06"
+          }
+        ]
+      },
+      "status": 200
+    }
+  ],
+  "output": {
+    "ok": true,
+    "result": [
+      {
+        "id": "gpt-4.1-mini",
+        "label": "gpt-4.1-mini",
+        "efforts": [],
+        "defaultEffort": null,
+        "capabilities": [
+          "text",
+          "streaming",
+          "structuredOutput",
+          "functionTools",
+          "imagesIn",
+          "translation",
+          "models",
+          "filesIn",
+          "webSearch",
+          "mcpServers"
+        ],
+        "releaseDate": "2025-04-10"
+      },
+      {
+        "id": "gpt-4o-mini-tts",
+        "label": "gpt-4o-mini-tts",
+        "efforts": [],
+        "defaultEffort": null,
+        "capabilities": [
+          "speech"
+        ],
+        "releaseDate": "2025-03-19"
+      },
+      {
+        "id": "gpt-5.4-mini",
+        "label": "gpt-5.4-mini",
+        "efforts": [
+          "none",
+          "minimal",
+          "low",
+          "medium",
+          "high",
+          "xhigh"
+        ],
+        "defaultEffort": null,
+        "capabilities": [
+          "text",
+          "streaming",
+          "structuredOutput",
+          "functionTools",
+          "imagesIn",
+          "translation",
+          "effort",
+          "models",
+          "filesIn",
+          "webSearch",
+          "mcpServers"
+        ],
+        "releaseDate": "2026-03-14"
+      },
+      {
+        "id": "gpt-5.6-sol",
+        "label": "gpt-5.6-sol",
+        "efforts": [
+          "none",
+          "minimal",
+          "low",
+          "medium",
+          "high",
+          "xhigh",
+          "max"
+        ],
+        "defaultEffort": null,
+        "capabilities": [
+          "text",
+          "streaming",
+          "structuredOutput",
+          "functionTools",
+          "imagesIn",
+          "translation",
+          "effort",
+          "models",
+          "filesIn",
+          "webSearch",
+          "mcpServers"
+        ],
+        "releaseDate": "2026-09-21"
+      },
+      {
+        "id": "gpt-image-2",
+        "label": "gpt-image-2",
+        "efforts": [],
+        "defaultEffort": null,
+        "capabilities": [
+          "imageGeneration"
+        ],
+        "releaseDate": "2026-04-17"
+      },
+      {
+        "id": "whisper-1",
+        "label": "whisper-1",
+        "efforts": [],
+        "defaultEffort": null,
+        "capabilities": [
+          "transcription"
+        ],
+        "releaseDate": "2023-02-27"
+      }
+    ]
+  }
+}

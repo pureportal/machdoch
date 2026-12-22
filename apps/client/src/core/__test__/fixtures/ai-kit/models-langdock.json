@@ -1,0 +1,124 @@
+{
+  "input": {
+    "call": "models",
+    "provider": "langdock"
+  },
+  "connection": {
+    "region": "us"
+  },
+  "base": "",
+  "exchanges": [
+    {
+      "method": "GET",
+      "path": "/agent/v1/models",
+      "headers": {
+        "authorization": "Bearer test-key"
+      },
+      "json": {
+        "object": "list",
+        "data": [
+          {
+            "id": "gpt-5.5",
+            "name": "GPT-5.5",
+            "object": "model",
+            "created": 1765000000000,
+            "region": "us",
+            "supportsExtendedThinking": false
+          },
+          {
+            "id": "claude-sonnet-5",
+            "name": "Claude Sonnet 5",
+            "object": "model",
+            "created": 1765000000000,
+            "region": "global",
+            "supportsExtendedThinking": true
+          },
+          {
+            "id": "gemini-3.5-flash",
+            "name": "Gemini 3.5 Flash",
+            "object": "model",
+            "created": 1765000000000,
+            "region": "eu",
+            "supportsExtendedThinking": true
+          },
+          {
+            "id": "mistral-large-2512",
+            "name": "Mistral Large",
+            "object": "model",
+            "created": 1765000000000,
+            "region": "us",
+            "supportsExtendedThinking": false
+          }
+        ]
+      }
+    }
+  ],
+  "output": {
+    "ok": true,
+    "result": [
+      {
+        "id": "claude-sonnet-5",
+        "label": "Claude Sonnet 5",
+        "efforts": [
+          "low",
+          "medium",
+          "high",
+          "xhigh",
+          "max"
+        ],
+        "defaultEffort": null,
+        "capabilities": [
+          "text",
+          "streaming",
+          "structuredOutput",
+          "functionTools",
+          "imagesIn",
+          "translation",
+          "effort",
+          "models"
+        ],
+        "releaseDate": "2025-12-06"
+      },
+      {
+        "id": "gpt-5.5",
+        "label": "GPT-5.5",
+        "efforts": [
+          "none",
+          "minimal",
+          "low",
+          "medium",
+          "high",
+          "xhigh"
+        ],
+        "defaultEffort": null,
+        "capabilities": [
+          "text",
+          "streaming",
+          "structuredOutput",
+          "functionTools",
+          "imagesIn",
+          "translation",
+          "effort",
+          "models"
+        ],
+        "releaseDate": "2025-12-06"
+      },
+      {
+        "id": "mistral-large-2512",
+        "label": "Mistral Large",
+        "efforts": [],
+        "defaultEffort": null,
+        "capabilities": [
+          "text",
+          "streaming",
+          "structuredOutput",
+          "functionTools",
+          "imagesIn",
+          "translation",
+          "models"
+        ],
+        "releaseDate": "2025-12-06"
+      }
+    ]
+  }
+}

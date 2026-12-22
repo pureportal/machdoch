@@ -9,7 +9,7 @@ use super::super::normalize_optional_string;
 use super::{
     command::{run_agent_cli_command_with_input, AgentCliCommandOutput},
     normalize::json_string,
-    provider_api_types::ANTHROPIC_IMAGE_MEDIA_TYPES,
+    provider_api::ANTHROPIC_IMAGE_MEDIA_TYPES,
     resolve_agent_cli_binary, ProviderRuntimeModel, ProviderRuntimeModelCapabilities,
 };
 

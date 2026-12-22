@@ -48,7 +48,7 @@ pub use mcp_config::McpConfigWriteLock;
 use mcp_config::{
     get_user_mcp_config_path, get_workspace_mcp_config_path, load_mcp_config_document,
 };
-use model_catalog::{create_provider_model_http_client, fetch_provider_model_catalog};
+use model_catalog::fetch_provider_model_catalog;
 use reasoning_bank::{load_reasoning_bank_lessons, ReasoningBankLesson};
 use settings::create_timestamp_millis;
 pub(crate) use settings_commands::load_user_workspace_run_settings;
@@ -157,30 +157,24 @@ pub async fn get_provider_model_catalog(
         return Err("Choose a supported model provider.".to_string());
     }
     tokio::spawn(async move {
-        let client = create_provider_model_http_client()?;
         let probes: Vec<_> = VALID_MODEL_PROVIDERS
             .iter()
             .copied()
             .filter(|id| provider.as_deref().is_none_or(|selected| selected == *id))
-            .map(|id| {
-                let client = &client;
-                async move {
-                    provider_model_catalog_caches()[id]
-                        .get_or_refresh(force_refresh.unwrap_or(false), || async {
-                            let env = tokio::task::spawn_blocking(load_global_env)
-                                .await
-                                .map_err(|error| {
-                                    format!("Model catalog environment reader failed: {error}")
-                                })??;
-                            Ok(ProviderModelCatalogSnapshot {
-                                generated_at: create_timestamp_millis(),
-                                providers: vec![
-                                    fetch_provider_model_catalog(client, &env, id).await,
-                                ],
-                            })
+            .map(|id| async move {
+                provider_model_catalog_caches()[id]
+                    .get_or_refresh(force_refresh.unwrap_or(false), || async {
+                        let env = tokio::task::spawn_blocking(load_global_env)
+                            .await
+                            .map_err(|error| {
+                                format!("Model catalog environment reader failed: {error}")
+                            })??;
+                        Ok(ProviderModelCatalogSnapshot {
+                            generated_at: create_timestamp_millis(),
+                            providers: vec![fetch_provider_model_catalog(&env, id).await],
                         })
-                        .await
-                }
+                    })
+                    .await
             })
             .collect();
         let results: Vec<Result<ProviderModelCatalogSnapshot, String>> = stream::iter(probes)
