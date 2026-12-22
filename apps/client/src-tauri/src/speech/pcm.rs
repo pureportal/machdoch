@@ -1,10 +1,6 @@
 pub(super) const SAMPLE_RATE:u32=24_000;
 pub(super) const CHANNELS:u16=1;
 
-pub(super) fn wav_header(bytes:u64)->Result<[u8;44],String>{
-    wav_header_for(bytes,SAMPLE_RATE,CHANNELS)
-}
-
 pub(super) fn wav_header_for(bytes:u64,rate:u32,channels:u16)->Result<[u8;44],String>{
     if !(8000..=192000).contains(&rate)||!(1..=2).contains(&channels){return Err("The PCM sample format is unsupported.".into());}
     let alignment=channels*2;

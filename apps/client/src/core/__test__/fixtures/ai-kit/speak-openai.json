@@ -1,0 +1,50 @@
+{
+  "input": {
+    "call": "speak",
+    "provider": "openai",
+    "request": {
+      "model": "gpt-4o-mini-tts",
+      "voice": "cedar",
+      "text": "Hello 世界.",
+      "format": "wav",
+      "speed": 1,
+      "instructions": "quiet and thoughtful",
+      "timeoutMs": 900000,
+      "retry": false
+    }
+  },
+  "base": "/v1",
+  "exchanges": [
+    {
+      "method": "POST",
+      "path": "/audio/speech",
+      "headers": {
+        "authorization": "Bearer test-key"
+      },
+      "responseHeaders": {
+        "content-type": "audio/wav",
+        "x-request-id": "req_assistant_speech"
+      },
+      "binary": "UklGRigAAABXQVZFZm10IBAAAAABAAEAwF0AAIC7AAACABAAZGF0YQQAAAABAAIA",
+      "body": {
+        "model": "gpt-4o-mini-tts",
+        "input": "Hello 世界.",
+        "voice": "cedar",
+        "response_format": "wav",
+        "speed": 1,
+        "instructions": "quiet and thoughtful"
+      }
+    }
+  ],
+  "output": {
+    "ok": true,
+    "result": {
+      "audio": {
+        "mediaType": "audio/wav",
+        "data": "UklGRigAAABXQVZFZm10IBAAAAABAAEAwF0AAIC7AAACABAAZGF0YQQAAAABAAIA"
+      },
+      "model": "gpt-4o-mini-tts",
+      "requestId": "req_assistant_speech"
+    }
+  }
+}

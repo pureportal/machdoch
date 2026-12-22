@@ -39,7 +39,7 @@ fn a_reviewed_profile_change_rejects_admission_without_a_job_snapshot_or_reserva
 fn inline_reference_limits_are_checked_before_reservation_and_count_duplicate_wire_uploads(){
     let directory=TestStore::new();let mut store=directory.open();
     for (index,data_bytes,count) in [(0,16*1024*1024-44,2),(1,16*1024*1024-42,1)]{
-        let mut bytes=super::super::pcm::wav_header(data_bytes).unwrap().to_vec();bytes.resize(data_bytes as usize+44,0);let path=directory.0.join(format!("reference-{index}.wav"));std::fs::write(&path,bytes).unwrap();
+        let mut bytes=super::super::pcm::wav_header_for(data_bytes,24_000,1).unwrap().to_vec();bytes.resize(data_bytes as usize+44,0);let path=directory.0.join(format!("reference-{index}.wav"));std::fs::write(&path,bytes).unwrap();
         let asset=store.put_asset(&path,"audio/wav",data_bytes as f64/48000.0,24000,1).unwrap();let id=asset["id"].as_str().unwrap();store.connection.execute("INSERT INTO speech_references VALUES(?1,'Synthetic reference','Synthetic test permission')",[id]).unwrap();
         let mut request=input("studio","Hello.");request["segments"][0]["voiceIds"]=json!([]);request["segments"][0]["referenceAssetIds"]=json!(vec![id;count]);
         let message=admit_now(&mut store,request,settings(),&format!("rejected-{index}")).unwrap_err();assert!(message.contains(if count==2{"24 MiB aggregate"}else{"16 MiB"}));
@@ -57,8 +57,8 @@ fn assistant_admission_pins_the_actual_request_and_rejects_unsupported_controls_
     admit_now(&mut store,request.clone(),settings.clone(),"assistant").unwrap();
     let snapshot:String=store.connection.query_row("SELECT snapshot FROM speech_requests WHERE job_id='assistant'",[],|row|row.get(0)).unwrap();let snapshot:Value=serde_json::from_str(&snapshot).unwrap();
     let wire=&snapshot["input"]["segments"][0]["assistantRequest"];
-    assert_eq!(wire["input"],"Hello 世界.");assert_eq!(wire["instructions"],"quiet and thoughtful");assert_eq!(wire["speed"],1.0);assert!(wire.get("temperature").is_none());
-    assert_eq!(snapshot["characters"],wire["input"].as_str().unwrap().chars().count());assert_eq!(snapshot["textBytes"],wire["input"].as_str().unwrap().len());
+    assert_eq!(wire["text"],"Hello 世界.");assert_eq!(wire["instructions"],"quiet and thoughtful");assert_eq!(wire["speed"],1.0);assert!(wire.get("temperature").is_none());
+    assert_eq!(snapshot["characters"],wire["text"].as_str().unwrap().chars().count());assert_eq!(snapshot["textBytes"],wire["text"].as_str().unwrap().len());
     request["segments"][0]["text"]=json!("<|speaker:0|>[quiet]Hello 世界.");assert!(admit_now(&mut store,request,settings,"unsupported").unwrap_err().contains("markup"));
     assert_eq!(store.connection.query_row("SELECT count(*) FROM jobs",[],|row|row.get::<_,i64>(0)).unwrap(),1);
 }

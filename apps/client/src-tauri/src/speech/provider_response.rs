@@ -25,15 +25,15 @@ pub fn google(response:&Value)->Result<Value,String>{
     if evidence.len()==1{Ok(Value::Null)}else{Ok(Value::Object(evidence))}
 }
 
-pub fn openai(headers:&reqwest::header::HeaderMap)->Result<Value,String>{
-    let mut evidence=Map::new();evidence.insert("provider".into(),json!("openai"));
-    if let Some(value)=headers.get("x-request-id"){
-        let value=value.to_str().map_err(|_|"OpenAI returned an invalid request ID.")?;
-        evidence.insert("requestId".into(),json!(identifier(&json!(value))?));
-    }
-    if let Some(value)=headers.get("openai-processing-ms"){
-        let value=value.to_str().ok().and_then(|value|value.parse::<f64>().ok()).filter(|value|value.is_finite()&&*value>=0.0).ok_or("OpenAI returned an invalid processing time.")?;
-        evidence.insert("processingMs".into(),json!(value));
+pub fn assistant(backend:&str,model:Option<&str>,request_id:Option<&str>)->Result<Value,String>{
+    let fields:&[(&str,Option<&str>)]=match backend{
+        "openai"=>&[("requestId",request_id)],
+        "google"=>&[("modelVersion",model),("responseId",request_id)],
+        _=>return Err("This speech provider has no configured response-evidence contract.".into()),
+    };
+    let mut evidence=Map::new();evidence.insert("provider".into(),json!(backend));
+    for (key,value) in fields{
+        if let Some(value)=value{evidence.insert((*key).into(),json!(identifier(&json!(value))?));}
     }
     if evidence.len()==1{Ok(Value::Null)}else{Ok(Value::Object(evidence))}
 }

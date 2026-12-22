@@ -1,0 +1,101 @@
+{
+  "input": {
+    "call": "speak",
+    "provider": "gemini",
+    "request": {
+      "model": "gemini-3.1-flash-tts-preview",
+      "voice": "Kore",
+      "text": "### DELIVERY\nquiet and thoughtful\n\n### TRANSCRIPT\nHello 世界.",
+      "instructions": "You are a text-to-speech model. Generate speech audio only. Speak only the transcript content. Do not speak section labels or instructions.",
+      "format": "wav",
+      "language": "de-DE",
+      "timeoutMs": 900000,
+      "retry": false
+    }
+  },
+  "base": "/v1beta",
+  "exchanges": [
+    {
+      "method": "POST",
+      "path": "/models/gemini-3.1-flash-tts-preview:generateContent",
+      "headers": {
+        "x-goog-api-key": "test-key"
+      },
+      "json": {
+        "candidates": [
+          {
+            "content": {
+              "role": "model",
+              "parts": [
+                {
+                  "inlineData": {
+                    "mimeType": "audio/L16;codec=pcm;rate=24000",
+                    "data": "AQA="
+                  }
+                },
+                {
+                  "inlineData": {
+                    "mimeType": "audio/L16;codec=pcm;rate=24000",
+                    "data": "AgA="
+                  }
+                }
+              ]
+            },
+            "finishReason": "STOP",
+            "index": 0
+          }
+        ],
+        "usageMetadata": {
+          "promptTokenCount": 31,
+          "candidatesTokenCount": 8,
+          "totalTokenCount": 39
+        },
+        "modelVersion": "gemini-3.1-flash-tts-preview",
+        "responseId": "resp_assistant_speech"
+      },
+      "body": {
+        "systemInstruction": {
+          "parts": [
+            {
+              "text": "You are a text-to-speech model. Generate speech audio only. Speak only the transcript content. Do not speak section labels or instructions."
+            }
+          ]
+        },
+        "contents": [
+          {
+            "role": "user",
+            "parts": [
+              {
+                "text": "### DELIVERY\nquiet and thoughtful\n\n### TRANSCRIPT\nHello 世界."
+              }
+            ]
+          }
+        ],
+        "generationConfig": {
+          "responseModalities": [
+            "AUDIO"
+          ],
+          "speechConfig": {
+            "voiceConfig": {
+              "prebuiltVoiceConfig": {
+                "voiceName": "Kore"
+              }
+            },
+            "languageCode": "de-DE"
+          }
+        }
+      }
+    }
+  ],
+  "output": {
+    "ok": true,
+    "result": {
+      "audio": {
+        "mediaType": "audio/wav",
+        "data": "UklGRigAAABXQVZFZm10IBAAAAABAAEAwF0AAIC7AAACABAAZGF0YQQAAAABAAIA"
+      },
+      "model": "gemini-3.1-flash-tts-preview",
+      "requestId": "resp_assistant_speech"
+    }
+  }
+}
