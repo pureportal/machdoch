@@ -27,6 +27,26 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  client-ids:
+    name: Reject literal client IDs
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/checkout@v5
+        with:
+          repository: pureportal/pureportal-kit
+          ssh-key: ${{ secrets.PUREPORTAL_KIT_DEPLOY_KEY }}
+          path: pureportal-kit
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+
+      - name: Reject literal client IDs in OAuth code
+        run: node pureportal-kit/guards/client-id-literals.mjs
+
   agent-gate:
     name: Check agent conformance and parity
     runs-on: ubuntu-24.04
