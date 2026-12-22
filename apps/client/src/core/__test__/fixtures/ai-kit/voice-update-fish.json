@@ -1,0 +1,32 @@
+{
+  "input": {
+    "call": "updateVoice",
+    "provider": "fish",
+    "request": {
+      "voice": "8a9b0c1d2e3f40516273849506a7b8c9",
+      "retry": false,
+      "name": "Erzähler 世界",
+      "visibility": "unlisted",
+      "timeoutMs": 60000
+    }
+  },
+  "base": "",
+  "exchanges": [
+    {
+      "method": "PATCH",
+      "path": "/model/8a9b0c1d2e3f40516273849506a7b8c9",
+      "headers": {
+        "authorization": "Bearer test-key"
+      },
+      "binary": "",
+      "body": {
+        "title": "Erzähler 世界",
+        "visibility": "unlist"
+      }
+    }
+  ],
+  "output": {
+    "ok": true,
+    "result": null
+  }
+}

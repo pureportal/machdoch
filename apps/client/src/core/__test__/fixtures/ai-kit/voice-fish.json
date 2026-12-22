@@ -1,0 +1,79 @@
+{
+  "input": {
+    "call": "voice",
+    "provider": "fish",
+    "request": {
+      "voice": "8a9b0c1d2e3f40516273849506a7b8c9",
+      "timeoutMs": 60000
+    }
+  },
+  "base": "",
+  "exchanges": [
+    {
+      "method": "GET",
+      "path": "/model/8a9b0c1d2e3f40516273849506a7b8c9",
+      "headers": {
+        "authorization": "Bearer test-key"
+      },
+      "json": {
+        "_id": "8a9b0c1d2e3f40516273849506a7b8c9",
+        "type": "tts",
+        "title": "Narrator",
+        "description": "Warm and calm.",
+        "cover_image": "coverage/8a9b0c1d2e3f40516273849506a7b8c9.png",
+        "train_mode": "full",
+        "state": "trained",
+        "tags": [
+          "narration"
+        ],
+        "samples": [
+          {
+            "title": "Sample",
+            "text": "Hallo.",
+            "task_id": "task-1",
+            "audio": "https://platform.r2.fish.audio/task/8a9b0c1d2e3f40516273849506a7b8c9.mp3"
+          }
+        ],
+        "created_at": "2026-10-01T08:00:00Z",
+        "updated_at": "2026-10-02T08:00:00Z",
+        "languages": [
+          "de",
+          "en"
+        ],
+        "visibility": "private",
+        "lock_visibility": false,
+        "like_count": 3,
+        "task_count": 12,
+        "author": {
+          "_id": "author-1",
+          "nickname": "Studio",
+          "avatar": "avatars/author-1.png"
+        },
+        "licensed": true,
+        "source": "upload"
+      }
+    }
+  ],
+  "output": {
+    "ok": true,
+    "result": {
+      "id": "8a9b0c1d2e3f40516273849506a7b8c9",
+      "name": "Narrator",
+      "description": "Warm and calm.",
+      "languages": [
+        "de",
+        "en"
+      ],
+      "visibility": "private",
+      "previewUrl": "https://platform.r2.fish.audio/task/8a9b0c1d2e3f40516273849506a7b8c9.mp3",
+      "author": {
+        "id": "author-1",
+        "name": "Studio"
+      },
+      "source": "upload",
+      "licensed": true,
+      "createdAt": "2026-10-01T08:00:00Z",
+      "updatedAt": "2026-10-02T08:00:00Z"
+    }
+  }
+}

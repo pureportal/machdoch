@@ -1,0 +1,90 @@
+{
+  "input": {
+    "call": "vectorize",
+    "provider": "quiver",
+    "request": {
+      "model": "arrow-1.1",
+      "image": {
+        "mediaType": "image/png",
+        "data": "iVBORw0KGgo="
+      },
+      "size": "1200x800",
+      "targetSize": 2048,
+      "autoCrop": true,
+      "temperature": 0.4,
+      "topP": 0.95,
+      "presencePenalty": 0,
+      "maxOutputTokens": 65536,
+      "timeoutMs": 300000,
+      "retry": false
+    }
+  },
+  "base": "/v1",
+  "exchanges": [
+    {
+      "method": "POST",
+      "path": "/svgs/vectorizations",
+      "headers": {
+        "authorization": "Bearer test-key"
+      },
+      "json": {
+        "id": "vec_quiver_1",
+        "credits": 2,
+        "data": [
+          {
+            "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"64\" height=\"64\" viewBox=\"0 0 64 64\"><rect width=\"64\" height=\"64\" fill=\"#1d4ed8\"/></svg>"
+          }
+        ],
+        "usage": {
+          "input_tokens": 80,
+          "output_tokens": 400,
+          "total_tokens": 480
+        }
+      },
+      "body": {
+        "model": "arrow-1.1",
+        "image": {
+          "base64": "iVBORw0KGgo="
+        },
+        "attributes": {
+          "viewBox": {
+            "minX": 0,
+            "minY": 0,
+            "width": 1200,
+            "height": 800
+          }
+        },
+        "auto_crop": true,
+        "target_size": 2048,
+        "temperature": 0.4,
+        "top_p": 0.95,
+        "presence_penalty": 0,
+        "max_output_tokens": 65536,
+        "stream": false
+      }
+    }
+  ],
+  "output": {
+    "ok": true,
+    "result": {
+      "provider": "quiver",
+      "model": "arrow-1.1",
+      "images": [
+        {
+          "mediaType": "image/svg+xml",
+          "data": "PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI2NCIgaGVpZ2h0PSI2NCIgdmlld0JveD0iMCAwIDY0IDY0Ij48cmVjdCB3aWR0aD0iNjQiIGhlaWdodD0iNjQiIGZpbGw9IiMxZDRlZDgiLz48L3N2Zz4="
+        }
+      ],
+      "text": "",
+      "usage": {
+        "inputTokens": 80,
+        "outputTokens": 400,
+        "cachedInputTokens": 0,
+        "reasoningTokens": 0,
+        "costUsd": 0.02,
+        "premiumRequests": null
+      },
+      "requestId": "vec_quiver_1"
+    }
+  }
+}

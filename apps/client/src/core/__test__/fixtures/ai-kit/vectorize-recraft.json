@@ -1,0 +1,56 @@
+{
+  "input": {
+    "call": "vectorize",
+    "provider": "recraft",
+    "request": {
+      "image": {
+        "mediaType": "image/png",
+        "data": "iVBORw0KGgo="
+      },
+      "timeoutMs": 300000,
+      "retry": false
+    }
+  },
+  "base": "/v1",
+  "exchanges": [
+    {
+      "method": "POST",
+      "path": "/images/vectorize",
+      "headers": {
+        "authorization": "Bearer test-key"
+      },
+      "json": {
+        "image": {
+          "b64_json": "PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI2NCIgaGVpZ2h0PSI2NCIgdmlld0JveD0iMCAwIDY0IDY0Ij48cmVjdCB3aWR0aD0iNjQiIGhlaWdodD0iNjQiIGZpbGw9IiMxZDRlZDgiLz48L3N2Zz4="
+        }
+      },
+      "form": {
+        "file": "file:image.png:image/png:8",
+        "response_format": "b64_json"
+      }
+    }
+  ],
+  "output": {
+    "ok": true,
+    "result": {
+      "provider": "recraft",
+      "model": null,
+      "images": [
+        {
+          "mediaType": "image/svg+xml",
+          "data": "PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI2NCIgaGVpZ2h0PSI2NCIgdmlld0JveD0iMCAwIDY0IDY0Ij48cmVjdCB3aWR0aD0iNjQiIGhlaWdodD0iNjQiIGZpbGw9IiMxZDRlZDgiLz48L3N2Zz4="
+        }
+      ],
+      "text": "",
+      "usage": {
+        "inputTokens": 0,
+        "outputTokens": 0,
+        "cachedInputTokens": 0,
+        "reasoningTokens": 0,
+        "costUsd": null,
+        "premiumRequests": null
+      },
+      "requestId": null
+    }
+  }
+}

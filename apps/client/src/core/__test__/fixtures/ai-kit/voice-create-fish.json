@@ -1,0 +1,101 @@
+{
+  "input": {
+    "call": "createVoice",
+    "provider": "fish",
+    "request": {
+      "name": "Private voice",
+      "samples": [
+        {
+          "audio": {
+            "name": "reference-0.wav",
+            "mediaType": "audio/wav",
+            "data": "Q2xlYXJlZCBzeW50aGV0aWMgV0FWIGJ5dGVz"
+          },
+          "text": "Exact candidate transcript"
+        }
+      ],
+      "visibility": "private",
+      "enhanceAudio": false,
+      "generatePreview": false,
+      "timeoutMs": 180000,
+      "retry": false,
+      "signatures": [
+        "provider-authenticity-signature"
+      ]
+    }
+  },
+  "base": "",
+  "exchanges": [
+    {
+      "method": "POST",
+      "path": "/model",
+      "headers": {
+        "authorization": "Bearer test-key"
+      },
+      "status": 201,
+      "json": {
+        "_id": "created-voice",
+        "type": "tts",
+        "title": "Private voice",
+        "description": "Warm and calm.",
+        "cover_image": "coverage/created-voice.png",
+        "train_mode": "full",
+        "state": "trained",
+        "tags": [
+          "narration"
+        ],
+        "samples": [],
+        "created_at": "2026-10-01T08:00:00Z",
+        "updated_at": "2026-10-02T08:00:00Z",
+        "languages": [
+          "de",
+          "en"
+        ],
+        "visibility": "private",
+        "lock_visibility": false,
+        "like_count": 3,
+        "task_count": 12,
+        "author": {
+          "_id": "author-1",
+          "nickname": "Studio",
+          "avatar": "avatars/author-1.png"
+        },
+        "licensed": false,
+        "source": "voice_design"
+      },
+      "form": {
+        "type": "tts",
+        "title": "Private voice",
+        "train_mode": "fast",
+        "visibility": "private",
+        "enhance_audio_quality": "false",
+        "generate_sample": "false",
+        "voices": "file:reference-0.wav:audio/wav:27",
+        "texts": "Exact candidate transcript",
+        "voice_design_signatures": "provider-authenticity-signature"
+      }
+    }
+  ],
+  "output": {
+    "ok": true,
+    "result": {
+      "id": "created-voice",
+      "name": "Private voice",
+      "description": "Warm and calm.",
+      "languages": [
+        "de",
+        "en"
+      ],
+      "visibility": "private",
+      "previewUrl": null,
+      "author": {
+        "id": "author-1",
+        "name": "Studio"
+      },
+      "source": "voice_design",
+      "licensed": false,
+      "createdAt": "2026-10-01T08:00:00Z",
+      "updatedAt": "2026-10-02T08:00:00Z"
+    }
+  }
+}

@@ -1,0 +1,26 @@
+{
+  "input": {
+    "call": "deleteVoice",
+    "provider": "fish",
+    "request": {
+      "voice": "8a9b0c1d2e3f40516273849506a7b8c9",
+      "retry": false,
+      "timeoutMs": 60000
+    }
+  },
+  "base": "",
+  "exchanges": [
+    {
+      "method": "DELETE",
+      "path": "/model/8a9b0c1d2e3f40516273849506a7b8c9",
+      "headers": {
+        "authorization": "Bearer test-key"
+      },
+      "binary": ""
+    }
+  ],
+  "output": {
+    "ok": true,
+    "result": null
+  }
+}

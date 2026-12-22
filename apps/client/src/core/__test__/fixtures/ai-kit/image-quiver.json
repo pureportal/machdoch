@@ -1,0 +1,98 @@
+{
+  "input": {
+    "call": "image",
+    "provider": "quiver",
+    "request": {
+      "model": "arrow-1.1-max",
+      "prompt": "A blue tile",
+      "instructions": "Return one self-contained, editable SVG document per candidate. Use the SVG 2 Secure Static subset: no scripts, events, animation, foreignObject, links, external resources, embedded raster images, CSS imports, or style elements. Use a illustration composition at 1:1. Use semantic groups, concise paths, stable ids, inline presentation attributes, a viewBox, and explicit dimensions. Avoid text unless the brief explicitly requires it. Transparent canvas: false.",
+      "size": "1024x1024",
+      "count": 2,
+      "format": "svg",
+      "temperature": 0.7,
+      "topP": 0.95,
+      "presencePenalty": 0.2,
+      "maxOutputTokens": 65536,
+      "timeoutMs": 300000,
+      "retry": false
+    }
+  },
+  "base": "/v1",
+  "exchanges": [
+    {
+      "method": "POST",
+      "path": "/svgs/generations",
+      "headers": {
+        "authorization": "Bearer test-key"
+      },
+      "responseHeaders": {
+        "x-request-id": "req_quiver_svg"
+      },
+      "json": {
+        "id": "gen_quiver_1",
+        "credits": 4,
+        "data": [
+          {
+            "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"64\" height=\"64\" viewBox=\"0 0 64 64\"><rect width=\"64\" height=\"64\" fill=\"#1d4ed8\"/></svg>",
+            "mime_type": "image/svg+xml"
+          },
+          {
+            "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"64\" height=\"64\" viewBox=\"0 0 64 64\"><circle cx=\"32\" cy=\"32\" r=\"28\" fill=\"#0f766e\"/></svg>",
+            "mime_type": "image/svg+xml"
+          }
+        ],
+        "usage": {
+          "input_tokens": 120,
+          "output_tokens": 900,
+          "total_tokens": 1020
+        }
+      },
+      "body": {
+        "model": "arrow-1.1-max",
+        "prompt": "A blue tile",
+        "instructions": "Return one self-contained, editable SVG document per candidate. Use the SVG 2 Secure Static subset: no scripts, events, animation, foreignObject, links, external resources, embedded raster images, CSS imports, or style elements. Use a illustration composition at 1:1. Use semantic groups, concise paths, stable ids, inline presentation attributes, a viewBox, and explicit dimensions. Avoid text unless the brief explicitly requires it. Transparent canvas: false.",
+        "attributes": {
+          "viewBox": {
+            "minX": 0,
+            "minY": 0,
+            "width": 1024,
+            "height": 1024
+          }
+        },
+        "n": 2,
+        "temperature": 0.7,
+        "top_p": 0.95,
+        "presence_penalty": 0.2,
+        "max_output_tokens": 65536,
+        "stream": false
+      }
+    }
+  ],
+  "output": {
+    "ok": true,
+    "result": {
+      "provider": "quiver",
+      "model": "arrow-1.1-max",
+      "images": [
+        {
+          "mediaType": "image/svg+xml",
+          "data": "PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI2NCIgaGVpZ2h0PSI2NCIgdmlld0JveD0iMCAwIDY0IDY0Ij48cmVjdCB3aWR0aD0iNjQiIGhlaWdodD0iNjQiIGZpbGw9IiMxZDRlZDgiLz48L3N2Zz4="
+        },
+        {
+          "mediaType": "image/svg+xml",
+          "data": "PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI2NCIgaGVpZ2h0PSI2NCIgdmlld0JveD0iMCAwIDY0IDY0Ij48Y2lyY2xlIGN4PSIzMiIgY3k9IjMyIiByPSIyOCIgZmlsbD0iIzBmNzY2ZSIvPjwvc3ZnPg=="
+        }
+      ],
+      "text": "",
+      "usage": {
+        "inputTokens": 120,
+        "outputTokens": 900,
+        "cachedInputTokens": 0,
+        "reasoningTokens": 0,
+        "costUsd": 0.04,
+        "premiumRequests": null
+      },
+      "requestId": "req_quiver_svg"
+    }
+  }
+}

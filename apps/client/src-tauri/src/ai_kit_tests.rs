@@ -185,6 +185,27 @@ async fn cancellation_and_timeouts_stop_the_runtime_and_stay_uncertain() {
     assert!(!failure.uncertain);
 }
 
+#[test]
+fn streamed_lines_carry_audio_before_the_envelope() {
+    assert_eq!(
+        event(br#"{"event":"audio","data":"AQI="}"#).unwrap(),
+        AiKitEvent::Audio(vec![1, 2])
+    );
+    assert_eq!(
+        event(b"{\"ok\":true,\"result\":{\"words\":[]}}\n").unwrap(),
+        AiKitEvent::Done(json!({"words": []}))
+    );
+    let failure = event(br#"{"event":"audio","data":"not base64"}"#).unwrap_err();
+    assert_eq!(failure.code, "invalid_output");
+    assert!(failure.uncertain);
+    let failure = event(
+        br#"{"ok":false,"error":{"code":"invalid_key","message":"Check the key.","uncertain":false,"status":401,"requestId":null}}"#,
+    )
+    .unwrap_err();
+    assert_eq!(failure.status, Some(401));
+    assert!(event(b"").unwrap_err().uncertain);
+}
+
 #[tokio::test]
 async fn oversized_output_is_rejected() {
     let failure = exchange(
