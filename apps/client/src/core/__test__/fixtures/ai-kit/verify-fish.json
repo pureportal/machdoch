@@ -1,0 +1,29 @@
+{
+  "input": {
+    "call": "verify",
+    "provider": "fish"
+  },
+  "base": "",
+  "exchanges": [
+    {
+      "method": "GET",
+      "path": "/model?page_size=1",
+      "headers": {
+        "authorization": "Bearer test-key"
+      },
+      "json": {
+        "total": 1,
+        "items": [
+          {
+            "_id": "voice_1",
+            "title": "Narrator"
+          }
+        ]
+      }
+    }
+  ],
+  "output": {
+    "ok": true,
+    "result": null
+  }
+}

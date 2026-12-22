@@ -129,7 +129,7 @@ pub fn import_reference(service:&Arc<SpeechService>,input:&Value)->Result<Value,
 const VERIFY_LIMITS:ai_kit::AiKitLimits=ai_kit::AiKitLimits{output_bytes:64*1024,timeout:std::time::Duration::from_secs(120)};
 
 fn kit_provider(backend:&str)->Option<&'static str>{
-    match backend{"openai"=>Some("openai"),"google"=>Some("gemini"),_=>None}
+    match backend{"openai"=>Some("openai"),"google"=>Some("gemini"),"fish-cloud"=>Some("fish"),_=>None}
 }
 
 fn kit_connection_error(error:&ai_kit::AiKitFailure)->String{
@@ -146,11 +146,11 @@ async fn verify_with_kit(provider:&'static str,key:Option<String>)->Result<(),St
     ai_kit::call(&request,&key,VERIFY_LIMITS,&CancellationToken::new()).await.map(|_|()).map_err(|error|kit_connection_error(&error))
 }
 
-async fn verify_over_http(service:&Arc<SpeechService>,backend:&str,connection:&Value)->Result<(),String>{
-    let url=match backend{"fish-cloud"=>"https://api.fish.audio/model?page_size=1".to_string(),"sglang"=>format!("{}/v1/models",connection["url"].as_str().ok_or("Set the runtime URL.")?),_=>return Err("Choose a supported speech backend.".to_string())};
+async fn verify_self_hosted(service:&Arc<SpeechService>,backend:&str,connection:&Value)->Result<(),String>{
+    if backend!="sglang"{return Err("Choose a supported speech backend.".to_string())}
+    let url=format!("{}/v1/models",connection["url"].as_str().ok_or("Set the runtime URL.")?);
     let mut request=service.client.get(url).timeout(std::time::Duration::from_secs(30));
     if let Some(key)=settings::credential(backend)?{request=request.bearer_auth(key)}
-    if backend=="fish-cloud"{request=request.header("model","drama-3")}
     match request.send().await{
         Ok(response) if response.status().is_success()=>Ok(()),
         Ok(response)=>Err(format!("Connection test failed (HTTP {}). Check the key and account access.",response.status().as_u16())),
@@ -164,7 +164,7 @@ pub async fn test_connection(service:&Arc<SpeechService>,input:&Value)->Result<V
     if backend==super::qwen3_tts::BACKEND{super::qwen3_tts::check().await?;return Ok(super::qwen3_tts::connection());}
     let current=service.with_store(|store|settings::settings(store))?;
     let mut connection=current["connections"].as_array().and_then(|values|values.iter().find(|value|value["backend"]==backend)).cloned().ok_or("Choose a supported speech backend.")?;
-    let outcome=match kit_provider(backend){Some(provider)=>verify_with_kit(provider,settings::credential(backend)?).await,None=>verify_over_http(service,backend,&connection).await};
+    let outcome=match kit_provider(backend){Some(provider)=>verify_with_kit(provider,settings::credential(backend)?).await,None=>verify_self_hosted(service,backend,&connection).await};
     connection["healthy"]=json!(outcome.is_ok());
     connection["error"]=match outcome{Ok(())=>Value::Null,Err(error)=>json!(error)};
     Ok(connection)
@@ -182,8 +182,16 @@ mod tests{
     fn speech_api_backends_verify_through_the_kit_providers(){
         assert_eq!(kit_provider("openai"),Some("openai"));
         assert_eq!(kit_provider("google"),Some("gemini"));
-        assert_eq!(kit_provider("fish-cloud"),None);
+        assert_eq!(kit_provider("fish-cloud"),Some("fish"));
         assert_eq!(kit_provider("sglang"),None);
+    }
+
+    #[test]
+    fn fish_probes_match_the_recorded_kit_request(){
+        let recorded:Value=serde_json::from_str(include_str!("../../../src/core/__test__/fixtures/ai-kit/verify-fish.json")).unwrap();
+        let request=ai_kit::AiKitRequest{call:ai_kit::AiKitCall::Verify,provider:kit_provider("fish-cloud").unwrap(),request:Value::Null};
+        assert_eq!(serde_json::to_value(&request).unwrap(),recorded["input"]);
+        assert_eq!(recorded["output"],json!({"ok":true,"result":null}));
     }
 
     #[test]
