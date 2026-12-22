@@ -591,6 +591,7 @@ describe("createMcpToolDefinitions", () => {
   it("includes live discovery input schemas in capability summaries", async () => {
     const workspaceRoot = await createWorkspace();
     const context = createExecutionContext(workspaceRoot);
+    await writeWorkspaceMcpConfig(workspaceRoot, "linear");
     const discoverSpy = vi
       .spyOn(mcpClientManager, "discoverServerById")
       .mockResolvedValue({

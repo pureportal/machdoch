@@ -282,7 +282,9 @@ Usage:
   machdoch mcp detected-pair-wait <slug> <ticket-json> [--json]
   machdoch mcp detected-pair-cancel <slug> <ticket-json> [--json]
   machdoch mcp recipes [--json]
-  machdoch mcp recipe-enable|recipe-disable <recipe-id> [--json]`;
+  machdoch mcp recipe-enable|recipe-disable <recipe-id> [--json]
+  machdoch mcp tool-changes [--json]
+  machdoch mcp tool-change-approve|tool-change-decline <server-id> <change-json> [--json]`;
 
 const PROVIDER_SYNC_HELP = `machdoch provider-sync - delegated CLI-provider integration
 

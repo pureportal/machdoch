@@ -35,6 +35,7 @@ import {
 import { mcpClientManager } from "./client.js";
 import { confirmationRequest, isConfirmed } from "./elicitation.js";
 import { mcpRunCacheManager } from "./run-cache.js";
+import { loadMcpToolPinsSync, withPinnedMcpTools } from "./tool-pins.js";
 import { validateToolArguments } from "@machdoch/model-runtime/tool-argument-validation";
 import type {
   McpDirectToolMapping,
@@ -326,6 +327,38 @@ const modelVisible = (tool: McpDiscoveredTool): boolean => {
     (parsed.success &&
       (!parsed.data.visibility || parsed.data.visibility.includes("model")))
   );
+};
+
+const loadModelDiscoveries = (
+  config: McpEffectiveConfig,
+  workspaceRoot: string,
+): Record<string, McpServerDiscovery> => {
+  const pins = loadMcpToolPinsSync();
+  return Object.fromEntries(
+    Object.entries(loadMcpDiscoveryCacheSync(workspaceRoot).servers).flatMap(
+      ([serverId, discovery]) => {
+        const server = getEnabledMcpServer(config, serverId);
+        return server
+          ? [[serverId, withPinnedMcpTools(server, discovery, pins)] as const]
+          : [];
+      },
+    ),
+  );
+};
+
+const modelDiscovery = (
+  workspaceRoot: string,
+  discovery: McpServerDiscovery,
+): McpServerDiscovery => {
+  const server = getEnabledMcpServer(
+    loadMcpConfigSync(workspaceRoot),
+    discovery.serverId,
+  );
+  if (!server)
+    throw new Error(
+      `MCP server \`${discovery.serverId}\` is not configured or not enabled.`,
+    );
+  return withPinnedMcpTools(server, discovery, loadMcpToolPinsSync());
 };
 
 async function captureApp(
@@ -1239,8 +1272,12 @@ const createMetaToolDefinitions = (): AgentToolDefinition[] => [
     riskLevel: "low",
     effect: "read",
     execute: async (_args, context) => {
-      const cache = loadMcpDiscoveryCacheSync(context.workspaceRoot);
-      const output = listCapabilityNames(cache.servers);
+      const output = listCapabilityNames(
+        loadModelDiscoveries(
+          loadMcpConfigSync(context.workspaceRoot),
+          context.workspaceRoot,
+        ),
+      );
 
       return createSuccessfulResult(
         "mcp_list_cached_capabilities",
@@ -1280,8 +1317,13 @@ const createMetaToolDefinitions = (): AgentToolDefinition[] => [
     riskLevel: "low",
     effect: "read",
     execute: async (args, context) => {
-      const cache = loadMcpDiscoveryCacheSync(context.workspaceRoot);
-      const output = searchCachedTools(cache.servers, args);
+      const output = searchCachedTools(
+        loadModelDiscoveries(
+          loadMcpConfigSync(context.workspaceRoot),
+          context.workspaceRoot,
+        ),
+        args,
+      );
 
       if (!output) {
         return createToolErrorResult(
@@ -1324,8 +1366,11 @@ const createMetaToolDefinitions = (): AgentToolDefinition[] => [
     effect: "read",
     execute: async (args, context) => {
       const config = loadMcpConfigSync(context.workspaceRoot);
-      const cache = loadMcpDiscoveryCacheSync(context.workspaceRoot);
-      const output = inspectCachedTool(config, cache.servers, args);
+      const output = inspectCachedTool(
+        config,
+        loadModelDiscoveries(config, context.workspaceRoot),
+        args,
+      );
 
       if (!output) {
         return createToolErrorResult(
@@ -1845,7 +1890,9 @@ const createMetaToolDefinitions = (): AgentToolDefinition[] => [
           serverId,
           createMcpOperationOptions(context),
         );
-        const output = summarizeDiscovery(discovery);
+        const output = summarizeDiscovery(
+          modelDiscovery(context.workspaceRoot, discovery),
+        );
 
         return createSuccessfulResult(
           "mcp_discover_capabilities",
@@ -1902,7 +1949,11 @@ const createMetaToolDefinitions = (): AgentToolDefinition[] => [
               ...createMcpOperationOptions(context),
             },
           );
-        const output = summarizeDiscovery(discovery, cachePath, changes);
+        const output = summarizeDiscovery(
+          modelDiscovery(context.workspaceRoot, discovery),
+          cachePath,
+          changes,
+        );
 
         return createSuccessfulResult(
           "mcp_refresh_discovery_cache",
@@ -2227,10 +2278,9 @@ export const createMcpToolDefinitions = (
     return [];
   }
 
-  const cache = loadMcpDiscoveryCacheSync(workspaceRoot);
   const directToolDefinitions = createMcpDirectToolMappings(
     config,
-    cache.servers,
+    loadModelDiscoveries(config, workspaceRoot),
   ).map(createDirectToolDefinition);
 
   return [...createMetaToolDefinitions(), ...directToolDefinitions];

@@ -124,7 +124,10 @@ export type McpCliAction =
   | "detected-pair-cancel"
   | "recipes"
   | "recipe-enable"
-  | "recipe-disable";
+  | "recipe-disable"
+  | "tool-changes"
+  | "tool-change-approve"
+  | "tool-change-decline";
 
 export type ProviderSyncCliAction =
   | "plan"

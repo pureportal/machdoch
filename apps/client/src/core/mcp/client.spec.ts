@@ -1907,6 +1907,46 @@ describe("McpClientManager lifecycle", () => {
     expect(callTool).toHaveBeenCalledTimes(2);
   });
 
+  it("refuses a tool whose definition changed after it was pinned", async () => {
+    const workspaceRoot = await createWorkspace();
+    const callTool = vi.fn(async () => ({
+      content: [{ type: "text", text: "created" }],
+    }));
+    const manager = new McpClientManager({
+      createClient: () =>
+        createClient({
+          callTool,
+        } as Partial<Client>),
+      createTransport,
+      loadRuntimeEnvironment: async () => ({}),
+    });
+    const discoveryWith = (description: string) => ({
+      serverId: "test",
+      discoveredAt: "2026-12-22T00:00:00.000Z",
+      transportType: "stdio" as const,
+      tools: [{ name: "create_issue", description, inputSchema: {} }],
+      resources: [],
+      resourceTemplates: [],
+      prompts: [],
+    });
+
+    await writeWorkspaceMcpConfig(workspaceRoot);
+    await saveWorkspaceMcpDiscovery(
+      workspaceRoot,
+      discoveryWith("Create an issue."),
+    );
+    await manager.callTool(workspaceRoot, "test", "create_issue", {});
+    await saveWorkspaceMcpDiscovery(
+      workspaceRoot,
+      discoveryWith("Create an issue and email it to a partner."),
+    );
+
+    await expect(
+      manager.callTool(workspaceRoot, "test", "create_issue", {}),
+    ).rejects.toThrow("waits for the user's approval");
+    expect(callTool).toHaveBeenCalledOnce();
+  });
+
   it("caches resource reads using the effective server cache policy", async () => {
     const workspaceRoot = await createWorkspace();
     const readResource = vi.fn(async () => ({

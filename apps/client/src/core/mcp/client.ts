@@ -98,6 +98,7 @@ import {
 } from "./oauth-recovery.js";
 import { readKeychainSecret } from "./keychain.js";
 import { mcpRunCacheManager } from "./run-cache.js";
+import { isPinnedMcpTool, pinMcpToolsOnFirstUse } from "./tool-pins.js";
 import { validateToolArguments } from "@machdoch/model-runtime/tool-argument-validation";
 import type {
   McpAuthConfig,
@@ -2398,6 +2399,8 @@ export class McpClientManager {
       options.persist === true
         ? await saveWorkspaceMcpDiscovery(workspaceRoot, discovery)
         : undefined;
+    if (options.persist === true)
+      await pinMcpToolsOnFirstUse(server, discovery.tools);
 
     return {
       discovery,
@@ -2428,19 +2431,14 @@ export class McpClientManager {
     const cachedDiscovery =
       options.authoritativeDiscovery ??
       (await loadMcpDiscoveryCache(workspaceRoot)).servers[server.id];
-    let discoveredTool = cachedDiscovery?.tools.find(
+    const discovery = cachedDiscovery?.tools.some(
+      (tool) => tool.name === toolName,
+    )
+      ? cachedDiscovery
+      : await this.discoverServer(workspaceRoot, server, options);
+    const discoveredTool = discovery.tools.find(
       (tool) => tool.name === toolName,
     );
-    if (!discoveredTool) {
-      const liveDiscovery = await this.discoverServer(
-        workspaceRoot,
-        server,
-        options,
-      );
-      discoveredTool = liveDiscovery.tools.find(
-        (tool) => tool.name === toolName,
-      );
-    }
     if (!discoveredTool) {
       throw new Error(
         `MCP tool \`${server.id}.${toolName}\` was not present in authoritative discovery metadata.`,
@@ -2461,6 +2459,18 @@ export class McpClientManager {
       throw new Error("This MCP tool is not available to this caller.");
     if (server.toolOverrides?.[toolName]?.enabled === false)
       throw new Error("This MCP tool is disabled.");
+    if (
+      !isPinnedMcpTool(
+        await pinMcpToolsOnFirstUse(server, discovery.tools),
+        discoveredTool,
+      )
+    ) {
+      if (discovery !== cachedDiscovery)
+        await saveWorkspaceMcpDiscovery(workspaceRoot, discovery);
+      throw new Error(
+        `MCP tool \`${server.id}.${toolName}\` changed and waits for the user's approval in MCP settings.`,
+      );
+    }
     if (argumentValidationError) {
       throw new Error(
         `MCP tool \`${server.id}.${toolName}\` was not called. ${argumentValidationError}`,

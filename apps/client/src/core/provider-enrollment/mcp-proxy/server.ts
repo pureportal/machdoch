@@ -14,6 +14,10 @@ import {
 } from "@modelcontextprotocol/sdk/types.js";
 import { mcpClientManager } from "../../mcp/client.js";
 import { captureMcpApp } from "../../mcp/apps.js";
+import {
+  loadMcpToolPinsSync,
+  withPinnedMcpTools,
+} from "../../mcp/tool-pins.js";
 import { mcpAppToolUiSchema } from "@machdoch/fleet-protocol/mcp-apps";
 import { mapWithConcurrencyLimit } from "../../_helpers/task-file-change-concurrency.js";
 import { runManagedStdioServer } from "../stdio-server-lifecycle.js";
@@ -45,6 +49,10 @@ const visibleToModel = (tool: McpServerDiscovery["tools"][number]): boolean => {
   const ui = mcpAppToolUiSchema.safeParse(tool._meta.ui);
   return ui.success && (!ui.data.visibility || ui.data.visibility.includes("model"));
 };
+const exposedTools = (entry: ProxyCatalogEntry): McpServerDiscovery["tools"] =>
+  withPinnedMcpTools(entry.config, entry.discovery, loadMcpToolPinsSync())
+    .tools.filter(visibleToModel)
+    .filter((tool) => isMcpToolEnabledForProjection(entry.config, tool.name));
 const RESOURCE_PREFIX = "machdoch-proxy://";
 const MAX_EXPOSED_NAME_LENGTH = 40;
 
@@ -226,31 +234,26 @@ const registerHandlers = (
 
   server.setRequestHandler(ListToolsRequestSchema, async () => ({
     tools: entries.flatMap((entry) =>
-      entry.discovery.tools
-        .filter(visibleToModel)
-        .filter((tool) =>
-          isMcpToolEnabledForProjection(entry.config, tool.name),
-        )
-        .map((tool) => ({
-          name: getExposedToolName(entry, tool.name, aggregate),
-          ...(entry.config.toolOverrides?.[tool.name]?.title || tool.title
-            ? {
-                title:
-                  entry.config.toolOverrides?.[tool.name]?.title ?? tool.title,
-              }
-            : {}),
-          ...(entry.config.toolOverrides?.[tool.name]?.description ||
-          tool.description
-            ? {
-                description:
-                  entry.config.toolOverrides?.[tool.name]?.description ??
-                  tool.description,
-              }
-            : {}),
-          inputSchema: tool.inputSchema,
-          ...(tool.outputSchema ? { outputSchema: tool.outputSchema } : {}),
-          ...(tool.annotations ? { annotations: tool.annotations } : {}),
-        })),
+      exposedTools(entry).map((tool) => ({
+        name: getExposedToolName(entry, tool.name, aggregate),
+        ...(entry.config.toolOverrides?.[tool.name]?.title || tool.title
+          ? {
+              title:
+                entry.config.toolOverrides?.[tool.name]?.title ?? tool.title,
+            }
+          : {}),
+        ...(entry.config.toolOverrides?.[tool.name]?.description ||
+        tool.description
+          ? {
+              description:
+                entry.config.toolOverrides?.[tool.name]?.description ??
+                tool.description,
+            }
+          : {}),
+        inputSchema: tool.inputSchema,
+        ...(tool.outputSchema ? { outputSchema: tool.outputSchema } : {}),
+        ...(tool.annotations ? { annotations: tool.annotations } : {}),
+      })),
     ),
   }));
 
@@ -258,13 +261,7 @@ const registerHandlers = (
     const target = parseNamespacedName(
       request.params.name,
       entries,
-      (entry) =>
-        entry.discovery.tools
-          .filter(visibleToModel)
-          .filter((tool) =>
-            isMcpToolEnabledForProjection(entry.config, tool.name),
-          )
-          .map((tool) => tool.name),
+      (entry) => exposedTools(entry).map((tool) => tool.name),
       getExposedToolName,
     );
     const result = await mcpClientManager.callTool(

@@ -46,9 +46,20 @@ const createTextHash = (value: string | undefined): string | undefined => {
   return value ? createMcpMetadataHash(value) : undefined;
 };
 
-const cleanToolForDefinitionHash = (
+export interface McpToolDefinition {
+  name: string;
+  title: string | null;
+  description: string | null;
+  inputSchema: Record<string, unknown>;
+  outputSchema: Record<string, unknown> | null;
+  annotations: NonNullable<McpDiscoveredTool["annotations"]> | null;
+  taskSupport: NonNullable<McpDiscoveredTool["taskSupport"]> | null;
+  ui: unknown;
+}
+
+export const mcpToolDefinition = (
   tool: McpDiscoveredTool,
-): Record<string, unknown> => {
+): McpToolDefinition => {
   return {
     name: tool.name,
     title: tool.title ?? null,
@@ -279,7 +290,7 @@ const enrichToolMetadata = (tool: McpDiscoveredTool): McpDiscoveredTool => {
           outputSchemaHash: createMcpMetadataHash(tool.outputSchema),
         }
       : {}),
-    definitionHash: createMcpMetadataHash(cleanToolForDefinitionHash(tool)),
+    definitionHash: createMcpMetadataHash(mcpToolDefinition(tool)),
   };
 };
 

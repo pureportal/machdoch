@@ -3,10 +3,12 @@ import { McpSettingsPanel } from "../chat-session/components/settings-dialog-pan
 import { DetectedServerList } from "./detected-servers";
 import type { IntegrationRequest } from "./integration-deep-link";
 import { PurePortalIntegrationList } from "./pureportal-integrations";
+import { ToolChangeList } from "./tool-changes";
 import { useDetectedServers } from "./use-detected-servers";
 import { useMcpCommands } from "./use-mcp-commands";
 import { useMcpConfigEditor } from "./use-mcp-config-editor";
 import { usePurePortalIntegrations } from "./use-pureportal-integrations";
+import { useToolChanges } from "./use-tool-changes";
 
 export const McpManager = ({
   workspaceRoot,
@@ -26,6 +28,7 @@ export const McpManager = ({
     void setup.onReload();
     void detected.refresh();
   });
+  const toolChanges = useToolChanges(workspaceRoot, setup.discoveryOutput);
   const dirty = setup.draft !== setup.document.raw || setup.saving;
   useMcpCommands(setup);
 
@@ -43,6 +46,7 @@ export const McpManager = ({
         showProviderSync
         integrations={
           <>
+            <ToolChangeList state={toolChanges} />
             <PurePortalIntegrationList
               state={integrations}
               request={integrationRequest}

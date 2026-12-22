@@ -27,6 +27,7 @@ import type {
 import type { McpCliOptions, ParsedCliArgs } from "./cli-args.js";
 import { writeStdoutLine } from "./cli-io.js";
 import { runMcpIntegrationCommand } from "./cli-mcp-integration-commands.js";
+import { runMcpToolChangeCommand } from "./cli-mcp-tool-change-commands.js";
 
 const fail = (message: string): never => {
   throw new Error(message);
@@ -314,6 +315,12 @@ export const printMcpSummary = async (args: ParsedCliArgs): Promise<void> => {
       case "recipe-enable":
       case "recipe-disable": {
         await runMcpIntegrationCommand(args, options);
+        return;
+      }
+      case "tool-changes":
+      case "tool-change-approve":
+      case "tool-change-decline": {
+        await runMcpToolChangeCommand(args, options);
         return;
       }
       case "presence": {

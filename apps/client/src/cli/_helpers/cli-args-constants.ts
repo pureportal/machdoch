@@ -117,6 +117,9 @@ export const MCP_ACTIONS: ReadonlySet<McpCliAction> = new Set([
   "recipes",
   "recipe-enable",
   "recipe-disable",
+  "tool-changes",
+  "tool-change-approve",
+  "tool-change-decline",
 ]);
 export const MCP_ACTIONS_REQUIRING_SERVER: ReadonlySet<McpCliAction> = new Set([
   "discover",
@@ -136,6 +139,8 @@ export const MCP_ACTIONS_REQUIRING_SERVER: ReadonlySet<McpCliAction> = new Set([
   "detected-pair-cancel",
   "recipe-enable",
   "recipe-disable",
+  "tool-change-approve",
+  "tool-change-decline",
 ]);
 export const MCP_ACTIONS_WITH_OPTIONAL_TARGET: ReadonlySet<McpCliAction> =
   new Set(["integration-connect"]);
@@ -148,6 +153,8 @@ export const MCP_ACTIONS_REQUIRING_TARGET: ReadonlySet<McpCliAction> = new Set([
   "detected-pair-request",
   "detected-pair-wait",
   "detected-pair-cancel",
+  "tool-change-approve",
+  "tool-change-decline",
 ]);
 export const PROVIDER_SYNC_ACTIONS: ReadonlySet<ProviderSyncCliAction> =
   new Set([
