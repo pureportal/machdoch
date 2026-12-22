@@ -43,6 +43,7 @@ jobs:
       - uses: actions/setup-node@v5
         with:
           node-version: 24
+          package-manager-cache: false
 
       - name: Reject literal client IDs in OAuth code
         run: node pureportal-kit/guards/client-id-literals.mjs
