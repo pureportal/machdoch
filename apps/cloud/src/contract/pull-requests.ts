@@ -238,7 +238,11 @@ const pullRequestAction = (
   operationId: string,
   summary: string,
   description: string,
-  extra: { destructive?: boolean } = {},
+  extra: {
+    confirm?: boolean;
+    destructive?: boolean;
+    scope?: "mcp:execute";
+  } = {},
 ) =>
   operation({
     method,
@@ -416,6 +420,7 @@ export const pullRequestsContract = {
     "comment_on_pull_request",
     "Comment on a pull request",
     "Posts a comment on the provider as you.",
+    { scope: "mcp:execute", confirm: true },
   )
     .input(z.object({ pullRequestId, ...gitCommentInputSchema.shape }))
     .output(z.object({ url: z.string(), actingAs: z.string() })),
@@ -425,6 +430,7 @@ export const pullRequestsContract = {
     "review_pull_request",
     "Review a pull request",
     "Approves, requests changes or comments as a review on the provider as you.",
+    { scope: "mcp:execute", confirm: true },
   )
     .input(z.object({ pullRequestId, ...gitReviewInputSchema.shape }))
     .output(z.object({ actingAs: z.string() })),

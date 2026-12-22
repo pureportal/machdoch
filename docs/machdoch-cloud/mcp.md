@@ -40,11 +40,11 @@ the requested access. A user in several organizations picks the organization
 the connection works in. The grant is bound to that organization; membership
 and role are checked again on every call.
 
-| Scope         | Access                                                                                                  |
-| ------------- | ------------------------------------------------------------------------------------------------------- |
-| `mcp:read`    | Read issues, projects, cycles, teams, labels, tasks and pull requests                                   |
-| `mcp:write`   | Create and change issues, comments, projects, cycles and labels                                         |
-| `mcp:execute` | Start agent tasks, chats, automations and pull request fixes, and send events to an outside webhook URL |
+| Scope         | Access                                                                                                                                           |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `mcp:read`    | Read issues, projects, cycles, teams, labels, tasks and pull requests                                                                            |
+| `mcp:write`   | Create and change issues, comments, projects, cycles and labels                                                                                  |
+| `mcp:execute` | Start agent tasks, chats, automations and pull request fixes, post releases and pull request comments, and send events to an outside webhook URL |
 
 `mcp:execute` is never requested up front; a client gets it through a step-up
 consent on first use. Clients with only `mcp:read` see only read tools.

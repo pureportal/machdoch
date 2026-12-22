@@ -208,6 +208,9 @@ export const productsContract = {
     tag: TAG,
     area: AREA,
     successStatus: 201,
+    scope: "mcp:execute",
+    confirm: true,
+    openWorld: true,
   })
     .input(z.object({ productId, channel: channelInputSchema }))
     .output(z.object({ channel })),
@@ -219,6 +222,9 @@ export const productsContract = {
     description: "Replaces a channel's target and posting rules.",
     tag: TAG,
     area: AREA,
+    scope: "mcp:execute",
+    confirm: true,
+    openWorld: true,
   })
     .input(z.object({ productId, channelId, channel: channelInputSchema }))
     .output(z.object({ channel })),

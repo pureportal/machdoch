@@ -69970,7 +69970,9 @@
         "x-pureportal": {
           "area": "releases",
           "mcp": "catalog",
-          "scope": "mcp:write"
+          "scope": "mcp:execute",
+          "openWorld": true,
+          "confirm": true
         }
       }
     },
@@ -70816,7 +70818,9 @@
         "x-pureportal": {
           "area": "releases",
           "mcp": "catalog",
-          "scope": "mcp:write"
+          "scope": "mcp:execute",
+          "openWorld": true,
+          "confirm": true
         }
       },
       "delete": {
@@ -76583,8 +76587,9 @@
         "x-pureportal": {
           "area": "releases",
           "mcp": "catalog",
+          "scope": "mcp:execute",
           "openWorld": true,
-          "scope": "mcp:write"
+          "confirm": true
         }
       }
     },
@@ -79822,8 +79827,9 @@
         "x-pureportal": {
           "area": "releases",
           "mcp": "catalog",
+          "scope": "mcp:execute",
           "openWorld": true,
-          "scope": "mcp:write"
+          "confirm": true
         }
       }
     },
@@ -80074,8 +80080,9 @@
         "x-pureportal": {
           "area": "releases",
           "mcp": "catalog",
+          "scope": "mcp:execute",
           "openWorld": true,
-          "scope": "mcp:write"
+          "confirm": true
         }
       }
     },
@@ -80326,8 +80333,9 @@
         "x-pureportal": {
           "area": "releases",
           "mcp": "catalog",
+          "scope": "mcp:execute",
           "openWorld": true,
-          "scope": "mcp:write"
+          "confirm": true
         }
       }
     },
@@ -91435,8 +91443,9 @@
         "x-pureportal": {
           "area": "git",
           "mcp": "catalog",
+          "scope": "mcp:execute",
           "openWorld": true,
-          "scope": "mcp:write"
+          "confirm": true
         }
       }
     },
@@ -91538,8 +91547,9 @@
         "x-pureportal": {
           "area": "git",
           "mcp": "catalog",
+          "scope": "mcp:execute",
           "openWorld": true,
-          "scope": "mcp:write"
+          "confirm": true
         }
       }
     },

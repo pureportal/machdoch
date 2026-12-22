@@ -291,7 +291,7 @@ export const releasesContract = {
     "launch_release",
     "Launch a release",
     "Publishes every approved post now, or schedules them when at is set.",
-    { openWorld: true },
+    { scope: "mcp:execute", confirm: true, openWorld: true },
   )
     .input(
       z.object({
@@ -401,7 +401,7 @@ export const releasesContract = {
     "schedule_release_post",
     "Schedule a post",
     "Publishes the post at the given time.",
-    { openWorld: true },
+    { scope: "mcp:execute", confirm: true, openWorld: true },
   )
     .input(z.object({ postId, at: z.iso.datetime({ offset: true }) }))
     .output(releasePost),
@@ -410,7 +410,7 @@ export const releasesContract = {
     "publish_release_post",
     "Publish a post",
     "Posts it to its channel now.",
-    { openWorld: true },
+    { scope: "mcp:execute", confirm: true, openWorld: true },
   )
     .input(z.object({ postId }))
     .output(releasePost),
@@ -419,7 +419,7 @@ export const releasesContract = {
     "retry_release_post",
     "Retry a post",
     "Publishes a failed post again.",
-    { openWorld: true },
+    { scope: "mcp:execute", confirm: true, openWorld: true },
   )
     .input(z.object({ postId }))
     .output(releasePost),
