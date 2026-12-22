@@ -37,15 +37,7 @@ export async function connectLiveTranscription(
   options.signal.throwIfAborted();
   if (session.expiresAt <= Date.now())
     throw new Error("The voice session expired. Start live voice again.");
-  const socket =
-    session.provider === "openai"
-      ? new WebSocket("wss://api.openai.com/v1/realtime?intent=transcription", [
-          "realtime",
-          `openai-insecure-api-key.${session.token}`,
-        ])
-      : new WebSocket(
-          `wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContentConstrained?access_token=${encodeURIComponent(session.token)}`,
-        );
+  const socket = new WebSocket(session.url, session.protocols);
   let ready = false;
   let stopped = false;
   let segments = 0;
