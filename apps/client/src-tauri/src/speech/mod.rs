@@ -14,7 +14,6 @@ mod voice_workflow;
 mod voice_workflow_transport;
 mod voice_workflow_results;
 mod voice_metadata;
-mod voice_mutation_transport;
 mod active_request;
 mod sse;
 mod pcm_spool;
