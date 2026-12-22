@@ -36,6 +36,7 @@ it("deletes tool calls older than 30 days", async () => {
       entityIds: [],
       requestId: randomUUID(),
       script: null,
+      alerts: [],
     });
   }
 

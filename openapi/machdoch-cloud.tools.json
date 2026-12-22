@@ -6310,7 +6310,7 @@
     {
       "name": "search_operations",
       "title": "Search operations",
-      "description": "Finds operations by what you want to do, in the user's words. Returns each match with its effect, scope, confirmation flag, a TypeScript signature and the full input schema, so you can call it right away with run_read_operation or run_write_operation. Task tools that match are listed first; call those directly.",
+      "description": "Finds operations by what you want to do, in the user's words. Returns each match with its effect, scope, confirmation flag, the exact call to make and the full input schema. Task tools that match are listed first and are called directly; operations run through run_read_operation or run_write_operation as their call shows.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -6401,7 +6401,7 @@
                 "confirm": {
                   "type": "boolean"
                 },
-                "signature": {
+                "call": {
                   "type": "string"
                 },
                 "inputSchema": {
@@ -6416,7 +6416,7 @@
                 "effect",
                 "scope",
                 "confirm",
-                "signature",
+                "call",
                 "inputSchema"
               ]
             }
