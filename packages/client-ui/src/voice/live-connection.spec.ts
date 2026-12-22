@@ -51,10 +51,19 @@ function beginConnection(provider: VoiceSession["provider"] = "openai") {
   controllers.push(controller);
   const session: VoiceSession =
     provider === "openai"
-      ? { provider, token, expiresAt: Date.now() + 60_000, sampleRate: 24000 }
+      ? {
+          provider,
+          url: "wss://api.openai.com/v1/realtime?intent=transcription",
+          protocols: ["realtime", "openai-insecure-api-key." + token],
+          expiresAt: Date.now() + 60_000,
+          sampleRate: 24000,
+        }
       : {
           provider,
-          token,
+          url:
+            "wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContentConstrained?access_token=" +
+            token,
+          protocols: [],
           expiresAt: Date.now() + 60_000,
           sampleRate: 16000,
           setup: {

@@ -1,16 +1,48 @@
+import type { AiRealtimeTranscriptionRequest } from "@pureportal/ai";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { speechEditingPrompt } from "../shared/speech-text.js";
+import {
+  type RecordedExchange,
+  type RecordedProvider,
+  startRecordedProvider,
+  stopRecordedProviders,
+} from "./__test__/recorded-provider.js";
 import { runLiveVoiceRequest } from "./live-voice.js";
 import type { RuntimeConfig } from "./runtime-contract.generated.js";
 
 const mocks = vi.hoisted(() => ({
-  fetch: vi.fn<typeof fetch>(),
   loadUserConfigFile: vi.fn(),
   loadRuntimeEnvironment: vi.fn(),
   loadRuntimeConfig: vi.fn(),
   executeInternalTaskModelInference: vi.fn(),
+  origin: "",
 }));
 
+vi.mock("@pureportal/ai", async (importOriginal) => {
+  const kit = await importOriginal<typeof import("@pureportal/ai")>();
+  return {
+    ...kit,
+    startRealtimeTranscription: async (
+      request: AiRealtimeTranscriptionRequest,
+    ) => {
+      const session = await kit.startRealtimeTranscription({
+        ...request,
+        connection: {
+          ...request.connection,
+          baseUrl: `${mocks.origin}${request.provider === "openai" ? "/v1" : "/v1beta"}`,
+          allowPrivateNetwork: true,
+        },
+      });
+      return {
+        ...session,
+        url: session.url.replace(
+          mocks.origin.replace(/^http/u, "ws"),
+          kit.REALTIME_TRANSCRIPTION_ORIGINS[session.provider],
+        ),
+      };
+    },
+  };
+});
 vi.mock("./env.js", () => ({
   loadUserConfigFile: mocks.loadUserConfigFile,
   loadRuntimeEnvironment: mocks.loadRuntimeEnvironment,
@@ -55,12 +87,18 @@ const runtime: RuntimeConfig = {
   },
 };
 
+let provider: RecordedProvider;
+
+async function serve(exchanges: RecordedExchange[]): Promise<void> {
+  provider = await startRecordedProvider(exchanges);
+  mocks.origin = provider.url;
+}
+
 describe("runLiveVoiceRequest", () => {
-  beforeEach(() => {
+  beforeEach(async () => {
     vi.resetAllMocks();
-    vi.stubGlobal("fetch", mocks.fetch);
     vi.spyOn(Date, "now").mockReturnValue(now);
-    mocks.fetch.mockRejectedValue(new Error("Unexpected fetch call."));
+    await serve([]);
     mocks.loadUserConfigFile.mockResolvedValue({
       config: { speechToText: { ...speech } },
     });
@@ -74,37 +112,35 @@ describe("runLiveVoiceRequest", () => {
     });
   });
 
-  afterEach(() => {
+  afterEach(async () => {
     vi.restoreAllMocks();
-    vi.unstubAllGlobals();
+    await stopRecordedProviders();
   });
 
-  it("returns only OpenAI ephemeral credentials and requests a 60-second transcription session", async () => {
+  it("opens a 60-second OpenAI transcription session and returns only its socket", async () => {
     const expiresAt = now + 60_000;
-    mocks.fetch.mockResolvedValue(
-      new Response(
-        JSON.stringify({
+    await serve([
+      {
+        method: "POST",
+        path: "/v1/realtime/client_secrets",
+        json: {
           value: "test-openai-ephemeral-token",
           expires_at: expiresAt / 1000,
-          api_key: openaiKey,
           session: { api_key: openaiKey },
-        }),
-      ),
-    );
+        },
+      },
+    ]);
 
     const result = await runLiveVoiceRequest(workspaceRoot, {
       action: "session",
     });
 
-    expect(mocks.fetch).toHaveBeenCalledExactlyOnceWith(
-      "https://api.openai.com/v1/realtime/client_secrets",
+    expect(provider.requests).toMatchObject([
       {
         method: "POST",
-        headers: {
-          Authorization: "Bearer " + openaiKey,
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
+        path: "/v1/realtime/client_secrets",
+        headers: { authorization: "Bearer " + openaiKey },
+        body: {
           expires_after: { anchor: "created_at", seconds: 60 },
           session: {
             type: "transcription",
@@ -120,14 +156,16 @@ describe("runLiveVoiceRequest", () => {
               },
             },
           },
-        }),
-        signal: expect.any(AbortSignal),
-        redirect: "error",
+        },
       },
-    );
+    ]);
     expect(result).toEqual({
       provider: "openai",
-      token: "test-openai-ephemeral-token",
+      url: "wss://api.openai.com/v1/realtime?intent=transcription",
+      protocols: [
+        "realtime",
+        "openai-insecure-api-key.test-openai-ephemeral-token",
+      ],
       expiresAt,
       sampleRate: 24000,
     });
@@ -142,14 +180,16 @@ describe("runLiveVoiceRequest", () => {
     mocks.loadUserConfigFile.mockResolvedValue({
       config: { speechToText: { ...speech, activeProvider: "google" } },
     });
-    mocks.fetch.mockResolvedValue(
-      new Response(
-        JSON.stringify({
+    await serve([
+      {
+        method: "POST",
+        path: "/v1beta/auth_tokens",
+        json: {
           name: "auth_tokens/test-google-ephemeral-token",
           api_key: googleKey,
-        }),
-      ),
-    );
+        },
+      },
+    ]);
     const expiresAt = now + 30 * 60_000;
     const setup = {
       model: "models/gemini-3.5-transcribe-live",
@@ -162,27 +202,23 @@ describe("runLiveVoiceRequest", () => {
       action: "session",
     });
 
-    expect(mocks.fetch).toHaveBeenCalledExactlyOnceWith(
-      "https://generativelanguage.googleapis.com/v1beta/auth_tokens",
+    expect(provider.requests).toMatchObject([
       {
         method: "POST",
-        headers: {
-          "x-goog-api-key": googleKey,
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
+        path: "/v1beta/auth_tokens",
+        headers: { "x-goog-api-key": googleKey },
+        body: {
           uses: 1,
           expireTime: new Date(expiresAt).toISOString(),
           newSessionExpireTime: new Date(now + 60_000).toISOString(),
           bidiGenerateContentSetup: setup,
-        }),
-        signal: expect.any(AbortSignal),
-        redirect: "error",
+        },
       },
-    );
+    ]);
     expect(result).toEqual({
       provider: "google",
-      token: "auth_tokens/test-google-ephemeral-token",
+      url: "wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContentConstrained?access_token=auth_tokens%2Ftest-google-ephemeral-token",
+      protocols: [],
       expiresAt,
       sampleRate: 16000,
       setup,
@@ -217,26 +253,26 @@ describe("runLiveVoiceRequest", () => {
       expect(mocks.loadRuntimeEnvironment).not.toHaveBeenCalled();
       expect(mocks.loadRuntimeConfig).not.toHaveBeenCalled();
       expect(mocks.executeInternalTaskModelInference).not.toHaveBeenCalled();
-      expect(mocks.fetch).not.toHaveBeenCalled();
+      expect(provider.requests).toHaveLength(0);
     },
   );
 
   it.each([
     {
-      provider: "openai",
+      selected: "openai",
       name: "OpenAI",
       environment: { GOOGLE_API_KEY: googleKey },
     },
     {
-      provider: "google",
+      selected: "google",
       name: "Google",
       environment: { OPENAI_API_KEY: openaiKey },
     },
   ])(
     "requires the selected $name API key",
-    async ({ provider, name, environment }) => {
+    async ({ selected, name, environment }) => {
       mocks.loadUserConfigFile.mockResolvedValue({
-        config: { speechToText: { ...speech, activeProvider: provider } },
+        config: { speechToText: { ...speech, activeProvider: selected } },
       });
       mocks.loadRuntimeEnvironment.mockResolvedValue(environment);
 
@@ -247,7 +283,7 @@ describe("runLiveVoiceRequest", () => {
           name +
           " API key in Settings before starting live voice.",
       );
-      expect(mocks.fetch).not.toHaveBeenCalled();
+      expect(provider.requests).toHaveLength(0);
     },
   );
 
@@ -287,7 +323,7 @@ describe("runLiveVoiceRequest", () => {
         text: "Correct the file. Keep src/main.ts unchanged.",
       });
       expect(mocks.loadRuntimeEnvironment).not.toHaveBeenCalled();
-      expect(mocks.fetch).not.toHaveBeenCalled();
+      expect(provider.requests).toHaveLength(0);
     },
   );
 
@@ -307,27 +343,31 @@ describe("runLiveVoiceRequest", () => {
       expect(mocks.loadRuntimeConfig).not.toHaveBeenCalled();
       expect(mocks.executeInternalTaskModelInference).not.toHaveBeenCalled();
       expect(mocks.loadRuntimeEnvironment).not.toHaveBeenCalled();
-      expect(mocks.fetch).not.toHaveBeenCalled();
+      expect(provider.requests).toHaveLength(0);
     },
   );
 
   it.each([
-    { provider: "openai", status: 401 },
-    { provider: "google", status: 403 },
+    { selected: "openai", status: 401, path: "/v1/realtime/client_secrets" },
+    { selected: "google", status: 403, path: "/v1beta/auth_tokens" },
   ])(
-    "reports $provider authorization failure without exposing upstream secrets",
-    async ({ provider, status }) => {
+    "reports $selected authorization failure without exposing upstream secrets",
+    async ({ selected, status, path }) => {
       mocks.loadUserConfigFile.mockResolvedValue({
-        config: { speechToText: { ...speech, activeProvider: provider } },
+        config: { speechToText: { ...speech, activeProvider: selected } },
       });
-      const response = new Response(
-        JSON.stringify({
-          error: { message: "Rejected keys: " + openaiKey + ", " + googleKey },
-        }),
-        { status },
-      );
-      const readBody = vi.spyOn(response, "text");
-      mocks.fetch.mockResolvedValue(response);
+      await serve([
+        {
+          method: "POST",
+          path,
+          status,
+          json: {
+            error: {
+              message: "Rejected keys: " + openaiKey + ", " + googleKey,
+            },
+          },
+        },
+      ]);
 
       const result = runLiveVoiceRequest(workspaceRoot, { action: "session" });
 
@@ -340,30 +380,38 @@ describe("runLiveVoiceRequest", () => {
       );
       await expect(result).rejects.not.toThrow(openaiKey);
       await expect(result).rejects.not.toThrow(googleKey);
-      expect(readBody).not.toHaveBeenCalled();
-      expect(mocks.fetch).toHaveBeenCalledTimes(1);
+      expect(provider.requests).toHaveLength(1);
     },
   );
 
-  it.each(["openai", "google"])(
-    "rejects a %s response without an ephemeral token",
-    async (provider) => {
+  it.each([
+    { selected: "openai", path: "/v1/realtime/client_secrets" },
+    { selected: "google", path: "/v1beta/auth_tokens" },
+  ])(
+    "rejects a $selected response without an ephemeral token",
+    async ({ selected, path }) => {
       mocks.loadUserConfigFile.mockResolvedValue({
-        config: { speechToText: { ...speech, activeProvider: provider } },
+        config: { speechToText: { ...speech, activeProvider: selected } },
       });
-      mocks.fetch.mockResolvedValue(
-        new Response(
-          JSON.stringify({
-            api_key: provider === "openai" ? openaiKey : googleKey,
+      await serve([
+        {
+          method: "POST",
+          path,
+          json: {
+            api_key: selected === "openai" ? openaiKey : googleKey,
             expires_at: (now + 60_000) / 1000,
-          }),
-        ),
-      );
+          },
+        },
+      ]);
 
       await expect(
         runLiveVoiceRequest(workspaceRoot, { action: "session" }),
-      ).rejects.toThrow();
-      expect(mocks.fetch).toHaveBeenCalledTimes(1);
+      ).rejects.toEqual(
+        new Error(
+          "Live voice authorization failed. Check the speech provider's API key and model access.",
+        ),
+      );
+      expect(provider.requests).toHaveLength(1);
     },
   );
 
@@ -394,7 +442,7 @@ describe("runLiveVoiceRequest", () => {
       expect(mocks.loadRuntimeEnvironment).not.toHaveBeenCalled();
       expect(mocks.loadRuntimeConfig).not.toHaveBeenCalled();
       expect(mocks.executeInternalTaskModelInference).not.toHaveBeenCalled();
-      expect(mocks.fetch).not.toHaveBeenCalled();
+      expect(provider.requests).toHaveLength(0);
     },
   );
 });

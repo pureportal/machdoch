@@ -1,4 +1,5 @@
 import path from "node:path";
+import { REALTIME_TRANSCRIPTION_ORIGINS } from "@pureportal/ai";
 import type { NextConfig } from "next";
 
 const pureportalWorkspaceRoot = path.resolve(import.meta.dirname, "../../..");
@@ -80,7 +81,7 @@ const nextConfig: NextConfig = {
               .value.replace("script-src", "script-src blob:")
               .replace(
                 "connect-src 'self'",
-                "connect-src 'self' wss://api.openai.com wss://generativelanguage.googleapis.com",
+                `connect-src 'self' ${Object.values(REALTIME_TRANSCRIPTION_ORIGINS).join(" ")}`,
               ),
           },
         ],

@@ -1,3 +1,4 @@
+import { AiError, startRealtimeTranscription } from "@pureportal/ai";
 import type { UserSpeechToTextConfigFile } from "./runtime-contract.generated.js";
 import {
   liveVoiceRequestSchema,
@@ -12,29 +13,17 @@ import {
   extractEditedSpeech,
 } from "../shared/speech-text.js";
 
-async function requestToken(
-  url: string,
-  headers: Record<string, string>,
-  body: unknown,
-): Promise<Record<string, unknown>> {
-  const response = await fetch(url, {
-    method: "POST",
-    headers: { ...headers, "Content-Type": "application/json" },
-    body: JSON.stringify(body),
-    signal: AbortSignal.timeout(20_000),
-    redirect: "error",
-  });
-  if (!response.ok)
-    throw new Error(
-      `Live voice authorization failed (${response.status}). Check the speech provider's API key and model access.`,
-    );
-  const text = await response.text();
-  if (text.length > 64_000)
-    throw new Error("The voice provider returned an oversized session.");
-  const data: unknown = JSON.parse(text);
-  if (!data || typeof data !== "object" || Array.isArray(data))
-    throw new Error("The voice provider returned an invalid session.");
-  return data as Record<string, unknown>;
+const LIVE_MODELS = {
+  openai: "gpt-live-transcribe",
+  google: "gemini-3.5-transcribe-live",
+} as const;
+
+function authorizationFailure(error: unknown): Error {
+  if (!(error instanceof AiError))
+    return new Error("Live voice authorization failed.");
+  return new Error(
+    `Live voice authorization failed${error.status ? ` (${error.status})` : ""}. Check the speech provider's API key and model access.`,
+  );
 }
 
 export async function runLiveVoiceRequest(
@@ -80,59 +69,26 @@ export async function createLiveVoiceSession(
     .filter((term) => typeof term === "string" && term.trim())
     .slice(0, 100)
     .map((term) => term.slice(0, 100));
-  if (provider === "openai") {
-    const data = await requestToken(
-      "https://api.openai.com/v1/realtime/client_secrets",
-      { Authorization: `Bearer ${key}` },
-      {
-        expires_after: { anchor: "created_at", seconds: 60 },
-        session: {
-          type: "transcription",
-          audio: {
-            input: {
-              format: { type: "audio/pcm", rate: 24000 },
-              transcription: {
-                model: "gpt-live-transcribe",
-                keywords,
-                ...(speech.speechContext
-                  ? { prompt: speech.speechContext.slice(0, 4000) }
-                  : {}),
-              },
-              turn_detection: null,
-            },
-          },
-        },
-      },
-    );
-    return liveVoiceSessionSchema.parse({
-      provider,
-      token: data.value,
-      expiresAt: Number(data.expires_at) * 1000,
-      sampleRate: 24000,
-    });
-  }
-  const setup = {
-    model: "models/gemini-3.5-transcribe-live",
-    generationConfig: { responseModalities: ["TEXT"] },
-    inputAudioTranscription: { customVocabulary: keywords },
-    realtimeInputConfig: { automaticActivityDetection: { disabled: true } },
-  };
-  const expiresAt = Date.now() + 30 * 60_000;
-  const data = await requestToken(
-    "https://generativelanguage.googleapis.com/v1beta/auth_tokens",
-    { "x-goog-api-key": key },
-    {
-      uses: 1,
-      expireTime: new Date(expiresAt).toISOString(),
-      newSessionExpireTime: new Date(Date.now() + 60_000).toISOString(),
-      bidiGenerateContentSetup: setup,
-    },
-  );
+  const prompt =
+    provider === "openai" && speech.speechContext
+      ? speech.speechContext.slice(0, 4000)
+      : undefined;
+  const session = await startRealtimeTranscription({
+    provider: provider === "openai" ? "openai" : "gemini",
+    connection: { apiKey: key },
+    model: LIVE_MODELS[provider],
+    keywords,
+    ...(prompt ? { prompt } : {}),
+    manualTurns: true,
+  }).catch((error: unknown) => {
+    throw authorizationFailure(error);
+  });
   return liveVoiceSessionSchema.parse({
     provider,
-    token: data.name,
-    expiresAt,
-    sampleRate: 16000,
-    setup,
+    url: session.url,
+    protocols: session.protocols,
+    expiresAt: session.expiresAt,
+    sampleRate: session.sampleRate,
+    ...(provider === "google" ? { setup: session.setup } : {}),
   });
 }
