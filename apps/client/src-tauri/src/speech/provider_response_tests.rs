@@ -22,8 +22,9 @@ fn provider_response_rejects_invalid_metadata_and_mismatched_or_extra_stored_fie
 }
 
 #[test]
-fn provider_response_captures_only_documented_openai_ids_and_processing_time_headers(){
-    let mut headers=reqwest::header::HeaderMap::new();headers.insert("x-request-id","req-returned".parse().unwrap());headers.insert("openai-processing-ms","12.5".parse().unwrap());headers.insert("authorization","Bearer PRIVATE".parse().unwrap());headers.insert("openai-organization","PRIVATE_ORGANIZATION".parse().unwrap());
-    let evidence=openai(&headers).unwrap();assert_eq!(evidence,json!({"provider":"openai","requestId":"req-returned","processingMs":12.5}));validate(&evidence,"openai").unwrap();assert!(!evidence.to_string().contains("PRIVATE"));assert!(openai(&reqwest::header::HeaderMap::new()).unwrap().is_null());
-    for time in ["NaN","-1","Infinity","invalid"]{headers.insert("openai-processing-ms",time.parse().unwrap());assert!(openai(&headers).is_err());}
+fn assistant_evidence_keeps_only_the_kit_reported_identifiers(){
+    let openai=assistant("openai",Some("gpt-4o-mini-tts"),Some("req-returned")).unwrap();assert_eq!(openai,json!({"provider":"openai","requestId":"req-returned"}));validate(&openai,"openai").unwrap();
+    let google=assistant("google",Some("gemini-3.1-flash-tts-preview"),Some("response-123")).unwrap();assert_eq!(google,json!({"provider":"google","modelVersion":"gemini-3.1-flash-tts-preview","responseId":"response-123"}));validate(&google,"google").unwrap();
+    assert!(assistant("openai",Some("gpt-4o-mini-tts"),None).unwrap().is_null());
+    assert!(assistant("openai",None,Some("invalid\nid")).is_err());assert!(assistant("sglang",None,Some("id")).is_err());
 }

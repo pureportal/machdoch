@@ -15,19 +15,19 @@ pub fn prepare_segment(segment:&Value,profile:&Value)->Result<Value,String>{
     Ok(prepared)
 }
 
+const GOOGLE_INSTRUCTIONS:&str="You are a text-to-speech model. Generate speech audio only. Speak only the transcript content. Do not speak section labels or instructions.";
+
 pub(super) fn openai(text:&str,direction:&str)->Value{
-    json!({"model":"gpt-4o-mini-tts","voice":"cedar","input":text,"instructions":direction,"response_format":"wav","speed":1.0})
+    let mut request=json!({"model":"gpt-4o-mini-tts","voice":"cedar","text":text,"format":"wav","speed":1});
+    if !direction.is_empty(){request["instructions"]=json!(direction);}
+    request
 }
 
 pub(super) fn google(text:&str,direction:&str,language:Option<&str>)->Value{
-    let mut speech_config=json!({"voiceConfig":{"prebuiltVoiceConfig":{"voiceName":"Kore"}}});
-    if let Some(language)=language.filter(|value|!value.is_empty()){speech_config["languageCode"]=json!(language);}
     let prompt=if direction.is_empty(){format!("### TRANSCRIPT\n{text}")}else{format!("### DELIVERY\n{direction}\n\n### TRANSCRIPT\n{text}")};
-    json!({
-        "systemInstruction":{"parts":[{"text":"You are a text-to-speech model. Generate speech audio only. Speak only the transcript content. Do not speak section labels or instructions."}]},
-        "contents":[{"parts":[{"text":prompt}]}],
-        "generationConfig":{"responseModalities":["AUDIO"],"speechConfig":speech_config}
-    })
+    let mut request=json!({"model":"gemini-3.1-flash-tts-preview","voice":"Kore","text":prompt,"instructions":GOOGLE_INSTRUCTIONS,"format":"wav"});
+    if let Some(language)=language.filter(|value|!value.is_empty()){request["language"]=json!(language);}
+    request
 }
 
 #[cfg(test)]
@@ -38,19 +38,19 @@ mod tests{
     fn assistant_requests_keep_direction_separate_from_the_transcript_and_playback_rate(){
         let text="Guten Tag. 東京 🚀";let direction="quiet, thoughtful";
         let openai=openai(text,direction);
-        assert_eq!(openai["input"],text);assert_eq!(openai["instructions"],direction);assert_eq!(openai["speed"],1.0);
+        assert_eq!(openai["text"],text);assert_eq!(openai["instructions"],direction);assert_eq!(openai["speed"],1.0);assert_eq!(openai["format"],"wav");
         for key in ["language","normalize","temperature","top_p","chunk_length","pronunciation_dictionary"]{assert!(openai.get(key).is_none());}
         let google=google(text,direction,Some("de-DE"));
-        assert_eq!(google["contents"][0]["parts"][0]["text"],format!("### DELIVERY\n{direction}\n\n### TRANSCRIPT\n{text}"));
-        assert_eq!(google["generationConfig"]["speechConfig"]["languageCode"],"de-DE");
-        for key in ["temperature","topP","speed","normalize"]{assert!(google["generationConfig"].get(key).is_none());}
+        assert_eq!(google["text"],format!("### DELIVERY\n{direction}\n\n### TRANSCRIPT\n{text}"));
+        assert_eq!(google["language"],"de-DE");assert_eq!(google["instructions"],GOOGLE_INSTRUCTIONS);
+        for key in ["temperature","topP","speed","normalize"]{assert!(google.get(key).is_none());}
     }
 
     #[test]
     fn unset_language_and_direction_stay_unset(){
         let request=google("Spoken words.","",None);
-        assert!(request["generationConfig"]["speechConfig"].get("languageCode").is_none());
-        assert_eq!(request["contents"][0]["parts"][0]["text"],"### TRANSCRIPT\nSpoken words.");
-        assert_eq!(openai("Spoken words.","")["instructions"],"");
+        assert!(request.get("language").is_none());
+        assert_eq!(request["text"],"### TRANSCRIPT\nSpoken words.");
+        assert!(openai("Spoken words.","").get("instructions").is_none());
     }
 }

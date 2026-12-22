@@ -49,7 +49,7 @@ async fn render_input(service:&Arc<SpeechService>,snapshot:&Value,segment:&Value
                 if profile["model"]!=model||profile["voiceId"]!=voice{return Err("This provider profile must use its configured assistant model and voice.".to_string())}
                 if super::assistant_requests::prepare_segment(segment,profile)?!=*segment{return Err("The pinned assistant request is missing. Submit a new render.".into());}
                 let key=settings::credential(backend)?.ok_or("Save the selected speech provider's API key before rendering.")?;
-                let rendered=super::assistant_transport::render(&service.client,backend,&key,&segment["assistantRequest"],&temporary,cancel.clone(),dispatched).await?;
+                let rendered=super::assistant_transport::render(backend,&key,&segment["assistantRequest"],&temporary,cancel.clone(),dispatched).await?;
                 (json!([]),rendered.duration,rendered.sample_rate,rendered.channels,rendered.provider_response)
             },
             "drama3"=>{

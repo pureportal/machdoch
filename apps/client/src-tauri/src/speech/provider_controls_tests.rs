@@ -27,7 +27,7 @@ fn assistant_requests_remove_only_routing_cues_and_pin_the_actual_parameters_int
     validate_segment_references(&segment,&profile).unwrap();
     assert_eq!(provider_text(&segment,&profile).unwrap(),"Hello.\n東京 🚀");
     let prepared=super::super::assistant_requests::prepare_segment(&segment,&profile).unwrap();
-    assert_eq!(prepared["text"],segment["text"]);assert_eq!(prepared["assistantRequest"]["input"],segment["spokenText"]);assert_eq!(prepared["assistantRequest"]["instructions"],"calm");
+    assert_eq!(prepared["text"],segment["text"]);assert_eq!(prepared["assistantRequest"]["text"],segment["spokenText"]);assert_eq!(prepared["assistantRequest"]["instructions"],"calm");
     assert_eq!(super::super::assistant_requests::prepare_segment(&prepared,&profile).unwrap(),prepared);
     let hash=|segment:&Value|super::super::cache::request_hash(segment,&profile,&json!([]),&json!({}),&json!({"model":profile["model"]})).unwrap();
     assert_ne!(hash(&segment),hash(&prepared));

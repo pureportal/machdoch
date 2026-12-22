@@ -30,7 +30,7 @@ fn packed(metadata: Value, audio: Option<&[u8]>) -> Vec<u8> {
 
 #[test]
 fn wav_header_describes_exact_pcm_sample_count() {
-    let header = wav_header(48_000).unwrap();
+    let header = wav_header_for(48_000, SAMPLE_RATE, CHANNELS).unwrap();
     assert_eq!(&header[0..4], b"RIFF");
     assert_eq!(u32::from_le_bytes(header[4..8].try_into().unwrap()), 48_036);
     assert_eq!(&header[8..16], b"WAVEfmt ");
@@ -48,10 +48,10 @@ fn wav_header_describes_exact_pcm_sample_count() {
 #[test]
 fn wav_rejects_empty_partial_and_overflowing_audio() {
     for bytes in [0, 1, 3, u64::from(u32::MAX - 35), u64::MAX] {
-        assert!(wav_header(bytes).is_err());
+        assert!(wav_header_for(bytes, SAMPLE_RATE, CHANNELS).is_err());
     }
-    assert!(wav_header(2).is_ok());
-    assert!(wav_header(u64::from(u32::MAX - 37)).is_ok());
+    assert!(wav_header_for(2, SAMPLE_RATE, CHANNELS).is_ok());
+    assert!(wav_header_for(u64::from(u32::MAX - 37), SAMPLE_RATE, CHANNELS).is_ok());
 }
 
 #[test]

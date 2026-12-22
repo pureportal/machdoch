@@ -6,7 +6,7 @@ use serde_json::{json, Map, Value};
 
 use super::super::pcm::SAMPLE_RATE;
 #[cfg(test)]
-use super::super::pcm::wav_header;
+use super::super::pcm::{wav_header_for, CHANNELS};
 pub(super) const MAX_MESSAGE_BYTES: usize = 2 * 1024 * 1024;
 const MAX_ALIGNMENT_BYTES: usize = 16 * 1024 * 1024;
 
