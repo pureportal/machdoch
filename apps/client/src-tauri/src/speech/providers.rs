@@ -7,6 +7,7 @@ use std::path::Path;
 use std::sync::Arc;
 use tokio_util::sync::CancellationToken;
 use std::sync::atomic::{AtomicBool,Ordering};
+use crate::ai_kit;
 
 
 pub async fn render(service:&Arc<SpeechService>,snapshot:&Value,segment:&Value,cancel:CancellationToken,dispatched:&AtomicBool)->Result<(Value,Value,Value),String>{
@@ -125,17 +126,78 @@ pub fn import_reference(service:&Arc<SpeechService>,input:&Value)->Result<Value,
     super::asset_commit::import(service,path,duration,rate,channels,None,|store,asset|{store.connection.execute("INSERT INTO speech_references(asset_id,transcript,rights) VALUES(?1,?2,?3) ON CONFLICT(asset_id) DO UPDATE SET transcript=excluded.transcript,rights=excluded.rights",params![asset["id"].as_str(),transcript,rights]).map_err(|error|error.to_string())?;Ok(asset)})
 }
 
+const VERIFY_LIMITS:ai_kit::AiKitLimits=ai_kit::AiKitLimits{output_bytes:64*1024,timeout:std::time::Duration::from_secs(120)};
+
+fn kit_provider(backend:&str)->Option<&'static str>{
+    match backend{"openai"=>Some("openai"),"google"=>Some("gemini"),_=>None}
+}
+
+fn kit_connection_error(error:&ai_kit::AiKitFailure)->String{
+    match (error.code.as_str(),error.status){
+        ("unreachable"|"timeout"|"blocked_endpoint",_)=>"The speech backend could not be reached. Check its URL and network connection.".to_string(),
+        (_,Some(status))=>format!("Connection test failed (HTTP {status}). Check the key and account access."),
+        _=>"Connection test failed. Check the key and account access.".to_string(),
+    }
+}
+
+async fn verify_with_kit(provider:&'static str,key:Option<String>)->Result<(),String>{
+    let key=key.ok_or("Save the speech provider's API key before testing the connection.")?;
+    let request=ai_kit::AiKitRequest{call:ai_kit::AiKitCall::Verify,provider,request:Value::Null};
+    ai_kit::call(&request,&key,VERIFY_LIMITS,&CancellationToken::new()).await.map(|_|()).map_err(|error|kit_connection_error(&error))
+}
+
+async fn verify_over_http(service:&Arc<SpeechService>,backend:&str,connection:&Value)->Result<(),String>{
+    let url=match backend{"fish-cloud"=>"https://api.fish.audio/model?page_size=1".to_string(),"sglang"=>format!("{}/v1/models",connection["url"].as_str().ok_or("Set the runtime URL.")?),_=>return Err("Choose a supported speech backend.".to_string())};
+    let mut request=service.client.get(url).timeout(std::time::Duration::from_secs(30));
+    if let Some(key)=settings::credential(backend)?{request=request.bearer_auth(key)}
+    if backend=="fish-cloud"{request=request.header("model","drama-3")}
+    match request.send().await{
+        Ok(response) if response.status().is_success()=>Ok(()),
+        Ok(response)=>Err(format!("Connection test failed (HTTP {}). Check the key and account access.",response.status().as_u16())),
+        Err(_)=>Err("The speech backend could not be reached. Check its URL and network connection.".to_string()),
+    }
+}
+
 pub async fn test_connection(service:&Arc<SpeechService>,input:&Value)->Result<Value,String>{
     let backend=input["backend"].as_str().ok_or("Choose a speech connection.")?;
     if backend=="drama3"{super::drama3::check().await?;return Ok(super::drama3_model::connection());}
     if backend==super::qwen3_tts::BACKEND{super::qwen3_tts::check().await?;return Ok(super::qwen3_tts::connection());}
     let current=service.with_store(|store|settings::settings(store))?;
     let mut connection=current["connections"].as_array().and_then(|values|values.iter().find(|value|value["backend"]==backend)).cloned().ok_or("Choose a supported speech backend.")?;
-    let url=match backend{"fish-cloud"=>"https://api.fish.audio/model?page_size=1".to_string(),"openai"=>"https://api.openai.com/v1/models".to_string(),"google"=>"https://generativelanguage.googleapis.com/v1beta/models".to_string(),"sglang"=>format!("{}/v1/models",connection["url"].as_str().ok_or("Set the runtime URL.")?),_=>return Err("Choose a supported speech backend.".to_string())};
-    let mut request=service.client.get(url).timeout(std::time::Duration::from_secs(30));
-    if let Some(key)=settings::credential(backend)?{request=if backend=="google"{request.header("x-goog-api-key",key)}else{request.bearer_auth(key)}}
-    if backend=="fish-cloud"{request=request.header("model","drama-3")}
-    let result=request.send().await;
-    match result{Ok(response)=>{connection["healthy"]=json!(response.status().is_success());connection["error"]=if response.status().is_success(){Value::Null}else{json!(format!("Connection test failed (HTTP {}). Check the key and account access.",response.status().as_u16()))};},Err(_)=>{connection["healthy"]=json!(false);connection["error"]=json!("The speech backend could not be reached. Check its URL and network connection.")}}
+    let outcome=match kit_provider(backend){Some(provider)=>verify_with_kit(provider,settings::credential(backend)?).await,None=>verify_over_http(service,backend,&connection).await};
+    connection["healthy"]=json!(outcome.is_ok());
+    connection["error"]=match outcome{Ok(())=>Value::Null,Err(error)=>json!(error)};
     Ok(connection)
+}
+
+#[cfg(test)]
+mod tests{
+    use super::*;
+
+    fn failure(code:&str,status:Option<u16>)->ai_kit::AiKitFailure{
+        ai_kit::AiKitFailure{code:code.into(),message:"Provider said no.".into(),uncertain:false,status,request_id:None}
+    }
+
+    #[test]
+    fn speech_api_backends_verify_through_the_kit_providers(){
+        assert_eq!(kit_provider("openai"),Some("openai"));
+        assert_eq!(kit_provider("google"),Some("gemini"));
+        assert_eq!(kit_provider("fish-cloud"),None);
+        assert_eq!(kit_provider("sglang"),None);
+    }
+
+    #[test]
+    fn recorded_kit_rejections_become_connection_errors(){
+        let recorded:Value=serde_json::from_str(include_str!("../../../src/core/__test__/fixtures/ai-kit/verify-gemini-invalid-key.json")).unwrap();
+        let failure:ai_kit::AiKitFailure=serde_json::from_value(recorded["output"]["error"].clone()).unwrap();
+        assert_eq!(kit_connection_error(&failure),"Connection test failed (HTTP 400). Check the key and account access.");
+    }
+
+    #[test]
+    fn kit_failures_become_connection_errors_without_provider_text(){
+        assert_eq!(kit_connection_error(&failure("invalid_key",Some(401))),"Connection test failed (HTTP 401). Check the key and account access.");
+        assert_eq!(kit_connection_error(&failure("unreachable",None)),"The speech backend could not be reached. Check its URL and network connection.");
+        assert_eq!(kit_connection_error(&failure("missing_key",None)),"Connection test failed. Check the key and account access.");
+        for code in ["invalid_key","unreachable","missing_key"]{assert!(!kit_connection_error(&failure(code,Some(403))).contains("Provider said no"));}
+    }
 }
