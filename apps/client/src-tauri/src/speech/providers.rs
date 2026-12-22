@@ -35,11 +35,10 @@ async fn render_input(service:&Arc<SpeechService>,snapshot:&Value,segment:&Value
         let (alignment,duration,rate,channels,provider_response)=match backend{
             "fish-cloud"=>{
                 let key=settings::credential(backend)?.ok_or("Save a Fish Audio API key before rendering.")?;
-                let mut request=super::fish_request::build(snapshot,segment,|id|reference_audio(service,id))?;
+                let request=super::fish_request::build(snapshot,segment,|id|reference_audio(service,id))?;
                 let result=if let Some(text)=live{
-                    request["text"]=json!("");
                     fish::render_live(&key,request,text,&temporary,cancel.clone(),dispatched).await?
-                }else{fish::render(&service.client,&key,request,&temporary,cancel.clone(),dispatched).await?};
+                }else{fish::render(&key,request,&temporary,cancel.clone(),dispatched).await?};
                 first_audio_ms=result.first_audio_ms;
                 (json!(result.alignment),result.frames as f64/result.sample_rate as f64,result.sample_rate,result.channels,Value::Null)
             },
