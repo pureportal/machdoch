@@ -127,7 +127,8 @@ export type McpCliAction =
   | "recipe-disable"
   | "tool-changes"
   | "tool-change-approve"
-  | "tool-change-decline";
+  | "tool-change-decline"
+  | "view-records";
 
 export type ProviderSyncCliAction =
   | "plan"

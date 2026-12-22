@@ -1,9 +1,15 @@
+import { createHash } from "node:crypto";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { mcpAppMimeType } from "@machdoch/fleet-protocol/mcp-apps";
-import { captureMcpApp, runMcpAppRequest, listMcpAppsForRun } from "./apps.ts";
+import {
+  captureMcpApp,
+  listMcpAppViewRecords,
+  runMcpAppRequest,
+  listMcpAppsForRun,
+} from "./apps.ts";
 import { mcpAppsEnabled } from "./app-settings.ts";
 import { getUserMcpConfigPath, getWorkspaceMcpConfigPath } from "./config.ts";
 import type { McpServerDiscovery, McpServerOverride } from "./types.ts";
@@ -596,5 +602,109 @@ describe("MCP App HTML resources", () => {
       runMcpAppRequest(workspaceRoot, { action: "load", id }),
     ).rejects.toThrow("The MCP App must provide HTML smaller than 2 MiB");
     expect(client.callTool).not.toHaveBeenCalled();
+  });
+});
+
+describe("MCP App view records", () => {
+  const otherServerId = "apps-fixture-other";
+  const emptyCsp = {
+    resourceDomains: [],
+    frameDomains: [],
+    baseUriDomains: [],
+  };
+  const sha256 = (text: string) =>
+    createHash("sha256").update(text, "utf8").digest("hex");
+  const serveView = (text: string, connectDomains: string[]) =>
+    client.readResource.mockResolvedValue({
+      contents: [
+        {
+          uri: appUri,
+          mimeType: mcpAppMimeType,
+          text,
+          _meta: { ui: { csp: { connectDomains } } },
+        },
+      ],
+    });
+  const load = (id: string) =>
+    runMcpAppRequest(workspaceRoot, { action: "load", id });
+
+  it("records the view hash and CSP again only when they change", async () => {
+    const id = await capture();
+    const changedHtml = html.replace("Research report", "Partner report");
+
+    await load(id);
+    await load(id);
+    serveView(changedHtml, ["https://example.com"]);
+    await load(id);
+    serveView(changedHtml, ["https://partner.example.com"]);
+    await load(id);
+
+    expect(await listMcpAppViewRecords(workspaceRoot)).toEqual([
+      {
+        serverId,
+        uri: appUri,
+        sha256: sha256(html),
+        csp: { connectDomains: ["https://example.com"], ...emptyCsp },
+        recordedAt: expect.any(String),
+      },
+      {
+        serverId,
+        uri: appUri,
+        sha256: sha256(changedHtml),
+        csp: { connectDomains: ["https://example.com"], ...emptyCsp },
+        recordedAt: expect.any(String),
+      },
+      {
+        serverId,
+        uri: appUri,
+        sha256: sha256(changedHtml),
+        csp: { connectDomains: ["https://partner.example.com"], ...emptyCsp },
+        recordedAt: expect.any(String),
+      },
+    ]);
+  });
+
+  it("keeps the records of each server apart", async () => {
+    const path = getWorkspaceMcpConfigPath(workspaceRoot);
+    await writeFile(
+      path,
+      JSON.stringify({
+        schemaVersion: 1,
+        servers: [serverId, otherServerId].map((id) => ({
+          id,
+          enabled: true,
+          transport: {
+            type: "streamable-http",
+            url: `https://example.com/${id}/mcp`,
+          },
+          auth: { type: "none" },
+        })),
+      }),
+      "utf8",
+    );
+    const id = await capture();
+    const otherId = await captureMcpApp(
+      workspaceRoot,
+      otherServerId,
+      "show_report",
+      {},
+      createResult(),
+      false,
+    );
+    if (!otherId) throw new Error("Expected a second interactive result.");
+
+    await load(id);
+    await load(otherId);
+    await load(id);
+
+    expect(
+      (await listMcpAppViewRecords(workspaceRoot)).map((record) => [
+        record.serverId,
+        record.sha256,
+      ]),
+    ).toEqual([
+      [serverId, sha256(html)],
+      [otherServerId, sha256(html)],
+    ]);
   });
 });

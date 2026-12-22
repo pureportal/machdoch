@@ -3,6 +3,7 @@ import {
   loadMcpConfig,
   loadMcpDiscoveryCacheSync,
 } from "../../core/mcp/config.js";
+import { listMcpAppViewRecords } from "../../core/mcp/apps.js";
 import { mcpClientManager } from "../../core/mcp/client.js";
 import {
   elicitationQuestionItems,
@@ -321,6 +322,18 @@ export const printMcpSummary = async (args: ParsedCliArgs): Promise<void> => {
       case "tool-change-approve":
       case "tool-change-decline": {
         await runMcpToolChangeCommand(args, options);
+        return;
+      }
+      case "view-records": {
+        const records = await listMcpAppViewRecords(args.workspaceRoot);
+        if (args.json) {
+          printJson({ records });
+          return;
+        }
+        for (const record of records)
+          writeStdoutLine(
+            `${record.serverId} ${record.uri} ${record.sha256} ${record.recordedAt}`,
+          );
         return;
       }
       case "presence": {

@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { z } from "zod";
 import {
   mcpAppCspSchema,
@@ -51,7 +51,69 @@ async function openAppDatabase(root: string) {
   database.exec(
     "CREATE TABLE IF NOT EXISTS mcp_app_runs (run_id TEXT NOT NULL, app_id TEXT NOT NULL REFERENCES mcp_apps(id), PRIMARY KEY(run_id, app_id))",
   );
+  database.exec(
+    "CREATE TABLE IF NOT EXISTS mcp_app_view_records (server_id TEXT NOT NULL, uri TEXT NOT NULL, sha256 TEXT NOT NULL, csp TEXT NOT NULL, recorded_at TEXT NOT NULL)",
+  );
   return database;
+}
+
+export interface McpAppViewRecord {
+  serverId: string;
+  uri: string;
+  sha256: string;
+  csp: McpAppView["csp"];
+  recordedAt: string;
+}
+
+async function recordMcpAppView(
+  root: string,
+  serverId: string,
+  uri: string,
+  html: string,
+  csp: McpAppView["csp"],
+): Promise<void> {
+  const sha256 = createHash("sha256").update(html, "utf8").digest("hex");
+  const policy = JSON.stringify(csp);
+  const database = await openAppDatabase(root);
+  try {
+    database.exec("BEGIN IMMEDIATE");
+    const latest = database
+      .prepare(
+        "SELECT sha256, csp FROM mcp_app_view_records WHERE server_id = ? AND uri = ? ORDER BY rowid DESC LIMIT 1",
+      )
+      .get(serverId, uri);
+    if (latest?.sha256 !== sha256 || latest.csp !== policy)
+      database
+        .prepare(
+          "INSERT INTO mcp_app_view_records (server_id, uri, sha256, csp, recorded_at) VALUES (?, ?, ?, ?, ?)",
+        )
+        .run(serverId, uri, sha256, policy, new Date().toISOString());
+    database.exec("COMMIT");
+  } finally {
+    database.close();
+  }
+}
+
+export async function listMcpAppViewRecords(
+  root: string,
+): Promise<McpAppViewRecord[]> {
+  const database = await openAppDatabase(root);
+  try {
+    return database
+      .prepare(
+        "SELECT server_id, uri, sha256, csp, recorded_at FROM mcp_app_view_records ORDER BY rowid",
+      )
+      .all()
+      .map((row) => ({
+        serverId: String(row.server_id),
+        uri: String(row.uri),
+        sha256: String(row.sha256),
+        csp: mcpAppCspSchema.parse(JSON.parse(String(row.csp))),
+        recordedAt: String(row.recorded_at),
+      }));
+  } finally {
+    database.close();
+  }
 }
 
 export async function captureMcpApp(
@@ -213,11 +275,13 @@ export async function runMcpAppRequest(
   if (html === undefined || Buffer.byteLength(html) > 2 * 1024 * 1024)
     throw new Error("The MCP App must provide HTML smaller than 2 MiB.");
   const resourceUi = content._meta?.ui as Record<string, unknown> | undefined;
+  const csp = mcpAppCspSchema.parse(resourceUi?.csp ?? {});
+  await recordMcpAppView(root, app.serverId, app.uri, html, csp);
   const view: McpAppView = {
     id: app.id,
     title: originalTool?.title ?? app.toolName,
     html,
-    csp: mcpAppCspSchema.parse(resourceUi?.csp ?? {}),
+    csp,
     arguments: app.arguments,
     result: app.result,
     readOnlyTools: discovery.tools
