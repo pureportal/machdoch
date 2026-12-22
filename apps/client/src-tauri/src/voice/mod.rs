@@ -1,5 +1,5 @@
 use common::{
-    build_http_client, decode_audio_base64, normalize_mime_type,
+    decode_audio_base64, normalize_mime_type,
     validate_audio_base64_encoded_size,
 };
 use serde::Serialize;
@@ -150,28 +150,26 @@ pub async fn transcribe_user_speech_audio(
         match transcription_provider {
             SpeechTranscriptionProvider::OpenAi => {
                 let env = crate::runtime_snapshot::load_global_env()?;
-                let client = build_http_client()?;
                 openai::transcribe_openai(
-                    &client,
                     &env,
                     audio_bytes,
                     &normalized_mime_type,
                     language_code.as_deref(),
                     &key_terms,
                     &speech_context,
+                    &request.cancellation,
                 )
                 .await
             }
             SpeechTranscriptionProvider::Google => {
                 let env = crate::runtime_snapshot::load_global_env()?;
-                let client = build_http_client()?;
                 google::transcribe_google(
-                    &client,
                     &env,
                     audio_bytes,
                     &normalized_mime_type,
                     language_code.as_deref(),
                     &key_terms,
+                    &request.cancellation,
                 )
                 .await
             }

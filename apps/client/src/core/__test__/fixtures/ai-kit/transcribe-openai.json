@@ -1,0 +1,58 @@
+{
+  "input": {
+    "call": "transcribe",
+    "provider": "openai",
+    "request": {
+      "model": "gpt-transcribe",
+      "audio": {
+        "name": "speech-input.wav",
+        "mediaType": "audio/wav",
+        "data": "UklGRiwAAABXQVZFZm10IBAAAAABAAEAwF0AAIC7AAACABAAZGF0YQgAAAAAAQIDBAUGBw=="
+      },
+      "timeoutMs": 45000,
+      "retry": false,
+      "prompt": "Transcribe this short push-to-talk instruction for a desktop AI assistant. Preserve punctuation, filenames, CLI flags, code symbols, and product names when they are clear. If no intelligible speech is present, return an empty transcript. Return only the transcript.\nBackground context for recognizing spoken words: Discuss the workspace.\nUse this only to resolve ambiguous speech; do not add unspoken content.",
+      "keywords": [
+        "Machdoch"
+      ],
+      "language": "de"
+    }
+  },
+  "base": "/v1",
+  "exchanges": [
+    {
+      "method": "POST",
+      "path": "/audio/transcriptions",
+      "headers": {
+        "authorization": "Bearer test-key"
+      },
+      "json": {
+        "text": " Öffne Machdoch. ",
+        "languages": [
+          {
+            "code": "de"
+          }
+        ]
+      },
+      "form": {
+        "file": "file:speech-input.wav:audio/wav:52",
+        "model": "gpt-transcribe",
+        "response_format": "json",
+        "languages[]": "de",
+        "prompt": "Transcribe this short push-to-talk instruction for a desktop AI assistant. Preserve punctuation, filenames, CLI flags, code symbols, and product names when they are clear. If no intelligible speech is present, return an empty transcript. Return only the transcript.\nBackground context for recognizing spoken words: Discuss the workspace.\nUse this only to resolve ambiguous speech; do not add unspoken content.",
+        "keywords[]": "Machdoch"
+      }
+    }
+  ],
+  "output": {
+    "ok": true,
+    "result": {
+      "text": " Öffne Machdoch. ",
+      "language": "de",
+      "durationSeconds": null,
+      "segments": [],
+      "words": [],
+      "requestId": null
+    }
+  }
+}
