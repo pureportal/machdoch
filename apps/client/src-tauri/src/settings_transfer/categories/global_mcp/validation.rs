@@ -338,6 +338,7 @@ fn validate_mcp_tool_overrides(value: &Value) -> Result<(), String> {
                 "riskLevel",
                 "effect",
                 "readOnlyInAskMode",
+                "approval",
             ],
         )?;
         if ["enabled", "readOnlyInAskMode"]
@@ -351,6 +352,7 @@ fn validate_mcp_tool_overrides(value: &Value) -> Result<(), String> {
                 value.get("effect"),
                 &["read", "write", "external-read", "external-side-effect"],
             )
+            || !valid_optional_mcp_enum(value.get("approval"), &["always"])
         {
             return Err("An MCP tool override is invalid.".to_string());
         }
@@ -375,6 +377,7 @@ fn validate_mcp_server(server: &Value, ids: &mut HashSet<String>) -> Result<(), 
             "auth",
             "exposure",
             "securityProfile",
+            "approval",
             "timeoutMs",
             "maxTotalTimeoutMs",
             "idleShutdownMs",
@@ -408,6 +411,7 @@ fn validate_mcp_server(server: &Value, ids: &mut HashSet<String>) -> Result<(), 
             server.get("securityProfile"),
             &["weak", "balanced", "strict"],
         )
+        || !valid_optional_mcp_enum(server.get("approval"), &["ask", "allow-all"])
         || ["timeoutMs", "maxTotalTimeoutMs", "maxResponseChars"]
             .into_iter()
             .any(|key| {

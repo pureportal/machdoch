@@ -29,6 +29,7 @@ export type McpSamplingMode = "disabled" | "ask-agent";
 export type McpRootMode = "disabled" | "workspace";
 export type McpTaskMode = "disabled" | "optional";
 export type McpExposureMode = "meta-tools" | "direct-tools" | "hybrid";
+export type McpApprovalMode = "ask" | "allow-all";
 
 export interface McpStdioTransportConfig {
   type: "stdio";
@@ -144,6 +145,7 @@ export interface McpServerConfig {
   auth?: McpAuthConfig;
   exposure?: McpServerExposureConfig;
   securityProfile?: McpSecurityProfile;
+  approval?: McpApprovalMode;
   timeoutMs?: number;
   maxTotalTimeoutMs?: number;
   idleShutdownMs?: number;

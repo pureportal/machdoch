@@ -293,6 +293,19 @@ export const McpAdvancedSection = ({
               className={MCP_INPUT_CLASS}
             />
           </Field>
+          <Field label="Approval">
+            <select
+              value={getString(server, "approval") || "ask"}
+              disabled={editor.disabled}
+              onChange={(event) =>
+                editor.updateSelectedField("approval", event.target.value)
+              }
+              className={MCP_SELECT_CLASS}
+            >
+              <option value="ask">ask</option>
+              <option value="allow-all">allow-all</option>
+            </select>
+          </Field>
           <Field label="Sampling">
             <select
               value={getString(server, "sampling") || "disabled"}

@@ -36,6 +36,7 @@ import {
   type McpEffectiveConfig,
   type McpEffectiveDefaults,
   type McpEffectiveServerConfig,
+  type McpApprovalMode,
   type McpElicitationMode,
   type McpExposureMode,
   type McpOAuthConfig,
@@ -199,6 +200,10 @@ const isTaskMode = (value: unknown): value is McpTaskMode => {
 
 const isElicitationMode = (value: unknown): value is McpElicitationMode => {
   return value === "disabled" || value === "form";
+};
+
+const isApprovalMode = (value: unknown): value is McpApprovalMode => {
+  return value === "ask" || value === "allow-all";
 };
 
 const isToolEffect = (value: unknown): value is ToolCallEffect => {
@@ -1099,6 +1104,10 @@ const coerceServerOverride = (
 
   if (isSecurityProfile(value.securityProfile)) {
     server.securityProfile = value.securityProfile;
+  }
+
+  if (isApprovalMode(value.approval)) {
+    server.approval = value.approval;
   }
 
   if (timeoutMs !== undefined) {

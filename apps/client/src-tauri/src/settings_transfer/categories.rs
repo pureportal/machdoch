@@ -2374,10 +2374,20 @@ mod tests {
                     "args": ["server.js"],
                     "env": { "TOKEN": "secret" }
                 },
-                "auth": { "type": "none" }
+                "auth": { "type": "none" },
+                "approval": "allow-all",
+                "toolOverrides": { "delete_item": { "approval": "always" } }
             }]
         }))
         .is_ok());
+        assert!(global_mcp::validate_config(&json!({
+            "servers": [{
+                "id": "local-tools",
+                "transport": { "type": "stdio", "command": "node" },
+                "approval": "never"
+            }]
+        }))
+        .is_err());
         assert!(global_mcp::validate_config(&json!({
             "servers": [{
                 "id": "local-tools",

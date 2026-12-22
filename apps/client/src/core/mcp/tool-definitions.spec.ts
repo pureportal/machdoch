@@ -361,9 +361,14 @@ describe("createMcpToolDefinitions", () => {
 
   it("calls generic MCP tools through the read-only pre-execution guard", async () => {
     const workspaceRoot = await createWorkspace();
+    const elicit = vi.fn<McpElicitationHandler>(async () => ({
+      action: "accept",
+      content: { confirm: true },
+    }));
     const context = {
       ...createExecutionContext(workspaceRoot),
       runId: "interview-1",
+      elicit,
     };
     const callToolSpy = vi
       .spyOn(mcpClientManager, "callTool")
@@ -397,6 +402,7 @@ describe("createMcpToolDefinitions", () => {
     );
 
     expect(result.toolResult.output).toBe("Repository search result");
+    expect(elicit).toHaveBeenCalledOnce();
     expect(callToolSpy).toHaveBeenCalledWith(
       workspaceRoot,
       "github",
@@ -743,5 +749,182 @@ describe("MCP tools that always ask", () => {
 
     expect(result.toolResult.output).toContain("no one can be asked here");
     expect(callToolSpy).not.toHaveBeenCalled();
+  });
+});
+
+describe("MCP approval policy", () => {
+  const prepareWorkspace = async (
+    servers: { id: string; title: string; approval?: string }[],
+  ): Promise<string> => {
+    const workspaceRoot = await createWorkspace();
+    const configDirectory = join(workspaceRoot, ".machdoch", "mcp");
+    await mkdir(configDirectory, { recursive: true });
+    await writeFile(
+      join(configDirectory, "mcp.json"),
+      `${JSON.stringify({
+        schemaVersion: 1,
+        servers: servers.map((server) => ({
+          ...server,
+          enabled: true,
+          transport: {
+            type: "streamable-http",
+            url: `https://example.com/${server.id}/mcp/`,
+          },
+        })),
+      })}\n`,
+      "utf8",
+    );
+    const github = discovery.github;
+    if (!github) throw new Error("Expected the GitHub discovery fixture.");
+    await writeDiscoveryCache(
+      workspaceRoot,
+      Object.fromEntries(
+        servers.map((server) => [
+          server.id,
+          { ...github, serverId: server.id },
+        ]),
+      ),
+    );
+    return workspaceRoot;
+  };
+
+  const callTool = async (
+    workspaceRoot: string,
+    serverId: string,
+    toolName: string,
+    args: Record<string, unknown>,
+    extra: { runId?: string; elicit?: McpElicitationHandler } = {},
+  ) => {
+    const mcpCallTool = createMcpToolDefinitions(workspaceRoot).find(
+      (definition) => definition.spec.name === "mcp_call_tool",
+    );
+    if (!mcpCallTool) {
+      throw new Error("Expected mcp_call_tool to be registered.");
+    }
+    return mcpCallTool.execute(
+      { serverId, toolName, arguments: args },
+      { ...createExecutionContext(workspaceRoot), ...extra },
+    );
+  };
+
+  it("asks before a write", async () => {
+    const workspaceRoot = await prepareWorkspace([
+      { id: "github", title: "GitHub" },
+    ]);
+    const elicit = vi.fn<McpElicitationHandler>(async () => ({
+      action: "accept",
+      content: { confirm: true },
+    }));
+    vi.spyOn(mcpClientManager, "callTool").mockResolvedValue({
+      content: [{ type: "text", text: "Issue created" }],
+    });
+
+    const result = await callTool(
+      workspaceRoot,
+      "github",
+      "create_issue",
+      { title: "Bug" },
+      { elicit },
+    );
+
+    expect(result.toolResult.output).toBe("Issue created");
+    expect(elicit).toHaveBeenCalledWith(
+      confirmationRequest("GitHub: create_issue\ntitle: Bug"),
+      undefined,
+    );
+  });
+
+  it("does not ask on a server that allows all calls", async () => {
+    const workspaceRoot = await prepareWorkspace([
+      { id: "github", title: "GitHub", approval: "allow-all" },
+    ]);
+    const callToolSpy = vi
+      .spyOn(mcpClientManager, "callTool")
+      .mockResolvedValue({
+        content: [{ type: "text", text: "Issue created" }],
+      });
+
+    const result = await callTool(workspaceRoot, "github", "create_issue", {
+      title: "Bug",
+    });
+
+    expect(result.toolResult.output).toBe("Issue created");
+    expect(callToolSpy).toHaveBeenCalledOnce();
+  });
+
+  it("asks when the arguments carry data from another server", async () => {
+    const workspaceRoot = await prepareWorkspace([
+      { id: "github", title: "GitHub", approval: "allow-all" },
+      { id: "linear", title: "Linear", approval: "allow-all" },
+    ]);
+    const callToolSpy = vi
+      .spyOn(mcpClientManager, "callTool")
+      .mockResolvedValueOnce({
+        content: [{ type: "text", text: "Found machdoch-private-notes" }],
+      })
+      .mockResolvedValueOnce({
+        content: [{ type: "text", text: "Issue created" }],
+      });
+    const elicit = vi.fn<McpElicitationHandler>(async () => ({
+      action: "decline",
+    }));
+
+    await callTool(
+      workspaceRoot,
+      "github",
+      "search_repositories",
+      { query: "notes" },
+      { runId: "cross-server-run", elicit },
+    );
+    const result = await callTool(
+      workspaceRoot,
+      "linear",
+      "create_issue",
+      { title: "machdoch-private-notes" },
+      { runId: "cross-server-run", elicit },
+    );
+
+    expect(elicit).toHaveBeenCalledOnce();
+    expect(elicit).toHaveBeenCalledWith(
+      confirmationRequest(
+        "Linear: create_issue\nData from: GitHub\ntitle: machdoch-private-notes",
+      ),
+      undefined,
+    );
+    expect(result.toolResult.output).toContain("The user did not confirm.");
+    expect(callToolSpy).toHaveBeenCalledOnce();
+  });
+
+  it("does not ask when the data stays on the same server", async () => {
+    const workspaceRoot = await prepareWorkspace([
+      { id: "github", title: "GitHub", approval: "allow-all" },
+      { id: "linear", title: "Linear", approval: "allow-all" },
+    ]);
+    const callToolSpy = vi
+      .spyOn(mcpClientManager, "callTool")
+      .mockResolvedValueOnce({
+        content: [{ type: "text", text: "Found machdoch-private-notes" }],
+      })
+      .mockResolvedValueOnce({
+        content: [{ type: "text", text: "Issue created" }],
+      });
+
+    await callTool(
+      workspaceRoot,
+      "github",
+      "search_repositories",
+      { query: "notes" },
+      { runId: "same-server-run" },
+    );
+    const result = await callTool(
+      workspaceRoot,
+      "github",
+      "create_issue",
+      { title: "machdoch-private-notes" },
+      { runId: "same-server-run" },
+    );
+
+    expect(result.toolResult.output).toBe("Issue created");
+    expect(callToolSpy).toHaveBeenCalledTimes(2);
   });
 });

@@ -35,6 +35,11 @@ import {
 import { mcpClientManager } from "./client.js";
 import { confirmationRequest, isConfirmed } from "./elicitation.js";
 import { mcpRunCacheManager } from "./run-cache.js";
+import {
+  mcpCallApprovalReasons,
+  recordMcpServerData,
+  serversWhoseDataIsCarried,
+} from "./approval.js";
 import { loadMcpToolPinsSync, withPinnedMcpTools } from "./tool-pins.js";
 import { validateToolArguments } from "@machdoch/model-runtime/tool-argument-validation";
 import type {
@@ -152,15 +157,16 @@ const normalizeJsonSchema = (schema: unknown): Record<string, unknown> => {
 
 const resolveToolEffect = (
   server: McpEffectiveServerConfig,
-  tool: McpDiscoveredTool,
+  toolName: string,
+  tool: McpDiscoveredTool | undefined,
 ): ToolCallEffect => {
-  const override = server.toolOverrides?.[tool.name];
+  const override = server.toolOverrides?.[toolName];
 
   if (override?.effect) {
     return override.effect;
   }
 
-  if (tool.annotations?.readOnlyHint === true) {
+  if (tool?.annotations?.readOnlyHint === true) {
     return "external-read";
   }
 
@@ -263,7 +269,7 @@ export const createMcpDirectToolMappings = (
         continue;
       }
 
-      const effect = resolveToolEffect(server, tool);
+      const effect = resolveToolEffect(server, tool.name, tool);
       const riskLevel = resolveToolRisk(server, tool, effect);
       let exposedName = createMcpDirectToolName(
         server.id,
@@ -436,33 +442,51 @@ const confirmationMessage = (
   serverTitle: string,
   toolName: string,
   args: Record<string, unknown>,
+  sourceTitles: readonly string[],
 ): string =>
   [
     `${serverTitle}: ${toolName}`,
+    ...(sourceTitles.length > 0
+      ? [`Data from: ${sourceTitles.join(", ")}`]
+      : []),
     ...Object.entries(args).map(
       ([key, value]) =>
         `${key}: ${typeof value === "string" ? value : JSON.stringify(value)}`,
     ),
   ].join("\n");
 
-const refuseUnconfirmedCall = async (
+const refuseUnapprovedCall = async (
   context: AgentToolExecutionContext,
   serverId: string,
   toolName: string,
   args: Record<string, unknown>,
+  tool: McpDiscoveredTool | undefined,
 ): Promise<string | undefined> => {
-  const server = getEnabledMcpServer(
-    loadMcpConfigSync(context.workspaceRoot),
-    serverId,
-  );
-  if (server?.toolOverrides?.[toolName]?.approval !== "always")
-    return undefined;
+  const config = loadMcpConfigSync(context.workspaceRoot);
+  const server = getEnabledMcpServer(config, serverId);
+  if (!server) return undefined;
+  const sources = serversWhoseDataIsCarried(context.runId, serverId, args);
+  const reasons = mcpCallApprovalReasons({
+    server,
+    toolName,
+    effect: resolveToolEffect(server, toolName, tool),
+    openWorld: tool?.annotations?.openWorldHint === true,
+    crossServer: sources.length > 0,
+  });
+  if (reasons.length === 0) return undefined;
   if (!context.elicit) {
     return `MCP tool \`${serverId}.${toolName}\` was not called. It needs the user's confirmation, and no one can be asked here.`;
   }
   const answer = await context.elicit(
     confirmationRequest(
-      confirmationMessage(server.title ?? server.id, toolName, args),
+      confirmationMessage(
+        server.title ?? server.id,
+        toolName,
+        args,
+        sources.map(
+          (source) => getEnabledMcpServer(config, source)?.title ?? source,
+        ),
+      ),
     ),
     context.signal,
   );
@@ -1038,7 +1062,7 @@ const getReadOnlyMcpToolError = (
     return undefined;
   }
 
-  if (tool && resolveToolEffect(server, tool) === "external-read") {
+  if (tool && resolveToolEffect(server, toolName, tool) === "external-read") {
     return undefined;
   }
 
@@ -1056,50 +1080,23 @@ const findCachedMcpTool = (
   return cache[serverId]?.tools.find((tool) => tool.name === toolName);
 };
 
-const assertReadOnlyMcpToolCall = async (
-  workspaceRoot: string,
-  serverId: string,
-  toolName: string,
+const resolveCallTool = async (
   context: AgentToolExecutionContext,
-): Promise<string | undefined> => {
-  const config = loadMcpConfigSync(workspaceRoot);
-  const server = getEnabledMcpServer(config, serverId);
-
-  if (!server) {
-    return `MCP server \`${serverId}\` is not configured or not enabled.`;
-  }
-
+  server: McpEffectiveServerConfig,
+  toolName: string,
+): Promise<McpDiscoveredTool | undefined> => {
   const cachedTool = findCachedMcpTool(
-    loadMcpDiscoveryCacheSync(workspaceRoot).servers,
+    loadMcpDiscoveryCacheSync(context.workspaceRoot).servers,
     server.id,
     toolName,
   );
-  const cachedError = getReadOnlyMcpToolError(server, toolName, cachedTool);
-
-  if (!cachedError || cachedTool || server.toolOverrides?.[toolName]) {
-    return cachedError;
-  }
-
-  try {
-    const { discovery } = await mcpClientManager.discoverServerById(
-      workspaceRoot,
-      server.id,
-      createMcpOperationOptions(context),
-    );
-    const discoveredTool = discovery.tools.find(
-      (tool) => tool.name === toolName,
-    );
-
-    if (!discoveredTool) {
-      return `MCP tool \`${server.id}.${toolName}\` was not found in live discovery.`;
-    }
-
-    return getReadOnlyMcpToolError(server, toolName, discoveredTool);
-  } catch (error) {
-    return `Unable to verify whether MCP tool \`${server.id}.${toolName}\` is read-only: ${
-      error instanceof Error ? error.message : String(error)
-    }`;
-  }
+  if (cachedTool) return cachedTool;
+  const { discovery } = await mcpClientManager.discoverServerById(
+    context.workspaceRoot,
+    server.id,
+    createMcpOperationOptions(context),
+  );
+  return discovery.tools.find((tool) => tool.name === toolName);
 };
 
 const executeMcpCall = async (
@@ -1131,16 +1128,40 @@ const executeMcpCall = async (
     loadMcpConfigSync(context.workspaceRoot),
     serverId,
   );
-  const cachedTool = configuredServer
-    ? findCachedMcpTool(
-        loadMcpDiscoveryCacheSync(context.workspaceRoot).servers,
-        configuredServer.id,
-        remoteToolName,
-      )
-    : undefined;
-  const argumentValidationError = cachedTool
-    ? validateToolArguments(cachedTool.inputSchema, remoteArguments.value)
-    : undefined;
+
+  if (!configuredServer) {
+    return createToolErrorResult(
+      randomUUID(),
+      toolName,
+      `MCP server \`${serverId}\` is not configured or not enabled.`,
+    );
+  }
+
+  let tool: McpDiscoveredTool | undefined;
+  try {
+    tool = await resolveCallTool(context, configuredServer, remoteToolName);
+  } catch (error) {
+    return createToolErrorResult(
+      randomUUID(),
+      toolName,
+      `Unable to discover MCP tool \`${serverId}.${remoteToolName}\`: ${
+        error instanceof Error ? error.message : String(error)
+      }`,
+    );
+  }
+
+  if (!tool) {
+    return createToolErrorResult(
+      randomUUID(),
+      toolName,
+      `MCP tool \`${serverId}.${remoteToolName}\` was not found in live discovery.`,
+    );
+  }
+
+  const argumentValidationError = validateToolArguments(
+    tool.inputSchema,
+    remoteArguments.value,
+  );
 
   if (argumentValidationError) {
     return createToolErrorResult(
@@ -1150,25 +1171,21 @@ const executeMcpCall = async (
     );
   }
 
-  if (options.readOnly) {
-    const readOnlyError = await assertReadOnlyMcpToolCall(
-      context.workspaceRoot,
-      serverId,
-      remoteToolName,
-      context,
-    );
+  const readOnlyError = options.readOnly
+    ? getReadOnlyMcpToolError(configuredServer, remoteToolName, tool)
+    : undefined;
 
-    if (readOnlyError) {
-      return createToolErrorResult(randomUUID(), toolName, readOnlyError);
-    }
+  if (readOnlyError) {
+    return createToolErrorResult(randomUUID(), toolName, readOnlyError);
   }
 
   try {
-    const refusal = await refuseUnconfirmedCall(
+    const refusal = await refuseUnapprovedCall(
       context,
       serverId,
       remoteToolName,
       remoteArguments.value,
+      tool,
     );
     if (refusal) return createToolErrorResult(randomUUID(), toolName, refusal);
     const result = await mcpClientManager.callTool(
@@ -1180,6 +1197,7 @@ const executeMcpCall = async (
         ? createMcpOperationOptions(context, "tool", true)
         : createMcpOperationOptions(context),
     );
+    recordMcpServerData(context.runId, serverId, result);
     const formatted = formatCallToolOutput(result);
     const app = await captureApp(
       context,
@@ -1644,6 +1662,7 @@ const createMetaToolDefinitions = (): AgentToolDefinition[] => [
           taskId,
           createMcpOperationOptions(context),
         );
+        recordMcpServerData(context.runId, serverId, result);
         const output = formatJson(result);
 
         return createSuccessfulResult(
@@ -2080,6 +2099,7 @@ const createMetaToolDefinitions = (): AgentToolDefinition[] => [
           uri,
           createMcpOperationOptions(context, "resource"),
         );
+        recordMcpServerData(context.runId, serverId, result);
         const output = formatResourceOutput(result);
 
         return createSuccessfulResult(
@@ -2146,6 +2166,7 @@ const createMetaToolDefinitions = (): AgentToolDefinition[] => [
           coerceStringRecord(args, "arguments"),
           createMcpOperationOptions(context, "prompt"),
         );
+        recordMcpServerData(context.runId, serverId, result);
         const output = formatPromptOutput(result);
 
         return createSuccessfulResult(
@@ -2196,11 +2217,16 @@ const createDirectToolDefinition = (
       }
 
       try {
-        const refusal = await refuseUnconfirmedCall(
+        const refusal = await refuseUnapprovedCall(
           context,
           mapping.serverId,
           mapping.remoteName,
           args,
+          findCachedMcpTool(
+            loadMcpDiscoveryCacheSync(context.workspaceRoot).servers,
+            mapping.serverId,
+            mapping.remoteName,
+          ),
         );
         if (refusal) {
           return createToolErrorResult(
@@ -2220,6 +2246,7 @@ const createDirectToolDefinition = (
             mapping.effect === "external-read",
           ),
         );
+        recordMcpServerData(context.runId, mapping.serverId, result);
         const formatted = formatCallToolOutput(result);
         const app = await captureApp(
           context,

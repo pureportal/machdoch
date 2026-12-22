@@ -2198,6 +2198,24 @@ describe("executeTask", () => {
     const workspaceRoot = await createWorkspace();
     const observedToolResults: Array<{ output: string; isError?: boolean }> =
       [];
+    vi.spyOn(mcpClientManager, "discoverServerById").mockResolvedValue({
+      discovery: {
+        serverId: "linear",
+        discoveredAt: "2026-07-03T00:00:00.000Z",
+        transportType: "streamable-http",
+        tools: [
+          {
+            name: "get_issue",
+            inputSchema: { type: "object" },
+            annotations: { readOnlyHint: true },
+          },
+        ],
+        resources: [],
+        resourceTemplates: [],
+        prompts: [],
+      },
+    });
+    await writeWorkspaceMcpConfig(workspaceRoot, "linear");
     const callToolSpy = vi
       .spyOn(mcpClientManager, "callTool")
       .mockResolvedValue({
