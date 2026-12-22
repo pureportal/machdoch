@@ -1,15 +1,5 @@
 use super::*;
-
-fn timestamp(sequence: u64, offset: f64, text: &str, start: f64, end: f64) -> Value {
-    json!({
-        "chunk_seq": sequence,
-        "chunk_audio_offset_sec": offset,
-        "alignment": {
-            "audio_duration": end,
-            "segments": [{"text": text, "start": start, "end": end}]
-        }
-    })
-}
+use serde_json::json;
 
 fn packed(metadata: Value, audio: Option<&[u8]>) -> Vec<u8> {
     let encoded = rmp_serde::to_vec_named(&metadata).unwrap();
@@ -65,7 +55,7 @@ fn sse_handles_bytewise_crlf_utf8_comments_and_metadata_fields() {
     decoder.finish().unwrap();
     assert_eq!(messages.len(), 1);
     assert_eq!(messages[0]["content"], "Grüße");
-    assert_eq!(sse_audio(&messages[0]).unwrap(), [1, 2]);
+    assert_eq!(messages[0]["audio_base64"], "AQI=");
 }
 
 #[test]
@@ -73,7 +63,7 @@ fn sse_handles_multiline_data_and_bare_carriage_returns() {
     let mut decoder = SseDecoder::default();
     let messages = decoder.push(b"data: {\"audio_base64\":\rdata: \"AQI=\"}\r\r").unwrap();
     assert_eq!(messages.len(), 1);
-    assert_eq!(sse_audio(&messages[0]).unwrap(), [1, 2]);
+    assert_eq!(messages[0]["audio_base64"], "AQI=");
     decoder.finish().unwrap();
 }
 
@@ -83,8 +73,8 @@ fn sse_appends_each_audio_packet_in_arrival_order() {
     let messages = decoder.push(
         b"data: {\"audio_base64\":\"AQ==\"}\n\ndata: {\"audio_base64\":\"AgM=\"}\n\n",
     ).unwrap();
-    let audio: Vec<_> = messages.iter().flat_map(|message| sse_audio(message).unwrap()).collect();
-    assert_eq!(audio, [1, 2, 3]);
+    let audio: Vec<_> = messages.iter().map(|message| message["audio_base64"].clone()).collect();
+    assert_eq!(audio, ["AQ==", "AgM="]);
 }
 
 #[test]
@@ -108,8 +98,6 @@ fn sse_rejects_malformed_json_empty_data_invalid_utf8_and_oversized_events() {
         assert!(SseDecoder::default().push(wire).is_err());
     }
     assert!(SseDecoder::default().push(&vec![b'x'; MAX_MESSAGE_BYTES + 1]).is_err());
-    assert!(sse_audio(&json!({"audio_base64": "%%%"})).is_err());
-    assert!(sse_audio(&json!({})).is_err());
 }
 
 #[test]
@@ -118,90 +106,24 @@ fn sse_provider_errors_do_not_expose_provider_content() {
     let mut decoder = SseDecoder::default();
     let error = decoder.push(format!("event: error\ndata: {{\"error\":\"{secret}\"}}\n\n").as_bytes()).unwrap_err();
     assert!(!error.contains(secret));
-    let error = sse_audio(&json!({"error": secret})).unwrap_err();
-    assert!(!error.contains(secret));
-}
-
-#[test]
-fn alignment_corrections_replace_snapshots_and_apply_latest_offset() {
-    let mut alignments = Alignments::default();
-    alignments.update(&timestamp(0, 0.0, "draft", 0.0, 0.3)).unwrap();
-    alignments.update(&timestamp(1, 1.0, "second", 0.1, 0.4)).unwrap();
-    alignments.update(&timestamp(0, 0.2, "final", 0.1, 0.5)).unwrap();
-    let mut no_alignment = timestamp(0, 99.0, "ignored", 0.0, 0.0);
-    no_alignment["alignment"] = Value::Null;
-    alignments.update(&no_alignment).unwrap();
-    let timeline = alignments.into_timeline();
-    assert_eq!(timeline.len(), 2);
-    assert_eq!(timeline[0]["text"], "final");
-    assert!((timeline[0]["start"].as_f64().unwrap() - 0.3).abs() < 1e-9);
-    assert_eq!(timeline[0]["end"], 0.7);
-    assert_eq!(timeline[1], json!({"text": "second", "start": 1.1, "end": 1.4}));
-}
-
-#[test]
-fn cumulative_alignment_repetition_does_not_duplicate_words() {
-    let mut alignments = Alignments::default();
-    let mut snapshot = timestamp(4, 0.0, "hello", 0.0, 0.2);
-    alignments.update(&snapshot).unwrap();
-    snapshot["alignment"]["audio_duration"] = json!(0.5);
-    snapshot["alignment"]["segments"].as_array_mut().unwrap().push(
-        json!({"text": "world", "start": 0.2, "end": 0.5}),
-    );
-    alignments.update(&snapshot).unwrap();
-    alignments.update(&snapshot).unwrap();
-    assert_eq!(alignments.into_timeline().len(), 2);
-}
-
-#[test]
-fn alignment_rejects_missing_fields_negative_and_reversed_times() {
-    for value in [
-        json!({}),
-        timestamp(0, -1.0, "word", 0.0, 0.1),
-        timestamp(0, 0.0, "word", -0.1, 0.1),
-        timestamp(0, 0.0, "word", 0.2, 0.1),
-        json!({"chunk_seq": -1, "chunk_audio_offset_sec": 0, "alignment": null}),
-        json!({"chunk_seq": 0, "chunk_audio_offset_sec": null, "alignment": null}),
-    ] {
-        assert!(Alignments::default().update(&value).is_err());
-    }
 }
 
 #[test]
 fn live_audio_uses_messagepack_binary() {
     let wire = packed(json!({"event": "audio"}), Some(&[1, 2, 3, 4]));
-    match live_event(&wire, false).unwrap() {
-        LiveEvent::Audio { bytes, metadata } => {
-            assert_eq!(bytes, [1, 2, 3, 4]);
-            assert!(metadata.is_none());
-        }
-        _ => panic!("Expected binary audio"),
+    match live_event(&wire).unwrap() {
+        LiveEvent::Audio(bytes) => assert_eq!(bytes, [1, 2, 3, 4]),
+        LiveEvent::Finish => panic!("Expected binary audio"),
     }
-    assert!(live_event(&packed(json!({"event": "audio", "audio": [1, 2]}), None), false).is_err());
-}
-
-#[test]
-fn timed_live_preserves_empty_audio_alignment_corrections() {
-    let mut metadata = timestamp(3, 2.0, "corrected", 0.0, 0.5);
-    metadata["event"] = json!("audio");
-    let wire = packed(metadata, Some(&[]));
-    let mut alignments = Alignments::default();
-    match live_event(&wire, true).unwrap() {
-        LiveEvent::Audio { bytes, metadata } => {
-            assert!(bytes.is_empty());
-            alignments.update(&metadata.unwrap()).unwrap();
-        }
-        _ => panic!("Expected timestamp correction"),
-    }
-    assert_eq!(alignments.into_timeline(), vec![json!({"text": "corrected", "start": 2.0, "end": 2.5})]);
-    assert!(live_event(&packed(json!({"event": "audio"}), Some(&[])), true).is_err());
+    assert!(live_event(&packed(json!({"event": "audio", "audio": [1, 2]}), None)).is_err());
+    assert!(live_event(&packed(json!({"event": "audio"}), None)).is_err());
 }
 
 #[test]
 fn live_only_accepts_finish_with_stop_reason() {
     assert!(matches!(
-        live_event(&packed(json!({"event": "finish", "reason": "stop"}), None), true).unwrap(),
-        LiveEvent::Finish { .. }
+        live_event(&packed(json!({"event": "finish", "reason": "stop"}), None)).unwrap(),
+        LiveEvent::Finish
     ));
     for metadata in [
         json!({"event": "finish"}),
@@ -210,23 +132,23 @@ fn live_only_accepts_finish_with_stop_reason() {
         json!({"event": "error", "error": "private-source-and-key"}),
         json!({"event": "unexpected"}),
     ] {
-        let error = live_event(&packed(metadata, None), true).err().unwrap();
+        let error = live_event(&packed(metadata, None)).err().unwrap();
         assert!(!error.contains("private-source-and-key"));
     }
 }
 
 #[test]
 fn live_rejects_malformed_trailing_duplicate_and_oversized_frames() {
-    assert!(live_event(&[], false).is_err());
-    assert!(live_event(&[0xc1], false).is_err());
+    assert!(live_event(&[]).is_err());
+    assert!(live_event(&[0xc1]).is_err());
     let mut nested = vec![0x91; 64];
     nested.push(0xc0);
-    assert!(live_event(&nested, false).is_err());
-    assert!(live_event(&[0xdf, 0xff, 0xff, 0xff, 0xff], false).is_err());
-    assert!(live_event(&vec![0; MAX_MESSAGE_BYTES + 1], false).is_err());
+    assert!(live_event(&nested).is_err());
+    assert!(live_event(&[0xdf, 0xff, 0xff, 0xff, 0xff]).is_err());
+    assert!(live_event(&vec![0; MAX_MESSAGE_BYTES + 1]).is_err());
     let mut wire = packed(json!({"event": "finish", "reason": "stop"}), None);
     wire.push(0xc0);
-    assert!(live_event(&wire, false).is_err());
+    assert!(live_event(&wire).is_err());
     let duplicate = rmpv::Value::Map(vec![
         (rmpv::Value::from("event"), rmpv::Value::from("finish")),
         (rmpv::Value::from("event"), rmpv::Value::from("finish")),
@@ -234,5 +156,5 @@ fn live_rejects_malformed_trailing_duplicate_and_oversized_frames() {
     ]);
     let mut wire = Vec::new();
     rmpv::encode::write_value(&mut wire, &duplicate).unwrap();
-    assert!(live_event(&wire, false).is_err());
+    assert!(live_event(&wire).is_err());
 }

@@ -14,9 +14,9 @@ pub fn build(
     let mut request = json!({
         "text": if direction.is_empty() { text } else { format!("[{direction}]{text}") },
         "temperature": profile["temperature"],
-        "top_p": profile["topP"],
-        "chunk_length": profile["chunkLength"],
-        "min_chunk_length": profile["minChunkLength"],
+        "topP": profile["topP"],
+        "chunkLength": profile["chunkLength"],
+        "minChunkLength": profile["minChunkLength"],
         "latency": profile["latency"]
     });
     if let Some(language) = profile["language"].as_str().filter(|value| !value.is_empty()) {
@@ -27,7 +27,7 @@ pub fn build(
     }
     let voices = segment["voiceIds"].as_array().ok_or("The admitted voice binding is missing.")?;
     if !voices.is_empty() {
-        request["reference_id"] = json!(voices);
+        request["speakers"] = json!(voices.iter().map(|voice| json!({"voice": voice})).collect::<Vec<_>>());
     }
     let references = segment["referenceAssetIds"].as_array().ok_or("The admitted references are missing.")?;
     if !references.is_empty() {
@@ -45,32 +45,31 @@ pub fn build(
             if total > 24 * 1024 * 1024 {
                 return Err("Trim the segment's inline references below the local 24 MiB aggregate upload guard.".into());
             }
-            samples.push(json!({"audio": STANDARD.encode(audio), "text": transcript}));
+            samples.push(json!({"audio": {"name": format!("{id}.wav"), "mediaType": "audio/wav", "data": STANDARD.encode(audio)}, "text": transcript}));
         }
         if let Some(groups) = segment["referenceGroups"].as_array() {
             let mut samples = samples.into_iter();
             let mut grouped = Vec::with_capacity(groups.len());
             for group in groups {
                 let count = group.as_array().ok_or("The dialogue reference group is invalid.")?.len();
-                grouped.push(samples.by_ref().take(count).collect::<Vec<_>>());
+                grouped.push(json!({"samples": samples.by_ref().take(count).collect::<Vec<_>>()}));
             }
-            request["references"] = json!(grouped);
-            request["reference_id"] = json!((0..groups.len()).map(|index| format!("speaker-{index}")).collect::<Vec<_>>());
+            request["speakers"] = json!(grouped);
         } else {
-            request["references"] = json!(samples);
+            request["samples"] = json!(samples);
         }
     }
-    if request.get("reference_id").is_none() && request.get("references").is_none() {
+    if request.get("speakers").is_none() && request.get("samples").is_none() {
         return Err("Assign a Fish voice or reference recording before rendering.".into());
     }
     let dictionaries = snapshot["dictionaries"].as_array().ok_or("The dictionary snapshot is invalid.")?;
     super::dictionary_snapshots::validate_set(dictionaries)?;
     if !dictionaries.is_empty() {
-        request["pronunciation_dictionary"] = json!(dictionaries.iter().map(|dictionary| {
+        request["pronunciations"] = json!(dictionaries.iter().map(|dictionary| {
             let rules = dictionary["rules"].as_array().ok_or("The dictionary rules are missing.")?;
-            Ok(json!({"items": rules.iter().map(|rule| json!({
-                "key": rule["text"], "value": rule["phonemes"], "case_sensitive": rule["caseSensitive"]
-            })).collect::<Vec<_>>()}))
+            Ok(rules.iter().map(|rule| json!({
+                "text": rule["text"], "phonemes": rule["phonemes"], "caseSensitive": rule["caseSensitive"]
+            })).collect::<Vec<_>>())
         }).collect::<Result<Vec<_>, String>>()?);
     }
     Ok(request)
