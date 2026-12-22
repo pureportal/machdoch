@@ -9,6 +9,7 @@ import {
   CheckCheck,
   GitPullRequest,
   Inbox as InboxIcon,
+  Plug,
   Repeat,
   X,
 } from "lucide-react";
@@ -39,6 +40,7 @@ const priorityKinds: InboxEntry["kind"][] = [
   "loop_approval",
   "sla_breached",
   "project_update_due",
+  "connected_app",
 ];
 type InboxTab = "priority" | "other";
 
@@ -64,9 +66,11 @@ function IssuePreview({ entry }: { entry: InboxEntry }) {
           {entry.issueIdentifier ??
             (entry.projectId
               ? "Project"
-              : loopInboxKinds.includes(entry.kind)
-                ? "Automation"
-                : "AI task")}
+              : entry.connectionId
+                ? "Connected app"
+                : loopInboxKinds.includes(entry.kind)
+                  ? "Automation"
+                  : "AI task")}
         </span>
         <Button asChild variant="ghost" size="sm">
           <Link href={inboxEntryPath(entry)} prefetch={false}>
@@ -293,6 +297,10 @@ export function Inbox({ initial }: { initial: InboxEntry[] }) {
                   ) : loopInboxKinds.includes(entry.kind) ? (
                     <span className="cloud-icon-tile cloud-inbox-icon">
                       <Repeat size={14} aria-hidden="true" />
+                    </span>
+                  ) : entry.kind === "connected_app" ? (
+                    <span className="cloud-icon-tile cloud-inbox-icon">
+                      <Plug size={14} aria-hidden="true" />
                     </span>
                   ) : (
                     <PersonAvatar name={entry.actor ?? "?"} />

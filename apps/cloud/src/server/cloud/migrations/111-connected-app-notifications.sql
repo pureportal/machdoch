@@ -1,0 +1,11 @@
+ALTER TABLE cloud_notifications ALTER COLUMN team_id DROP NOT NULL;
+ALTER TABLE cloud_notifications ADD COLUMN connection_id text CHECK (length(connection_id) BETWEEN 1 AND 64);
+ALTER TABLE cloud_notifications ADD COLUMN connection_alert text CHECK (connection_alert IN ('first_call','call_spike','write_spike'));
+ALTER TABLE cloud_notifications DROP CONSTRAINT cloud_notifications_check;
+ALTER TABLE cloud_notifications ADD CHECK (num_nonnulls(issue_id,run_id,automation_run_id,project_id,connection_id) > 0);
+ALTER TABLE cloud_notifications ADD CONSTRAINT cloud_notifications_connection_check CHECK ((kind = 'connected_app') = (connection_id IS NOT NULL) AND (connection_id IS NULL) = (connection_alert IS NULL) AND (connection_id IS NULL) = (team_id IS NOT NULL));
+ALTER TABLE cloud_notifications DROP CONSTRAINT cloud_notifications_kind_check;
+ALTER TABLE cloud_notifications ADD CONSTRAINT cloud_notifications_kind_check CHECK (kind IN ('assigned','commented','mentioned','task_finished','status_changed','pull_request','loop_input','loop_approval','loop_message','sla_breached','project_update_due','project_update_drafted','connected_app'));
+CREATE UNIQUE INDEX cloud_notifications_connection_daily ON cloud_notifications(organization_id,user_id,connection_id,connection_alert,((created_at AT TIME ZONE 'UTC')::date)) WHERE connection_id IS NOT NULL;
+ALTER TABLE cloud_notification_preferences DROP CONSTRAINT cloud_notification_preferences_kind_check;
+ALTER TABLE cloud_notification_preferences ADD CONSTRAINT cloud_notification_preferences_kind_check CHECK (kind IN ('assigned','commented','mentioned','task_finished','status_changed','pull_request','loop_input','loop_approval','loop_message','sla_breached','project_update_due','project_update_drafted','connected_app'));

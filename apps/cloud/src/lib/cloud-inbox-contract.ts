@@ -14,6 +14,7 @@ export const inboxKinds = [
   "sla_breached",
   "project_update_due",
   "project_update_drafted",
+  "connected_app",
 ] as const;
 export type InboxKind = (typeof inboxKinds)[number];
 
@@ -40,4 +41,5 @@ export interface InboxEntry {
   loopId: string | null;
   projectId: string | null;
   projectName: string | null;
+  connectionId: string | null;
 }

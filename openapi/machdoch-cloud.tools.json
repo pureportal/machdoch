@@ -3558,7 +3558,7 @@
     {
       "name": "list_notifications",
       "title": "List your notifications",
-      "description": "Lists your inbox, newest first: assignments, comments, mentions, finished tasks, pull requests, loop requests, SLA breaches and project update reminders.\n\nAlso called: inbox, mentions, what needs my attention.",
+      "description": "Lists your inbox, newest first: assignments, comments, mentions, finished tasks, pull requests, loop requests, SLA breaches, project update reminders and unusual connected app activity.\n\nAlso called: inbox, mentions, what needs my attention.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -3608,7 +3608,8 @@
                     "loop_message",
                     "sla_breached",
                     "project_update_due",
-                    "project_update_drafted"
+                    "project_update_drafted",
+                    "connected_app"
                   ],
                   "type": "string"
                 },
@@ -3777,6 +3778,18 @@
                       "type": "null"
                     }
                   ]
+                },
+                "connectionId": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 64
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
                 }
               },
               "required": [
@@ -3796,7 +3809,8 @@
                 "automationRunId",
                 "loopId",
                 "projectId",
-                "projectName"
+                "projectName",
+                "connectionId"
               ]
             }
           },

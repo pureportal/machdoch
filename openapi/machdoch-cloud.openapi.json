@@ -18368,7 +18368,7 @@
       "get": {
         "operationId": "list_notifications",
         "summary": "List your notifications",
-        "description": "Lists your inbox, newest first: assignments, comments, mentions, finished tasks, pull requests, loop requests, SLA breaches and project update reminders.",
+        "description": "Lists your inbox, newest first: assignments, comments, mentions, finished tasks, pull requests, loop requests, SLA breaches, project update reminders and unusual connected app activity.",
         "tags": [
           "Inbox"
         ],
@@ -18440,7 +18440,8 @@
                               "loop_message",
                               "sla_breached",
                               "project_update_due",
-                              "project_update_drafted"
+                              "project_update_drafted",
+                              "connected_app"
                             ],
                             "type": "string"
                           },
@@ -18609,6 +18610,18 @@
                                 "type": "null"
                               }
                             ]
+                          },
+                          "connectionId": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 64
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
                           }
                         },
                         "required": [
@@ -18628,7 +18641,8 @@
                           "automationRunId",
                           "loopId",
                           "projectId",
-                          "projectName"
+                          "projectName",
+                          "connectionId"
                         ]
                       }
                     },
@@ -24169,7 +24183,8 @@
                               "loop_message",
                               "sla_breached",
                               "project_update_due",
-                              "project_update_drafted"
+                              "project_update_drafted",
+                              "connected_app"
                             ],
                             "type": "string"
                           },
@@ -24337,7 +24352,7 @@
                 "properties": {
                   "preferences": {
                     "type": "array",
-                    "maxItems": 48,
+                    "maxItems": 52,
                     "items": {
                       "type": "object",
                       "properties": {
@@ -24354,7 +24369,8 @@
                             "loop_message",
                             "sla_breached",
                             "project_update_due",
-                            "project_update_drafted"
+                            "project_update_drafted",
+                            "connected_app"
                           ],
                           "type": "string"
                         },
@@ -24476,7 +24492,8 @@
                               "loop_message",
                               "sla_breached",
                               "project_update_due",
-                              "project_update_drafted"
+                              "project_update_drafted",
+                              "connected_app"
                             ],
                             "type": "string"
                           },

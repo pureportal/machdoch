@@ -211,6 +211,9 @@
   border-radius: 12px;
   background: var(--card);
 }
+.cloud-connections article[aria-current] {
+  border-color: var(--primary);
+}
 .cloud-connections h2 {
   font-size: 15px;
   font-weight: 600;

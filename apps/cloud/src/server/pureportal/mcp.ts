@@ -10,6 +10,7 @@ import { createPgHandleStore } from "@pureportal/server/pg";
 import packageJson from "../../../package.json";
 import { SLUG, TITLE } from "../../contract/shared";
 import type { CloudRuntime } from "../cloud/runtime";
+import { notifyConnectedAppAlert } from "./connected-app-alerts";
 import { memberScopes } from "./organizations";
 
 const instructions =
@@ -47,6 +48,14 @@ export function cloudMcpEndpoint({
         grantId: event.grantId,
         tool: event.tool,
       });
+      await notifyConnectedAppAlert(
+        runtime.database,
+        authorizationServer,
+        alert,
+        event,
+      ).catch((error: unknown) =>
+        console.error("Could not notify the connected app's owner", error),
+      );
     }),
     roleScopes: (actor) =>
       actor.tenantId

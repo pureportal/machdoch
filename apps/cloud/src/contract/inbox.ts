@@ -32,6 +32,7 @@ const notification = z.object({
   loopId: id.nullable(),
   projectId: id.nullable(),
   projectName: z.string().nullable(),
+  connectionId: id.nullable(),
 });
 
 const unread = z.object({
@@ -45,7 +46,7 @@ export const inboxContract = {
     operationId: "list_notifications",
     summary: "List your notifications",
     description:
-      "Lists your inbox, newest first: assignments, comments, mentions, finished tasks, pull requests, loop requests, SLA breaches and project update reminders.",
+      "Lists your inbox, newest first: assignments, comments, mentions, finished tasks, pull requests, loop requests, SLA breaches, project update reminders and unusual connected app activity.",
     tag: TAG,
     area: AREA,
     mcp: "tool",

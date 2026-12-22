@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import type { AuditAlert } from "@pureportal/server";
 import type { CloudActor, CloudIssue } from "../../lib/cloud-contract";
 import type {
   InboxEntry,
@@ -38,12 +39,13 @@ async function insertNotification(
   entry: {
     organizationId: string;
     userId: string;
-    teamId: string;
+    teamId: string | null;
     kind: InboxKind;
     issueId: string | null;
     runId: string | null;
     automationRunId?: string;
     projectId?: string;
+    connection?: { id: string; alert: AuditAlert };
     actorId: string | null;
     automation?: string;
     detail: string;
@@ -72,8 +74,8 @@ async function insertNotification(
   if (!preferences.in_app && !channels.length) return;
   const id = (
     await sql.query<{ id: string }>(
-      `INSERT INTO cloud_notifications (organization_id,id,user_id,team_id,kind,issue_id,run_id,actor_id,automation,detail,automation_run_id,project_id,inbox)
-     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) ON CONFLICT DO NOTHING RETURNING id`,
+      `INSERT INTO cloud_notifications (organization_id,id,user_id,team_id,kind,issue_id,run_id,actor_id,automation,detail,automation_run_id,project_id,inbox,connection_id,connection_alert)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15) ON CONFLICT DO NOTHING RETURNING id`,
       [
         entry.organizationId,
         randomUUID(),
@@ -88,6 +90,8 @@ async function insertNotification(
         entry.automationRunId ?? null,
         entry.projectId ?? null,
         preferences.in_app,
+        entry.connection?.id ?? null,
+        entry.connection?.alert ?? null,
       ],
     )
   ).rows[0]?.id;
@@ -120,6 +124,31 @@ export async function notifyProjectLead(
     projectId: entry.projectId,
     actorId: null,
     automation: entry.automation,
+    detail: entry.detail,
+  });
+}
+
+export async function notifyConnectedApp(
+  sql: CloudSql,
+  entry: {
+    organizationId: string;
+    userId: string;
+    connectionId: string;
+    alert: AuditAlert;
+    name: string;
+    detail: string;
+  },
+): Promise<void> {
+  await insertNotification(sql, {
+    organizationId: entry.organizationId,
+    userId: entry.userId,
+    teamId: null,
+    kind: "connected_app",
+    issueId: null,
+    runId: null,
+    connection: { id: entry.connectionId, alert: entry.alert },
+    actorId: null,
+    automation: entry.name,
     detail: entry.detail,
   });
 }
@@ -334,9 +363,10 @@ export const inboxEntryColumns = `n.id,n.kind,n.detail,n.read_at IS NOT NULL AS 
              COALESCE(n.automation,author.display_name) AS actor,n.issue_id AS "issueId",i.identifier AS "issueIdentifier",i.title AS "issueTitle",i.state AS "issueState",
              n.run_id AS "runId",r.title AS "runTitle",r.state AS "runState",
              n.automation_run_id AS "automationRunId",ar.automation_id AS "loopId",
-             n.project_id AS "projectId",p.name AS "projectName"`;
+             n.project_id AS "projectId",p.name AS "projectName",n.connection_id AS "connectionId"`;
+export const notificationVisibility = `(n.team_id IS NULL OR ${teamVisibility})`;
 export const inboxEntrySource = `FROM cloud_notifications n
-           JOIN cloud_teams t ON t.organization_id=n.organization_id AND t.id=n.team_id
+           LEFT JOIN cloud_teams t ON t.organization_id=n.organization_id AND t.id=n.team_id
            JOIN organization_members m ON m.organization_id=n.organization_id AND m.user_id=n.user_id
            LEFT JOIN cloud_issues i ON i.organization_id=n.organization_id AND i.id=n.issue_id
            LEFT JOIN cloud_runs r ON r.organization_id=n.organization_id AND r.id=n.run_id
@@ -353,7 +383,7 @@ export class CloudInbox {
       return (
         await sql.query<InboxEntry & Record<string, unknown>>(
           `SELECT ${inboxEntryColumns} ${inboxEntrySource}
-           WHERE n.organization_id=$1 AND n.user_id=$2 AND n.inbox AND n.dismissed_at IS NULL AND ${teamVisibility}
+           WHERE n.organization_id=$1 AND n.user_id=$2 AND n.inbox AND n.dismissed_at IS NULL AND ${notificationVisibility}
            ORDER BY n.created_at DESC,n.id LIMIT ${pageSize}`,
           [actor.organizationId, actor.userId],
         )
@@ -366,9 +396,9 @@ export class CloudInbox {
       await requireMembership(sql, actor);
       const result = await sql.query<{ count: number }>(
         `SELECT count(*)::integer AS count FROM cloud_notifications n
-         JOIN cloud_teams t ON t.organization_id=n.organization_id AND t.id=n.team_id
+         LEFT JOIN cloud_teams t ON t.organization_id=n.organization_id AND t.id=n.team_id
          JOIN organization_members m ON m.organization_id=n.organization_id AND m.user_id=n.user_id
-         WHERE n.organization_id=$1 AND n.user_id=$2 AND n.inbox AND n.read_at IS NULL AND n.dismissed_at IS NULL AND ${teamVisibility}`,
+         WHERE n.organization_id=$1 AND n.user_id=$2 AND n.inbox AND n.read_at IS NULL AND n.dismissed_at IS NULL AND ${notificationVisibility}`,
         [actor.organizationId, actor.userId],
       );
       return result.rows[0]!.count;

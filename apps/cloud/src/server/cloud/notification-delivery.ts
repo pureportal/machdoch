@@ -10,11 +10,15 @@ import {
   type DeliveryChannel,
 } from "../../lib/notification-preferences";
 import type { SettingsCipher } from "../settings-crypto";
-import { CloudError, teamVisibility } from "./access";
+import { CloudError } from "./access";
 import { sendMail, type OutgoingMail } from "./email/smtp";
 import { smtpConnection } from "./email/email-settings";
 import type { CloudDatabase, CloudSql } from "./database";
-import { inboxEntryColumns, inboxEntrySource } from "./notifications";
+import {
+  inboxEntryColumns,
+  inboxEntrySource,
+  notificationVisibility,
+} from "./notifications";
 import {
   chatTargetContext,
   notificationSchedule,
@@ -210,7 +214,7 @@ export class CloudNotificationDelivery {
          JOIN users u ON u.id=n.user_id
          JOIN organizations o ON o.id=n.organization_id
          LEFT JOIN cloud_notification_preferences pref ON pref.organization_id=n.organization_id AND pref.user_id=n.user_id AND pref.kind=n.kind AND pref.channel=$3
-         WHERE n.organization_id=$1 AND n.id=$2 AND m.active AND u.status='active' AND ${teamVisibility}`,
+         WHERE n.organization_id=$1 AND n.id=$2 AND m.active AND u.status='active' AND ${notificationVisibility}`,
         [organizationId, notificationId, channel],
       )
     ).rows[0];

@@ -22,10 +22,13 @@ export function describeInboxEntry(entry: InboxEntry): string {
   if (entry.kind === "project_update_due") return "Project update due";
   if (entry.kind === "project_update_drafted")
     return "Project update drafted for review";
+  if (entry.kind === "connected_app") return entry.detail;
   return `AI task ${(entry.runState ?? "finished").replaceAll("_", " ")}${entry.detail ? `: ${entry.detail}` : ""}`;
 }
 
 export function inboxEntryPath(entry: InboxEntry): string {
+  if (entry.connectionId)
+    return `/cloud/settings/connected-apps?app=${entry.connectionId}`;
   if (entry.projectId) return `/cloud/projects/${entry.projectId}`;
   if (loopInboxKinds.includes(entry.kind) && entry.loopId)
     return `/cloud/automations/${entry.loopId}?run=${entry.automationRunId}`;
@@ -37,5 +40,6 @@ export function inboxEntryPath(entry: InboxEntry): string {
 export function inboxEntryTitle(entry: InboxEntry): string {
   if (entry.issueIdentifier)
     return `${entry.issueIdentifier} ${entry.issueTitle ?? ""}`.trim();
+  if (entry.kind === "connected_app" && entry.actor) return entry.actor;
   return entry.projectName ?? entry.runTitle ?? "machdoch.cloud";
 }

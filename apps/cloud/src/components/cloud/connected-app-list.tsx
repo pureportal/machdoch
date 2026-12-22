@@ -1,5 +1,6 @@
 "use client";
 
+import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { KeyRound, Plug } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -24,6 +25,7 @@ export function ConnectedAppList({
   const [opened, setOpened] = useState<string | null>(null);
   const [pending, setPending] = useState<string | null>(null);
   const [error, setError] = useState("");
+  const linkedId = useSearchParams().get("app");
   const load = useCallback(
     async (signal?: AbortSignal) => {
       const all = await allPages((cursor) =>
@@ -81,7 +83,11 @@ export function ConnectedAppList({
       )}
       <div className="cloud-connections">
         {apps?.map((app) => (
-          <article key={app.id}>
+          <article
+            key={app.id}
+            aria-current={app.id === linkedId || undefined}
+            ref={app.id === linkedId ? scrollIntoView : undefined}
+          >
             <div>
               <h2>{app.name}</h2>
               {connectionTrust(app.trust) && (
@@ -141,6 +147,10 @@ export function ConnectedAppList({
       </div>
     </>
   );
+}
+
+function scrollIntoView(node: HTMLElement | null) {
+  node?.scrollIntoView({ block: "center" });
 }
 
 function ToolCalls({ connectionId }: { connectionId: string }) {

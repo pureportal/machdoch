@@ -121,6 +121,7 @@ export const cloudMigrations = [
   "108-product-video-milliseconds.sql",
   "109-cli-provider-sign-in.sql",
   "110-webhook-events.sql",
+  "111-connected-app-notifications.sql",
 ];
 
 export async function cloudMigrationSql(name: string): Promise<string> {

@@ -31,6 +31,7 @@ export const notificationEventLabels: Record<InboxKind, string> = {
   sla_breached: "SLA breaches",
   project_update_due: "Project updates due",
   project_update_drafted: "Project update drafts",
+  connected_app: "Unusual activity",
 };
 
 export const notificationEventGroups: readonly {
@@ -56,6 +57,7 @@ export const notificationEventGroups: readonly {
     label: "Projects",
     kinds: ["project_update_due", "project_update_drafted"],
   },
+  { label: "Connected apps", kinds: ["connected_app"] },
 ];
 
 const urgentKinds = new Set<InboxKind>([
@@ -65,6 +67,7 @@ const urgentKinds = new Set<InboxKind>([
   "loop_approval",
   "sla_breached",
   "project_update_due",
+  "connected_app",
 ]);
 
 export function defaultNotificationPreference(
