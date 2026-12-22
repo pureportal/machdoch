@@ -1,101 +1,113 @@
-use reqwest::{multipart, Client};
-use serde::Deserialize;
+use tokio_util::sync::CancellationToken;
 
 use super::{
-    common::{
-        create_upload_filename, get_required_api_key, normalize_language_code, normalize_text,
-        read_api_error, validate_audio_upload_size,
-    },
+    common::{get_required_api_key, validate_audio_upload_size, CloudTranscriber},
     TranscribedSpeechText,
 };
 
-const OPENAI_STT_ENDPOINT: &str = "https://api.openai.com/v1/audio/transcriptions";
-const OPENAI_STT_MODEL: &str = "gpt-transcribe";
 const OPENAI_STT_PROMPT: &str = "Transcribe this short push-to-talk instruction for a desktop AI assistant. Preserve punctuation, filenames, CLI flags, code symbols, and product names when they are clear. If no intelligible speech is present, return an empty transcript. Return only the transcript.";
 pub(super) const OPENAI_MAX_UPLOAD_BYTES: usize = 25 * 1024 * 1024;
+pub(super) const OPENAI_TRANSCRIBER: CloudTranscriber = CloudTranscriber {
+    provider: "openai",
+    kit_provider: "openai",
+    label: "OpenAI",
+    model: "gpt-transcribe",
+};
 
-#[derive(Debug, Deserialize)]
-struct OpenAiTranscriptionResponse {
-    text: String,
-    #[serde(default)]
-    languages: Vec<OpenAiTranscriptionLanguage>,
-}
-
-#[derive(Debug, Deserialize)]
-struct OpenAiTranscriptionLanguage {
-    code: String,
+fn prompt(speech_context: &str) -> String {
+    if speech_context.trim().is_empty() {
+        return OPENAI_STT_PROMPT.to_string();
+    }
+    format!(
+        "{OPENAI_STT_PROMPT}\nBackground context for recognizing spoken words: {}\nUse this only to resolve ambiguous speech; do not add unspoken content.",
+        speech_context.trim()
+    )
 }
 
 pub(super) async fn transcribe_openai(
-    client: &Client,
     env: &std::collections::HashMap<String, String>,
     audio_bytes: Vec<u8>,
     mime_type: &str,
     language_code: Option<&str>,
     key_terms: &[String],
     speech_context: &str,
+    cancel: &CancellationToken,
 ) -> Result<TranscribedSpeechText, String> {
     validate_audio_upload_size(audio_bytes.len(), "OpenAI", OPENAI_MAX_UPLOAD_BYTES)?;
-
     let api_key = get_required_api_key(env, "OPENAI_API_KEY", "OpenAI")?;
-    let audio_part = multipart::Part::bytes(audio_bytes)
-        .file_name(create_upload_filename(mime_type))
-        .mime_str(mime_type)
-        .map_err(|error| format!("Failed to prepare the audio upload: {error}"))?;
-
-    let prompt = if speech_context.trim().is_empty() {
-        OPENAI_STT_PROMPT.to_string()
-    } else {
-        format!(
-            "{OPENAI_STT_PROMPT}\nBackground context for recognizing spoken words: {}\nUse this only to resolve ambiguous speech; do not add unspoken content.",
-            speech_context.trim()
-        )
-    };
-    let mut form = multipart::Form::new()
-        .text("model", OPENAI_STT_MODEL.to_string())
-        .text("response_format", "json".to_string())
-        .text("prompt", prompt)
-        .part("file", audio_part);
-
-    for term in key_terms {
-        form = form.text("keywords[]", term.clone());
-    }
-
-    if let Some(language_code) = normalize_language_code(language_code) {
-        form = form.text("languages[]", language_code);
-    }
-
-    let response = client
-        .post(OPENAI_STT_ENDPOINT)
-        .bearer_auth(api_key)
-        .multipart(form)
-        .send()
+    let request = OPENAI_TRANSCRIBER.request(
+        &audio_bytes,
+        mime_type,
+        language_code,
+        key_terms,
+        Some(prompt(speech_context)),
+    );
+    OPENAI_TRANSCRIBER
+        .transcribe(&request, &api_key, mime_type, cancel)
         .await
-        .map_err(|error| format!("OpenAI speech-to-text request failed: {error}"))?;
+}
 
-    if !response.status().is_success() {
-        return Err(format!(
-            "OpenAI speech-to-text request failed: {}",
-            read_api_error(response).await
-        ));
+#[cfg(test)]
+mod tests {
+    use base64::{engine::general_purpose::STANDARD as BASE64_STANDARD, Engine};
+    use serde_json::Value;
+
+    use super::*;
+
+    #[test]
+    fn transcription_requests_match_the_recorded_kit_exchange() {
+        let recorded: Value = serde_json::from_str(include_str!(
+            "../../../src/core/__test__/fixtures/ai-kit/transcribe-openai.json"
+        ))
+        .unwrap();
+        let audio = BASE64_STANDARD
+            .decode(
+                recorded["input"]["request"]["audio"]["data"]
+                    .as_str()
+                    .unwrap(),
+            )
+            .unwrap();
+
+        let request = OPENAI_TRANSCRIBER.request(
+            &audio,
+            "audio/wav",
+            Some(" de "),
+            &["Machdoch".to_string()],
+            Some(prompt("Discuss the workspace.")),
+        );
+
+        assert_eq!(serde_json::to_value(&request).unwrap(), recorded["input"]);
+        let transcript = OPENAI_TRANSCRIBER
+            .transcript(Ok(recorded["output"]["result"].clone()), "audio/wav")
+            .unwrap();
+        assert_eq!(transcript.provider, "openai");
+        assert_eq!(transcript.text, "Öffne Machdoch.");
+        assert_eq!(transcript.detected_language.as_deref(), Some("de"));
     }
 
-    let parsed = response
-        .json::<OpenAiTranscriptionResponse>()
-        .await
-        .map_err(|error| format!("Failed to parse OpenAI speech-to-text response: {error}"))?;
-    let transcript = normalize_text(&parsed.text)
-        .map_err(|_| "OpenAI returned an empty transcript.".to_string())?;
-
-    Ok(TranscribedSpeechText {
-        provider: "openai".to_string(),
-        text: transcript,
-        mime_type: mime_type.to_string(),
-        detected_language: normalize_language_code(
-            parsed
-                .languages
-                .first()
-                .map(|language| language.code.as_str()),
-        ),
-    })
+    #[test]
+    fn empty_transcripts_and_kit_failures_are_reported() {
+        assert_eq!(
+            OPENAI_TRANSCRIBER
+                .transcript(
+                    Ok(serde_json::json!({"text": "  ", "language": null})),
+                    "audio/wav"
+                )
+                .unwrap_err(),
+            "OpenAI returned an empty transcript."
+        );
+        let failure = crate::ai_kit::AiKitFailure {
+            code: "invalid_key".to_string(),
+            message: "The API key was rejected.".to_string(),
+            uncertain: false,
+            status: Some(401),
+            request_id: None,
+        };
+        assert_eq!(
+            OPENAI_TRANSCRIBER
+                .transcript(Err(failure), "audio/wav")
+                .unwrap_err(),
+            "OpenAI speech-to-text request failed: 401: The API key was rejected."
+        );
+    }
 }

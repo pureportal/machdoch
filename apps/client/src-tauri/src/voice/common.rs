@@ -1,29 +1,107 @@
 use std::time::Duration;
 
 use base64::{engine::general_purpose::STANDARD as BASE64_STANDARD, Engine};
-use reqwest::Client;
 use serde::Deserialize;
+use serde_json::{json, Value};
+use tokio_util::sync::CancellationToken;
 
-use crate::runtime_snapshot::normalize_optional_string;
+use super::TranscribedSpeechText;
+use crate::{
+    ai_kit::{self, AiKitCall, AiKitFailure, AiKitLimits, AiKitRequest},
+    runtime_snapshot::normalize_optional_string,
+};
+
+const TRANSCRIPTION_TIMEOUT_MS: u64 = 45_000;
+const KIT_LIMITS: AiKitLimits = AiKitLimits {
+    output_bytes: 4 * 1024 * 1024,
+    timeout: Duration::from_secs(60),
+};
 
 #[derive(Debug, Deserialize)]
-struct ApiErrorEnvelope {
-    error: ApiErrorBody,
+struct KitTranscription {
+    text: String,
+    language: Option<String>,
 }
 
-#[derive(Debug, Deserialize)]
-struct ApiErrorBody {
-    message: String,
+pub(super) struct CloudTranscriber {
+    pub(super) provider: &'static str,
+    pub(super) kit_provider: &'static str,
+    pub(super) label: &'static str,
+    pub(super) model: &'static str,
 }
 
-pub(super) fn normalize_text(value: &str) -> Result<String, String> {
-    let normalized = value.trim();
-
-    if normalized.is_empty() {
-        return Err("Expected non-empty text to synthesize.".to_string());
+impl CloudTranscriber {
+    pub(super) fn request(
+        &self,
+        audio_bytes: &[u8],
+        mime_type: &str,
+        language_code: Option<&str>,
+        key_terms: &[String],
+        prompt: Option<String>,
+    ) -> AiKitRequest {
+        let mut request = json!({
+            "model": self.model,
+            "audio": {
+                "name": create_upload_filename(mime_type),
+                "mediaType": mime_type,
+                "data": BASE64_STANDARD.encode(audio_bytes),
+            },
+            "timeoutMs": TRANSCRIPTION_TIMEOUT_MS,
+            "retry": false,
+        });
+        if let Some(prompt) = prompt {
+            request["prompt"] = json!(prompt);
+        }
+        if !key_terms.is_empty() {
+            request["keywords"] = json!(key_terms);
+        }
+        if let Some(language_code) = normalize_language_code(language_code) {
+            request["language"] = json!(language_code);
+        }
+        AiKitRequest {
+            call: AiKitCall::Transcribe,
+            provider: self.kit_provider,
+            request,
+        }
     }
 
-    Ok(normalized.to_string())
+    pub(super) async fn transcribe(
+        &self,
+        request: &AiKitRequest,
+        api_key: &str,
+        mime_type: &str,
+        cancel: &CancellationToken,
+    ) -> Result<TranscribedSpeechText, String> {
+        let result = ai_kit::call(request, api_key, KIT_LIMITS, cancel).await;
+        self.transcript(result, mime_type)
+    }
+
+    pub(super) fn transcript(
+        &self,
+        result: Result<Value, AiKitFailure>,
+        mime_type: &str,
+    ) -> Result<TranscribedSpeechText, String> {
+        let label = self.label;
+        let value = result.map_err(|failure| match failure.status {
+            Some(status) => format!(
+                "{label} speech-to-text request failed: {status}: {}",
+                failure.message
+            ),
+            None => format!("{label} speech-to-text request failed: {}", failure.message),
+        })?;
+        let parsed = serde_json::from_value::<KitTranscription>(value)
+            .map_err(|error| format!("Failed to parse {label} speech-to-text response: {error}"))?;
+        let text = parsed.text.trim();
+        if text.is_empty() {
+            return Err(format!("{label} returned an empty transcript."));
+        }
+        Ok(TranscribedSpeechText {
+            provider: self.provider.to_string(),
+            text: text.to_string(),
+            mime_type: mime_type.to_string(),
+            detected_language: normalize_language_code(parsed.language.as_deref()),
+        })
+    }
 }
 
 pub(super) fn normalize_mime_type(value: &str) -> Result<String, String> {
@@ -136,28 +214,6 @@ fn audio_upload_size_error(provider_label: &str, max_size_bytes: usize) -> Resul
     Err(format!(
         "{provider_label} speech-to-text uploads are limited to {max_size_mb} MB. Record a shorter clip and try again."
     ))
-}
-
-pub(super) fn build_http_client() -> Result<Client, String> {
-    Client::builder()
-        .timeout(Duration::from_secs(45))
-        .build()
-        .map_err(|error| format!("Failed to create HTTP client: {error}"))
-}
-
-pub(super) async fn read_api_error(response: reqwest::Response) -> String {
-    let status = response.status();
-    let raw_body = response.text().await.unwrap_or_default();
-
-    if let Ok(parsed) = serde_json::from_str::<ApiErrorEnvelope>(&raw_body) {
-        return format!("{status}: {}", parsed.error.message);
-    }
-
-    if raw_body.trim().is_empty() {
-        return format!("{status}");
-    }
-
-    format!("{status}: {}", raw_body.trim())
 }
 
 pub(super) fn get_required_api_key(

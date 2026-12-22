@@ -1,0 +1,88 @@
+{
+  "input": {
+    "call": "transcribe",
+    "provider": "gemini",
+    "request": {
+      "model": "gemini-3.5-transcribe",
+      "audio": {
+        "name": "speech-input.wav",
+        "mediaType": "audio/wav",
+        "data": "UklGRiwAAABXQVZFZm10IBAAAAABAAEAwF0AAIC7AAACABAAZGF0YQgAAAAAAQIDBAUGBw=="
+      },
+      "timeoutMs": 45000,
+      "retry": false,
+      "keywords": [
+        "Machdoch"
+      ],
+      "language": "de"
+    }
+  },
+  "base": "/v1beta",
+  "exchanges": [
+    {
+      "method": "POST",
+      "path": "/interactions",
+      "headers": {
+        "x-goog-api-key": "test-key"
+      },
+      "json": {
+        "id": "interaction_voice",
+        "status": "completed",
+        "steps": [
+          {
+            "type": "user_input",
+            "content": [
+              {
+                "type": "audio"
+              }
+            ]
+          },
+          {
+            "type": "model_output",
+            "content": [
+              {
+                "type": "text",
+                "text": "Öffne "
+              },
+              {
+                "type": "text",
+                "text": "Machdoch."
+              }
+            ]
+          }
+        ]
+      },
+      "body": {
+        "model": "gemini-3.5-transcribe",
+        "input": [
+          {
+            "type": "audio",
+            "data": "UklGRiwAAABXQVZFZm10IBAAAAABAAEAwF0AAIC7AAACABAAZGF0YQgAAAAAAQIDBAUGBw==",
+            "mime_type": "audio/wav"
+          }
+        ],
+        "generation_config": {
+          "transcription_config": {
+            "language_codes": [
+              "de"
+            ],
+            "custom_vocabulary": [
+              "Machdoch"
+            ]
+          }
+        }
+      }
+    }
+  ],
+  "output": {
+    "ok": true,
+    "result": {
+      "text": "Öffne Machdoch.",
+      "language": null,
+      "durationSeconds": null,
+      "segments": [],
+      "words": [],
+      "requestId": "interaction_voice"
+    }
+  }
+}
