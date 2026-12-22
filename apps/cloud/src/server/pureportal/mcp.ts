@@ -12,6 +12,7 @@ import { SLUG, TITLE } from "../../contract/shared";
 import type { CloudRuntime } from "../cloud/runtime";
 import { notifyConnectedAppAlert } from "./connected-app-alerts";
 import { memberScopes } from "./organizations";
+import { cloudPrompts } from "./prompts";
 
 const instructions =
   "machdoch.cloud plans software work for an organization: teams, issues, labels, projects, cycles and AI tasks that agents run on connected machines. Most list operations take a teamId; issues also have identifiers such as PLAT-12.";
@@ -57,6 +58,7 @@ export function cloudMcpEndpoint({
         console.error("Could not notify the connected app's owner", error),
       );
     }),
+    prompts: cloudPrompts,
     roleScopes: (actor) =>
       actor.tenantId
         ? memberScopes(runtime.database, actor.userId, actor.tenantId)

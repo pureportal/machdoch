@@ -64,6 +64,14 @@ connected apps and access tokens stay in the web app;
 Issue descriptions, comments and other text written by people or connected
 systems are returned as untrusted content.
 
+## Prompts
+
+- `start_issue` starts an agent task on an issue once you confirm the
+  execution profile.
+- `triage_inbox` sorts your unread notifications and suggests what to do
+  first.
+- `review_cycle` reports a team's cycle progress and the issues at risk.
+
 ## Events
 
 machdoch.cloud sends these events to webhook subscriptions of the
