@@ -3,7 +3,30 @@
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import type { AiSearchRequest } from "@pureportal/ai";
+import {
+  startRecordedProvider,
+  stopRecordedProviders,
+} from "./__test__/recorded-provider.ts";
 import { executeWebSearch } from "./web-search.ts";
+
+const kitTarget = vi.hoisted(() => ({ origin: "" }));
+
+vi.mock("@pureportal/ai", async (importOriginal) => {
+  const kit = await importOriginal<typeof import("@pureportal/ai")>();
+  return {
+    ...kit,
+    searchWeb: (request: AiSearchRequest) =>
+      kit.searchWeb({
+        ...request,
+        connection: {
+          ...request.connection,
+          baseUrl: kitTarget.origin,
+          allowPrivateNetwork: true,
+        },
+      }),
+  };
+});
 
 const workspacesToClean: string[] = [];
 const originalEnvironment = new Map<string, string | undefined>();
@@ -47,6 +70,7 @@ const restoreEnvironment = (): void => {
 afterEach(async () => {
   vi.unstubAllGlobals();
   restoreEnvironment();
+  await stopRecordedProviders();
 
   await Promise.all(
     workspacesToClean
@@ -58,6 +82,100 @@ afterEach(async () => {
 });
 
 describe("executeWebSearch", () => {
+  it("searches Perplexity through the AI kit with bounded result content", async () => {
+    isolateEnvironment();
+    await createWorkspace();
+    process.env.PERPLEXITY_API_KEY = "perplexity-test-key-1234567890";
+    const provider = await startRecordedProvider([
+      {
+        method: "POST",
+        path: "/search",
+        json: {
+          id: "search-1",
+          results: [
+            {
+              title: " Perplexity Search API ",
+              url: "https://docs.perplexity.ai/api-reference/search-post",
+              snippet: "Ranked web results with extracted page content.",
+              date: "2026-05-01",
+            },
+            {
+              title: "Changelog",
+              url: "https://docs.perplexity.ai/changelog",
+              snippet: "",
+              last_updated: "2026-04-02",
+            },
+            { title: "", url: "https://example.com/untitled" },
+          ],
+        },
+      },
+    ]);
+    kitTarget.origin = provider.url;
+
+    const result = await executeWebSearch(
+      "perplexity",
+      "  Perplexity search API  ",
+      4,
+    );
+
+    expect(provider.requests).toMatchObject([
+      {
+        method: "POST",
+        path: "/search",
+        headers: { authorization: "Bearer perplexity-test-key-1234567890" },
+        body: {
+          query: "Perplexity search API",
+          max_results: 4,
+          max_tokens: 8000,
+          max_tokens_per_page: 1024,
+        },
+      },
+    ]);
+    expect(result).toEqual({
+      provider: "perplexity",
+      query: "Perplexity search API",
+      results: [
+        {
+          title: "Perplexity Search API",
+          url: "https://docs.perplexity.ai/api-reference/search-post",
+          snippet: "Ranked web results with extracted page content.",
+          date: "2026-05-01",
+        },
+        {
+          title: "Changelog",
+          url: "https://docs.perplexity.ai/changelog",
+          snippet: "No snippet was returned.",
+          date: "2026-04-02",
+        },
+      ],
+    });
+  });
+
+  it("reports a rejected Perplexity key without exposing it", async () => {
+    isolateEnvironment();
+    await createWorkspace();
+    process.env.PERPLEXITY_API_KEY = "perplexity-test-key-1234567890";
+    const provider = await startRecordedProvider([
+      {
+        method: "POST",
+        path: "/search",
+        status: 401,
+        json: {
+          error: { message: "Invalid key perplexity-test-key-1234567890" },
+        },
+      },
+    ]);
+    kitTarget.origin = provider.url;
+
+    const search = executeWebSearch("perplexity", "current docs");
+
+    await expect(search).rejects.toThrow(
+      /^Perplexity web search request failed: /u,
+    );
+    await expect(search).rejects.not.toThrow("perplexity-test-key-1234567890");
+    expect(provider.requests).toHaveLength(1);
+  });
+
   it("runs Tavily searches with automatic query parameters and explicit response limits", async () => {
     isolateEnvironment();
     await createWorkspace();
