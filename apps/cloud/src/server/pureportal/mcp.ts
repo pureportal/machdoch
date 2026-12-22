@@ -10,6 +10,7 @@ import { createPgHandleStore } from "@pureportal/server/pg";
 import packageJson from "../../../package.json";
 import { SLUG, TITLE } from "../../contract/shared";
 import type { CloudRuntime } from "../cloud/runtime";
+import { confirmationDetails } from "./confirmation-details";
 import { notifyConnectedAppAlert } from "./connected-app-alerts";
 import { memberScopes } from "./organizations";
 
@@ -57,6 +58,7 @@ export function cloudMcpEndpoint({
         console.error("Could not notify the connected app's owner", error),
       );
     }),
+    confirmationDetails: confirmationDetails(runtime),
     roleScopes: (actor) =>
       actor.tenantId
         ? memberScopes(runtime.database, actor.userId, actor.tenantId)
