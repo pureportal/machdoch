@@ -14,6 +14,7 @@ import { promisify } from "node:util";
 import { chromium } from "playwright-core";
 import { build } from "vite";
 import react from "@vitejs/plugin-react";
+import { speak } from "@pureportal/ai";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
 import { loadRuntimeEnvironment } from "../../src/core/env.ts";
@@ -488,25 +489,16 @@ try {
     environment.OPENAI_API_KEY,
     "Configure an OpenAI API key before running live voice verification.",
   );
-  const response = await fetch("https://api.openai.com/v1/audio/speech", {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${environment.OPENAI_API_KEY}`,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({
-      model: "gpt-4o-mini-tts",
-      voice: "alloy",
-      input: "Change the research title to Northern Lights.",
-      response_format: "pcm",
-    }),
-    signal: AbortSignal.timeout(45_000),
+  const speech = await speak({
+    provider: "openai",
+    connection: { apiKey: environment.OPENAI_API_KEY },
+    model: "gpt-4o-mini-tts",
+    voice: "alloy",
+    text: "Change the research title to Northern Lights.",
+    format: "pcm",
+    timeoutMs: 45_000,
   });
-  assert.ok(
-    response.ok,
-    `OpenAI speech generation failed (${response.status}).`,
-  );
-  const pcm = Buffer.from(await response.arrayBuffer());
+  const pcm = Buffer.from(speech.audio.data, "base64");
   assert.ok(pcm.length > 4800);
   await writeFile(join(artifacts, "speech-24000hz-s16le.pcm"), pcm);
   const session = await createLiveVoiceSession("openai");
