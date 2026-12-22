@@ -15,6 +15,8 @@ import {
   type FirstPartyClient,
 } from "@pureportal/oauth";
 import { createPgOAuthStore } from "@pureportal/oauth/pg";
+import { AUDIT_RETENTION_MS, type AuditStore } from "@pureportal/server";
+import { createPgAuditStore } from "@pureportal/server/pg";
 import { SLUG, TITLE } from "../../contract/shared";
 import type { CloudActor } from "../../lib/cloud-contract";
 import {
@@ -98,6 +100,7 @@ function pureportalFederation(): Pick<
 export class CloudIdentity {
   private instance?: Auth;
   private server?: AuthorizationServer;
+  private audit?: AuditStore;
 
   constructor(
     private readonly database: CloudDatabase,
@@ -123,6 +126,11 @@ export class CloudIdentity {
           .length > 0,
     });
     return this.server;
+  }
+
+  get auditStore(): AuditStore {
+    this.audit ??= createPgAuditStore(this.database.pool);
+    return this.audit;
   }
 
   async session(
@@ -190,6 +198,9 @@ export class CloudIdentity {
   async maintain(): Promise<void> {
     await this.auth.maintain();
     await this.oauth.cleanup();
+    await this.auditStore.deleteOlderThan(
+      new Date(Date.now() - AUDIT_RETENTION_MS),
+    );
   }
 
   async installationMember(

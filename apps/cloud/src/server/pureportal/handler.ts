@@ -1,7 +1,6 @@
 import { API_PREFIX, createApiHandler, type ApiHandler } from "@pureportal/api";
 import { createPgIdempotencyStore } from "@pureportal/api/pg";
 import { createConnectionsRouter, type McpEndpoint } from "@pureportal/server";
-import { createPgAuditStore } from "@pureportal/server/pg";
 import { createWebhookRouter } from "@pureportal/webhooks";
 import { cloudDocument } from "../../contract";
 import { cloudEvents } from "../../contract/events";
@@ -81,7 +80,7 @@ async function createCloudPurePortal(
   const document = await cloudDocument();
   const matches = routeMatcher(document);
   const authorizationServer = runtime.identity.oauth;
-  const auditStore = createPgAuditStore(runtime.database.pool);
+  const auditStore = runtime.identity.auditStore;
   const api = createApiHandler({
     router: {
       teams: teamsRouter(runtime),
