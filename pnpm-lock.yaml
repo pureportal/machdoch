@@ -100,6 +100,9 @@ importers:
       '@modelcontextprotocol/sdk':
         specifier: ^1.32.2
         version: 1.32.2
+      '@pureportal/ai':
+        specifier: 0.28.0
+        version: 0.28.0
       '@pureportal/catalog':
         specifier: 0.28.0
         version: 0.28.0
@@ -324,8 +327,8 @@ importers:
         specifier: ^1.0.2
         version: 1.0.2
       '@pureportal/ai':
-        specifier: 0.20.0
-        version: 0.20.0
+        specifier: 0.28.0
+        version: 0.28.0
       '@pureportal/api':
         specifier: 0.26.0
         version: 0.26.0(pg@8.23.1)(ws@8.23.0)
@@ -681,8 +684,8 @@ importers:
         specifier: workspace:*
         version: link:../fleet-protocol
       '@pureportal/ai':
-        specifier: 0.20.0
-        version: 0.20.0
+        specifier: 0.28.0
+        version: 0.28.0
       ajv:
         specifier: ^8.20.0
         version: 8.20.0
@@ -2200,8 +2203,8 @@ packages:
       yauzl:
         optional: true
 
-  '@pureportal/ai@0.20.0':
-    resolution: {integrity: sha512-X3kr+o3j/h3RIKRM48EteK+7dIxWi5qVGgnXEg7V5oJPVLJofXzxUqpMD4ZLkUrLx4PaiwMsAWq6dbqaI6Soug==, tarball: https://npm.pkg.github.com/download/@pureportal/ai/0.20.0/4c24722030e5ec90a794a444e616509e5833e6aa}
+  '@pureportal/ai@0.28.0':
+    resolution: {integrity: sha512-ZZjtiZlB+Pf2KEKppFfMmy8Mlx3f4dFsXTJjpRFLFbifR0SOlIaQbIntNlPyx/zxnMHd21bk8svDwGBVrUuXoQ==, tarball: https://npm.pkg.github.com/download/@pureportal/ai/0.28.0/d61f526df4979633e40c3bc8de78f843940dd873}
 
   '@pureportal/api-style@0.26.0':
     resolution: {integrity: sha512-+fZkji08XGjmes+gTaD4+O2U39yOD1ryt/vcwS4Hays3/SotB1t18lMVZbDg4agYK7zBCQJK2hovVUOO+H1w+w==, tarball: https://npm.pkg.github.com/download/@pureportal/api-style/0.26.0/1ce17e1de9d60188c95fcca33f2db059dcd50c2d}
@@ -2243,12 +2246,12 @@ packages:
     resolution: {integrity: sha512-hs0UZl8pXnFsvk7+UxfMMCFoHD/OkuzjTToF+d9GKCvj2U5Whr/+vkMMUCbfBbjigMs+YyJSjpYa0qPBEevhaQ==, tarball: https://npm.pkg.github.com/download/@pureportal/evals/0.26.0/7af9a670577e825386e7e6a942d9f18f4b02187f}
     hasBin: true
 
-  '@pureportal/net@0.20.0':
-    resolution: {integrity: sha512-XbRGQDJkeFtDpR0+7F5EqdEXTvXcZw31zeGzpSKDRa8A6bTYXkmLFMGN5DoRH7QZea7MPsDNkm0GMVDxYxxfxA==, tarball: https://npm.pkg.github.com/download/@pureportal/net/0.20.0/94dd52237e6ffae2cf28a80b1fb4118df6c69163}
-    engines: {node: '>=24.7.0'}
-
   '@pureportal/net@0.26.0':
     resolution: {integrity: sha512-8DjJjnpDb/MRlSY3Ev1TGh6Ahu2LBIUG7jzri+VtjgGzxRW+pohEdgD9L/CiKQ00MrY3kp+Kp+iBesnXknOQvw==, tarball: https://npm.pkg.github.com/download/@pureportal/net/0.26.0/49429b70c88fabc421eaca1fc4903ad3a2b422f3}
+    engines: {node: '>=24.7.0'}
+
+  '@pureportal/net@0.28.0':
+    resolution: {integrity: sha512-ur20oI9K6StqAhEaRIla9YpxQ1ysU4sWQHI5ap9NjgwxfpYxZPCwxMssl2dHFLhC7Vd6FP/QZ4/cNQBo89Lv7w==, tarball: https://npm.pkg.github.com/download/@pureportal/net/0.28.0/65a1ecf4fad43658803af37a51a5daa9bfffe0ee}
     engines: {node: '>=24.7.0'}
 
   '@pureportal/oauth@0.26.0':
@@ -7950,9 +7953,9 @@ snapshots:
       modern-tar: 0.8.4
       yargs: 18.1.0
 
-  '@pureportal/ai@0.20.0':
+  '@pureportal/ai@0.28.0':
     dependencies:
-      '@pureportal/net': 0.20.0
+      '@pureportal/net': 0.28.0
       cross-spawn: 7.1.2
 
   '@pureportal/api-style@0.26.0':
@@ -8052,12 +8055,12 @@ snapshots:
     dependencies:
       '@pureportal/catalog': 0.26.0
 
-  '@pureportal/net@0.20.0':
+  '@pureportal/net@0.26.0':
     dependencies:
       ipaddr.js: 2.5.0
       undici: 8.14.1
 
-  '@pureportal/net@0.26.0':
+  '@pureportal/net@0.28.0':
     dependencies:
       ipaddr.js: 2.5.0
       undici: 8.14.1
