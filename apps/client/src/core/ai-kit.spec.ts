@@ -14,6 +14,7 @@ interface Fixture {
   connection?: Record<string, string>;
   base: string;
   exchanges: RecordedExchange[];
+  audio?: string[];
   output: unknown;
 }
 
@@ -22,13 +23,18 @@ const API_KEY = "test-key";
 
 afterEach(stopRecordedProviders);
 
-async function command(input: unknown): Promise<string> {
-  const lines: string[] = [];
+async function lines(input: unknown): Promise<string[]> {
+  const written: string[] = [];
   await runAiKitCommand(Readable.from([JSON.stringify(input)]), (line) =>
-    lines.push(line),
+    written.push(line),
   );
-  expect(lines).toHaveLength(1);
-  return lines.join("");
+  return written;
+}
+
+async function command(input: unknown): Promise<string> {
+  const written = await lines(input);
+  expect(written).toHaveLength(1);
+  return written.join("");
 }
 
 describe("ai-kit command", () => {
@@ -43,7 +49,7 @@ describe("ai-kit command", () => {
     ) as Fixture;
     const provider = await startRecordedProvider(fixture.exchanges);
 
-    const output = await command({
+    const written = await lines({
       ...fixture.input,
       connection: {
         apiKey: API_KEY,
@@ -51,9 +57,16 @@ describe("ai-kit command", () => {
         ...fixture.connection,
       },
     });
+    const output = (written.at(-1) ?? "").replaceAll(
+      provider.url.replace("http", "ws"),
+      "{{socket}}",
+    );
 
+    expect(written.slice(0, -1).map((line) => JSON.parse(line))).toEqual(
+      (fixture.audio ?? []).map((data) => ({ event: "audio", data })),
+    );
     expect(JSON.parse(output)).toEqual(fixture.output);
-    expect(output).not.toContain(API_KEY);
+    expect(written.join("\n")).not.toContain(API_KEY);
     expect(provider.requests).toMatchObject(
       fixture.exchanges.map(({ method, path, headers }) => ({
         method,

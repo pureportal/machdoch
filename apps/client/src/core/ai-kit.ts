@@ -2,17 +2,34 @@ import {
   AiError,
   type AiConnection,
   type AiImageRequest,
+  type AiRealtimeSpeechRequest,
   type AiRequest,
   type AiSpeechRequest,
+  type AiSpeechStreamRequest,
   type AiTranscriptionRequest,
+  type AiVectorizeRequest,
+  type AiVoiceCreateRequest,
+  type AiVoiceDesignRequest,
+  type AiVoiceListRequest,
+  type AiVoiceRequest,
+  type AiVoiceUpdate,
   type ApiProvider,
+  createVoice,
+  deleteVoice,
+  designVoice,
   generateImage,
+  getVoice,
   isApiProvider,
   listModels,
+  listVoices,
   privateNetworkEnabled,
   run,
   speak,
+  startRealtimeSpeech,
+  streamSpeech,
   transcribe,
+  updateVoice,
+  vectorizeImage,
   verifyConnection,
 } from "@pureportal/ai";
 
@@ -25,6 +42,25 @@ const CONNECTION_FIELDS: ReadonlySet<string> = new Set<ConnectionField>([
   "baseUrl",
   "region",
 ]);
+
+const VOICE_SETTINGS = [
+  "model",
+  "voice",
+  "samples",
+  "speakers",
+  "format",
+  "sampleRate",
+  "temperature",
+  "topP",
+  "latency",
+  "chunkLength",
+  "minChunkLength",
+  "normalize",
+  "language",
+  "pronunciations",
+];
+
+const SAMPLING = ["temperature", "topP", "presencePenalty", "maxOutputTokens"];
 
 const REQUEST_FIELDS = {
   run: new Set([
@@ -47,6 +83,18 @@ const REQUEST_FIELDS = {
     "background",
     "format",
     "count",
+    "instructions",
+    ...SAMPLING,
+    "timeoutMs",
+    "retry",
+  ]),
+  vectorize: new Set([
+    "model",
+    "image",
+    "size",
+    "targetSize",
+    "autoCrop",
+    ...SAMPLING,
     "timeoutMs",
     "retry",
   ]),
@@ -69,6 +117,37 @@ const REQUEST_FIELDS = {
     "keywords",
     "segments",
     "words",
+    "timeoutMs",
+    "retry",
+  ]),
+  streamSpeech: new Set([...VOICE_SETTINGS, "text", "timeoutMs", "retry"]),
+  realtimeSpeech: new Set(VOICE_SETTINGS),
+  voices: new Set([
+    "page",
+    "pageSize",
+    "search",
+    "language",
+    "own",
+    "timeoutMs",
+  ]),
+  voice: new Set(["voice", "timeoutMs"]),
+  updateVoice: new Set(["voice", "name", "visibility", "timeoutMs", "retry"]),
+  deleteVoice: new Set(["voice", "timeoutMs", "retry"]),
+  createVoice: new Set([
+    "name",
+    "samples",
+    "visibility",
+    "signatures",
+    "enhanceAudio",
+    "generatePreview",
+    "timeoutMs",
+    "retry",
+  ]),
+  designVoice: new Set([
+    "model",
+    "description",
+    "text",
+    "count",
     "timeoutMs",
     "retry",
   ]),
@@ -165,7 +244,10 @@ function parseAiKitRequest(raw: string): AiKitRequest {
   throw new AiError("invalid_request", "The AI call is not supported.");
 }
 
-async function executeAiKitRequest(input: AiKitRequest): Promise<unknown> {
+async function executeAiKitRequest(
+  input: AiKitRequest,
+  write: (line: string) => void,
+): Promise<unknown> {
   const { provider, connection } = input;
   switch (input.call) {
     case "verify":
@@ -194,6 +276,69 @@ async function executeAiKitRequest(input: AiKitRequest): Promise<unknown> {
     case "transcribe":
       return transcribe({
         ...(input.request as unknown as AiTranscriptionRequest),
+        provider,
+        connection,
+      });
+    case "vectorize":
+      return vectorizeImage({
+        ...(input.request as unknown as AiVectorizeRequest),
+        provider,
+        connection,
+      });
+    case "streamSpeech":
+      return streamSpeech({
+        ...(input.request as unknown as AiSpeechStreamRequest),
+        provider,
+        connection,
+        onAudio: (chunk) =>
+          write(
+            JSON.stringify({
+              event: "audio",
+              data: Buffer.from(chunk).toString("base64"),
+            }),
+          ),
+      });
+    case "realtimeSpeech":
+      return startRealtimeSpeech({
+        ...(input.request as unknown as AiRealtimeSpeechRequest),
+        provider,
+        connection,
+      });
+    case "voices":
+      return listVoices({
+        ...(input.request as unknown as AiVoiceListRequest),
+        provider,
+        connection,
+      });
+    case "voice":
+      return getVoice({
+        ...(input.request as unknown as AiVoiceRequest),
+        provider,
+        connection,
+      });
+    case "updateVoice":
+      await updateVoice({
+        ...(input.request as unknown as AiVoiceUpdate),
+        provider,
+        connection,
+      });
+      return null;
+    case "deleteVoice":
+      await deleteVoice({
+        ...(input.request as unknown as AiVoiceRequest),
+        provider,
+        connection,
+      });
+      return null;
+    case "createVoice":
+      return createVoice({
+        ...(input.request as unknown as AiVoiceCreateRequest),
+        provider,
+        connection,
+      });
+    case "designVoice":
+      return designVoice({
+        ...(input.request as unknown as AiVoiceDesignRequest),
         provider,
         connection,
       });
@@ -250,7 +395,7 @@ export async function runAiKitCommand(
   }
   let envelope: AiKitEnvelope;
   try {
-    envelope = { ok: true, result: await executeAiKitRequest(request) };
+    envelope = { ok: true, result: await executeAiKitRequest(request, write) };
   } catch (error) {
     envelope = aiKitFailure(error, true);
   }

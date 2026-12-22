@@ -1,0 +1,136 @@
+{
+  "input": {
+    "call": "streamSpeech",
+    "provider": "fish",
+    "request": {
+      "text": "Hallo Welt.",
+      "temperature": 0.7,
+      "topP": 0.8,
+      "chunkLength": 300,
+      "minChunkLength": 50,
+      "latency": "normal",
+      "language": "de",
+      "normalize": false,
+      "speakers": [
+        {
+          "voice": "8a9b0c1d2e3f40516273849506a7b8c9"
+        }
+      ],
+      "pronunciations": [
+        [
+          {
+            "text": "Machdoch",
+            "phonemes": "M AE1 K",
+            "caseSensitive": true
+          }
+        ]
+      ],
+      "model": "drama-3",
+      "format": "pcm",
+      "sampleRate": 24000,
+      "timeoutMs": 900000,
+      "retry": false
+    }
+  },
+  "base": "",
+  "exchanges": [
+    {
+      "method": "POST",
+      "path": "/v1/tts/stream/with-timestamp",
+      "headers": {
+        "authorization": "Bearer test-key",
+        "model": "drama-3"
+      },
+      "events": [
+        {
+          "event": "message",
+          "data": {
+            "audio_base64": "AQACAA==",
+            "content": "Hallo",
+            "alignment": {
+              "segments": [
+                {
+                  "text": "Hallo",
+                  "start": 0,
+                  "end": 0.25
+                }
+              ],
+              "audio_duration": 0.25
+            },
+            "chunk_seq": 0,
+            "chunk_audio_offset_sec": 0
+          }
+        },
+        {
+          "event": "message",
+          "data": {
+            "audio_base64": "AwAEAA==",
+            "content": "Welt.",
+            "alignment": {
+              "segments": [
+                {
+                  "text": "Welt.",
+                  "start": 0,
+                  "end": 0.5
+                }
+              ],
+              "audio_duration": 0.5
+            },
+            "chunk_seq": 1,
+            "chunk_audio_offset_sec": 0.5
+          }
+        }
+      ],
+      "body": {
+        "text": "Hallo Welt.",
+        "reference_id": [
+          "8a9b0c1d2e3f40516273849506a7b8c9"
+        ],
+        "format": "pcm",
+        "sample_rate": 24000,
+        "temperature": 0.7,
+        "top_p": 0.8,
+        "chunk_length": 300,
+        "min_chunk_length": 50,
+        "latency": "normal",
+        "normalize": false,
+        "language": "de",
+        "pronunciation_dictionary": [
+          {
+            "items": [
+              {
+                "key": "Machdoch",
+                "value": "M AE1 K",
+                "case_sensitive": true
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "audio": [
+    "AQACAA==",
+    "AwAEAA=="
+  ],
+  "output": {
+    "ok": true,
+    "result": {
+      "mediaType": "audio/pcm",
+      "model": "drama-3",
+      "words": [
+        {
+          "start": 0,
+          "end": 0.25,
+          "text": "Hallo"
+        },
+        {
+          "start": 0.5,
+          "end": 1,
+          "text": "Welt."
+        }
+      ],
+      "requestId": null
+    }
+  }
+}

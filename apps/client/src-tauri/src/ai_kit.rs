@@ -1,10 +1,11 @@
 use std::{process::Stdio, time::Duration};
 
+use base64::{engine::general_purpose::STANDARD, Engine};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use tokio::{
-    io::{AsyncRead, AsyncReadExt, AsyncWriteExt},
-    process::Command,
+    io::{AsyncBufReadExt, AsyncRead, AsyncReadExt, AsyncWriteExt, BufReader},
+    process::{Child, ChildStdout, Command},
 };
 use tokio_util::sync::CancellationToken;
 use zeroize::Zeroizing;
@@ -20,6 +21,15 @@ pub(crate) enum AiKitCall {
     Speak,
     Transcribe,
     Models,
+    Vectorize,
+    StreamSpeech,
+    RealtimeSpeech,
+    Voices,
+    Voice,
+    UpdateVoice,
+    DeleteVoice,
+    CreateVoice,
+    DesignVoice,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
@@ -82,6 +92,60 @@ struct Envelope {
     error: Option<AiKitFailure>,
 }
 
+#[derive(Deserialize)]
+#[serde(tag = "event", rename_all = "camelCase")]
+enum StreamLine {
+    Audio { data: String },
+}
+
+#[derive(Debug, PartialEq)]
+pub(crate) enum AiKitEvent {
+    Audio(Vec<u8>),
+    Done(Value),
+}
+
+pub(crate) struct AiKitStream {
+    _child: Child,
+    output: BufReader<ChildStdout>,
+    line_bytes: usize,
+}
+
+impl AiKitStream {
+    pub(crate) async fn next(&mut self) -> Result<AiKitEvent, AiKitFailure> {
+        let mut line = Zeroizing::new(Vec::new());
+        (&mut self.output)
+            .take(self.line_bytes as u64 + 1)
+            .read_until(b'\n', &mut line)
+            .await
+            .map_err(|_| {
+                AiKitFailure::local("failed", "The AI runtime output could not be read.", true)
+            })?;
+        if line.len() > self.line_bytes {
+            return Err(AiKitFailure::local(
+                "invalid_output",
+                "The AI response exceeds its size limit.",
+                true,
+            ));
+        }
+        event(&line)
+    }
+}
+
+fn event(line: &[u8]) -> Result<AiKitEvent, AiKitFailure> {
+    match serde_json::from_slice::<StreamLine>(line) {
+        Ok(StreamLine::Audio { data }) => {
+            STANDARD.decode(data).map(AiKitEvent::Audio).map_err(|_| {
+                AiKitFailure::local(
+                    "invalid_output",
+                    "The AI runtime returned invalid audio.",
+                    true,
+                )
+            })
+        }
+        Err(_) => parse(line).map(AiKitEvent::Done),
+    }
+}
+
 pub(crate) async fn call(
     request: &AiKitRequest,
     api_key: &str,
@@ -96,12 +160,10 @@ pub(crate) async fn call(
     call_at(request, connection, limits, cancel).await
 }
 
-pub(crate) async fn call_at(
+fn prepare(
     request: &AiKitRequest,
     connection: AiKitConnection<'_>,
-    limits: AiKitLimits,
-    cancel: &CancellationToken,
-) -> Result<Value, AiKitFailure> {
+) -> Result<(Command, Zeroizing<Vec<u8>>), AiKitFailure> {
     let input = Zeroizing::new(
         serde_json::to_vec(&Exchange {
             request,
@@ -117,7 +179,65 @@ pub(crate) async fn call_at(
     );
     let shared = crate::shared_cli::create_shared_cli_command(&["ai-kit".to_string()])
         .map_err(|_| AiKitFailure::local("failed", "The AI runtime is unavailable.", false))?;
-    exchange(Command::from(shared.command), input, limits, cancel).await
+    Ok((Command::from(shared.command), input))
+}
+
+pub(crate) async fn call_at(
+    request: &AiKitRequest,
+    connection: AiKitConnection<'_>,
+    limits: AiKitLimits,
+    cancel: &CancellationToken,
+) -> Result<Value, AiKitFailure> {
+    let (command, input) = prepare(request, connection)?;
+    exchange(command, input, limits, cancel).await
+}
+
+pub(crate) async fn stream(
+    request: &AiKitRequest,
+    api_key: &str,
+    line_bytes: usize,
+) -> Result<AiKitStream, AiKitFailure> {
+    let connection = AiKitConnection {
+        api_key,
+        base_url: None,
+        region: None,
+    };
+    let (command, input) = prepare(request, connection)?;
+    let mut child = start(command, Stdio::null())?;
+    let mut stdin = child
+        .stdin
+        .take()
+        .ok_or_else(|| AiKitFailure::local("failed", "The AI runtime has no input.", false))?;
+    let output = child
+        .stdout
+        .take()
+        .ok_or_else(|| AiKitFailure::local("failed", "The AI runtime has no output.", false))?;
+    stdin
+        .write_all(&input)
+        .await
+        .map_err(|_| AiKitFailure::local("failed", "The AI request could not be sent.", true))?;
+    stdin
+        .shutdown()
+        .await
+        .map_err(|_| AiKitFailure::local("failed", "The AI request could not be sent.", true))?;
+    Ok(AiKitStream {
+        _child: child,
+        output: BufReader::new(output),
+        line_bytes,
+    })
+}
+
+fn start(mut command: Command, diagnostics: Stdio) -> Result<Child, AiKitFailure> {
+    command
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(diagnostics)
+        .kill_on_drop(true);
+    #[cfg(windows)]
+    command.creation_flags(0x0800_0000);
+    command
+        .spawn()
+        .map_err(|_| AiKitFailure::local("failed", "The AI runtime could not start.", false))
 }
 
 async fn read_bounded(
@@ -143,7 +263,7 @@ async fn read_bounded(
 }
 
 async fn exchange(
-    mut command: Command,
+    command: Command,
     input: Zeroizing<Vec<u8>>,
     limits: AiKitLimits,
     cancel: &CancellationToken,
@@ -155,16 +275,7 @@ async fn exchange(
             false,
         ));
     }
-    command
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .kill_on_drop(true);
-    #[cfg(windows)]
-    command.creation_flags(0x0800_0000);
-    let mut child = command
-        .spawn()
-        .map_err(|_| AiKitFailure::local("failed", "The AI runtime could not start.", false))?;
+    let mut child = start(command, Stdio::piped())?;
     let mut stdin = child
         .stdin
         .take()

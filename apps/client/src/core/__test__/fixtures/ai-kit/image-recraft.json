@@ -1,0 +1,70 @@
+{
+  "input": {
+    "call": "image",
+    "provider": "recraft",
+    "request": {
+      "model": "recraftv4_1_pro_vector",
+      "prompt": "A blue tile",
+      "count": 2,
+      "size": "1:1",
+      "format": "svg",
+      "timeoutMs": 300000,
+      "retry": false
+    }
+  },
+  "base": "/v1",
+  "exchanges": [
+    {
+      "method": "POST",
+      "path": "/images/generations/vector",
+      "headers": {
+        "authorization": "Bearer test-key"
+      },
+      "json": {
+        "created": 1797933600,
+        "data": [
+          {
+            "b64_json": "PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI2NCIgaGVpZ2h0PSI2NCIgdmlld0JveD0iMCAwIDY0IDY0Ij48cmVjdCB3aWR0aD0iNjQiIGhlaWdodD0iNjQiIGZpbGw9IiMxZDRlZDgiLz48L3N2Zz4="
+          },
+          {
+            "b64_json": "PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI2NCIgaGVpZ2h0PSI2NCIgdmlld0JveD0iMCAwIDY0IDY0Ij48Y2lyY2xlIGN4PSIzMiIgY3k9IjMyIiByPSIyOCIgZmlsbD0iIzBmNzY2ZSIvPjwvc3ZnPg=="
+          }
+        ]
+      },
+      "body": {
+        "prompt": "A blue tile",
+        "model": "recraftv4_1_pro_vector",
+        "n": 2,
+        "size": "1:1",
+        "response_format": "b64_json"
+      }
+    }
+  ],
+  "output": {
+    "ok": true,
+    "result": {
+      "provider": "recraft",
+      "model": "recraftv4_1_pro_vector",
+      "images": [
+        {
+          "mediaType": "image/svg+xml",
+          "data": "PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI2NCIgaGVpZ2h0PSI2NCIgdmlld0JveD0iMCAwIDY0IDY0Ij48cmVjdCB3aWR0aD0iNjQiIGhlaWdodD0iNjQiIGZpbGw9IiMxZDRlZDgiLz48L3N2Zz4="
+        },
+        {
+          "mediaType": "image/svg+xml",
+          "data": "PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI2NCIgaGVpZ2h0PSI2NCIgdmlld0JveD0iMCAwIDY0IDY0Ij48Y2lyY2xlIGN4PSIzMiIgY3k9IjMyIiByPSIyOCIgZmlsbD0iIzBmNzY2ZSIvPjwvc3ZnPg=="
+        }
+      ],
+      "text": "",
+      "usage": {
+        "inputTokens": 0,
+        "outputTokens": 0,
+        "cachedInputTokens": 0,
+        "reasoningTokens": 0,
+        "costUsd": null,
+        "premiumRequests": null
+      },
+      "requestId": null
+    }
+  }
+}
