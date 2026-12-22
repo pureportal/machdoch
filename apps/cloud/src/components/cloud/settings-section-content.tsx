@@ -48,6 +48,7 @@ const administrationSections = new Set<string>([
   "branding",
   "roles",
   "sso",
+  "organization-apps",
   "sign-in",
   "email",
   "mimorii",

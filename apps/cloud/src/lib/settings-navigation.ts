@@ -269,6 +269,13 @@ export const settingsSections = {
     view: ["settings.manage"],
     manage: "settings.manage",
   },
+  "organization-apps": {
+    group: "administration",
+    label: "Connected apps",
+    keywords: ["oauth", "mcp clients", "access tokens", "revoke", "members"],
+    view: ["settings.manage"],
+    manage: "settings.manage",
+  },
   "sign-in": {
     group: "administration",
     label: "Sign-in",

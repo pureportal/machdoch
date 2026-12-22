@@ -3,6 +3,7 @@
 import {
   AuthActionPage,
   AuthThemeProvider,
+  OrganizationConnectedApps,
   OrganizationSsoSettings,
   SecuritySettings,
   SetupScreen,
@@ -134,6 +135,21 @@ export function CloudOrganizationAccess({
         roles={[...cloudOrganizationRoles]}
         securityUrl="/cloud/settings/security"
         sections={["connections", "domains", "policy", "invitations", "audit"]}
+      />
+    </CloudAuth>
+  );
+}
+
+export function CloudOrganizationConnectedApps({
+  organizationId,
+}: {
+  organizationId: string;
+}) {
+  return (
+    <CloudAuth>
+      <OrganizationConnectedApps
+        organizationId={organizationId}
+        securityUrl="/cloud/settings/security"
       />
     </CloudAuth>
   );

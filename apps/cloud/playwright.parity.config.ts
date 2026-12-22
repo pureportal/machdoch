@@ -6,7 +6,7 @@ const ORIGIN = process.env.MACHDOCH_CLOUD_ORIGIN ?? "https://127.0.0.1:4443";
 
 export default defineConfig<ParityOptions>({
   testDir: "e2e",
-  testMatch: "parity.spec.ts",
+  testMatch: ["parity.spec.ts", "organization-connected-apps.spec.ts"],
   fullyParallel: false,
   workers: 1,
   timeout: 300_000,
