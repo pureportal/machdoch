@@ -40,8 +40,10 @@ fn the_key_travels_only_in_the_request_body() {
     };
     let body = serde_json::to_value(Exchange {
         request: &request,
-        connection: Connection {
+        connection: AiKitConnection {
             api_key: "secret-key",
+            base_url: None,
+            region: None,
         },
     })
     .unwrap();
@@ -52,6 +54,36 @@ fn the_key_travels_only_in_the_request_body() {
             "provider": "openai",
             "request": {"prompt": "A lighthouse"},
             "connection": {"apiKey": "secret-key"}
+        })
+    );
+}
+
+#[test]
+fn endpoint_settings_travel_with_the_key() {
+    let request = AiKitRequest {
+        call: AiKitCall::Models,
+        provider: "langdock",
+        request: Value::Null,
+    };
+    let body = serde_json::to_value(Exchange {
+        request: &request,
+        connection: AiKitConnection {
+            api_key: "secret-key",
+            base_url: Some("https://langdock.example/openai/us/v1"),
+            region: Some("us"),
+        },
+    })
+    .unwrap();
+    assert_eq!(
+        body,
+        json!({
+            "call": "models",
+            "provider": "langdock",
+            "connection": {
+                "apiKey": "secret-key",
+                "baseUrl": "https://langdock.example/openai/us/v1",
+                "region": "us"
+            }
         })
     );
 }
@@ -72,8 +104,10 @@ fn verify_requests_match_the_recorded_kit_request() {
     assert_eq!(
         serde_json::to_value(Exchange {
             request: &request,
-            connection: Connection {
-                api_key: "test-key"
+            connection: AiKitConnection {
+                api_key: "test-key",
+                base_url: None,
+                region: None,
             },
         })
         .unwrap(),

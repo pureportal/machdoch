@@ -1,36 +1,93 @@
 import {
   AiError,
   type AiConnection,
+  type AiImageRequest,
   type AiRequest,
+  type AiSpeechRequest,
+  type AiTranscriptionRequest,
   type ApiProvider,
+  generateImage,
   isApiProvider,
+  listModels,
   privateNetworkEnabled,
   run,
+  speak,
+  transcribe,
   verifyConnection,
 } from "@pureportal/ai";
 
 const MAX_REQUEST_BYTES = 256 * 1024 * 1024;
 
-const RUN_FIELDS = new Set([
-  "model",
-  "effort",
-  "prompt",
-  "instructions",
-  "images",
-  "outputSchema",
-  "maxOutputTokens",
-  "temperature",
-  "timeoutMs",
+type ConnectionField = "apiKey" | "baseUrl" | "region";
+
+const CONNECTION_FIELDS: ReadonlySet<string> = new Set<ConnectionField>([
+  "apiKey",
+  "baseUrl",
+  "region",
 ]);
+
+const REQUEST_FIELDS = {
+  run: new Set([
+    "model",
+    "effort",
+    "prompt",
+    "instructions",
+    "images",
+    "outputSchema",
+    "maxOutputTokens",
+    "temperature",
+    "timeoutMs",
+  ]),
+  image: new Set([
+    "model",
+    "prompt",
+    "images",
+    "size",
+    "quality",
+    "background",
+    "format",
+    "count",
+    "timeoutMs",
+    "retry",
+  ]),
+  speak: new Set([
+    "model",
+    "text",
+    "voice",
+    "speed",
+    "instructions",
+    "language",
+    "format",
+    "timeoutMs",
+    "retry",
+  ]),
+  transcribe: new Set([
+    "model",
+    "audio",
+    "language",
+    "prompt",
+    "keywords",
+    "segments",
+    "words",
+    "timeoutMs",
+    "retry",
+  ]),
+} as const;
+
+type RequestCall = keyof typeof REQUEST_FIELDS;
 
 type AiKitRequest =
   | {
-      call: "run";
+      call: RequestCall;
       provider: ApiProvider;
       connection: AiConnection;
       request: Record<string, unknown>;
     }
-  | { call: "verify"; provider: ApiProvider; connection: AiConnection };
+  | {
+      call: "verify" | "models";
+      provider: ApiProvider;
+      connection: AiConnection;
+    };
 
 export type AiKitEnvelope =
   | { ok: true; result: unknown }
@@ -49,6 +106,14 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
+function isConnectionField(name: string): name is ConnectionField {
+  return CONNECTION_FIELDS.has(name);
+}
+
+function isRequestCall(call: unknown): call is RequestCall {
+  return typeof call === "string" && Object.hasOwn(REQUEST_FIELDS, call);
+}
+
 function parseConnection(value: unknown): AiConnection {
   if (!isRecord(value))
     throw new AiError("invalid_request", "The connection is missing.");
@@ -56,17 +121,20 @@ function parseConnection(value: unknown): AiConnection {
     allowPrivateNetwork: privateNetworkEnabled(),
   };
   for (const [name, entry] of Object.entries(value)) {
-    if ((name !== "apiKey" && name !== "baseUrl") || typeof entry !== "string")
+    if (!isConnectionField(name) || typeof entry !== "string")
       throw new AiError("invalid_request", "The connection is invalid.");
     connection[name] = entry;
   }
   return connection;
 }
 
-function parseRunRequest(value: unknown): Record<string, unknown> {
+function parseRequest(
+  call: RequestCall,
+  value: unknown,
+): Record<string, unknown> {
   if (
     !isRecord(value) ||
-    Object.keys(value).some((name) => !RUN_FIELDS.has(name))
+    Object.keys(value).some((name) => !REQUEST_FIELDS[call].has(name))
   )
     throw new AiError("invalid_request", "The AI request is invalid.");
   return value;
@@ -85,27 +153,51 @@ function parseAiKitRequest(raw: string): AiKitRequest {
   if (!isApiProvider(provider))
     throw new AiError("invalid_request", "Choose a supported AI provider.");
   const connection = parseConnection(value.connection);
-  if (call === "run")
+  if (isRequestCall(call))
     return {
       call,
       provider,
       connection,
-      request: parseRunRequest(value.request),
+      request: parseRequest(call, value.request),
     };
-  if (call === "verify") return { call, provider, connection };
+  if ((call === "verify" || call === "models") && value.request === undefined)
+    return { call, provider, connection };
   throw new AiError("invalid_request", "The AI call is not supported.");
 }
 
 async function executeAiKitRequest(input: AiKitRequest): Promise<unknown> {
-  if (input.call === "verify") {
-    await verifyConnection(input.provider, input.connection);
-    return null;
+  const { provider, connection } = input;
+  switch (input.call) {
+    case "verify":
+      await verifyConnection(provider, connection);
+      return null;
+    case "models":
+      return listModels(provider, connection);
+    case "run":
+      return run({
+        ...(input.request as Partial<AiRequest>),
+        provider,
+        connection,
+      });
+    case "image":
+      return generateImage({
+        ...(input.request as unknown as AiImageRequest),
+        provider,
+        connection,
+      });
+    case "speak":
+      return speak({
+        ...(input.request as unknown as AiSpeechRequest),
+        provider,
+        connection,
+      });
+    case "transcribe":
+      return transcribe({
+        ...(input.request as unknown as AiTranscriptionRequest),
+        provider,
+        connection,
+      });
   }
-  return run({
-    ...(input.request as Partial<AiRequest>),
-    provider: input.provider,
-    connection: input.connection,
-  });
 }
 
 function aiKitFailure(error: unknown, dispatched: boolean): AiKitEnvelope {
