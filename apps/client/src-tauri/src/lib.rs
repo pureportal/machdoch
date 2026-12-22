@@ -1,6 +1,7 @@
 #![recursion_limit = "256"]
 
 mod agent_cli;
+mod ai_kit;
 mod app_control;
 mod app_update;
 mod atomic_file;

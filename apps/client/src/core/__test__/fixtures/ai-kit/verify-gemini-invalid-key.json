@@ -1,0 +1,44 @@
+{
+  "input": {
+    "call": "verify",
+    "provider": "gemini"
+  },
+  "base": "/v1beta",
+  "exchanges": [
+    {
+      "method": "GET",
+      "path": "/models?pageSize=1000",
+      "headers": {
+        "x-goog-api-key": "test-key"
+      },
+      "status": 400,
+      "json": {
+        "error": {
+          "code": 400,
+          "message": "API key not valid. Please pass a valid API key.",
+          "status": "INVALID_ARGUMENT",
+          "details": [
+            {
+              "@type": "type.googleapis.com/google.rpc.ErrorInfo",
+              "reason": "API_KEY_INVALID",
+              "domain": "googleapis.com",
+              "metadata": {
+                "service": "generativelanguage.googleapis.com"
+              }
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "output": {
+    "ok": false,
+    "error": {
+      "code": "invalid_key",
+      "message": "API key not valid. Please pass a valid API key.",
+      "uncertain": false,
+      "status": 400,
+      "requestId": null
+    }
+  }
+}

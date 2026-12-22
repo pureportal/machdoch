@@ -1,0 +1,40 @@
+{
+  "input": {
+    "call": "verify",
+    "provider": "openai"
+  },
+  "base": "/v1",
+  "exchanges": [
+    {
+      "method": "GET",
+      "path": "/models",
+      "headers": {
+        "authorization": "Bearer test-key"
+      },
+      "responseHeaders": {
+        "x-request-id": "req_models"
+      },
+      "json": {
+        "object": "list",
+        "data": [
+          {
+            "id": "gpt-4o-mini-tts",
+            "object": "model",
+            "created": 1742403959,
+            "owned_by": "system"
+          },
+          {
+            "id": "gpt-5.6",
+            "object": "model",
+            "created": 1790000000,
+            "owned_by": "system"
+          }
+        ]
+      }
+    }
+  ],
+  "output": {
+    "ok": true,
+    "result": null
+  }
+}

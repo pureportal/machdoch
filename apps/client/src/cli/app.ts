@@ -316,6 +316,14 @@ export const runCli = async (argv: string[]): Promise<CommandName> => {
     writeStdoutLine(JSON.stringify({ version: 1 }));
     return "config";
   }
+  if (argv[0] === "ai-kit") {
+    if (argv.length !== 1) {
+      throw new Error("The AI kit command takes its request on stdin.");
+    }
+    const { runAiKitCommand } = await import("../core/ai-kit.js");
+    await runAiKitCommand(process.stdin, writeStdoutLine);
+    return "config";
+  }
   let args = parseCliArgs(argv);
   if (args.task === "-") {
     args = { ...args, task: await readTaskFromStdin() };
