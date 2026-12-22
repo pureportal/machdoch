@@ -1,3 +1,4 @@
+import { AiError, searchWeb } from "@pureportal/ai";
 import { hasConfiguredValue, loadRuntimeEnvironment } from "./env.js";
 import type {
   RuntimeConfig,
@@ -8,7 +9,6 @@ type ActiveWebSearchProvider = Exclude<WebSearchProvider, "none">;
 
 const DEFAULT_MAX_RESULTS = 8;
 const MAX_RESULTS_LIMIT = 10;
-const PERPLEXITY_SEARCH_URL = "https://api.perplexity.ai/search";
 const TAVILY_SEARCH_URL = "https://api.tavily.com/search";
 const SERPER_SEARCH_URL = "https://google.serper.dev/search";
 
@@ -53,58 +53,28 @@ const runPerplexitySearch = async (
   query: string,
   maxResults: number,
 ): Promise<WebSearchResponse> => {
-  const response = await fetch(PERPLEXITY_SEARCH_URL, {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${apiKey}`,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({
-      query,
-      max_results: maxResults,
-      max_tokens: 8_000,
-      max_tokens_per_page: 1_024,
-    }),
-  });
-
-  if (!response.ok) {
+  const search = await searchWeb({
+    provider: "perplexity",
+    connection: { apiKey },
+    query,
+    maxResults,
+    maxTokens: 8_000,
+    maxTokensPerPage: 1_024,
+  }).catch((error: unknown) => {
     throw new Error(
-      `Perplexity web search request failed: ${await formatHttpError(response)}`,
+      `Perplexity web search request failed: ${error instanceof AiError ? error.message : "the request did not complete."}`,
     );
-  }
-
-  const payload = (await response.json()) as {
-    results?: Array<{
-      title?: unknown;
-      url?: unknown;
-      snippet?: unknown;
-      date?: unknown;
-      last_updated?: unknown;
-    }>;
-  };
+  });
 
   return {
     provider: "perplexity",
     query,
-    results: (payload.results ?? []).flatMap((result) => {
-      const title = coerceString(result.title);
-      const url = coerceString(result.url);
-      const date =
-        coerceString(result.date) ?? coerceString(result.last_updated);
-
-      if (!title || !url) {
-        return [];
-      }
-
-      return [
-        {
-          title,
-          url,
-          snippet: coerceString(result.snippet) ?? "No snippet was returned.",
-          ...(date ? { date } : {}),
-        },
-      ];
-    }),
+    results: search.results.map((result) => ({
+      title: result.title,
+      url: result.url,
+      snippet: result.snippet || "No snippet was returned.",
+      ...(result.date ? { date: result.date } : {}),
+    })),
   };
 };
 
