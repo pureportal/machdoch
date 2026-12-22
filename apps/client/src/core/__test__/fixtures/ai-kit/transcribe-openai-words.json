@@ -1,0 +1,82 @@
+{
+  "input": {
+    "call": "transcribe",
+    "provider": "openai",
+    "request": {
+      "model": "whisper-1",
+      "audio": {
+        "name": "speech.wav",
+        "mediaType": "audio/wav",
+        "data": "UklGRjQAAABXQVZFZm10IBAAAAABAAEAgD4AAAB9AAACABAAZGF0YRAAAAAAAHgAiP/wABD/eACI/wAA"
+      },
+      "words": true,
+      "timeoutMs": 900000,
+      "retry": false,
+      "language": "de"
+    }
+  },
+  "base": "/v1",
+  "exchanges": [
+    {
+      "method": "POST",
+      "path": "/audio/transcriptions",
+      "headers": {
+        "authorization": "Bearer test-key"
+      },
+      "responseHeaders": {
+        "x-request-id": "req_timing"
+      },
+      "json": {
+        "task": "transcribe",
+        "language": "german",
+        "duration": 2,
+        "text": "Hallo Welt",
+        "words": [
+          {
+            "word": "Hallo",
+            "start": 0.125,
+            "end": 0.625
+          },
+          {
+            "word": "Welt",
+            "start": 1,
+            "end": 1.75
+          }
+        ],
+        "usage": {
+          "type": "duration",
+          "seconds": 2
+        }
+      },
+      "form": {
+        "file": "file:speech.wav:audio/wav:60",
+        "model": "whisper-1",
+        "response_format": "verbose_json",
+        "timestamp_granularities[]": "word",
+        "language": "de"
+      }
+    }
+  ],
+  "output": {
+    "ok": true,
+    "result": {
+      "text": "Hallo Welt",
+      "language": "german",
+      "durationSeconds": 2,
+      "segments": [],
+      "words": [
+        {
+          "start": 0.125,
+          "end": 0.625,
+          "text": "Hallo"
+        },
+        {
+          "start": 1,
+          "end": 1.75,
+          "text": "Welt"
+        }
+      ],
+      "requestId": "req_timing"
+    }
+  }
+}

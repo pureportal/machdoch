@@ -73,7 +73,7 @@ pub async fn run(service:&Arc<SpeechService>,mut job:Value,snapshot:&Value,cance
             if service.with_store(|store|super::job_lifecycle::should_yield(store,&job,index>completed))?{return Ok(RunOutcome::Yielded);}
             let upload=work.0.join(format!("{index}.wav"));
             let audio=timing_provider::prepare(&source,&encoder,&upload,window,&cancel).await?;
-            let response=timing_provider::transcribe(&service.client,&key,&upload,transcript_timing::validate_language(&snapshot["input"]["language"])? ,&cancel,dispatched).await?;
+            let response=timing_provider::transcribe(&key,&upload,transcript_timing::validate_language(&snapshot["input"]["language"])? ,&cancel,dispatched).await?;
             let mut chunk=transcript_timing::parse_chunk(&response,window,take["asset"]["duration"].as_f64().ok_or("The source duration is invalid.")?)?;
             chunk["window"]=window.clone();chunk["audioSha256"]=audio["audioSha256"].clone();chunk["uploadDuration"]=audio["uploadDuration"].clone();chunk["receivedAt"]=json!(timestamp());chunk["admittedAt"]=snapshot["admittedAt"].clone();
             if cancel.is_cancelled(){return Err("Transcription cancelled.".into());}
@@ -90,7 +90,7 @@ pub async fn run(service:&Arc<SpeechService>,mut job:Value,snapshot:&Value,cance
     let measured=evidence.last().and_then(|chunk|chunk["receivedAt"].as_str()).ok_or("The transcription completion evidence is missing.")?;
     let quote_date=chrono::DateTime::parse_from_rfc3339(admitted).map_err(|_|"The transcription quote date is damaged.")?.date_naive();
     let estimate=transcript_timing::estimate(&snapshot["pricing"],plan,quote_date)?;
-    let chunks:Vec<Value>=evidence.iter().map(|chunk|json!({"window":chunk["window"],"audioSha256":chunk["audioSha256"],"responseSha256":chunk["responseSha256"],"uploadDuration":chunk["uploadDuration"],"providerText":chunk["providerText"],"language":chunk["language"],"usage":chunk["usage"]})).collect();
+    let chunks:Vec<Value>=evidence.iter().map(|chunk|json!({"window":chunk["window"],"audioSha256":chunk["audioSha256"],"responseSha256":chunk["responseSha256"],"uploadDuration":chunk["uploadDuration"],"providerText":chunk["providerText"],"language":chunk["language"]})).collect();
     let result=json!({"id":identifier()?,"takeId":take["id"],"assetId":take["asset"]["id"],"assetSha256":take["asset"]["sha256"],"provider":"openai","model":transcript_timing::MODEL,"languageHint":snapshot["input"]["language"],"transcript":combined["transcript"],"words":combined["words"],"createdAt":timestamp(),"measuredAt":measured,"jobId":id,"requestHash":snapshot["requestHash"],"provenance":{"encoderSha256":snapshot["encoderSha256"],"sourceDuration":take["asset"]["duration"],"admittedAt":admitted,"sampleRate":16000,"channels":1,"pipeline":1,"chunks":chunks},"pricing":snapshot["pricing"],"estimatedCost":estimate,"reusedFromTimingId":null});
     job["timingId"]=result["id"].clone();job["updatedAt"]=json!(timestamp());
     service.with_store(|store|store.put_timing(&result,&job))?;service.emit(&job);Ok(RunOutcome::Completed)

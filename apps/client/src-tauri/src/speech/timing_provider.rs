@@ -1,5 +1,5 @@
-use futures_util::StreamExt;
-use serde_json::Value;
+use base64::{engine::general_purpose::STANDARD,Engine};
+use serde_json::{json,Value};
 use sha2::{Digest,Sha256};
 use std::path::{Path,PathBuf};
 use std::process::Stdio;
@@ -8,10 +8,11 @@ use std::time::Duration;
 use tokio::io::{AsyncReadExt};
 use tokio::process::Command;
 use tokio_util::sync::CancellationToken;
+use crate::ai_kit::{self,AiKitCall,AiKitFailure,AiKitLimits,AiKitRequest};
 
-const ENDPOINT:&str="https://api.openai.com/v1/audio/transcriptions";
 const MAX_UPLOAD:u64=20*1024*1024;
-const MAX_RESPONSE:usize=8*1024*1024;
+const TRANSCRIPTION_TIMEOUT_MS:u64=900_000;
+const KIT_LIMITS:AiKitLimits=AiKitLimits{output_bytes:16*1024*1024,timeout:Duration::from_secs(920)};
 
 fn command(binary:&Path)->Command{
     let mut command=Command::new(binary);
@@ -77,30 +78,34 @@ pub async fn prepare(source:&Path,encoder:&Path,output:&Path,window:&Value,cance
     Ok(serde_json::json!({"audioSha256":digest,"uploadDuration":actual}))
 }
 
-pub async fn transcribe(client:&reqwest::Client,key:&str,path:&Path,language:Option<&str>,cancel:&CancellationToken,dispatched:&AtomicBool)->Result<Value,String>{
-    transcribe_at(client,ENDPOINT,key,path,language,cancel,dispatched).await
+pub(super) fn kit_request(audio:&[u8],language:Option<&str>)->AiKitRequest{
+    let mut request=json!({"model":super::transcript_timing::MODEL,"audio":{"name":"speech.wav","mediaType":"audio/wav","data":STANDARD.encode(audio)},"words":true,"timeoutMs":TRANSCRIPTION_TIMEOUT_MS,"retry":false});
+    if let Some(language)=language{request["language"]=json!(language);}
+    AiKitRequest{call:AiKitCall::Transcribe,provider:"openai",request}
 }
 
-async fn transcribe_at(client:&reqwest::Client,endpoint:&str,key:&str,path:&Path,language:Option<&str>,cancel:&CancellationToken,dispatched:&AtomicBool)->Result<Value,String>{
+pub async fn transcribe(key:&str,path:&Path,language:Option<&str>,cancel:&CancellationToken,dispatched:&AtomicBool)->Result<Value,String>{
     if cancel.is_cancelled(){return Err("Transcription cancelled.".into());}
     if key.trim().is_empty(){return Err("Configure the OpenAI API key before transcribing audio.".into());}
-    let file=tokio::fs::File::open(path).await.map_err(|_|"Prepared audio could not be opened for upload.")?;
-    let length=file.metadata().await.map_err(|_|"Prepared audio size is unavailable.")?.len();
+    let length=tokio::fs::metadata(path).await.map_err(|_|"Prepared audio size is unavailable.")?.len();
     if length==0||length>MAX_UPLOAD{return Err("Keep each upload within the local 20 MiB guard.".into());}
-    let stream=futures_util::stream::try_unfold(file,|mut file|async move{let mut bytes=vec![0u8;65536];let count=file.read(&mut bytes).await?;if count==0{Ok::<_,std::io::Error>(None)}else{bytes.truncate(count);Ok(Some((bytes,file)))}});
-    let part=reqwest::multipart::Part::stream_with_length(reqwest::Body::wrap_stream(stream),length).file_name("speech.wav").mime_str("audio/wav").map_err(|_|"The transcription upload format is invalid.")?;
-    let mut form=reqwest::multipart::Form::new().part("file",part).text("model",super::transcript_timing::MODEL).text("response_format","verbose_json").text("timestamp_granularities[]","word");
-    if let Some(language)=language{form=form.text("language",language.to_owned());}
-    let work=async{
-        dispatched.store(true,Ordering::SeqCst);
-        let response=client.post(endpoint).bearer_auth(key).timeout(Duration::from_secs(900)).multipart(form).send().await.map_err(|_|"The OpenAI transcription request was interrupted. Review usage before retrying.")?;
-        let status=response.status();
-        if !status.is_success(){let code=status.as_u16();if (400..500).contains(&code)&&code!=408{dispatched.store(false,Ordering::SeqCst);}return Err(if code==404{"The OpenAI transcription model is unavailable. Check account access before retrying.".into()}else{crate::speech_error::response_error("OpenAI",code)});}
-        let mut chunks=response.bytes_stream();let mut bytes=Vec::new();
-        while let Some(chunk)=chunks.next().await{let chunk=chunk.map_err(|_|"The transcription response was interrupted.")?;if bytes.len()+chunk.len()>MAX_RESPONSE{return Err("The transcription response exceeded its local guard. Align a shorter take.".into());}bytes.extend_from_slice(&chunk);}
-        serde_json::from_slice(&bytes).map_err(|_|"The transcription provider returned invalid JSON. Review usage before retrying.".into())
-    };
-    tokio::select!{biased;_=cancel.cancelled()=>Err("Transcription cancelled.".into()),result=work=>result}
+    let audio=tokio::fs::read(path).await.map_err(|_|"Prepared audio could not be opened for upload.")?;
+    let request=kit_request(&audio,language);drop(audio);
+    dispatched.store(true,Ordering::SeqCst);
+    received(ai_kit::call(&request,key,KIT_LIMITS,cancel).await,dispatched)
+}
+
+pub(super) fn received(result:Result<Value,AiKitFailure>,dispatched:&AtomicBool)->Result<Value,String>{
+    result.map_err(|failure|{
+        if !failure.uncertain{dispatched.store(false,Ordering::SeqCst);}
+        match (failure.code.as_str(),failure.status){
+            ("canceled",_)=>"Transcription cancelled.".into(),
+            (_,Some(404))=>"The OpenAI transcription model is unavailable. Check account access before retrying.".into(),
+            (_,Some(status))=>crate::speech_error::response_error("OpenAI",status),
+            _ if failure.uncertain=>"The OpenAI transcription request was interrupted. Review usage before retrying.".into(),
+            _=>"The OpenAI transcription could not start. Check the speech settings before retrying.".into(),
+        }
+    })
 }
 
 #[cfg(test)]
