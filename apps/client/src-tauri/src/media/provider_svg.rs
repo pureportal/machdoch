@@ -1,14 +1,13 @@
 use std::{collections::HashMap, time::Duration};
 
 use base64::{engine::general_purpose::STANDARD as BASE64_STANDARD, Engine as _};
-use reqwest::{
-    multipart::{Form, Part},
-    redirect::Policy,
-    Client, Response, StatusCode, Url,
-};
+use reqwest::{redirect::Policy, Client, Response, StatusCode, Url};
 use serde::{Deserialize, Serialize};
-use serde_json::Value;
+use serde_json::{json, Value};
 use sha2::{Digest as _, Sha256};
+use tokio_util::sync::CancellationToken;
+
+use crate::ai_kit::{self, AiKitCall, AiKitFailure, AiKitLimits, AiKitRequest};
 
 use super::{
     database,
@@ -20,10 +19,7 @@ use super::{
 #[path = "provider_svg_critic.rs"]
 mod critic;
 
-const QUIVER_ENDPOINT: &str = "https://api.quiver.ai/v1/svgs/generations";
-const QUIVER_VECTORIZE_ENDPOINT: &str = "https://api.quiver.ai/v1/svgs/vectorizations";
-const RECRAFT_ENDPOINT: &str = "https://external.api.recraft.ai/v1/images/generations/vector";
-const RECRAFT_VECTORIZE_ENDPOINT: &str = "https://external.api.recraft.ai/v1/images/vectorize";
+const SVG_TIMEOUT_MS: u64 = 300_000;
 const MAX_RESPONSE_BYTES: usize = 64 * 1024 * 1024;
 const MAX_SVG_BYTES: usize = 8 * 1024 * 1024;
 const MAX_ERROR_BYTES: usize = 1024 * 1024;
@@ -31,6 +27,10 @@ const MAX_REFERENCE_EDGE: u32 = 4_000;
 const MAX_REFERENCE_BYTES: usize = 12 * 1024 * 1024;
 const MAX_RECRAFT_REFERENCE_BYTES: usize = 10 * 1024 * 1024;
 const MAX_REFERENCE_TOTAL_BYTES: u64 = 64 * 1024 * 1024;
+const SVG_LIMITS: AiKitLimits = AiKitLimits {
+    output_bytes: MAX_RESPONSE_BYTES,
+    timeout: Duration::from_secs(320),
+};
 
 #[derive(Debug)]
 pub(crate) struct PreparedSvgReference {
@@ -150,65 +150,6 @@ struct CriticFailure {
     provider_request_id: Option<String>,
 }
 
-#[derive(Serialize)]
-struct QuiverRequest<'a> {
-    model: &'a str,
-    prompt: &'a str,
-    instructions: String,
-    attributes: QuiverSvgAttributes,
-    n: u32,
-    max_output_tokens: u32,
-    temperature: f32,
-    top_p: f32,
-    presence_penalty: f32,
-    stream: bool,
-    #[serde(skip_serializing_if = "Vec::is_empty")]
-    references: Vec<QuiverReference>,
-}
-
-#[derive(Serialize)]
-struct QuiverReference {
-    base64: String,
-}
-
-#[derive(Serialize)]
-struct QuiverVectorizeRequest<'a> {
-    model: &'a str,
-    image: QuiverReference,
-    attributes: QuiverSvgAttributes,
-    max_output_tokens: u32,
-    temperature: f64,
-    top_p: f64,
-    presence_penalty: f64,
-    stream: bool,
-    auto_crop: bool,
-    target_size: u32,
-}
-
-#[derive(Serialize)]
-struct QuiverSvgAttributes {
-    #[serde(rename = "viewBox")]
-    view_box: QuiverViewBox,
-}
-
-#[derive(Serialize)]
-#[serde(rename_all = "camelCase")]
-struct QuiverViewBox {
-    min_x: u32,
-    min_y: u32,
-    width: u32,
-    height: u32,
-}
-
-#[derive(Serialize)]
-struct RecraftRequest<'a> {
-    prompt: &'a str,
-    model: &'a str,
-    n: u32,
-    size: &'a str,
-    response_format: &'static str,
-}
-
 #[derive(Deserialize)]
 struct RepairEnvelope {
     #[serde(rename = "revisedSvg")]
@@ -233,15 +174,22 @@ pub(crate) async fn generate(
     reference_plan: &SvgReferencePlan,
     env: &HashMap<String, String>,
 ) -> Result<GeneratedSvgBatch, SvgGenerationFailure> {
-    let client = create_client()?;
-    let raw = if request.mode == "vectorize" && request.model_id.starts_with("quiver:") {
-        vectorize_quiver(&client, request, reference_plan, env).await?
-    } else if request.mode == "vectorize" && request.model_id.starts_with("recraft:") {
-        vectorize_recraft(&client, reference_plan, env).await?
-    } else if request.model_id.starts_with("quiver:") {
-        generate_quiver(&client, request, reference_plan, env).await?
+    let raw = if request.model_id.starts_with("quiver:") {
+        let api_key = required_secret(env, "QUIVERAI_API_KEY", "Quiver")?;
+        let kit = if request.mode == "vectorize" {
+            quiver_vectorize_request(request, reference_plan)?
+        } else {
+            quiver_request(request, reference_plan)
+        };
+        kit_svg_batch(&kit, api_key, "Quiver").await?
     } else if request.model_id.starts_with("recraft:") {
-        generate_recraft(&client, request, env).await?
+        let api_key = required_secret(env, "RECRAFT_API_KEY", "Recraft")?;
+        let kit = if request.mode == "vectorize" {
+            recraft_vectorize_request(reference_plan)?
+        } else {
+            recraft_request(request)
+        };
+        kit_svg_batch(&kit, api_key, "Recraft").await?
     } else if request.model_id == "local-svg:IntroSVG-Qwen2.5-VL-7B" {
         let app = app.clone();
         let paths = paths.clone();
@@ -265,7 +213,7 @@ pub(crate) async fn generate(
             provider_credits: None,
         }
     } else if request.model_id.starts_with("local-svg:") {
-        generate_local(&client, request, reference_plan, env).await?
+        generate_local(&create_client()?, request, reference_plan, env).await?
     } else {
         return Err(SvgGenerationFailure::rejected(
             format!("unsupported SVG generation model {}", request.model_id),
@@ -543,150 +491,160 @@ fn evaluate_candidate(
     })
 }
 
-async fn generate_quiver(
-    client: &Client,
-    request: &GenerateMediaSvgRequest,
-    reference_plan: &SvgReferencePlan,
-    env: &HashMap<String, String>,
-) -> Result<RawSvgBatch, SvgGenerationFailure> {
-    let api_key = required_secret(env, "QUIVERAI_API_KEY", "Quiver")?;
-    let model = request
-        .model_id
-        .strip_prefix("quiver:")
-        .unwrap_or("arrow-1.1-max");
-    let provider_request = QuiverRequest {
-        model,
-        prompt: &request.prompt,
-        instructions: provider_instructions(request, reference_plan),
-        attributes: quiver_svg_attributes(request, reference_plan),
-        n: request.candidate_count,
-        max_output_tokens: 65_536,
-        temperature: if request.model_policy == "fast" {
-            0.4
-        } else {
-            0.7
-        },
-        top_p: 0.95,
-        presence_penalty: 0.2,
-        stream: false,
-        references: reference_plan
-            .sources
-            .iter()
-            .map(|source| QuiverReference {
-                base64: BASE64_STANDARD.encode(&source.upload_bytes),
-            })
-            .collect(),
-    };
-    let response = client
-        .post(QUIVER_ENDPOINT)
-        .bearer_auth(api_key)
-        .header("x-trace-id", quiver_trace_id(&request.run_id))
-        .json(&provider_request)
-        .send()
-        .await
-        .map_err(classify_submission_error)?;
-    ingest_inline_or_url_response(response, "Quiver").await
+fn source_image(source: &PreparedSvgReference) -> Value {
+    json!({"mediaType": "image/png", "data": BASE64_STANDARD.encode(&source.upload_bytes)})
 }
 
-async fn vectorize_quiver(
-    client: &Client,
-    request: &GenerateMediaSvgRequest,
+fn vectorization_source(
     reference_plan: &SvgReferencePlan,
-    env: &HashMap<String, String>,
-) -> Result<RawSvgBatch, SvgGenerationFailure> {
-    let api_key = required_secret(env, "QUIVERAI_API_KEY", "Quiver")?;
-    let source = reference_plan.sources.first().ok_or_else(|| {
-        SvgGenerationFailure::rejected("Quiver vectorization requires one source image", None)
-    })?;
-    let model = request
-        .model_id
-        .strip_prefix("quiver:")
-        .unwrap_or("arrow-1.1");
-    let provider_request = QuiverVectorizeRequest {
-        model,
-        image: QuiverReference {
-            base64: BASE64_STANDARD.encode(&source.upload_bytes),
-        },
-        attributes: quiver_svg_attributes(request, reference_plan),
-        max_output_tokens: 65_536,
-        temperature: if request.model_policy == "fast" {
-            0.2
-        } else {
-            0.4
-        },
-        top_p: 0.95,
-        presence_penalty: 0.0,
-        stream: false,
-        auto_crop: request.auto_crop,
-        target_size: request.target_size,
-    };
-    let response = client
-        .post(QUIVER_VECTORIZE_ENDPOINT)
-        .bearer_auth(api_key)
-        .header("x-trace-id", quiver_trace_id(&request.run_id))
-        .json(&provider_request)
-        .send()
-        .await
-        .map_err(classify_submission_error)?;
-    ingest_inline_or_url_response(response, "Quiver").await
-}
-
-async fn vectorize_recraft(
-    client: &Client,
-    reference_plan: &SvgReferencePlan,
-    env: &HashMap<String, String>,
-) -> Result<RawSvgBatch, SvgGenerationFailure> {
-    let api_key = required_secret(env, "RECRAFT_API_KEY", "Recraft")?;
-    let source = reference_plan.sources.first().ok_or_else(|| {
-        SvgGenerationFailure::rejected("Recraft vectorization requires one source image", None)
-    })?;
-    let file = Part::bytes(source.upload_bytes.clone())
-        .file_name("machdoch-vectorization-source.png")
-        .mime_str("image/png")
-        .map_err(|error| {
+    provider: &str,
+) -> Result<Value, SvgGenerationFailure> {
+    reference_plan
+        .sources
+        .first()
+        .map(source_image)
+        .ok_or_else(|| {
             SvgGenerationFailure::rejected(
-                format!("failed to prepare Recraft vectorization upload: {error}"),
+                format!("{provider} vectorization requires one source image"),
                 None,
             )
-        })?;
-    let form = Form::new()
-        .part("file", file)
-        .text("response_format", "b64_json");
-    let response = client
-        .post(RECRAFT_VECTORIZE_ENDPOINT)
-        .bearer_auth(api_key)
-        .multipart(form)
-        .send()
-        .await
-        .map_err(classify_submission_error)?;
-    ingest_inline_or_url_response(response, "Recraft").await
+        })
 }
 
-async fn generate_recraft(
-    client: &Client,
+fn quiver_request(
     request: &GenerateMediaSvgRequest,
-    env: &HashMap<String, String>,
+    reference_plan: &SvgReferencePlan,
+) -> AiKitRequest {
+    let mut body = json!({
+        "model": request.model_id.strip_prefix("quiver:").unwrap_or("arrow-1.1-max"),
+        "prompt": request.prompt,
+        "instructions": provider_instructions(request, reference_plan),
+        "size": svg_size(request, reference_plan),
+        "count": request.candidate_count,
+        "format": "svg",
+        "temperature": if request.model_policy == "fast" { 0.4 } else { 0.7 },
+        "topP": 0.95,
+        "presencePenalty": 0.2,
+        "maxOutputTokens": 65_536,
+        "timeoutMs": SVG_TIMEOUT_MS,
+        "retry": false,
+    });
+    if !reference_plan.sources.is_empty() {
+        body["images"] = reference_plan.sources.iter().map(source_image).collect();
+    }
+    AiKitRequest {
+        call: AiKitCall::Image,
+        provider: "quiver",
+        request: body,
+    }
+}
+
+fn quiver_vectorize_request(
+    request: &GenerateMediaSvgRequest,
+    reference_plan: &SvgReferencePlan,
+) -> Result<AiKitRequest, SvgGenerationFailure> {
+    Ok(AiKitRequest {
+        call: AiKitCall::Vectorize,
+        provider: "quiver",
+        request: json!({
+            "model": request.model_id.strip_prefix("quiver:").unwrap_or("arrow-1.1"),
+            "image": vectorization_source(reference_plan, "Quiver")?,
+            "size": svg_size(request, reference_plan),
+            "targetSize": request.target_size,
+            "autoCrop": request.auto_crop,
+            "temperature": if request.model_policy == "fast" { 0.2 } else { 0.4 },
+            "topP": 0.95,
+            "presencePenalty": 0,
+            "maxOutputTokens": 65_536,
+            "timeoutMs": SVG_TIMEOUT_MS,
+            "retry": false,
+        }),
+    })
+}
+
+fn recraft_request(request: &GenerateMediaSvgRequest) -> AiKitRequest {
+    AiKitRequest {
+        call: AiKitCall::Image,
+        provider: "recraft",
+        request: json!({
+            "model": request.model_id.strip_prefix("recraft:").unwrap_or("recraftv4_1_pro_vector"),
+            "prompt": request.prompt,
+            "count": request.candidate_count.min(6),
+            "size": request.aspect_ratio,
+            "format": "svg",
+            "timeoutMs": SVG_TIMEOUT_MS,
+            "retry": false,
+        }),
+    }
+}
+
+fn recraft_vectorize_request(
+    reference_plan: &SvgReferencePlan,
+) -> Result<AiKitRequest, SvgGenerationFailure> {
+    Ok(AiKitRequest {
+        call: AiKitCall::Vectorize,
+        provider: "recraft",
+        request: json!({
+            "image": vectorization_source(reference_plan, "Recraft")?,
+            "timeoutMs": SVG_TIMEOUT_MS,
+            "retry": false,
+        }),
+    })
+}
+
+async fn kit_svg_batch(
+    kit: &AiKitRequest,
+    api_key: &str,
+    provider: &str,
 ) -> Result<RawSvgBatch, SvgGenerationFailure> {
-    let api_key = required_secret(env, "RECRAFT_API_KEY", "Recraft")?;
-    let model = request
-        .model_id
-        .strip_prefix("recraft:")
-        .unwrap_or("recraftv4_1_pro_vector");
-    let provider_request = RecraftRequest {
-        prompt: &request.prompt,
-        model,
-        n: request.candidate_count.min(6),
-        size: &request.aspect_ratio,
-        response_format: "b64_json",
-    };
-    let response = client
-        .post(RECRAFT_ENDPOINT)
-        .bearer_auth(api_key)
-        .json(&provider_request)
-        .send()
-        .await
-        .map_err(classify_submission_error)?;
-    ingest_inline_or_url_response(response, "Recraft").await
+    svg_batch(
+        ai_kit::call(kit, api_key, SVG_LIMITS, &CancellationToken::new()).await,
+        provider,
+    )
+}
+
+fn svg_batch(
+    outcome: Result<Value, AiKitFailure>,
+    provider: &str,
+) -> Result<RawSvgBatch, SvgGenerationFailure> {
+    let result = outcome.map_err(|error| {
+        let diagnostic = match error.status {
+            Some(status) => format!("{provider} returned HTTP {status}: {}", error.message),
+            None => format!("{provider} failed: {}", error.message),
+        };
+        if error.uncertain {
+            SvgGenerationFailure::unknown(diagnostic, error.request_id)
+        } else {
+            SvgGenerationFailure::rejected(diagnostic, error.request_id)
+        }
+    })?;
+    let provider_request_id = result["requestId"].as_str().map(ToOwned::to_owned);
+    let candidates = result["images"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter(|image| image["mediaType"] == "image/svg+xml")
+        .map(|image| {
+            image["data"]
+                .as_str()
+                .and_then(|data| BASE64_STANDARD.decode(data).ok())
+                .filter(|bytes| bytes.len() <= MAX_SVG_BYTES)
+        })
+        .collect::<Option<Vec<_>>>()
+        .filter(|candidates| !candidates.is_empty())
+        .ok_or_else(|| {
+            SvgGenerationFailure::unknown(
+                format!("{provider} returned no SVG candidates"),
+                provider_request_id.clone(),
+            )
+        })?;
+    Ok(RawSvgBatch {
+        candidates,
+        provider_request_id,
+        provider_credits: result["usage"]["costUsd"]
+            .as_f64()
+            .map(|cost| (cost * 100.0).round() as u64),
+    })
 }
 
 async fn generate_local(
@@ -818,10 +776,7 @@ fn provider_instructions(
     ) + &reference_instruction
 }
 
-fn quiver_svg_attributes(
-    request: &GenerateMediaSvgRequest,
-    reference_plan: &SvgReferencePlan,
-) -> QuiverSvgAttributes {
+fn svg_size(request: &GenerateMediaSvgRequest, reference_plan: &SvgReferencePlan) -> String {
     let (width, height) = if request.mode == "vectorize" {
         reference_plan
             .sources
@@ -836,18 +791,7 @@ fn quiver_svg_attributes(
             _ => (1_024, 1_024),
         }
     };
-    QuiverSvgAttributes {
-        view_box: QuiverViewBox {
-            min_x: 0,
-            min_y: 0,
-            width,
-            height,
-        },
-    }
-}
-
-fn quiver_trace_id(run_id: &str) -> String {
-    format!("machdoch-{:x}", Sha256::digest(run_id.as_bytes()))
+    format!("{width}x{height}")
 }
 
 async fn ingest_inline_or_url_response(
@@ -1315,7 +1259,7 @@ pub(crate) fn policy_snapshot(
         };
     MediaProviderPolicySnapshot {
         adapter_id: adapter_id.to_string(),
-        adapter_version: "1.2.0".to_string(),
+        adapter_version: "1.3.0".to_string(),
         endpoint_version: endpoint_version.to_string(),
         region: if request.model_id == "local-svg:IntroSVG-Qwen2.5-VL-7B" {
             "local-device".to_string()
@@ -1432,6 +1376,10 @@ async fn read_provider_error(response: Response, status: StatusCode, provider: &
 }
 
 #[cfg(test)]
+#[path = "provider_svg_kit_tests.rs"]
+mod kit_tests;
+
+#[cfg(test)]
 mod tests {
     use super::*;
 
@@ -1446,54 +1394,6 @@ mod tests {
         extract_svg_outputs(&value, &mut inline, &mut urls);
         assert_eq!(inline.len(), 2);
         assert!(urls.is_empty());
-    }
-
-    #[test]
-    fn serializes_quiver_vectorization_controls_and_inline_source() {
-        let request = QuiverVectorizeRequest {
-            model: "arrow-1.1-max",
-            image: QuiverReference {
-                base64: "cG5n".to_string(),
-            },
-            attributes: QuiverSvgAttributes {
-                view_box: QuiverViewBox {
-                    min_x: 0,
-                    min_y: 0,
-                    width: 1_200,
-                    height: 800,
-                },
-            },
-            max_output_tokens: 65_536,
-            temperature: 0.4,
-            top_p: 0.95,
-            presence_penalty: 0.0,
-            stream: false,
-            auto_crop: true,
-            target_size: 2_048,
-        };
-
-        assert_eq!(
-            serde_json::to_value(request).unwrap(),
-            serde_json::json!({
-                "model": "arrow-1.1-max",
-                "image": {"base64": "cG5n"},
-                "attributes": {
-                    "viewBox": {"minX": 0, "minY": 0, "width": 1200, "height": 800}
-                },
-                "max_output_tokens": 65536,
-                "temperature": 0.4,
-                "top_p": 0.95,
-                "presence_penalty": 0.0,
-                "stream": false,
-                "auto_crop": true,
-                "target_size": 2048,
-            })
-        );
-        let trace_id = quiver_trace_id("run:\r\nunsafe");
-        assert_eq!(trace_id.len(), "machdoch-".len() + 64);
-        assert!(trace_id
-            .chars()
-            .all(|character| character.is_ascii_alphanumeric() || character == '-'));
     }
 
     #[test]
