@@ -58,7 +58,7 @@ pub fn parse_chunk(response:&Value,chunk:&Value,total_duration:f64)->Result<Valu
     let mut retained=Vec::new();
     let mut previous=0.0;
     for word in words{
-        let word_text=word["word"].as_str().filter(|text|!text.trim().is_empty()&&text.len()<=4096).ok_or("The transcription returned an invalid timed word.")?;
+        let word_text=word["text"].as_str().filter(|text|!text.trim().is_empty()&&text.len()<=4096).ok_or("The transcription returned an invalid timed word.")?;
         let start=word["start"].as_f64().filter(|value|value.is_finite()&&*value>=previous).ok_or("The transcription word order or start time is invalid.")?;
         let end=word["end"].as_f64().filter(|value|value.is_finite()&&*value>=start&&*value<=to-from).ok_or("The transcription word extends outside its measured audio chunk.")?;
         previous=start;
@@ -67,13 +67,8 @@ pub fn parse_chunk(response:&Value,chunk:&Value,total_duration:f64)->Result<Valu
         if from+end>total_duration{return Err("The transcription timing extends beyond the source take.".into());}
         retained.push(json!({"text":word_text,"start":from+start,"end":from+end}));
     }
-    let usage=match response.get("usage"){
-        None=>Value::Null,
-        Some(usage) if usage["type"]=="duration"=>json!({"type":"duration","seconds":usage["seconds"].as_f64().filter(|value|value.is_finite()&&*value>=0.0).ok_or("The provider's duration usage is invalid.")?}),
-        Some(_)=>return Err("The timestamp model returned an unexpected usage contract.".into()),
-    };
-    let language=match response.get("language"){None=>Value::Null,Some(language)=>json!(language.as_str().filter(|value|!value.is_empty()&&value.len()<=128).ok_or("The detected language is invalid.")?)};
-    Ok(json!({"providerText":text,"words":retained,"language":language,"usage":usage,"responseSha256":format!("{:x}",Sha256::digest(response.to_string().as_bytes()))}))
+    let language=match &response["language"]{Value::Null=>Value::Null,language=>json!(language.as_str().filter(|value|!value.is_empty()&&value.len()<=128).ok_or("The detected language is invalid.")?)};
+    Ok(json!({"providerText":text,"words":retained,"language":language,"responseSha256":format!("{:x}",Sha256::digest(response.to_string().as_bytes()))}))
 }
 
 pub fn combine(chunks:&[Value],duration:f64)->Result<Value,String>{

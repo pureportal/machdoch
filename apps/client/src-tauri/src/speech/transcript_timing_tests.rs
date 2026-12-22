@@ -21,15 +21,15 @@ fn duration_pricing_counts_uploaded_overlap_and_verified_billing_increments(){
 #[test]
 fn overlap_retention_preserves_repeated_words_without_synthesizing_boundaries(){
     let windows=chunks(601.0).unwrap();
-    let first=parse_chunk(&json!({"text":"Again again","words":[{"word":"Again","start":599.1,"end":599.5},{"word":"again","start":600.1,"end":600.5}],"language":"english","usage":{"type":"duration","seconds":601}}),&windows[0],601.0).unwrap();
-    let second=parse_chunk(&json!({"text":"Again again","words":[{"word":"Again","start":0.1,"end":0.5},{"word":"again","start":1.1,"end":1.5}],"language":"english"}),&windows[1],601.0).unwrap();
+    let first=parse_chunk(&json!({"text":"Again again","words":[{"text":"Again","start":599.1,"end":599.5},{"text":"again","start":600.1,"end":600.5}],"language":"english"}),&windows[0],601.0).unwrap();
+    let second=parse_chunk(&json!({"text":"Again again","words":[{"text":"Again","start":0.1,"end":0.5},{"text":"again","start":1.1,"end":1.5}],"language":"english"}),&windows[1],601.0).unwrap();
     let result=combine(&[first,second],601.0).unwrap();assert_eq!(result["transcript"],"Again again");assert_eq!(result["words"].as_array().unwrap().len(),2);assert_eq!(result["words"][1]["start"],600.1);
 }
 
 #[test]
 fn timing_requires_measured_ordered_word_data_and_reports_absent_timestamps(){
     let window=&chunks(1.0).unwrap()[0];
-    for response in [json!({"text":"Hello"}),json!({"text":"Hello","words":[]}),json!({"text":"Hello","words":[{"word":"Hello","start":0,"end":2}]}),json!({"text":"Hello","words":[{"word":"Hello","start":0.8,"end":0.9},{"word":"there","start":0.1,"end":0.2}]}),json!({"text":"Hello","words":[{"word":"Hello","start":0,"end":1}],"usage":{"type":"tokens"}})]{assert!(parse_chunk(&response,window,1.0).is_err());}
+    for response in [json!({"text":"Hello"}),json!({"text":"Hello","words":[]}),json!({"text":"Hello","words":[{"text":"Hello","start":0,"end":2}]}),json!({"text":"Hello","words":[{"text":"Hello","start":0.8,"end":0.9},{"text":"there","start":0.1,"end":0.2}]}),json!({"text":"Hello","words":[{"text":"Hello","start":0,"end":1}],"language":42})]{assert!(parse_chunk(&response,window,1.0).is_err());}
     let silence=parse_chunk(&json!({"text":"","words":[]}),window,1.0).unwrap();assert!(combine(&[silence],1.0).unwrap()["words"].as_array().unwrap().is_empty());
 }
 
@@ -44,7 +44,7 @@ fn timing_identity_pins_audio_language_model_and_preprocessing(){
 fn word_timing_cannot_extend_past_the_source_even_within_one_resampled_frame(){
     let window=&chunks(1.0).unwrap()[0];
     let outside=1.0+0.5/SAMPLE_RATE as f64;
-    assert!(parse_chunk(&json!({"text":"word","words":[{"word":"word","start":0.5,"end":outside}]}),window,1.0).is_err());
+    assert!(parse_chunk(&json!({"text":"word","words":[{"text":"word","start":0.5,"end":outside}]}),window,1.0).is_err());
     assert!(combine(&[json!({"words":[{"text":"word","start":0.5,"end":outside}]})],1.0).is_err());
-    assert!(parse_chunk(&json!({"text":"word","words":[{"word":"word","start":0.5,"end":1.0}]}),window,1.0).is_ok());
+    assert!(parse_chunk(&json!({"text":"word","words":[{"text":"word","start":0.5,"end":1.0}]}),window,1.0).is_ok());
 }
