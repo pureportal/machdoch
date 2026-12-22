@@ -21,18 +21,16 @@ test("admins see and revoke the apps members connected to the organization", asy
     cookie: string;
   };
   const [name, value] = cookie.split("=") as [string, string];
-  await page
-    .context()
-    .addCookies([
-      {
-        name,
-        value,
-        url: baseURL!,
-        secure: true,
-        httpOnly: true,
-        sameSite: "Lax",
-      },
-    ]);
+  await page.context().addCookies([
+    {
+      name,
+      value,
+      url: baseURL!,
+      secure: true,
+      httpOnly: true,
+      sameSite: "Lax",
+    },
+  ]);
 
   await page.goto("/cloud/settings/organization-apps", {
     waitUntil: "networkidle",
