@@ -2,7 +2,11 @@
 
 import { EmailSettings } from "./email-settings";
 import { MimoriiSettings } from "./mimorii-settings";
-import { CloudOrganizationAccess, CloudSignInSettings } from "./cloud-auth";
+import {
+  CloudOrganizationAccess,
+  CloudOrganizationConnectedApps,
+  CloudSignInSettings,
+} from "./cloud-auth";
 import { OrganizationBranding } from "./organization-branding";
 import { RoleSettings } from "./role-settings";
 
@@ -27,6 +31,7 @@ export type AdministrationSection =
   | "members"
   | "roles"
   | "sso"
+  | "organization-apps"
   | "sign-in"
   | "email"
   | "mimorii";
@@ -84,6 +89,19 @@ export function CloudSettings({
       {section === "roles" && <RoleSettings roles={data.roles} actor={actor} />}
       {section === "sso" && (
         <CloudOrganizationAccess organizationId={data.organization.id} />
+      )}
+      {section === "organization-apps" && (
+        <section
+          className="cloud-settings-section"
+          aria-labelledby="organization-apps-heading"
+        >
+          <header>
+            <h2 id="organization-apps-heading">Connected apps</h2>
+          </header>
+          <CloudOrganizationConnectedApps
+            organizationId={data.organization.id}
+          />
+        </section>
       )}
       {section === "sign-in" && <CloudSignInSettings />}
       {section === "email" && <EmailSettings owner={actor.owner} />}

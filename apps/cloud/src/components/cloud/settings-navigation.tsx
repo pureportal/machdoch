@@ -80,6 +80,7 @@ const sectionIcons: Record<SettingsSectionId, LucideIcon> = {
   members: Users,
   roles: Shield,
   sso: KeyRound,
+  "organization-apps": Plug,
   "sign-in": LogIn,
   email: Mail,
   branding: Palette,

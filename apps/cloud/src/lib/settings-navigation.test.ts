@@ -62,6 +62,7 @@ describe("settings navigation", () => {
           "Members",
           "Roles",
           "Access",
+          "Connected apps",
           "Sign-in",
           "Email",
           "Branding",
