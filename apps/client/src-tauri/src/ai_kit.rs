@@ -16,6 +16,10 @@ const MAX_DIAGNOSTIC_BYTES: u64 = 64 * 1024;
 pub(crate) enum AiKitCall {
     Run,
     Verify,
+    Image,
+    Speak,
+    Transcribe,
+    Models,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
@@ -54,17 +58,21 @@ pub(crate) struct AiKitRequest {
     pub(crate) request: Value,
 }
 
-#[derive(Serialize)]
-struct Connection<'a> {
+#[derive(Debug, Clone, Copy, Serialize)]
+pub(crate) struct AiKitConnection<'a> {
     #[serde(rename = "apiKey")]
-    api_key: &'a str,
+    pub(crate) api_key: &'a str,
+    #[serde(rename = "baseUrl", skip_serializing_if = "Option::is_none")]
+    pub(crate) base_url: Option<&'a str>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) region: Option<&'a str>,
 }
 
 #[derive(Serialize)]
 struct Exchange<'a> {
     #[serde(flatten)]
     request: &'a AiKitRequest,
-    connection: Connection<'a>,
+    connection: AiKitConnection<'a>,
 }
 
 #[derive(Deserialize)]
@@ -80,10 +88,24 @@ pub(crate) async fn call(
     limits: AiKitLimits,
     cancel: &CancellationToken,
 ) -> Result<Value, AiKitFailure> {
+    let connection = AiKitConnection {
+        api_key,
+        base_url: None,
+        region: None,
+    };
+    call_at(request, connection, limits, cancel).await
+}
+
+pub(crate) async fn call_at(
+    request: &AiKitRequest,
+    connection: AiKitConnection<'_>,
+    limits: AiKitLimits,
+    cancel: &CancellationToken,
+) -> Result<Value, AiKitFailure> {
     let input = Zeroizing::new(
         serde_json::to_vec(&Exchange {
             request,
-            connection: Connection { api_key },
+            connection,
         })
         .map_err(|_| {
             AiKitFailure::local(

@@ -11,6 +11,7 @@ import { runAiKitCommand } from "./ai-kit.js";
 
 interface Fixture {
   input: Record<string, unknown>;
+  connection?: Record<string, string>;
   base: string;
   exchanges: RecordedExchange[];
   output: unknown;
@@ -47,6 +48,7 @@ describe("ai-kit command", () => {
       connection: {
         apiKey: API_KEY,
         baseUrl: `${provider.url}${fixture.base}`,
+        ...fixture.connection,
       },
     });
 
@@ -59,13 +61,20 @@ describe("ai-kit command", () => {
         headers: headers ?? {},
       })),
     );
-    expect(provider.requests.map(({ body }) => body)).toEqual(
-      fixture.exchanges.map(({ body }) => body),
+    expect(provider.requests.map(({ body, form }) => ({ body, form }))).toEqual(
+      fixture.exchanges.map(({ body, form }) => ({ body, form })),
     );
   });
 
   it.each([
-    ["an unknown call", { call: "image", provider: "openai", connection: {} }],
+    [
+      "an unknown call",
+      { call: "translate", provider: "openai", connection: {} },
+    ],
+    [
+      "a media call without a request",
+      { call: "image", provider: "openai", connection: {} },
+    ],
     [
       "a subscription provider",
       {
@@ -89,7 +98,7 @@ describe("ai-kit command", () => {
       {
         call: "verify",
         provider: "openai",
-        connection: { apiKey: API_KEY, region: "eu" },
+        connection: { apiKey: API_KEY, organization: "org" },
       },
     ],
   ])("rejects %s before contacting a provider", async (_, input) => {
