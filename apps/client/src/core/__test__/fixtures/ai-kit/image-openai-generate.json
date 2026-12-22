@@ -1,0 +1,88 @@
+{
+  "input": {
+    "call": "image",
+    "provider": "openai",
+    "request": {
+      "model": "gpt-image-2.5-sunburst-2026-09-08",
+      "prompt": "A precise architectural model",
+      "count": 3,
+      "size": "1536x864",
+      "quality": "high",
+      "format": "png",
+      "background": "opaque",
+      "timeoutMs": 300000,
+      "retry": false
+    }
+  },
+  "base": "/v1",
+  "exchanges": [
+    {
+      "method": "POST",
+      "path": "/images/generations",
+      "headers": {
+        "authorization": "Bearer test-key"
+      },
+      "body": {
+        "model": "gpt-image-2.5-sunburst-2026-09-08",
+        "prompt": "A precise architectural model",
+        "n": 3,
+        "size": "1536x864",
+        "quality": "high",
+        "background": "opaque",
+        "output_format": "png"
+      },
+      "responseHeaders": {
+        "x-request-id": "req_image_generate"
+      },
+      "json": {
+        "created": 1,
+        "data": [
+          {
+            "b64_json": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="
+          },
+          {
+            "b64_json": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="
+          },
+          {
+            "b64_json": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="
+          }
+        ],
+        "usage": {
+          "input_tokens": 12,
+          "output_tokens": 4160
+        }
+      }
+    }
+  ],
+  "output": {
+    "ok": true,
+    "result": {
+      "provider": "openai",
+      "model": "gpt-image-2.5-sunburst-2026-09-08",
+      "images": [
+        {
+          "mediaType": "image/png",
+          "data": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="
+        },
+        {
+          "mediaType": "image/png",
+          "data": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="
+        },
+        {
+          "mediaType": "image/png",
+          "data": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="
+        }
+      ],
+      "text": "",
+      "usage": {
+        "inputTokens": 12,
+        "outputTokens": 4160,
+        "cachedInputTokens": 0,
+        "reasoningTokens": 0,
+        "costUsd": null,
+        "premiumRequests": null
+      },
+      "requestId": "req_image_generate"
+    }
+  }
+}

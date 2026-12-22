@@ -1,0 +1,91 @@
+{
+  "input": {
+    "call": "image",
+    "provider": "openai",
+    "request": {
+      "model": "gpt-image-2.5-sunburst-2026-09-08",
+      "prompt": "Place the subject in the base scene\n\nMachdoch reference guidance",
+      "count": 2,
+      "size": "1024x1280",
+      "quality": "medium",
+      "format": "png",
+      "background": "opaque",
+      "timeoutMs": 300000,
+      "retry": false,
+      "images": [
+        {
+          "mediaType": "image/png",
+          "data": "AQEBAQEBAQEBAQEB"
+        },
+        {
+          "mediaType": "image/png",
+          "data": "AgICAgICAgI="
+        }
+      ]
+    }
+  },
+  "base": "/v1",
+  "exchanges": [
+    {
+      "method": "POST",
+      "path": "/images/edits",
+      "headers": {
+        "authorization": "Bearer test-key"
+      },
+      "form": {
+        "model": "gpt-image-2.5-sunburst-2026-09-08",
+        "prompt": "Place the subject in the base scene\n\nMachdoch reference guidance",
+        "n": "2",
+        "size": "1024x1280",
+        "quality": "medium",
+        "background": "opaque",
+        "output_format": "png",
+        "image[]": [
+          "file:reference-1.png:image/png:12",
+          "file:reference-2.png:image/png:8"
+        ]
+      },
+      "responseHeaders": {
+        "x-request-id": "req_image_edit"
+      },
+      "json": {
+        "created": 1,
+        "data": [
+          {
+            "b64_json": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="
+          },
+          {
+            "b64_json": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="
+          }
+        ]
+      }
+    }
+  ],
+  "output": {
+    "ok": true,
+    "result": {
+      "provider": "openai",
+      "model": "gpt-image-2.5-sunburst-2026-09-08",
+      "images": [
+        {
+          "mediaType": "image/png",
+          "data": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="
+        },
+        {
+          "mediaType": "image/png",
+          "data": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="
+        }
+      ],
+      "text": "",
+      "usage": {
+        "inputTokens": 0,
+        "outputTokens": 0,
+        "cachedInputTokens": 0,
+        "reasoningTokens": 0,
+        "costUsd": null,
+        "premiumRequests": null
+      },
+      "requestId": "req_image_edit"
+    }
+  }
+}
