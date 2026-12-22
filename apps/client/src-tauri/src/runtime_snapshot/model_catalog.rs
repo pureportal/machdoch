@@ -7,10 +7,7 @@ use super::{
 use claude_cli::fetch_claude_cli_model_catalog;
 use codex_cli::fetch_codex_cli_model_catalog;
 use copilot_cli::fetch_copilot_cli_model_catalog;
-use provider_api::{
-    fetch_anthropic_model_catalog, fetch_google_model_catalog, fetch_langdock_model_catalog,
-    fetch_openai_model_catalog,
-};
+use provider_api::fetch_kit_model_catalog;
 
 mod claude_cli;
 mod codex_cli;
@@ -21,18 +18,10 @@ mod command_tests;
 mod copilot_cli;
 mod normalize;
 mod provider_api;
-mod provider_api_types;
 #[cfg(test)]
 mod tests;
 
 pub(super) use super::{ProviderRuntimeModel, ProviderRuntimeModelCapabilities};
-
-pub(super) fn create_provider_model_http_client() -> Result<reqwest::Client, String> {
-    reqwest::Client::builder()
-        .timeout(Duration::from_secs(12))
-        .build()
-        .map_err(|error| format!("Failed to create provider model HTTP client: {error}"))
-}
 
 fn provider_model_catalog_unavailable(provider: &str, error: &str) -> ProviderModelCatalogProvider {
     ProviderModelCatalogProvider {
@@ -45,11 +34,10 @@ fn provider_model_catalog_unavailable(provider: &str, error: &str) -> ProviderMo
 }
 
 pub(super) async fn fetch_provider_model_catalog(
-    client: &reqwest::Client,
     env: &HashMap<String, String>,
     provider: &str,
 ) -> ProviderModelCatalogProvider {
-    let mut result = fetch_provider_model_catalog_once(client, env, provider).await;
+    let mut result = fetch_provider_model_catalog_once(env, provider).await;
     if !AGENT_CLI_PROVIDERS.contains(&provider)
         && result
             .error
@@ -57,7 +45,7 @@ pub(super) async fn fetch_provider_model_catalog(
             .is_some_and(is_retryable_provider_error)
     {
         tokio::time::sleep(Duration::from_secs(2)).await;
-        result = fetch_provider_model_catalog_once(client, env, provider).await;
+        result = fetch_provider_model_catalog_once(env, provider).await;
     }
     result
 }
@@ -95,70 +83,31 @@ pub(super) fn is_retryable_provider_error(error: &str) -> bool {
 }
 
 async fn fetch_provider_model_catalog_once(
-    client: &reqwest::Client,
     env: &HashMap<String, String>,
     provider: &str,
 ) -> ProviderModelCatalogProvider {
     let (api_key_name, fetch_result) = match provider {
-        "openai" => {
-            let api_key = env.get("OPENAI_API_KEY").map(String::as_str);
-            match api_key.filter(|value| has_configured_value(Some(value))) {
-                Some(value) => (
-                    "OPENAI_API_KEY",
-                    fetch_openai_model_catalog(client, value).await,
-                ),
-                None => {
-                    return provider_model_catalog_unavailable(
-                        provider,
-                        "OPENAI_API_KEY is not configured.",
-                    );
-                }
-            }
-        }
-        "anthropic" => {
-            let api_key = env.get("ANTHROPIC_API_KEY").map(String::as_str);
-            match api_key.filter(|value| has_configured_value(Some(value))) {
-                Some(value) => (
-                    "ANTHROPIC_API_KEY",
-                    fetch_anthropic_model_catalog(client, value).await,
-                ),
-                None => {
-                    return provider_model_catalog_unavailable(
-                        provider,
-                        "ANTHROPIC_API_KEY is not configured.",
-                    );
-                }
-            }
-        }
-        "google" => {
-            let api_key = env.get("GOOGLE_API_KEY").map(String::as_str);
-            match api_key.filter(|value| has_configured_value(Some(value))) {
-                Some(value) => (
-                    "GOOGLE_API_KEY",
-                    fetch_google_model_catalog(client, value).await,
-                ),
-                None => {
-                    return provider_model_catalog_unavailable(
-                        provider,
-                        "GOOGLE_API_KEY is not configured.",
-                    );
-                }
-            }
-        }
-        "langdock" => {
-            let api_key = env.get("LANGDOCK_API_KEY").map(String::as_str);
-            match api_key.filter(|value| has_configured_value(Some(value))) {
-                Some(value) => (
-                    "LANGDOCK_API_KEY",
-                    fetch_langdock_model_catalog(client, value, env).await,
-                ),
-                None => {
-                    return provider_model_catalog_unavailable(
-                        provider,
-                        "LANGDOCK_API_KEY is not configured.",
-                    );
-                }
-            }
+        "openai" | "anthropic" | "google" | "langdock" => {
+            let api_key_name = match provider {
+                "openai" => "OPENAI_API_KEY",
+                "anthropic" => "ANTHROPIC_API_KEY",
+                "google" => "GOOGLE_API_KEY",
+                _ => "LANGDOCK_API_KEY",
+            };
+            let Some(api_key) = env
+                .get(api_key_name)
+                .map(String::as_str)
+                .filter(|value| has_configured_value(Some(value)))
+            else {
+                return provider_model_catalog_unavailable(
+                    provider,
+                    &format!("{api_key_name} is not configured."),
+                );
+            };
+            (
+                api_key_name,
+                fetch_kit_model_catalog(provider, api_key, env).await,
+            )
         }
         "codex-cli" => match tokio::task::spawn_blocking({
             let env = env.clone();

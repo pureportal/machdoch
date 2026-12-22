@@ -1,26 +1,10 @@
 use super::super::normalize_optional_string;
 
-pub(super) fn sanitize_provider_error(error: reqwest::Error) -> String {
-    if error.is_timeout() {
-        return "Provider model discovery timed out.".to_string();
-    }
-
-    if let Some(status) = error.status() {
-        return format!("Provider model discovery returned HTTP {status}.");
-    }
-
-    "Provider model discovery failed before a response was received.".to_string()
-}
-
 pub(super) fn json_string(value: &serde_json::Value, key: &str) -> Option<String> {
     value
         .get(key)
         .and_then(serde_json::Value::as_str)
         .and_then(|entry| normalize_optional_string(Some(entry)))
-}
-
-pub(super) fn json_u64(value: &serde_json::Value, key: &str) -> Option<u64> {
-    value.get(key).and_then(serde_json::Value::as_u64)
 }
 
 pub(super) fn json_date_prefix(value: &serde_json::Value, key: &str) -> Option<String> {
@@ -35,26 +19,6 @@ pub(super) fn json_date_prefix(value: &serde_json::Value, key: &str) -> Option<S
             .all(|(index, character)| index == 4 || index == 7 || character.is_ascii_digit());
 
     looks_like_date.then(|| date.to_string())
-}
-
-pub(super) fn unix_seconds_to_utc_date(seconds: u64) -> Option<String> {
-    let days = i64::try_from(seconds / 86_400).ok()?;
-    let z = days + 719_468;
-    let era = if z >= 0 { z } else { z - 146_096 } / 146_097;
-    let day_of_era = z - era * 146_097;
-    let year_of_era =
-        (day_of_era - day_of_era / 1_460 + day_of_era / 36_524 - day_of_era / 146_096) / 365;
-    let mut year = year_of_era + era * 400;
-    let day_of_year = day_of_era - (365 * year_of_era + year_of_era / 4 - year_of_era / 100);
-    let month_part = (5 * day_of_year + 2) / 153;
-    let day = day_of_year - (153 * month_part + 2) / 5 + 1;
-    let month = month_part + if month_part < 10 { 3 } else { -9 };
-
-    if month <= 2 {
-        year += 1;
-    }
-
-    Some(format!("{year:04}-{month:02}-{day:02}"))
 }
 
 pub(super) fn json_bool_from_keys(
