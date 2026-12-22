@@ -80,8 +80,8 @@ const profileDefinition = {
 const revisionRecord = z.object({
   revision: count,
   createdAt: z.iso.datetime(),
-  reason: z.string(),
-  expectedEffect: z.string(),
+  reason: z.string().describe(UNTRUSTED),
+  expectedEffect: z.string().describe(UNTRUSTED),
   executorChanged: z.boolean(),
   successDropped: z.boolean(),
   runs: count,
@@ -102,7 +102,7 @@ const worker = z.object({
   hosted: z
     .object({
       state: z.enum(["running", "stopped", "failed"]),
-      error: z.string().nullable(),
+      error: z.string().nullable().describe(UNTRUSTED),
     })
     .nullable(),
 });
@@ -160,7 +160,7 @@ const runDetail = run.extend({
           file: z.string().nullable(),
           line: count.nullable(),
           title: z.string(),
-          detail: z.string(),
+          detail: z.string().describe(UNTRUSTED),
         }),
       ),
       gates: z.array(
@@ -187,7 +187,7 @@ const runDetail = run.extend({
       pullRequestUrl: z.string().nullable(),
       autoMerge: z.boolean(),
       problems: count.nullable(),
-      reason: z.string().nullable(),
+      reason: z.string().nullable().describe(UNTRUSTED),
       updatedAt: z.iso.datetime(),
       mergedAt: z.iso.datetime().nullable(),
     })

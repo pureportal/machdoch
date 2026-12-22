@@ -11,7 +11,7 @@ import {
   socialNetworks,
   webhookFormats,
 } from "../lib/cloud-release-contract";
-import { optionalFields, queryFlag } from "./shared";
+import { optionalFields, queryFlag, UNTRUSTED } from "./shared";
 
 const TAG = "Products";
 const AREA = "releases";
@@ -30,6 +30,7 @@ const accountId = cloudId.describe(
 const network = z.enum(socialNetworks);
 const count = z.number().int();
 const timestamp = z.iso.datetime();
+const untrusted = z.string().describe(UNTRUSTED);
 
 export const brand = z.object({
   primary: z.string(),
@@ -44,18 +45,18 @@ export const product = z.object({
   archived: z.boolean(),
   name: z.string(),
   key: z.string(),
-  tagline: z.string(),
-  description: z.string(),
+  tagline: untrusted,
+  description: untrusted,
   website: z.string().nullable(),
-  voice: z.string(),
-  audience: z.string(),
+  voice: untrusted,
+  audience: untrusted,
   hashtags: z.array(z.string()),
-  callToAction: z.string(),
+  callToAction: untrusted,
   brand,
   logoMediaId: id.nullable(),
   teamIds: z.array(id),
-  captureBrief: z.string(),
-  visualStyle: z.string(),
+  captureBrief: untrusted,
+  visualStyle: untrusted,
   video: z.object({ introMs: count, outroMs: count }),
   membersCanPublish: z.boolean(),
   channelCount: count,
@@ -71,13 +72,13 @@ const channelFields = {
   accountName: z.string().nullable(),
   name: z.string(),
   rules: z.object({
-    tone: z.string(),
+    tone: untrusted,
     maxLength: count,
     hashtags: z.boolean(),
     emoji: z.enum(emojiPolicies),
     includeLink: z.boolean(),
     media: z.enum(channelMediaFormats),
-    instructions: z.string(),
+    instructions: untrusted,
   }),
   requiresApproval: z.boolean(),
   enabled: z.boolean(),
@@ -99,7 +100,7 @@ export const channel = z.discriminatedUnion("kind", [
       z.object({
         name: z.string(),
         flairId: z.string().nullable(),
-        flairText: z.string().nullable(),
+        flairText: untrusted.nullable(),
         postType: z.enum(redditPostTypes),
       }),
     ),
@@ -333,5 +334,5 @@ export const productsContract = {
         ...cursorQuery,
       }),
     )
-    .output(page(z.object({ id: z.string(), text: z.string() }))),
+    .output(page(z.object({ id: z.string(), text: untrusted }))),
 };

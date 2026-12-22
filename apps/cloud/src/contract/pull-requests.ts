@@ -118,7 +118,7 @@ const details = z.object({
       body: untrusted,
       path: z.string(),
       line: count.nullable(),
-      diffHunk: z.string(),
+      diffHunk: untrusted,
       url: z.string(),
       createdAt: timestamp,
     }),
@@ -166,12 +166,12 @@ const reviewGuide = z.object({
   id,
   headSha: z.string(),
   state: z.enum(["waiting", "ready", "failed"]),
-  error: z.string().nullable(),
+  error: untrusted.nullable(),
   sections: z.array(
     z.object({
       title: z.string(),
-      purpose: z.string(),
-      impact: z.string(),
+      purpose: untrusted,
+      impact: untrusted,
       files: z.array(z.string()),
     }),
   ),
@@ -227,7 +227,7 @@ const deliveryEntry = z.discriminatedUnion("kind", [
       "failed",
       "skipped",
     ]),
-    detail: z.string(),
+    detail: untrusted,
     link: z.string().nullable(),
   }),
 ]);

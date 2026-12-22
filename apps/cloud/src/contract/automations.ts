@@ -11,22 +11,44 @@ import {
 } from "../lib/cloud-automation-contract";
 import { cloudId } from "../lib/cloud-contract";
 import { issueFilterConditionSchema } from "../lib/issue-filter-model";
-import { issueId, teamId } from "./shared";
+import { issueId, teamId, UNTRUSTED, untrustedFields } from "./shared";
 
 const TAG = "Automations";
 const AREA = "automation";
 const browserOnly =
   "Automations act with their owner's authority, so they are created, edited and enabled in the browser.";
 
+type AutomationActionOption = (typeof automationActionSchema.options)[number];
+
 const actionKinds = automationActionSchema.options.map(
   (option) => option.shape.kind.value,
 ) as [AutomationActionKind, ...AutomationActionKind[]];
+
+const actionText = [
+  "body",
+  "description",
+  "prompt",
+  "instructions",
+  "acceptanceCriteria",
+  "objective",
+  "successCriteria",
+  "value",
+  "subject",
+];
+
+const automationAction = z.discriminatedUnion(
+  "kind",
+  automationActionSchema.options.map((option) =>
+    untrustedFields(option, actionText),
+  ) as [AutomationActionOption, ...AutomationActionOption[]],
+);
 
 const automationId = cloudId.describe(
   "Automation ID. Find automations with list_automations.",
 );
 
 export const automation = automationFieldsSchema.extend({
+  actions: z.array(automationAction).min(1).max(10),
   id,
   ownerId: id,
   ownerName: z.string(),
@@ -60,12 +82,12 @@ export const automationRun = z.object({
     z.object({
       kind: z.enum(actionKinds),
       state: z.enum(["succeeded", "failed", "skipped"]),
-      detail: z.string(),
+      detail: z.string().describe(UNTRUSTED),
       link: z.string().nullable(),
     }),
   ),
   chatId: id.nullable(),
-  error: z.string().nullable(),
+  error: z.string().nullable().describe(UNTRUSTED),
   loopRevision: z.number().int().nullable(),
   tokens: z.number().int(),
   costCents: z.number().int(),

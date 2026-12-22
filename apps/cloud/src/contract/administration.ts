@@ -9,6 +9,7 @@ import {
   brandShapes,
   organizationBrandSchema,
 } from "../lib/organization-brand";
+import { UNTRUSTED } from "./shared";
 
 const TAG = "Administration";
 const AREA = "administration";
@@ -63,7 +64,7 @@ export const member = entity({
 });
 
 export const role = entity({
-  description: z.string(),
+  description: z.string().describe(UNTRUSTED),
   scope: roleScope,
   permissions: z.array(permission),
   builtin: z.boolean(),

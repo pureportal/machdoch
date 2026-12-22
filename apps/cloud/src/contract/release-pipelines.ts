@@ -85,7 +85,10 @@ const deployment = deploymentSummary.extend({
       ),
     }),
   ),
-  notes: z.object({ internal: z.string(), external: z.string() }),
+  notes: z.object({
+    internal: z.string().describe(UNTRUSTED),
+    external: z.string().describe(UNTRUSTED),
+  }),
 });
 
 const releasePolicy = z.object({ teamId: id, completeOnRelease: z.boolean() });

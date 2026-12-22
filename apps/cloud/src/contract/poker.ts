@@ -1,6 +1,6 @@
 import { cursorQuery, entity, id, operation, page } from "@pureportal/api";
 import * as z from "zod";
-import { issueId } from "./shared";
+import { issueId, UNTRUSTED } from "./shared";
 
 const TAG = "Planning poker";
 const AREA = "issues";
@@ -42,7 +42,7 @@ export const pokerRound = entity({
     )
     .describe("Votes of the current generation."),
   decision: z.string().nullable(),
-  rationale: z.string().nullable(),
+  rationale: z.string().nullable().describe(UNTRUSTED),
   revision: z.number().int().positive(),
 });
 

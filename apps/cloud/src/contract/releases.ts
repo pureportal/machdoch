@@ -20,7 +20,12 @@ import {
   visualInputSchema,
 } from "../lib/cloud-release-media-contract";
 import { brand } from "./products";
-import { optionalFields, queryFlag, UNTRUSTED } from "./shared";
+import {
+  optionalFields,
+  queryFlag,
+  UNTRUSTED,
+  untrustedFields,
+} from "./shared";
 
 type OperationOptions = Parameters<typeof operation>[0];
 type Extras = Omit<
@@ -42,6 +47,7 @@ const count = z.number().int();
 const timestamp = z.iso.datetime();
 const postState = z.enum(postStates);
 const httpsUrl = z.url({ protocol: /^https$/u }).max(2_000);
+const untrusted = z.string().describe(UNTRUSTED);
 
 export const releaseSummary = z.object({
   id,
@@ -70,20 +76,20 @@ const releasePost = z.object({
   channelName: z.string(),
   state: postState,
   title: z.string(),
-  body: z.string(),
+  body: untrusted,
   mediaIds: z.array(id),
   link: z.string().nullable(),
   scheduledAt: timestamp.nullable(),
   approvedBy: z.string().nullable(),
   publishedAt: timestamp.nullable(),
-  error: z.string().nullable(),
+  error: untrusted.nullable(),
   revision: count,
   deliveries: z.array(
     z.object({
       target: z.string(),
       state: z.enum(["pending", "published", "failed"]),
       url: z.string().nullable(),
-      error: z.string().nullable(),
+      error: untrusted.nullable(),
       completedAt: timestamp.nullable(),
     }),
   ),
@@ -92,10 +98,10 @@ const releasePost = z.object({
 export const release = releaseSummary.extend({
   revision: count,
   archived: z.boolean(),
-  summary: z.string(),
-  notes: z.string(),
+  summary: untrusted,
+  notes: untrusted,
   highlights: z.array(
-    z.object({ title: z.string(), body: z.string(), issueId: id.nullable() }),
+    z.object({ title: z.string(), body: untrusted, issueId: id.nullable() }),
   ),
   since: z.iso.date().nullable(),
   posts: z.array(releasePost),
@@ -118,7 +124,7 @@ export const release = releaseSummary.extend({
       kind: z.enum(releaseJobKinds),
       state: z.enum(["queued", "running", "waiting", "succeeded", "failed"]),
       detail: z.string(),
-      error: z.string().nullable(),
+      error: untrusted.nullable(),
       chatId: id.nullable(),
       createdAt: timestamp,
       finishedAt: timestamp.nullable(),
@@ -139,10 +145,22 @@ const releaseAsset = z.object({
   width: count.nullable(),
   height: count.nullable(),
   durationMs: count.nullable(),
-  caption: z.string(),
-  altText: z.string(),
+  caption: untrusted,
+  altText: untrusted,
   source: z.enum(mediaSources),
-  recipe: z.union([visualInputSchema, videoInputSchema]).nullable(),
+  recipe: z
+    .union([
+      visualInputSchema,
+      videoInputSchema.extend({
+        clips: z
+          .array(
+            untrustedFields(videoInputSchema.shape.clips.element, ["caption"]),
+          )
+          .min(1)
+          .max(12),
+      }),
+    ])
+    .nullable(),
   createdAt: timestamp,
 });
 
@@ -358,7 +376,7 @@ export const releasesContract = {
     .input(releaseCaptureSchema.extend({ releaseId }))
     .output(
       z.object({
-        prompt: z.string(),
+        prompt: untrusted,
         uploadUrl: z.string(),
         expiresAt: timestamp,
       }),

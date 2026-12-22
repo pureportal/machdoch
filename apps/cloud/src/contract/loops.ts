@@ -21,7 +21,7 @@ import {
   type LoopContextKind,
 } from "../lib/cloud-loop-contract";
 import { automationRun } from "./automations";
-import { teamId } from "./shared";
+import { teamId, UNTRUSTED } from "./shared";
 
 type OperationOptions = Parameters<typeof operation>[0];
 type Extras = Omit<
@@ -51,12 +51,13 @@ const contextKinds = [
 ] as [LoopContextKind | "lessons", ...(LoopContextKind | "lessons")[]];
 const count = z.number().int();
 const timestamp = z.iso.datetime();
+const untrusted = z.string().describe(UNTRUSTED);
 
 const loopSummary = z.object({
   id,
   kind: z.enum(["automation", "schedule"]),
   name: z.string(),
-  description: z.string(),
+  description: untrusted,
   teamId: id,
   ownerId: id,
   ownerName: z.string(),
@@ -80,20 +81,22 @@ const runCounts = {
 
 export const loop = loopSummary.extend({
   revision: count,
-  config: loopConfigSchema,
-  memory: z.array(z.object({ key: z.string(), value: z.string() })),
+  config: loopConfigSchema.extend({
+    description: loopConfigSchema.shape.description.describe(UNTRUSTED),
+  }),
+  memory: z.array(z.object({ key: z.string(), value: untrusted })),
   lessons: z.array(
     z.object({
       id,
       title: z.string(),
       version: count,
       retired: z.boolean(),
-      retiredReason: z.string(),
+      retiredReason: untrusted,
       versions: z.array(
         z.object({
           version: count,
-          content: z.string(),
-          reason: z.string(),
+          content: untrusted,
+          reason: untrusted,
           createdAt: timestamp,
           attempts: z.array(
             z.object({
@@ -111,8 +114,8 @@ export const loop = loopSummary.extend({
       id,
       state: z.enum(["running", "published", "discarded"]),
       publishedRevision: count.nullable(),
-      reason: z.string(),
-      expectedEffect: z.string(),
+      reason: untrusted,
+      expectedEffect: untrusted,
       changes: z.array(z.string()),
       createdAt: timestamp,
       createdByName: z.string(),
@@ -133,8 +136,8 @@ export const loop = loopSummary.extend({
     z.object({
       revision: count,
       createdAt: timestamp,
-      reason: z.string(),
-      expectedEffect: z.string(),
+      reason: untrusted,
+      expectedEffect: untrusted,
       executorChanged: z.boolean(),
       successDropped: z.boolean(),
       ...runCounts,
@@ -146,20 +149,20 @@ export const loop = loopSummary.extend({
 });
 
 const loopRun = automationRun.extend({
-  payload: z.record(z.string(), z.unknown()),
+  payload: z.record(z.string(), z.unknown()).describe(UNTRUSTED),
   resolvedContext: z
     .array(
       z.object({
         kind: z.enum(contextKinds),
         title: z.string(),
-        items: z.array(z.string()),
+        items: z.array(untrusted),
       }),
     )
     .nullable(),
   transcript: z.array(
     z.object({
-      prompt: z.string(),
-      answer: z.string(),
+      prompt: untrusted,
+      answer: untrusted,
       steps: z.array(
         z.object({
           id: z.string(),
@@ -180,7 +183,7 @@ const loopRun = automationRun.extend({
     }),
   ),
   awaitingApproval: z.boolean(),
-  awaitingInput: z.string().nullable(),
+  awaitingInput: untrusted.nullable(),
   approvedByName: z.string().nullable(),
 });
 
@@ -210,7 +213,7 @@ const loopDocument = documentSummary.extend({
       id,
       position: count,
       heading: z.string(),
-      body: z.string(),
+      body: untrusted,
       automationRunId: id.nullable(),
       createdAt: timestamp,
     }),

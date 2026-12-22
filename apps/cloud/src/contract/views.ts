@@ -7,7 +7,7 @@ import {
   savedViewScopes,
   viewFilterKeys,
 } from "../lib/cloud-view-contract";
-import { teamId } from "./shared";
+import { teamId, UNTRUSTED } from "./shared";
 
 const TAG = "Views";
 const AREA = "views";
@@ -32,7 +32,7 @@ const scopeTeamMessage = {
 };
 
 export const savedView = entity({
-  description: z.string(),
+  description: z.string().describe(UNTRUSTED),
   icon: z.enum(savedViewIcons),
   scope: z
     .enum(savedViewScopes)

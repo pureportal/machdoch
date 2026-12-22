@@ -7,7 +7,7 @@ import {
   scheduleInputSchema,
   scheduleMissedPolicies,
 } from "../lib/cloud-schedule-contract";
-import { queryFlag, teamId } from "./shared";
+import { queryFlag, teamId, untrustedFields } from "./shared";
 
 const TAG = "Schedules";
 const AREA = "automation";
@@ -18,6 +18,27 @@ const scheduleId = cloudId.describe(
   "Schedule ID. Find schedules with list_schedules.",
 );
 
+const [createIssueAction, runTaskAction] = scheduleActionSchema.options;
+const [issueSubject, projectSubject] =
+  runTaskAction.shape.run.shape.subject.options;
+
+const scheduleAction = z.discriminatedUnion("kind", [
+  createIssueAction.extend({
+    issue: untrustedFields(createIssueAction.shape.issue, [
+      "description",
+      "acceptanceCriteria",
+    ]),
+  }),
+  runTaskAction.extend({
+    run: runTaskAction.shape.run.extend({
+      subject: z.discriminatedUnion("kind", [
+        issueSubject,
+        untrustedFields(projectSubject, ["objective", "acceptanceCriteria"]),
+      ]),
+    }),
+  }),
+]);
+
 export const schedule = z.object({
   id,
   name: z.string(),
@@ -27,7 +48,7 @@ export const schedule = z.object({
   revision: z.number().int(),
   enabled: z.boolean(),
   archived: z.boolean(),
-  action: scheduleActionSchema,
+  action: scheduleAction,
   recurrence: apiRecurrenceSchema,
   missed: z.enum(scheduleMissedPolicies),
   catchUpLimit: z.number().int(),

@@ -28,3 +28,16 @@ export function optionalFields<T extends z.ZodRawShape>(shape: T) {
     ]),
   ) as OptionalFields<T>;
 }
+
+export function untrustedFields<T extends z.ZodObject>(
+  schema: T,
+  keys: readonly string[],
+): T {
+  return schema.extend(
+    Object.fromEntries(
+      Object.entries(schema.shape as Record<string, z.ZodType>)
+        .filter(([key]) => keys.includes(key))
+        .map(([key, field]) => [key, field.describe(UNTRUSTED)]),
+    ),
+  ) as T;
+}

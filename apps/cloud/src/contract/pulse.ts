@@ -12,7 +12,7 @@ const TAG = "Pulse";
 const AREA = "projects";
 
 export const pulseInstructions = z.object({
-  instructions: z.string(),
+  instructions: z.string().describe(UNTRUSTED),
   custom: z
     .boolean()
     .describe("false when the organization uses the default instructions."),

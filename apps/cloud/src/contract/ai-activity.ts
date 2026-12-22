@@ -51,7 +51,7 @@ export const mimoriiSettings = z.object({
       deliveredAt: z.iso.datetime().nullable(),
       deliveredEntries: z.number().int(),
       rejectedEntries: z.number().int(),
-      lastError: z.string().nullable(),
+      lastError: z.string().nullable().describe(UNTRUSTED),
       retryAt: z.iso.datetime().nullable(),
       pending: z.number().int(),
     })

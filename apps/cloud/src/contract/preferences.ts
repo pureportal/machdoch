@@ -6,7 +6,7 @@ import {
   userSettingSchemas,
 } from "../lib/cloud-settings-contract";
 import { sidebarPreferencesSchema } from "../lib/cloud-sidebar-contract";
-import { teamId } from "./shared";
+import { teamId, UNTRUSTED } from "./shared";
 
 const TAG = "Settings";
 const AREA = "settings";
@@ -41,6 +41,15 @@ export const teamSettings = z
       teamSettingSchemas["agent.instructions"].describe(instructions),
   })
   .partial();
+
+const organizationSettingsOutput = organizationSettings.extend({
+  agentInstructions:
+    organizationSettings.shape.agentInstructions.describe(UNTRUSTED),
+});
+
+const teamSettingsOutput = teamSettings.extend({
+  agentInstructions: teamSettings.shape.agentInstructions.describe(UNTRUSTED),
+});
 
 export const preferencesContract = {
   getMine: operation({
@@ -77,7 +86,7 @@ export const preferencesContract = {
     area: AREA,
   })
     .input(z.object({}))
-    .output(organizationSettings),
+    .output(organizationSettingsOutput),
   updateOrganization: operation({
     method: "PATCH",
     path: "/organization-settings",
@@ -89,7 +98,7 @@ export const preferencesContract = {
     area: AREA,
   })
     .input(organizationSettings)
-    .output(organizationSettings),
+    .output(organizationSettingsOutput),
   getTeam: operation({
     method: "GET",
     path: "/teams/{teamId}/settings",
@@ -100,7 +109,7 @@ export const preferencesContract = {
     area: AREA,
   })
     .input(z.object({ teamId }))
-    .output(teamSettings),
+    .output(teamSettingsOutput),
   updateTeam: operation({
     method: "PATCH",
     path: "/teams/{teamId}/settings",
@@ -112,7 +121,7 @@ export const preferencesContract = {
     area: AREA,
   })
     .input(teamSettings.extend({ teamId }))
-    .output(teamSettings),
+    .output(teamSettingsOutput),
   getSidebar: operation({
     method: "GET",
     path: "/sidebar-preferences",
