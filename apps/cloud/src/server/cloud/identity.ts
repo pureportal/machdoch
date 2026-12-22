@@ -15,7 +15,11 @@ import {
   type FirstPartyClient,
 } from "@pureportal/oauth";
 import { createPgOAuthStore } from "@pureportal/oauth/pg";
-import { AUDIT_RETENTION_MS, type AuditStore } from "@pureportal/server";
+import {
+  AUDIT_RETENTION_MS,
+  createConnectedAppsSource,
+  type AuditStore,
+} from "@pureportal/server";
 import { createPgAuditStore } from "@pureportal/server/pg";
 import { SLUG, TITLE } from "../../contract/shared";
 import type { CloudActor } from "../../lib/cloud-contract";
@@ -297,7 +301,10 @@ export class CloudIdentity {
           ? null
           : pwnedPasswordsCheck(),
       legalVersions,
-      connectedApps: this.oauth,
+      connectedApps: createConnectedAppsSource({
+        authorizationServer: this.oauth,
+        auditStore: this.auditStore,
+      }),
       theme: {
         logoUrl: `${origin.origin}/icon.svg`,
         accent: "#7bc8ef",
