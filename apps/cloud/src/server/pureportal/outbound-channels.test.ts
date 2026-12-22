@@ -1,7 +1,13 @@
-import { randomUUID } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
 import type { Scope } from "@pureportal/catalog";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import type { CloudActor } from "../../lib/cloud-contract";
+import {
+  channelInputSchema,
+  productInputSchema,
+} from "../../lib/cloud-release-contract";
+import { defaultChannelRules } from "../../lib/release-posts";
+import { SettingsCipher } from "../settings-crypto";
 import { handleCloudApi } from "../cloud/api";
 import { createCloudRuntime, type CloudRuntime } from "../cloud/runtime";
 import {
@@ -65,6 +71,25 @@ function runWriteOperation(
   );
 }
 
+async function confirmation(
+  token: string,
+  operation: string,
+  input: Record<string, unknown>,
+): Promise<string> {
+  const response = await runWriteOperation(token, operation, input, {
+    elicitation: { form: {} },
+  });
+  const text = await response.text();
+  const reply = JSON.parse(
+    text
+      .split("\n")
+      .find((line) => line.startsWith("data:"))
+      ?.slice(5) ?? text,
+  ) as { result?: { resultType?: string; inputRequests?: unknown } };
+  expect(reply.result?.resultType, operation).toBe("input_required");
+  return JSON.stringify(reply.result?.inputRequests);
+}
+
 async function accessToken(scopes: Scope[]): Promise<string> {
   return (
     await runtime.identity.oauth.createPersonalAccessToken({
@@ -79,7 +104,9 @@ async function accessToken(scopes: Scope[]): Promise<string> {
 
 beforeAll(async () => {
   database = await createTestCloudDatabase();
-  runtime = createCloudRuntime(database, origin);
+  runtime = createCloudRuntime(database, origin, {
+    credentialsCipher: new SettingsCipher(randomBytes(32)),
+  });
   owner = await createTestOwner(database);
 }, 120_000);
 
@@ -100,10 +127,8 @@ it("steps up to mcp:execute before anything leaves the organization", async () =
 
 it("names the destination in the confirmation", async () => {
   const token = await accessToken(["mcp:read", "mcp:write", "mcp:execute"]);
-  const response = await runWriteOperation(
-    token,
-    "create_channel",
-    {
+  expect(
+    await confirmation(token, "create_channel", {
       productId: randomUUID(),
       channel: {
         kind: "webhook",
@@ -118,18 +143,49 @@ it("names the destination in the confirmation", async () => {
           media: "landscape",
         },
       },
-    },
-    { elicitation: { form: {} } },
+    }),
+  ).toContain("https://hooks.example.com/releases");
+});
+
+it("names the channels a release and its posts go to", async () => {
+  const { id: productId } = await runtime.releases.products.create(
+    owner,
+    randomUUID(),
+    productInputSchema.parse({
+      name: "machdoch",
+      key: "machdoch",
+      brand: {
+        primary: "#6356cf",
+        accent: "#7bc8ef",
+        background: "#141519",
+        foreground: "#eeedf2",
+      },
+    }),
   );
-  const text = await response.text();
-  const reply = JSON.parse(
-    text
-      .split("\n")
-      .find((line) => line.startsWith("data:"))
-      ?.slice(5) ?? text,
-  ) as { result?: { resultType?: string; inputRequests?: unknown } };
-  expect(reply.result?.resultType).toBe("input_required");
-  expect(JSON.stringify(reply.result?.inputRequests)).toContain(
-    "https://hooks.example.com/releases",
+  await runtime.releases.products.createChannel(
+    owner,
+    randomUUID(),
+    productId,
+    channelInputSchema.parse({
+      kind: "webhook",
+      name: "Changelog",
+      url: "https://hooks.example.com/releases",
+      format: "json",
+      rules: defaultChannelRules("webhook"),
+      requiresApproval: false,
+    }),
+  );
+  const { id: releaseId } = await runtime.releases.releases.create(
+    owner,
+    randomUUID(),
+    { productId, version: "1.0", name: "", since: null, targetDate: null },
+  );
+  const [post] = (await runtime.releases.releases.get(owner, releaseId)).posts;
+  const token = await accessToken(["mcp:read", "mcp:write", "mcp:execute"]);
+  expect(
+    await confirmation(token, "publish_release_post", { postId: post!.id }),
+  ).toContain("Channel: Changelog (webhook)");
+  expect(await confirmation(token, "launch_release", { releaseId })).toContain(
+    "Channels: Changelog (webhook)",
   );
 });

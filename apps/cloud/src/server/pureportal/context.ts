@@ -4,6 +4,7 @@ import {
   actorOf,
   actsAsSession,
   ApiError,
+  type Actor,
   type ApiContext,
   type ErrorCode,
 } from "@pureportal/api";
@@ -72,7 +73,10 @@ export const cloudErrors = os
   });
 
 export function cloudActorOf(context: ApiContext): CloudActor {
-  const actor = actorOf(context);
+  return cloudActorFor(actorOf(context));
+}
+
+export function cloudActorFor(actor: Actor): CloudActor {
   if (!actor.tenantId)
     throw new ApiError(
       "forbidden",
