@@ -74,6 +74,14 @@ jobs:
         working-directory: apps/cloud
         run: pnpm exec playwright install --with-deps chromium
 
+      - name: Check breaking API changes
+        if: github.event_name == 'pull_request' || github.event_name == 'push' && github.ref == 'refs/heads/main'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          git fetch --no-tags --depth=1 origin "$BASE_SHA"
+          pnpm --filter @machdoch/cloud api:breaking --base "$BASE_SHA"
+
       - name: Build machdoch.cloud
         run: pnpm --filter @machdoch/cloud build
 

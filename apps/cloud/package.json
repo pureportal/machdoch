@@ -51,6 +51,7 @@
     "openapi": "node --import @oxc-node/core/register scripts/generate-openapi.ts ../../openapi/machdoch-cloud.openapi.json",
     "api:generate": "pureportal-api-style client typescript ../../openapi/machdoch-cloud.openapi.json src/api/generated/schema.ts",
     "api-style": "pureportal-api-style lint ../../openapi/machdoch-cloud.openapi.json && pureportal-api-style drift ../../openapi/machdoch-cloud.openapi.json -- node --import @oxc-node/core/register scripts/generate-openapi.ts && pnpm run api:generate && git diff --exit-code -- src/api/generated",
+    "api:breaking": "pureportal-api-style breaking ../../openapi/machdoch-cloud.openapi.json --consumer src/api/generated",
     "tools:snapshot": "vitest run --config vitest.snapshot.config.ts",
     "conformance": "vitest run src/server/pureportal/conformance.test.ts",
     "test:parity": "playwright test --config playwright.parity.config.ts && pureportal-parity check ../../openapi/machdoch-cloud.openapi.json parity-results && pureportal-parity lint src",
