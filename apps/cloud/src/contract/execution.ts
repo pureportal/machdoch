@@ -529,6 +529,7 @@ export const executionContract = {
     summary: "Stop a task",
     description: "Stops a task. Work it has not delivered is discarded.",
     ...RUNS,
+    scope: "mcp:execute",
     destructive: true,
   })
     .input(z.object({ runId }))
@@ -553,6 +554,7 @@ export const executionContract = {
     description:
       "Pushes the task's branch and opens or updates its pull request again.",
     ...RUNS,
+    scope: "mcp:execute",
     openWorld: true,
   })
     .input(z.object({ runId }))

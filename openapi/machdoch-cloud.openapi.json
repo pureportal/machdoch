@@ -99068,8 +99068,8 @@
         "x-pureportal": {
           "area": "execution",
           "mcp": "catalog",
-          "destructive": true,
-          "scope": "mcp:write"
+          "scope": "mcp:execute",
+          "destructive": true
         }
       }
     },
@@ -99223,8 +99223,8 @@
         "x-pureportal": {
           "area": "execution",
           "mcp": "catalog",
-          "openWorld": true,
-          "scope": "mcp:write"
+          "scope": "mcp:execute",
+          "openWorld": true
         }
       }
     },
