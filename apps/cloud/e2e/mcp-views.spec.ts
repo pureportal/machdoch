@@ -134,7 +134,7 @@ test("issue card shows the issue and marks it done from the keyboard", async ({
   await host.setContext({ theme: "dark" });
   await expectAccessible(frame);
   await frame.getByRole("button", { name: "Open in machdoch.cloud" }).click();
-  expect(host.links).toEqual([issue.webUrl]);
+  await expect.poll(() => host.links).toEqual([issue.webUrl]);
 });
 
 test("task progress follows the task until it finishes", async ({ page }) => {
