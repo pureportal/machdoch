@@ -295,6 +295,7 @@ export class CloudIdentity {
         email: true,
         password: true,
       },
+      usernames: true,
       mailer: async () => ((await this.emailEnabled()) ? this.mailer() : null),
       breachCheck:
         process.env.PASSWORD_BREACH_CHECK?.trim() === "off"

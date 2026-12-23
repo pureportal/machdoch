@@ -170,7 +170,9 @@ export async function signInForm(
   email,
   password = fixture.password,
 ) {
-  await page.getByLabel("Email address", { exact: true }).fill(email);
+  await page
+    .getByLabel("Email address or username", { exact: true })
+    .fill(email);
   await page.getByRole("button", { name: "Continue", exact: true }).click();
   await page.getByLabel("Password", { exact: true }).fill(password);
   await page.getByRole("button", { name: "Sign in", exact: true }).click();

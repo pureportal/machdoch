@@ -174,7 +174,9 @@ try {
   await opener.click();
   await drawer.getByRole("button", { name: "Sign out", exact: true }).click();
   await page.waitForURL("**/cloud/sign-in**");
-  await page.getByLabel("Email address", { exact: true }).waitFor();
+  await page
+    .getByLabel("Email address or username", { exact: true })
+    .waitFor();
   await capture("login-mobile", { audit: true });
   await page.setViewportSize({ width: 1440, height: 1000 });
   await capture("login", { audit: true });
