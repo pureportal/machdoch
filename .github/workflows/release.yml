@@ -386,7 +386,7 @@ jobs:
       - name: Install dependencies
         shell: bash
         env:
-          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          NODE_AUTH_TOKEN: ${{ secrets.PUREPORTAL_KIT_TOKEN }}
         run: |
           export NPM_CONFIG_USERCONFIG="$RUNNER_TEMP/github-packages.npmrc"
           echo '//npm.pkg.github.com/:_authToken=${NODE_AUTH_TOKEN}' > "$NPM_CONFIG_USERCONFIG"
@@ -610,7 +610,7 @@ jobs:
           cache-from: type=gha,scope=landing
           cache-to: type=gha,mode=max,scope=landing
           secrets: |
-            npmrc=//npm.pkg.github.com/:_authToken=${{ secrets.GITHUB_TOKEN }}
+            npmrc=//npm.pkg.github.com/:_authToken=${{ secrets.PUREPORTAL_KIT_TOKEN }}
 
       - name: Attest image provenance
         if: ${{ github.event.repository.visibility == 'public' }}
@@ -663,7 +663,7 @@ jobs:
           cache-from: type=gha,scope=cloud
           cache-to: type=gha,mode=max,scope=cloud
           secrets: |
-            npmrc=//npm.pkg.github.com/:_authToken=${{ secrets.GITHUB_TOKEN }}
+            npmrc=//npm.pkg.github.com/:_authToken=${{ secrets.PUREPORTAL_KIT_TOKEN }}
 
       - name: Verify machdoch.cloud image
         shell: bash
@@ -744,7 +744,7 @@ jobs:
           labels: ${{ steps.cloud-metadata.outputs.labels }}
           cache-from: type=gha,scope=cloud
           secrets: |
-            npmrc=//npm.pkg.github.com/:_authToken=${{ secrets.GITHUB_TOKEN }}
+            npmrc=//npm.pkg.github.com/:_authToken=${{ secrets.PUREPORTAL_KIT_TOKEN }}
 
       - name: Attest image provenance
         if: ${{ github.event.repository.visibility == 'public' }}
@@ -773,7 +773,7 @@ jobs:
       - name: Install dependencies
         shell: bash
         env:
-          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          NODE_AUTH_TOKEN: ${{ secrets.PUREPORTAL_KIT_TOKEN }}
         run: |
           export NPM_CONFIG_USERCONFIG="$RUNNER_TEMP/github-packages.npmrc"
           echo '//npm.pkg.github.com/:_authToken=${NODE_AUTH_TOKEN}' > "$NPM_CONFIG_USERCONFIG"

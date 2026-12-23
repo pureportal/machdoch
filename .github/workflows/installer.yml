@@ -130,7 +130,7 @@ jobs:
       - name: Install dependencies
         shell: bash
         env:
-          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          NODE_AUTH_TOKEN: ${{ secrets.PUREPORTAL_KIT_TOKEN }}
         run: |
           export NPM_CONFIG_USERCONFIG="$RUNNER_TEMP/github-packages.npmrc"
           echo '//npm.pkg.github.com/:_authToken=${NODE_AUTH_TOKEN}' > "$NPM_CONFIG_USERCONFIG"

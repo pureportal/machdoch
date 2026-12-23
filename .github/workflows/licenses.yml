@@ -37,7 +37,7 @@ jobs:
       - run: pnpm install --frozen-lockfile --ignore-scripts
         working-directory: app
         env:
-          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          NODE_AUTH_TOKEN: ${{ secrets.PUREPORTAL_KIT_TOKEN }}
       - run: pnpm run licenses:check
         working-directory: app
       - name: Grant PurePortal kit access
