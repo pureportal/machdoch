@@ -88,7 +88,7 @@ export async function completeTestSetup(
   database: CloudDatabase,
 ): Promise<void> {
   await database.pool.query(
-    "INSERT INTO auth_settings (registration,passkey,password,email_code,email_link,pureportal) VALUES ('closed',true,true,true,true,false) ON CONFLICT (id) DO NOTHING",
+    "INSERT INTO auth_settings (registration,passkey,password,email_code,email_link,pureportal,operator) VALUES ('closed',true,true,true,true,false,'\"household\"') ON CONFLICT (id) DO NOTHING",
   );
 }
 

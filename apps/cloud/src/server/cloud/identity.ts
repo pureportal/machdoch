@@ -194,7 +194,7 @@ export class CloudIdentity {
 
   async setupPending(session: CloudSession | null): Promise<boolean> {
     if (!session) return this.auth.ownerSetupPending();
-    if (!cloudAdminRoles.includes(session.role)) return false;
+    if (!(await this.installationAdmin(session.actor.userId))) return false;
     return !(await this.auth.settings()).configured;
   }
 

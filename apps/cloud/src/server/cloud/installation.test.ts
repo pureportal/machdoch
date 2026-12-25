@@ -1,6 +1,7 @@
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  completeTestSetup,
   createTestCloudDatabase,
   createTestOwner,
   createTestSession,
@@ -214,6 +215,32 @@ describe("Cloud installation and remote authentication", () => {
     expect(
       await (await call("GET", "/auth/config", cookie))!.json(),
     ).toMatchObject({ setup: null });
+  });
+
+  it("asks only installation admins who uses a server set up earlier", async () => {
+    const { organizationId } = await createTestOwner(
+      runtime.database,
+      "installer@example.test",
+    );
+    await completeTestSetup(runtime.database);
+    await runtime.database.pool.query("UPDATE auth_settings SET operator=NULL");
+    const otherOrganizationId = randomUUID();
+    await runtime.database.pool.query(
+      "INSERT INTO organizations (id,name,slug) VALUES ($1,'Other','other')",
+      [otherOrganizationId],
+    );
+    const signedIn = async (cookie: string) =>
+      runtime.identity.session(
+        new Request(origin, { headers: { Cookie: cookie } }),
+        { ip: null },
+      );
+    const admin = await signedIn(await signInMember(organizationId, "admin"));
+    const otherOwner = await signedIn(
+      await signInMember(otherOrganizationId, "owner"),
+    );
+    expect(await runtime.identity.setupPending(admin)).toBe(true);
+    expect(otherOwner).toMatchObject({ role: "owner" });
+    expect(await runtime.identity.setupPending(otherOwner)).toBe(false);
   });
 
   it("lets only installation owners and admins change sign-in settings", async () => {
