@@ -11,18 +11,14 @@ import {
   SignInSettingsPanel,
   StepUpDialog,
   type AuthTokens,
-  type LegalLinks,
   type Methods,
 } from "@pureportal/auth-react";
 import { useEffect, useState } from "react";
 import { cloudOrganizationRoles } from "@/lib/cloud-organization-roles";
 import { handleStepUp } from "@/api/step-up";
 
-const legal: LegalLinks = {
-  terms: "https://account.pureportal.io/legal/terms",
-  privacy: "https://account.pureportal.io/legal/privacy",
-  imprint: "https://account.pureportal.io/legal/imprint",
-};
+const privacyDetails =
+  "We store the projects, issues, documents, chats and files you create, the devices you connect and an activity log. Members of your organization can see them depending on their role. If you use AI features, your input goes to the AI provider your organization has set up.";
 const tokens: AuthTokens = {
   accent: "var(--primary)",
   foreground: "var(--foreground)",
@@ -43,7 +39,6 @@ export function CloudSignIn({ returnTo }: { returnTo: string }) {
   return (
     <CloudAuth>
       <SignInScreen
-        legal={legal}
         returnTo={returnTo}
         onSignedIn={() => location.assign(returnTo)}
       />
@@ -57,7 +52,6 @@ export function CloudSignInAction() {
       <AuthActionPage
         signInUrl="/cloud/sign-in"
         securityUrl="/cloud/security"
-        legal={legal}
         onSignedIn={(destination) => location.assign(destination)}
       />
     </CloudAuth>
@@ -67,7 +61,10 @@ export function CloudSignInAction() {
 export function CloudSetup() {
   return (
     <CloudAuth>
-      <SetupScreen onSignedIn={() => location.assign("/cloud")} />
+      <SetupScreen
+        privacyDetails={privacyDetails}
+        onSignedIn={() => location.assign("/cloud")}
+      />
     </CloudAuth>
   );
 }
@@ -88,7 +85,7 @@ export function CloudSecurity() {
 export function CloudSignInSettings() {
   return (
     <CloudAuth>
-      <SignInSettingsPanel embedded />
+      <SignInSettingsPanel embedded privacyDetails={privacyDetails} />
     </CloudAuth>
   );
 }

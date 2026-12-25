@@ -37,7 +37,6 @@ import { sendMail } from "./email/smtp";
 export const cloudAuthSlug = "machdoch-cloud";
 export const cloudSessionCookie = `__Host-${cloudAuthSlug}_session`;
 export const cloudActionPagePath = "/cloud/sign-in/action";
-const legalVersions = { terms: "2026-12", privacy: "2026-12" };
 export const cloudDesktopClient: FirstPartyClient = {
   clientId: "machdoch-desktop",
   name: "Machdoch",
@@ -301,7 +300,7 @@ export class CloudIdentity {
         process.env.PASSWORD_BREACH_CHECK?.trim() === "off"
           ? null
           : pwnedPasswordsCheck(),
-      legalVersions,
+      legalVersions: "operator",
       connectedApps: createConnectedAppsSource({
         authorizationServer: this.oauth,
         auditStore: this.auditStore,
