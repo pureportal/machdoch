@@ -122,7 +122,7 @@ export async function setUpOwner(fixture, context, token, name = "Owner") {
 }
 
 export async function fillSetupForm(fixture, page, token, name = "Owner") {
-  await page.getByLabel("Setup token", { exact: true }).fill(token);
+  await page.getByLabel("Setup token").fill(token);
   await page.getByLabel("Email address", { exact: true }).fill(ownerEmail);
   await page.getByLabel("Name", { exact: true }).fill(name);
   await page.getByLabel("Password", { exact: true }).fill(fixture.password);
