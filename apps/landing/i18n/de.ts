@@ -95,10 +95,5 @@ export const de: Messages = {
   footerImprint: "Impressum",
   footerPrivacy: "Datenschutz",
   footerTerms: "Nutzungsbedingungen",
-  analyticsSummary: "Analyse",
-  analyticsConsent: "Nutzung und Diagnosedaten teilen",
-  analyticsDescription:
-    "Erlauben Sie PurePortal, Funktionsnutzung, Leistung und Fehler mit Swetrix zu messen. Sie können das hier jederzeit deaktivieren.",
-  analyticsBlocked:
-    "Die Datenschutzeinstellung Ihres Browsers deaktiviert die Analyse.",
+  footerPrivacySettings: "Datenschutz-Einstellungen",
 };

@@ -1,5 +1,5 @@
 import { invoke as nativeInvoke } from "@tauri-apps/api/core";
-import { trackOperation } from "@machdoch/analytics/operations";
+import { trackOperation } from "@machdoch/analytics/events";
 import { invocationOperation } from "@machdoch/analytics/catalog";
 
 export const invoke: typeof nativeInvoke = (...args) =>

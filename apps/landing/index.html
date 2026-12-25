@@ -249,7 +249,11 @@
         </section>
       </div>
 
-      <section class="trust" id="trust" aria-labelledby="trust-title">
+      <section
+        class="trust"
+        id="trust"
+        data-analytics-section="trust"
+        aria-labelledby="trust-title">
         <div class="page-width">
           <h2 id="trust-title">{{trustTitle}}</h2>
           <ul class="trust-list">
@@ -294,6 +298,7 @@
       <section
         class="download page-width"
         id="download"
+        data-analytics-section="download"
         aria-labelledby="download-title"
       >
         <div class="download-heading">
@@ -316,6 +321,7 @@
                 type="button"
                 class="copy-command"
                 data-copy-command="install-windows"
+                data-analytics-event="Windows command copied"
                 aria-controls="install-windows"
               >
                 {{copyCommand}}
@@ -342,6 +348,7 @@
                 type="button"
                 class="copy-command"
                 data-copy-command="install-debian"
+                data-analytics-event="Debian command copied"
                 aria-controls="install-debian"
               >
                 {{copyCommand}}
@@ -366,6 +373,7 @@ sudo apt install -y ./machdoch-linux.deb</code></pre>
                 type="button"
                 class="copy-command"
                 data-copy-command="install-fedora"
+                data-analytics-event="Fedora command copied"
                 aria-controls="install-fedora"
               >
                 {{copyCommand}}
@@ -443,20 +451,9 @@ sudo dnf install -y ./machdoch-linux.rpm</code></pre>
           <a href="{{imprintUrl}}">{{footerImprint}}</a>
           <a href="{{privacyUrl}}">{{footerPrivacy}}</a>
           <a href="{{termsUrl}}">{{footerTerms}}</a>
-          <details class="analytics-settings">
-            <summary>{{analyticsSummary}}</summary>
-            <label
-              ><input
-                id="analytics-consent"
-                type="checkbox"
-                aria-describedby="analytics-description"
-                data-blocked-description="{{analyticsBlocked}}"
-              />
-              {{analyticsConsent}}</label
-            >
-            <p id="analytics-description">{{analyticsDescription}}</p>
-            <p id="analytics-error" role="alert" hidden></p>
-          </details>
+          <button type="button" data-analytics-settings>
+            {{footerPrivacySettings}}
+          </button>
         </nav>
       </div>
     </footer>

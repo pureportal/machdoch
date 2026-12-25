@@ -1,9 +1,9 @@
+import { readAnalyticsConfig } from "@pureportal/analytics/config";
 import type { Metadata, Viewport } from "next";
 import { Geist_Mono } from "next/font/google";
 import { FleetAppearance } from "@/components/fleet-appearance";
-import { FleetAnalytics } from "@/components/fleet-analytics";
+import { UsageAnalytics } from "@/components/usage-analytics";
 import { initialThemeScript } from "@/lib/initial-theme";
-import packageManifest from "../../package.json";
 import "./globals.css";
 import "@machdoch/product-ui/styles.css";
 import "./fleet-shell.css";
@@ -17,6 +17,8 @@ const geistMono = Geist_Mono({
 export const metadata: Metadata = {
   title: "machdoch.cloud",
 };
+
+export const dynamic = "force-dynamic";
 
 export const viewport: Viewport = {
   width: "device-width",
@@ -38,10 +40,14 @@ export default function RootLayout({
       <head>
         <script dangerouslySetInnerHTML={{ __html: initialThemeScript }} />
       </head>
-      <body className={`${geistMono.variable} font-sans antialiased`}>
+      <body
+        className={`${geistMono.variable} font-sans antialiased`}
+        data-analytics-mask
+      >
         <FleetAppearance />
-        <FleetAnalytics version={packageManifest.version} />
-        {children}
+        <UsageAnalytics config={readAnalyticsConfig(process.env)}>
+          {children}
+        </UsageAnalytics>
       </body>
     </html>
   );

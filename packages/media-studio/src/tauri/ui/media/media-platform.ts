@@ -1,5 +1,5 @@
 import { invoke as nativeInvoke, isTauri } from "@tauri-apps/api/core";
-import { trackOperation } from "@machdoch/analytics/operations";
+import { trackOperation } from "@machdoch/analytics/events";
 import { listen as nativeListen } from "@tauri-apps/api/event";
 import {
   open as nativeOpen,

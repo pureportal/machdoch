@@ -1,4 +1,4 @@
-import { observeJob } from "@machdoch/analytics/browser";
+import { observeJob } from "@machdoch/analytics/events";
 import type { Feature } from "@machdoch/analytics/catalog";
 import type {
   ActiveDesktopTaskSummary,

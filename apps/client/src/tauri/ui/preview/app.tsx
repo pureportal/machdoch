@@ -3,6 +3,7 @@ import { invoke, isTauri } from "@tauri-apps/api/core";
 import { getCurrentShellWindowLabel } from "../lib/shell-store";
 import { QUICK_VOICE_WINDOW_LABEL, TRAY_MENU_WINDOW_LABEL } from "../runtime";
 import { parseWorkspaceToolWindowRoute } from "../workspace-management/workspace-tool-window-route";
+import { UsageAnalytics } from "./usage-analytics";
 
 const ChatSession = lazy(async () => {
   const module = await import("../chat-session-shell");
@@ -124,11 +125,14 @@ export const App = (): JSX.Element => {
   }
 
   return (
-    <Suspense fallback={fallback}>
-      <main className="h-dvh min-h-0 bg-slate-950 text-slate-50 flex flex-col">
-        <ChatSession />
-        <MainWindowReady />
-      </main>
-    </Suspense>
+    <>
+      <UsageAnalytics page="/app/chat" />
+      <Suspense fallback={fallback}>
+        <main className="h-dvh min-h-0 bg-slate-950 text-slate-50 flex flex-col">
+          <ChatSession />
+          <MainWindowReady />
+        </main>
+      </Suspense>
+    </>
   );
 };

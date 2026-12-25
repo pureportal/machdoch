@@ -1,9 +1,6 @@
-import { AnalyticsClient } from "@machdoch/analytics/client";
-import {
-  NOTICE_REVISION,
-  operationFeature,
-  type Operation,
-} from "@machdoch/analytics/catalog";
+import { operationFeature } from "@machdoch/analytics/catalog";
+import { hostedAnalytics, HOSTED_ORIGIN } from "@machdoch/analytics/hosted";
+import { AnalyticsClient } from "@pureportal/analytics/client";
 import { getProductVersion } from "../../helpers/product-version.js";
 
 export async function trackCliCommand<T>(
@@ -12,38 +9,29 @@ export async function trackCliCommand<T>(
 ): Promise<T> {
   const operation = `cli.${command}`;
   const feature = operationFeature(operation);
-  const enabled = (): boolean =>
-    process.env.MACHDOCH_ANALYTICS_CONSENT === NOTICE_REVISION &&
-    process.env.NODE_ENV !== "development" &&
-    !process.env.VITEST;
-  if (!feature || !enabled()) return action();
-  const client = new AnalyticsClient({
-    app: "software",
-    version: getProductVersion(),
-    surface: "cli",
-    enabled,
+  if (!feature || process.env.MACHDOCH_ANALYTICS !== "on") return action();
+  const version = getProductVersion();
+  const client = new AnalyticsClient(hostedAnalytics, {
+    origin: HOSTED_ORIGIN,
+    headers: { "User-Agent": `Machdoch/${version} (${process.platform})` },
   });
   const started = performance.now();
-  client.pageview(`/cli/${command}`);
-  client.track("session.started");
-  client.track("feature.used", { feature, source: "cli" });
-  client.track("operation.started", { operation: operation as Operation });
+  const recordOutcome = (name: string): void =>
+    client.event(name, {
+      feature,
+      operation,
+      version,
+      duration_ms: Math.round(performance.now() - started),
+    });
+  client.page(`/cli/${command}`);
   try {
     const result = await action();
-    client.track("operation.completed", {
-      operation: operation as Operation,
-      duration_ms: performance.now() - started,
-    });
+    recordOutcome("Operation completed");
     return result;
   } catch (error) {
-    client.track("operation.failed", {
-      operation: operation as Operation,
-      duration_ms: performance.now() - started,
-    });
-    client.error(error);
+    recordOutcome("Operation failed");
     throw error;
   } finally {
     await client.flush();
-    client.stop();
   }
 }

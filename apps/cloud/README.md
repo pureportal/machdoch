@@ -16,6 +16,8 @@ Start the container behind an HTTPS reverse proxy and expose port 43188. On firs
 
 Owners can turn on sign-in with PurePortal ID in the sign-in settings. `PUREPORTAL_ACCOUNT_URL` overrides the account server. `PUREPORTAL_ID_CLIENT_ID`, `PUREPORTAL_ACCOUNT_CLIENT_KEY` (PEM private key) and `PUREPORTAL_ACCOUNT_CLIENT_KEY_ID` are only for the hosted machdoch.cloud and are set together. `PASSWORD_BREACH_CHECK=off` disables the breached-password lookup for installations without internet access. `MACHDOCH_CLOUD_INTEGRATIONS_PRIVATE_NETWORK=enabled` lets integrations connect to servers on private networks.
 
+To see how your team uses Cloud, set `ANALYTICS_PROVIDER` to `mimorii` or `swetrix`, `ANALYTICS_URL` to that server and `ANALYTICS_SITE` to the site key (Mimorii) or project ID (Swetrix). People are asked first, and the notice links your privacy policy. Without these variables nothing is measured.
+
 ```bash
 docker run --detach --name machdoch-cloud --restart unless-stopped \
   --publish 127.0.0.1:43188:43188 \

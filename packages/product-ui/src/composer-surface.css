@@ -1,3 +1,7 @@
+:root:has(.m-composer-surface) {
+  --analytics-bottom: 7rem;
+}
+
 .m-composer-surface {
   --composer-control-size: 1.875rem;
   --composer-label-size: 0.75rem;

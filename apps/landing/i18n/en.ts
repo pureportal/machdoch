@@ -92,11 +92,7 @@ export const en = {
   footerImprint: "Imprint",
   footerPrivacy: "Privacy",
   footerTerms: "Terms",
-  analyticsSummary: "Analytics",
-  analyticsConsent: "Share usage and diagnostics",
-  analyticsDescription:
-    "Allow PurePortal to measure feature use, performance and errors with Swetrix. You can turn this off here at any time.",
-  analyticsBlocked: "Your browser privacy preference disables analytics.",
+  footerPrivacySettings: "Privacy settings",
 };
 
 export type Messages = Record<keyof typeof en, string>;

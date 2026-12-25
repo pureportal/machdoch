@@ -5,9 +5,15 @@ import {
 } from "node:http";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import {
+  analyticsConnectSource,
+  readAnalyticsConfig,
+} from "@pureportal/analytics/config";
+import { countPageLoad } from "@pureportal/analytics/server";
 import { sendFetchResponse } from "@pureportal/api/node";
 import next from "next";
 import { handleApiRequest } from "./server/api";
+import { contentSecurityPolicy } from "./server/content-security-policy";
 import {
   createWebRequest,
   IncomingRequestError,
@@ -31,6 +37,8 @@ import { closePurePortal } from "./server/pureportal/handler";
 import { isIntegrationRoute } from "./server/cloud/integrations/integration-routes";
 
 type Command = "dev" | "serve";
+
+const analytics = readAnalyticsConfig(process.env);
 
 async function main(): Promise<void> {
   const command = parseCommand(process.argv[2]);
@@ -299,6 +307,14 @@ async function dispatchHttpRequest(
     }
     return;
   }
+  void countPageLoad(analytics, {
+    url: `${requestOrigin}${request.url}`,
+    headers: { get: (name) => request.headers[name]?.toString() ?? null },
+  });
+  response.setHeader(
+    "Content-Security-Policy",
+    contentSecurityPolicy(pathname, analyticsConnectSource(analytics)),
+  );
   await nextHandler(request, response);
 }
 

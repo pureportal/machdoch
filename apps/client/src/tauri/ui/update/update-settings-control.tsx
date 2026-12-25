@@ -31,7 +31,6 @@ export function UpdateSettingsControl() {
       <SettingPanel label={`Version ${version}`}>
         <Button
           variant="outline"
-          data-analytics-feature="update"
           onClick={() =>
             window.dispatchEvent(new Event(CHECK_FOR_UPDATES_EVENT))
           }

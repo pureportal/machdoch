@@ -117,7 +117,7 @@ export const SETTINGS_SECTIONS: ReadonlyArray<{
     label: "Privacy",
     group: "Data",
     description: "",
-    keywords: ["analytics", "swetrix", "usage", "diagnostics", "consent"],
+    keywords: ["analytics", "usage", "errors", "diagnostics", "consent"],
   },
   {
     id: "answer-language",

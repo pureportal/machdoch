@@ -1,7 +1,6 @@
 import { CivitaiSettingsPanel } from "@machdoch/media-studio/tauri/ui/media/components/civitai-settings-panel.js";
-import { AnalyticsPrivacyControl } from "@machdoch/analytics/privacy-control";
-import { PRIVACY_URL } from "@machdoch/analytics/catalog";
 import { canUseDeviceSettings } from "../../device-settings-platform";
+import { isTauri } from "@tauri-apps/api/core";
 import { AlertTriangle, LoaderCircle, X, type LucideIcon } from "lucide-react";
 import {
   useEffect,
@@ -38,7 +37,6 @@ import {
   speechProviderLabel,
   USER_VOICE_AI_PROVIDER_ORDER,
   USER_WEB_SEARCH_PROVIDER_ORDER,
-  openExternalUrl,
 } from "../../runtime";
 import {
   getWebSearchProviderLabel,
@@ -55,6 +53,7 @@ import { AnswerLanguageSettingsPanel } from "./settings-dialog-panels/answer-lan
 import { SessionDefaultsSettingsPanel } from "./settings-dialog-panels/session-defaults-settings-panel";
 import { MemorySettingsPanel } from "./settings-dialog-panels/memory-settings-panel";
 import { PlanSettingsPanel } from "./settings-dialog-panels/plan-settings-panel";
+import { PrivacySettingsPanel } from "./settings-dialog-panels/privacy-settings-panel";
 import {
   SettingsNavigationGuardProvider,
   type SettingsNavigationGuardState,
@@ -162,14 +161,7 @@ const renderSettingsPanel = ({
     case "plan":
       return <PlanSettingsPanel />;
     case "privacy":
-      return (
-        <SettingsCard title="Privacy">
-          <AnalyticsPrivacyControl
-            className="py-4"
-            openPrivacy={() => openExternalUrl(PRIVACY_URL)}
-          />
-        </SettingsCard>
-      );
+      return <PrivacySettingsPanel />;
     case "answer-language":
       return <AnswerLanguageSettingsPanel />;
     case "session-defaults":
@@ -295,7 +287,10 @@ export const SettingsDialog = (props: SettingsDialogProps): JSX.Element => {
           ]
         : [];
 
-    return [...introSections, ...SETTINGS_SECTIONS];
+    return [
+      ...introSections,
+      ...SETTINGS_SECTIONS.filter(({ id }) => id !== "privacy" || isTauri()),
+    ];
   }, [introSection]);
   const activeSectionId =
     introSection && introActive ? INTRO_SECTION_ID : settingsSection;

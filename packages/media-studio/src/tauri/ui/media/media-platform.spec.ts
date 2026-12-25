@@ -7,6 +7,11 @@ vi.mock("@tauri-apps/api/core", () => ({
   isTauri: () => true,
 }));
 
+vi.mock("@pureportal/analytics", () => ({
+  track: vi.fn(),
+  trackPage: vi.fn(),
+}));
+
 it("shows native picker names on Windows and Linux", () => {
   expect(pickedFileName("C:\\pictures\\portrait.png")).toBe("portrait.png");
   expect(pickedFileName("/home/user/pictures/portrait.png")).toBe(
@@ -27,19 +32,7 @@ it("reports a remote media operation once across the platform and transport", as
     await import("./media-platform");
   const { createFleetMediaTransport } =
     await import("../../../fleet-transport");
-  const { setOperationAnalytics } =
-    await import("@machdoch/analytics/operations");
-  const { AnalyticsClient } = await import("@machdoch/analytics/client");
-  const fetch = vi
-    .fn<typeof globalThis.fetch>()
-    .mockResolvedValue(new Response());
-  const client = new AnalyticsClient({
-    app: "fleet",
-    version: "30.2.0",
-    surface: "browser",
-    enabled: () => true,
-    fetch,
-  });
+  const { track } = await import("@pureportal/analytics");
   const chunk = btoa(JSON.stringify({ id: "private-run" }));
   configureRemoteMediaPlatform(
     createFleetMediaTransport("host", async (request) =>
@@ -48,22 +41,10 @@ it("reports a remote media operation once across the platform and transport", as
         : { state: "pending" },
     ),
   );
-  setOperationAnalytics({ client, onUse: vi.fn() });
-  try {
-    await expect(invoke("media_generate_images")).resolves.toEqual({
-      id: "private-run",
-    });
-    await client.flush();
-    const events = fetch.mock.calls.map((call) =>
-      JSON.parse(call[1]?.body as string),
-    );
-    expect(events.map((event) => event.ev)).toEqual([
-      "operation.started",
-      "operation.completed",
-    ]);
-    expect(JSON.stringify(events)).not.toContain("private-run");
-  } finally {
-    setOperationAnalytics(null);
-    client.stop();
-  }
+  await expect(invoke("media_generate_images")).resolves.toEqual({
+    id: "private-run",
+  });
+  const events = vi.mocked(track).mock.calls;
+  expect(events.map(([name]) => name)).toEqual(["Operation completed"]);
+  expect(JSON.stringify(events)).not.toContain("private-run");
 });

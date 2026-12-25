@@ -1,15 +1,13 @@
 {
   "name": "@machdoch/analytics",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "license": "SEE LICENSE IN LICENSE.md",
   "private": true,
   "type": "module",
   "exports": {
-    "./browser": "./src/browser.ts",
     "./catalog": "./src/catalog.ts",
-    "./client": "./src/client.ts",
-    "./operations": "./src/operations.ts",
-    "./privacy-control": "./src/privacy-control.tsx"
+    "./events": "./src/events.ts",
+    "./hosted": "./src/hosted.ts"
   },
   "scripts": {
     "check": "pnpm lint && pnpm typecheck && pnpm test",
@@ -17,12 +15,11 @@
     "typecheck": "tsc --noEmit --pretty false",
     "test": "vitest run"
   },
-  "peerDependencies": {
-    "react": "^19.2.8"
-  },
   "devDependencies": {
-    "@types/react": "^19.3.0",
     "jsdom": "^31.0.1",
     "vitest": "^5.1.1"
+  },
+  "dependencies": {
+    "@pureportal/analytics": "0.36.6"
   }
 }

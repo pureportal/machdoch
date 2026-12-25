@@ -30,7 +30,7 @@ import {
 } from "../../../core/media/mesh-flow.js";
 import { prepareSplatSubmission } from "./media-splat-execution.js";
 import { prepareMeshSubmission } from "./media-mesh-execution.js";
-import { trackView } from "@machdoch/analytics/browser";
+import { trackView } from "@machdoch/analytics/events";
 import { assessRemoteEditExecution } from "./media-remote-edit-assessment";
 import { useMediaGenerationTiming } from "./use-media-generation-timing";
 import {

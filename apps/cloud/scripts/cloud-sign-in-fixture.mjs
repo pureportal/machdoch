@@ -41,11 +41,17 @@ async function nextCode(email) {
   return totpCode(entry.secret, step);
 }
 
-function send(fixture, context, path, method, data) {
+function send(
+  fixture,
+  context,
+  path,
+  method,
+  data = method === "GET" ? undefined : {},
+) {
   return context.request.fetch(`${fixture.origin}/auth/${path}`, {
     method,
     headers: { Origin: fixture.origin },
-    ...(data === undefined ? {} : { data }),
+    data,
   });
 }
 

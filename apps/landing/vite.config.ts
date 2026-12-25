@@ -61,6 +61,10 @@ function parseLandingUrl(value: string | undefined): URL | undefined {
   return landingUrl;
 }
 
+function privacyUrl(locale: Locale): string {
+  return `https://account.pureportal.io/legal/privacy/machdoch?lang=${locale}`;
+}
+
 function localizePage(
   html: string,
   locale: Locale,
@@ -91,7 +95,7 @@ function localizePage(
       ? new URL("machdoch-app-social.jpg", landingUrl).href
       : developmentSocialImageUrl,
     imprintUrl: `https://account.pureportal.io/legal/imprint?lang=${locale}`,
-    privacyUrl: `https://account.pureportal.io/legal/privacy?lang=${locale}`,
+    privacyUrl: privacyUrl(locale),
     termsUrl: `https://account.pureportal.io/legal/terms?lang=${locale}`,
   };
 
@@ -221,6 +225,23 @@ function createLandingPagesPlugin(landingUrl: URL | undefined): Plugin {
   };
 }
 
+const analyticsPlugin: Plugin = {
+  name: "machdoch-landing-analytics",
+  transformIndexHtml: (_html, { path: pagePath }) => [
+    {
+      tag: "script",
+      attrs: {
+        defer: true,
+        src: "/mimorii/script.js",
+        "data-site": "mim_site_wcJaNVZ_yEr4xW0V",
+        "data-consent": "ask",
+        "data-name": "Machdoch",
+        "data-privacy": privacyUrl(pagePath.startsWith("/de/") ? "de" : "en"),
+      },
+    },
+  ],
+};
+
 export default defineConfig(({ mode }) => {
   const environment = loadEnv(mode, packageDirectory, "");
   const landingUrl = parseLandingUrl(
@@ -237,7 +258,7 @@ export default defineConfig(({ mode }) => {
     appType: "mpa",
     base: "./",
     clearScreen: false,
-    plugins: [createLandingPagesPlugin(landingUrl)],
+    plugins: [createLandingPagesPlugin(landingUrl), analyticsPlugin],
     publicDir: path.resolve(packageDirectory, "public"),
     server: {
       host: "127.0.0.1",

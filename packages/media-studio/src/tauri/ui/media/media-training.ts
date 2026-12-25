@@ -1,5 +1,5 @@
 import { invoke, isRemoteMedia } from "./media-platform";
-import { observeJob } from "@machdoch/analytics/browser";
+import { observeJob } from "@machdoch/analytics/events";
 
 export type MediaTrainingConcept = "style" | "face" | "character" | "object";
 export type MediaTrainingArchitecture =

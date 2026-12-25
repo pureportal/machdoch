@@ -18,6 +18,12 @@
   --input: var(--app-border-strong);
   --ring: var(--app-sky-500);
   --destructive: var(--app-rose-300);
+  --analytics-background: var(--card);
+  --analytics-text: var(--foreground);
+  --analytics-border: var(--app-border-strong);
+  --analytics-accent: var(--ring);
+  --analytics-font: var(--app-font-sans);
+  --analytics-layer: 45;
 
   --app-brand-primary: #1768dc;
   --app-brand-background: #f6f7f3;

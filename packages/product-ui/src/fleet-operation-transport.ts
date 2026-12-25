@@ -2,7 +2,7 @@ import {
   operationResponseSchema,
   type OperationResponse,
 } from "@machdoch/fleet-protocol";
-import { trackOperation } from "@machdoch/analytics/operations";
+import { trackOperation } from "@machdoch/analytics/events";
 import { invocationOperation } from "@machdoch/analytics/catalog";
 
 export interface FleetOperationTransport {

@@ -18,6 +18,7 @@ import { useBrowserAppearance } from "@machdoch/product-ui";
 import { useEffect, useState } from "react";
 import { cloudOrganizationRoles } from "@/lib/cloud-organization-roles";
 import { handleStepUp } from "@/api/step-up";
+import { useAnalyticsConfig } from "@/components/usage-analytics";
 
 const privacyDetails = {
   en: "We store the projects, issues, documents, chats and files you create, the devices you connect and an activity log. Members of your organization can see them depending on their role. If you use AI features, your input goes to the AI provider your organization has set up.",
@@ -75,9 +76,11 @@ export function CloudSignInAction() {
 }
 
 export function CloudSetup() {
+  const analytics = useAnalyticsConfig();
   return (
     <CloudAuth>
       <SetupScreen
+        analytics={analytics}
         privacyDetails={privacyDetails}
         onSignedIn={() => location.assign("/cloud")}
       />
@@ -99,9 +102,14 @@ export function CloudSecurity() {
 }
 
 export function CloudSignInSettings() {
+  const analytics = useAnalyticsConfig();
   return (
     <CloudAuth locale="en">
-      <SignInSettingsPanel embedded privacyDetails={privacyDetails} />
+      <SignInSettingsPanel
+        embedded
+        analytics={analytics}
+        privacyDetails={privacyDetails}
+      />
     </CloudAuth>
   );
 }

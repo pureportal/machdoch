@@ -1,5 +1,5 @@
 import { invoke as tauriInvoke, hasMediaHost } from "./media-platform";
-import { observeJob } from "@machdoch/analytics/browser";
+import { observeJob } from "@machdoch/analytics/events";
 import { listen } from "./media-platform";
 import { hash as sha256 } from "fast-sha256";
 import { createMediaModelCatalogSnapshot } from "../../../core/media/catalog.js";

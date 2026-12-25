@@ -7,7 +7,7 @@ import {
 import { relaunch } from "@tauri-apps/plugin-process";
 import { LazyStore } from "@tauri-apps/plugin-store";
 import { useEffect, useRef, useState } from "react";
-import { trackOperation } from "@machdoch/analytics/operations";
+import { trackOperation } from "@machdoch/analytics/events";
 import { parseRelease } from "../../../update/release.js";
 import {
   deferUpdateNotification,

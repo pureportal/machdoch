@@ -1,4 +1,4 @@
-import { trackOperation } from "@machdoch/analytics/operations";
+import { trackOperation } from "@machdoch/analytics/events";
 import { fleetOperation } from "@machdoch/analytics/catalog";
 
 export class ApiError extends Error {

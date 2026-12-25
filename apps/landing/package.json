@@ -1,6 +1,6 @@
 {
   "name": "@machdoch/landing",
-  "version": "51.0.6",
+  "version": "51.1.0",
   "license": "SEE LICENSE IN LICENSE.md",
   "private": true,
   "type": "module",
@@ -15,8 +15,5 @@
   },
   "devDependencies": {
     "vite": "^8.3.8"
-  },
-  "dependencies": {
-    "@machdoch/analytics": "workspace:*"
   }
 }

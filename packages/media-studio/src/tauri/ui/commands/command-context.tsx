@@ -1,5 +1,5 @@
 import { isTauri } from "@tauri-apps/api/core";
-import { trackView, useFeature } from "@machdoch/analytics/browser";
+import { trackFeature, trackView } from "@machdoch/analytics/events";
 import { commandFeature } from "@machdoch/analytics/catalog";
 import * as React from "react";
 import { CommandPalette } from "./command-palette";
@@ -336,9 +336,8 @@ export const CommandProvider = ({
         }
       }
       const startingRevision = surfaceRevisionRef.current;
-      const analyticsFeature = commandFeature(id);
-      if (analyticsFeature)
-        useFeature(analyticsFeature, fromPalette ? "pointer" : "keyboard");
+      const feature = commandFeature(id);
+      if (feature) trackFeature(feature);
       const startingView = activeViewRef.current;
       activeControllersRef.current.set(id, { controller, fromPalette });
       try {

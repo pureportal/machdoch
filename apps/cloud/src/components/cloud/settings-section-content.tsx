@@ -1,6 +1,5 @@
 import Link from "next/link";
 import { connectTargets } from "@pureportal/catalog";
-import { AnalyticsPrivacyControl } from "@machdoch/analytics/privacy-control";
 import { SLUG, TITLE } from "@/contract/shared";
 import type {
   SettingsAccess,
@@ -11,6 +10,7 @@ import type { CloudWorkspace } from "@/lib/cloud-contract";
 import { holderCan } from "@/lib/cloud-permissions";
 import { setupChecklist } from "@/lib/setup-checklist";
 import { AppearancePreferences } from "@/components/fleet-appearance";
+import { PrivacyPreferences } from "@/components/usage-analytics";
 import type { requireCloudPageSession } from "@/server/cloud/page-auth";
 import { AccessTokens } from "./access-tokens";
 import { AgentPersonalizationSettings } from "./agent-personalization-settings";
@@ -123,9 +123,7 @@ export async function SettingsSectionContent({
       return (
         <div className="cloud-settings">
           <AppearancePreferences />
-          <section className="cloud-settings-section [&_input[type=checkbox]]:size-4 [&_input[type=checkbox]]:accent-[var(--primary)] [&_label]:font-medium">
-            <AnalyticsPrivacyControl />
-          </section>
+          <PrivacyPreferences />
         </div>
       );
     case "profile":

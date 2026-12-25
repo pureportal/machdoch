@@ -1,45 +1,27 @@
-export const ANALYTICS_ENDPOINT = "https://swetrix.pureportal.io/backend/log";
-export const PRIVACY_URL =
-  "https://account.pureportal.io/legal/privacy/machdoch";
-export const NOTICE_REVISION = "machdoch-analytics-2026-10-10";
-export const PROJECTS = {
-  landing: "kUVZeJbmLZnJ",
-  fleet: "CPs0D0S7QOfV",
-  software: "6UblQ7EkvVkW",
-} as const;
-export type AnalyticsApp = keyof typeof PROJECTS;
-
-export const FEATURES = [
-  "landing.overview",
-  "landing.features",
-  "landing.download",
-  "landing.github",
-  "chat",
-  "voice",
-  "ralph",
-  "scheduler",
-  "workspaces",
-  "terminal",
-  "git",
-  "files",
-  "instructions",
-  "mcp",
-  "media.generate",
-  "media.library",
-  "media.workflows",
-  "media.training",
-  "media.models",
-  "settings",
-  "update",
-  "command-palette",
-  "fleet.instances",
-  "fleet.workspaces",
-  "fleet.enrollment",
-  "fleet.users",
-  "fleet.settings",
-  "fleet.copilot",
-] as const;
-export type Feature = (typeof FEATURES)[number];
+export type Feature =
+  | "chat"
+  | "voice"
+  | "ralph"
+  | "scheduler"
+  | "workspaces"
+  | "terminal"
+  | "git"
+  | "files"
+  | "instructions"
+  | "mcp"
+  | "media.generate"
+  | "media.library"
+  | "media.workflows"
+  | "media.training"
+  | "media.models"
+  | "settings"
+  | "update"
+  | "command-palette"
+  | "fleet.instances"
+  | "fleet.enrollment"
+  | "fleet.users"
+  | "fleet.settings"
+  | "fleet.copilot";
 
 export const OPERATIONS = {
   run_desktop_task: "chat",
@@ -130,7 +112,7 @@ export function commandFeature(id: string): Feature | undefined {
   if (id === "app.palette.toggle") return "command-palette";
   const normalized = id.replace(/^page:/, "");
   if (normalized.startsWith("app.view."))
-    return navigationFeature(normalized.slice(9));
+    return viewFeature(normalized.slice(9));
   if (normalized === "app.settings.open") return "settings";
   if (normalized === "app.scheduler.open") return "scheduler";
   if (normalized === "app.cloud.open") return "fleet.instances";
@@ -166,23 +148,6 @@ export function commandFeature(id: string): Feature | undefined {
     mcp: "mcp",
   };
   return scope && Object.hasOwn(known, scope) ? known[scope] : undefined;
-}
-
-export function navigationFeature(id: string): Feature | undefined {
-  const fleetFeatures: Readonly<Record<string, Feature>> = {
-    "/instances": "fleet.instances",
-    "/workspaces": "fleet.workspaces",
-    "/enrollment": "fleet.enrollment",
-    "/users": "fleet.users",
-    "/settings": "fleet.settings",
-    "/copilot": "fleet.copilot",
-  };
-  if (Object.hasOwn(fleetFeatures, id)) return fleetFeatures[id];
-  return Object.hasOwn(VIEW_FEATURES, id) ? VIEW_FEATURES[id] : undefined;
-}
-
-export function isFeature(value: string): value is Feature {
-  return FEATURES.includes(value as Feature);
 }
 
 export function operationFeature(value: string): Feature | undefined {
@@ -234,32 +199,6 @@ export function invocationOperation(command: string, args?: unknown): string {
     : "";
 }
 
-export function routeFor(app: AnalyticsApp, pathname: string): string {
-  if (app === "landing") return "/";
-  if (app === "software") return "/app";
-  if (/^\/instances\/[^/]+\/runs\/?$/.test(pathname))
-    return "/instances/:instance/runs";
-  if (/^\/instances\/[^/]+\/?$/.test(pathname)) return "/instances/:instance";
-  const embeddedView =
-    /^\/media-studio\/(index|ralph|scheduler|instructions|settings|workspaces)\.html$/.exec(
-      pathname,
-    )?.[1];
-  if (embeddedView)
-    return embeddedView === "index" ? "/media-studio" : `/app/${embeddedView}`;
-  return [
-    "/",
-    "/login",
-    "/instances",
-    "/workspaces",
-    "/enrollment",
-    "/users",
-    "/settings",
-    "/copilot",
-  ].includes(pathname)
-    ? pathname
-    : "/other";
-}
-
 export function fleetOperation(
   path: string,
   method: string,
@@ -284,7 +223,7 @@ export function fleetOperation(
   return undefined;
 }
 
-export const VIEW_FEATURES: Readonly<Record<string, Feature>> = {
+const viewFeatures: Readonly<Record<string, Feature>> = {
   chat: "chat",
   voice: "voice",
   ralph: "ralph",
@@ -302,3 +241,7 @@ export const VIEW_FEATURES: Readonly<Record<string, Feature>> = {
   flow: "media.workflows",
   runs: "media.library",
 };
+
+export function viewFeature(view: string): Feature | undefined {
+  return Object.hasOwn(viewFeatures, view) ? viewFeatures[view] : undefined;
+}

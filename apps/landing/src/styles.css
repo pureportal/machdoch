@@ -26,6 +26,11 @@
   --gutter: clamp(20px, 4vw, 64px);
   --radius: 12px;
   --radius-large: clamp(12px, 1.4vw, 20px);
+  --analytics-background: var(--night-soft);
+  --analytics-text: var(--text);
+  --analytics-border: var(--night-line-strong);
+  --analytics-accent: var(--accent);
+  --analytics-radius: var(--radius);
 }
 
 * {
@@ -182,13 +187,13 @@ img {
 
 .primary-navigation a,
 .footer-navigation a,
-.analytics-settings summary {
+[data-analytics-settings] {
   transition: color 160ms ease;
 }
 
 .primary-navigation a:hover,
 .footer-navigation a:hover,
-.analytics-settings summary:hover {
+[data-analytics-settings]:hover {
   color: var(--text);
 }
 
@@ -612,32 +617,19 @@ h1 {
   font-size: 14px;
 }
 
-.analytics-settings summary {
+[data-analytics-settings] {
+  padding: 0;
+  border: 0;
+  color: inherit;
+  background: none;
+  font: inherit;
   cursor: pointer;
 }
 
-.analytics-settings[open] {
-  flex-basis: 100%;
-}
-
-.analytics-settings label {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin-top: 14px;
-  color: var(--text);
-}
-
-.analytics-settings input {
-  width: 18px;
-  height: 18px;
-  accent-color: var(--accent);
-}
-
-.analytics-settings p {
-  max-width: 520px;
-  margin-top: 8px;
-  line-height: 1.55;
+@media (scripting: none) {
+  [data-analytics-settings] {
+    display: none;
+  }
 }
 
 @media (max-width: 1100px) {
