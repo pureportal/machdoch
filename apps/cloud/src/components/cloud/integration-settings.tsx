@@ -9,7 +9,7 @@ export function IntegrationSettings({ manage }: { manage: boolean }) {
   const search = useSearchParams();
   return (
     <div className="cloud-settings">
-      <CloudAuth>
+      <CloudAuth locale="en">
         <Integrations
           search={`?${search.toString()}`}
           bearer
