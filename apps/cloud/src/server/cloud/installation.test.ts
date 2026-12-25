@@ -207,7 +207,7 @@ describe("Cloud installation and remote authentication", () => {
     const config = await (await call("GET", "/auth/config", cookie))!.json();
     expect(config).toMatchObject({ setup: "settings", registration: "closed" });
     const saved = (await call("PUT", "/auth/settings", cookie, {
-      registration: "closed",
+      operator: "household",
     }))!;
     expect(saved.status).toBe(200);
     expect(await runtime.identity.setupPending(session)).toBe(false);
@@ -229,6 +229,7 @@ describe("Cloud installation and remote authentication", () => {
     const opened = (await call("PUT", "/auth/settings", admin, {
       registration: "open",
       registrationDomains: ["example.test"],
+      pureportal: true,
       operator: {
         name: "Example Operator",
         address: "Example Street 1, 12345 Example",
@@ -245,18 +246,12 @@ describe("Cloud installation and remote authentication", () => {
       registrationDomains: ["example.test"],
       capabilities: { passkey: true, password: true, email: true },
       mail: { source: "app", active: false },
+      pureportal: true,
+      pureportalMode: "instance",
     });
     expect(await (await call("GET", "/auth/config", ""))!.json()).toMatchObject(
       { registration: "open", methods: { email: false } },
     );
-    const pureportal = (await call("PUT", "/auth/settings", admin, {
-      pureportal: true,
-    }))!;
-    expect(pureportal.status).toBe(200);
-    expect(await pureportal.json()).toMatchObject({
-      pureportal: true,
-      pureportalMode: "instance",
-    });
   });
 
   it("signs an owner in once through an operator recovery link", async () => {

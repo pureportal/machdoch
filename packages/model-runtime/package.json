@@ -13,7 +13,7 @@
   },
   "dependencies": {
     "@machdoch/fleet-protocol": "workspace:*",
-    "@pureportal/ai": "0.33.2",
+    "@pureportal/ai": "0.34.0",
     "ajv": "^8.20.0"
   }
 }
