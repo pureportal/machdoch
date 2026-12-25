@@ -2,12 +2,29 @@
 
 import { cleanup, render, waitFor } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
-import { CloudOrganizationAccess, CloudSignInAction } from "./cloud-auth";
+import { browserAppearanceStorageKey } from "@machdoch/product-ui/appearance";
+import {
+  CloudAuth,
+  CloudOrganizationAccess,
+  CloudSignInAction,
+} from "./cloud-auth";
 
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
   window.location.hash = "";
+  window.localStorage.clear();
+});
+
+it.each(["dark", "light"])("draws the sign-in in the %s app theme", (theme) => {
+  window.localStorage.setItem(
+    browserAppearanceStorageKey,
+    JSON.stringify({ version: 1, theme }),
+  );
+  const { container } = render(<CloudAuth>Sign in</CloudAuth>);
+  expect(container.querySelector(".pp-auth")?.getAttribute("data-mode")).toBe(
+    theme,
+  );
 });
 
 it("opens the destination the action page reports after a recovery link signs in", async () => {
