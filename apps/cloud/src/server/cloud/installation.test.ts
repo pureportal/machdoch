@@ -221,9 +221,23 @@ describe("Cloud installation and remote authentication", () => {
     const member = await signInMember(organizationId, "member");
     expect((await call("GET", "/auth/settings", member))!.status).toBe(403);
     const admin = await signInMember(organizationId, "admin");
+    const refused = (await call("PUT", "/auth/settings", admin, {
+      registration: "open",
+    }))!;
+    expect(refused.status).toBe(409);
+    expect(await refused.json()).toMatchObject({ error: "operator_required" });
     const opened = (await call("PUT", "/auth/settings", admin, {
       registration: "open",
       registrationDomains: ["example.test"],
+      operator: {
+        name: "Example Operator",
+        address: "Example Street 1, 12345 Example",
+        email: "operator@example.test",
+        phone: null,
+        details: null,
+        terms: { url: "https://example.test/terms" },
+        privacy: { url: "https://example.test/privacy" },
+      },
     }))!;
     expect(opened.status).toBe(200);
     expect(await opened.json()).toMatchObject({

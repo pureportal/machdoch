@@ -9,16 +9,16 @@ describe("machdoch.cloud network boundaries", () => {
     expect(isLoopbackAddress("192.0.2.1")).toBe(false);
   });
 
-  it("uses the hop appended by the local reverse proxy", () => {
+  it("uses the hop appended by a reverse proxy in the internal network", () => {
     expect(
       requestClientAddress({
         headers: { "x-forwarded-for": "198.51.100.20, 203.0.113.4" },
-        socket: { remoteAddress: "127.0.0.1" },
+        socket: { remoteAddress: "::ffff:172.18.0.1" },
       }),
     ).toBe("203.0.113.4");
   });
 
-  it("does not trust forwarded addresses from a non-loopback peer", () => {
+  it("does not trust forwarded addresses from a public peer", () => {
     expect(
       requestClientAddress({
         headers: { "x-forwarded-for": "198.51.100.20" },

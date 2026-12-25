@@ -1,4 +1,5 @@
 import { isIP } from "node:net";
+import { clientAddress } from "@pureportal/auth";
 
 interface ClientAddressRequest {
   headers: { [name: string]: string | string[] | undefined };
@@ -6,16 +7,13 @@ interface ClientAddressRequest {
 }
 
 export function requestClientAddress(request: ClientAddressRequest): string {
-  const directAddress = normalizeIpAddress(request.socket.remoteAddress);
-  if (!directAddress || !isLoopbackAddress(directAddress)) {
-    return directAddress ?? "unknown";
-  }
   const forwarded = request.headers["x-forwarded-for"];
-  const forwardedValue = Array.isArray(forwarded)
-    ? forwarded.at(-1)
-    : forwarded;
-  const candidate = forwardedValue?.split(",").at(-1);
-  return normalizeIpAddress(candidate) ?? directAddress;
+  return (
+    clientAddress(
+      request.socket.remoteAddress,
+      Array.isArray(forwarded) ? forwarded.join(",") : forwarded,
+    ) ?? "unknown"
+  );
 }
 
 export function isLoopbackAddress(value: string): boolean {
