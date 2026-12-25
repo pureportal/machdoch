@@ -14,6 +14,7 @@ import {
   type Locale,
   type Methods,
 } from "@pureportal/auth-react";
+import { useBrowserAppearance } from "@machdoch/product-ui";
 import { useEffect, useState } from "react";
 import { cloudOrganizationRoles } from "@/lib/cloud-organization-roles";
 import { handleStepUp } from "@/api/step-up";
@@ -37,8 +38,14 @@ export function CloudAuth({
   children: React.ReactNode;
   locale?: Locale;
 }) {
+  const { settings } = useBrowserAppearance();
   return (
-    <AuthThemeProvider locale={locale} light={tokens} dark={tokens}>
+    <AuthThemeProvider
+      locale={locale}
+      mode={settings.theme}
+      light={tokens}
+      dark={tokens}
+    >
       {children}
     </AuthThemeProvider>
   );
