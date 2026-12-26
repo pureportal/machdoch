@@ -4496,7 +4496,7 @@ dependencies = [
 
 [[package]]
 name = "machdoch"
-version = "51.1.1"
+version = "51.1.2"
 dependencies = [
  "argon2",
  "base64 0.22.1",
