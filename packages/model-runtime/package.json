@@ -1,6 +1,6 @@
 {
   "name": "@machdoch/model-runtime",
-  "version": "51.1.0",
+  "version": "51.1.1",
   "license": "SEE LICENSE IN LICENSE.md",
   "private": true,
   "type": "module",
@@ -13,7 +13,7 @@
   },
   "dependencies": {
     "@machdoch/fleet-protocol": "workspace:*",
-    "@pureportal/ai": "0.36.6",
+    "@pureportal/ai": "0.36.8",
     "ajv": "^8.20.0"
   }
 }
