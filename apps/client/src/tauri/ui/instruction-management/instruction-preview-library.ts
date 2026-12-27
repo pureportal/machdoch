@@ -75,9 +75,9 @@ let previewRegistry: InstructionRegistryResult = {
       scopes: [{ path: ".", profiles: ["release-checklist"] }],
     },
     {
-      id: "preview-alphartis",
-      root: "C:\\Projects\\alphartis",
-      displayName: "Alphartis",
+      id: "preview-webshop",
+      root: "C:\\Projects\\webshop",
+      displayName: "Webshop",
       tags: ["nestjs"],
       scopes: [{ path: ".", profiles: [] }],
     },

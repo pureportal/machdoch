@@ -59,8 +59,8 @@ beforeEach(async () => {
 describe("nested teams", () => {
   it("creates sub-teams and rejects cycles", async () => {
     const child = await runtime.planning.createTeam(owner, randomUUID(), {
-      name: "AlphaNET Cloud",
-      key: "ANC",
+      name: "Cloud Platform",
+      key: "CLP",
       visibility: "organization",
       estimateScale: defaultEstimateScale,
       parentId: teamId,

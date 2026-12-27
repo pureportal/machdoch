@@ -20,21 +20,21 @@ const createInstructionWorkspace = (
 describe("workspace management model", () => {
   it("lists global workspace roots when the instruction registry is empty", () => {
     const workspaces = createManagedWorkspaceViews(
-      ["C:\\Projects\\machdoch", "C:\\Projects\\alphartis.ashe"],
+      ["C:\\Projects\\machdoch", "C:\\Projects\\webshop.api"],
       [],
     );
 
     expect(workspaces).toHaveLength(2);
     expect(workspaces.map((workspace) => workspace.root)).toEqual([
       "C:\\Projects\\machdoch",
-      "C:\\Projects\\alphartis.ashe",
+      "C:\\Projects\\webshop.api",
     ]);
     expect(
       workspaces.every((workspace) => !workspace.instructionWorkspace),
     ).toBe(true);
     expect(workspaces.map(getManagedWorkspaceName)).toEqual([
       "machdoch",
-      "alphartis.ashe",
+      "webshop.api",
     ]);
   });
 

@@ -2,7 +2,7 @@
 name = "machdoch"
 version = "51.1.5"
 description = "Local-first OS AI agent desktop shell"
-authors = ["Andreas Ehrhardt <a.ehrhardt@alphartis.com>"]
+authors = ["Andreas Ehrhardt <ehrhardt@pureportal.io>"]
 edition = "2021"
 license-file = "../../../LICENSE.md"
 publish = false

@@ -39,7 +39,7 @@ function loop(overrides: Partial<CloudLoopSummary>): CloudLoopSummary {
 }
 
 const teams = [
-  { id: "cloud", name: "AlphaNET Cloud", parentId: "engineering" },
+  { id: "cloud", name: "Cloud Platform", parentId: "engineering" },
   { id: "engineering", name: "Software Engineering", parentId: null },
   { id: "design", name: "Design", parentId: null },
 ];
@@ -73,7 +73,7 @@ describe("loop list", () => {
     expect(groups.map((group) => [group.path, group.loops.length])).toEqual([
       ["Design", 1],
       ["Software Engineering", 1],
-      ["Software Engineering › AlphaNET Cloud", 1],
+      ["Software Engineering › Cloud Platform", 1],
     ]);
     expect(
       groupLoopsByTeam(loops, teams, { ...base, scope: "mine" }).map((group) =>

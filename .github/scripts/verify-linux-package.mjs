@@ -14,7 +14,7 @@ export const requiredDebianDependencies = [
 ];
 
 export const expectedDebianMaintainer =
-  "Andreas Ehrhardt <a.ehrhardt@alphartis.com>";
+  "Andreas Ehrhardt <ehrhardt@pureportal.io>";
 
 export const requiredRpmDependencies = [
   "libayatana-appindicator3.so.1()(64bit)",

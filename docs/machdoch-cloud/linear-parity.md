@@ -6,7 +6,7 @@ Reference spec for the `/goal` prompts in `linear-parity-goals.md`. Each workstr
 - **Build:** what to add, with requirement IDs the goals refer to
 - **Proof:** where each requirement must be tested
 
-Reference product: Linear (workspace *Alphartis SE*, team *Software Engineering › AlphaNET Cloud*).
+Reference product: Linear.
 Product rules from `product.md`, `automation.md` and `execution.md` still apply.
 
 ## Rules for all workstreams
@@ -140,7 +140,7 @@ Product rules from `product.md`, `automation.md` and `execution.md` still apply.
 - **W4-1** A single **Loops** page at `/cloud/loops`. `/cloud/automations` and `/cloud/schedules` redirect to it. Existing automations and schedules are migrated into loops and behave the same; a migration test proves it.
 - **W4-2** The list:
   - toggle between *My loops* and *All*
-  - grouped by team, with nested teams shown as `Software Engineering › AlphaNET Cloud` and a "+" for each team
+  - grouped by team, with nested teams shown as `Software Engineering › Cloud Platform` and a "+" for each team
   - columns: name and description · trigger · executor · owner · runs (30 days) · success rate · cost (30 days) · last run · next run
   - a *Disabled* badge, search, and filters (reusing W2)
 - **W4-3** A loop is versioned. Every edit creates a revision, and each run records the revision it used.

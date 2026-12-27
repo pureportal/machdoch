@@ -168,7 +168,7 @@ describe("settings navigation", () => {
 
   it("builds the nested team tree", () => {
     const tree = settingsTeamTree([
-      { id: "b", name: "AlphaNET Cloud", parentId: "a" },
+      { id: "b", name: "Cloud Platform", parentId: "a" },
       { id: "a", name: "Software Engineering", parentId: null },
       { id: "c", name: "Design", parentId: null },
       { id: "d", name: "Orphan", parentId: "missing" },
@@ -179,7 +179,7 @@ describe("settings navigation", () => {
       "Software Engineering",
     ]);
     expect(tree[2]?.children.map((node) => node.path)).toEqual([
-      "Software Engineering › AlphaNET Cloud",
+      "Software Engineering › Cloud Platform",
     ]);
   });
 });

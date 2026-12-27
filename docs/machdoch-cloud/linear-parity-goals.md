@@ -86,7 +86,7 @@ Today: Automations (lib/cloud-automation-contract.ts, server/cloud/automation/*:
 
 Done when:
 1. /cloud/loops is the single page. /cloud/automations and /cloud/schedules redirect to it. Every existing automation and schedule is migrated to a loop and behaves the same; a migration test compares before and after.
-2. The list has My loops / All, grouping by team (nested teams as "Software Engineering › AlphaNET Cloud", "+" per team), and columns: name and description, trigger, executor, owner, runs (30d), success rate, cost (30d), last run, next run. It has a Disabled badge, search, and filters reusing the W2 filter model.
+2. The list has My loops / All, grouping by team (nested teams as "Software Engineering › Cloud Platform", "+" per team), and columns: name and description, trigger, executor, owner, runs (30d), success rate, cost (30d), last run, next run. It has a Disabled badge, search, and filters reusing the W2 filter model.
 3. Loops are versioned: each edit creates a revision, and each run records the revision it used.
 4. New triggers: issue entered triage, project or cycle events, email intake, Sentry alert, Grafana alert, Teams/Slack message, client event (file watch, device online).
 5. Settings → Features → Loops lists trusted trigger sources (webhook, email, GitHub, GitLab, Sentry, Grafana, Teams, Slack). Each can be turned on or off, shows "trusted by N loops", and has a rotatable secret. Events from untrusted or disabled sources are rejected and the reason is recorded (tested).

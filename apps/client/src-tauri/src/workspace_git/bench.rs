@@ -357,8 +357,8 @@ fn workspace_git_benchmark() {
         &fixtures.multi_repository_workspace,
     );
     if let Some(reference) = fixtures.reference_workspace.as_deref() {
-        measure_repository(&mut recorder, "alphartis.annie", reference);
-        measure_workspace(&mut recorder, "alphartis.annie", reference);
+        measure_repository(&mut recorder, "reference workspace", reference);
+        measure_workspace(&mut recorder, "reference workspace", reference);
     }
     fs::write(
         &output_path,

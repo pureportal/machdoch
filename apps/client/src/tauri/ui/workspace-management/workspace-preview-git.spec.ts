@@ -13,7 +13,7 @@ import {
 
 const workspaceRoot = "C:\\Projects\\machdoch";
 const desktopRoot = "C:\\Projects\\machdoch\\packages\\desktop";
-const cleanRoot = "C:\\Projects\\alphartis";
+const cleanRoot = "C:\\Projects\\webshop";
 
 describe("workspace browser preview Git", () => {
   beforeEach(() => {

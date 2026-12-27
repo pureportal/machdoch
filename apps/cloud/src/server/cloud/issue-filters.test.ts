@@ -66,7 +66,7 @@ beforeEach(async () => {
     actors.push({ organizationId, userId });
   }
   [owner, member] = actors as [CloudActor, CloudActor];
-  teamId = await createTeam("AlphaNET Cloud", "ANC", "organization");
+  teamId = await createTeam("Cloud Platform", "CLP", "organization");
   privateTeamId = await createTeam("Treasury", "TRS", "private");
 });
 

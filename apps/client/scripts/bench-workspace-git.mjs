@@ -31,7 +31,7 @@ const parseArguments = (argv) => {
     column: null,
     samples: 15,
     fixtures: join(tmpdir(), `machdoch-git-bench-${FIXTURE_VERSION}`),
-    reference: "C:\\Development\\alphartis.annie",
+    reference: null,
     output: null,
     fixturesOnly: false,
   };
@@ -50,7 +50,6 @@ const parseArguments = (argv) => {
     } else if (argument === "--samples") options.samples = Number(value());
     else if (argument === "--fixtures") options.fixtures = resolve(value());
     else if (argument === "--reference") options.reference = value();
-    else if (argument === "--no-reference") options.reference = null;
     else if (argument === "--output") options.output = resolve(value());
     else if (argument === "--fixtures-only") options.fixturesOnly = true;
     else throw new Error(`Unknown argument ${argument}.`);
@@ -270,7 +269,13 @@ const BASELINE_ROWS = [
   ],
   ["quick open (files)", "50k files", "quick open", "large repo", "warm"],
   ["terminal 50 MB output", "—", "terminal 50 MB output", "—", "warm"],
-  ["overview", "alphartis.annie", "overview", "alphartis.annie", "warm"],
+  [
+    "overview",
+    "reference workspace",
+    "overview",
+    "reference workspace",
+    "warm",
+  ],
 ];
 
 const AFTER_ROWS = [
@@ -306,7 +311,13 @@ const AFTER_ROWS = [
   ],
   ["quick open (files)", "50k files", "quick open", "large repo", "warm"],
   ["terminal 50 MB output", "—", "terminal 50 MB output", "—", "warm"],
-  ["overview", "alphartis.annie", "overview", "alphartis.annie", "cold"],
+  [
+    "overview",
+    "reference workspace",
+    "overview",
+    "reference workspace",
+    "cold",
+  ],
 ];
 
 const format = (measurement) =>
