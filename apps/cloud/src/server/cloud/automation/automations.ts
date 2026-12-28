@@ -45,6 +45,7 @@ import {
 import { validateAutomation } from "./automation-validation";
 import { createScheduledRuns } from "./automation-schedules";
 import { recordLoopChange } from "../loops/loop-revisions";
+import { requirePlanFeature } from "../plans/plan";
 
 const maximumAutomationsPerTeam = 100;
 
@@ -150,6 +151,7 @@ export async function insertAutomation(
   enabled: boolean,
   recipeId: string | null = null,
 ): Promise<string> {
+  await requirePlanFeature(sql, "loops");
   await validateAutomation(sql, actor, team, input);
   const id = randomUUID();
   await sql.query(
@@ -526,6 +528,7 @@ export class CloudAutomations {
         async () => {
           checkRevision(current.revision, input.revision);
           if (input.enabled) {
+            await requirePlanFeature(sql, "loops");
             const team = await requireTeam(
               sql,
               actor,

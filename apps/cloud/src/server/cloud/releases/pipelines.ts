@@ -18,6 +18,7 @@ import {
 } from "../access";
 import { hashWebhookToken } from "../automation/automations";
 import type { CloudDatabase, CloudSql } from "../database";
+import { requirePlanFeature } from "../plans/plan";
 
 export const pipelineTimestamp = (column: string) =>
   `to_char(${column} AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')`;
@@ -195,6 +196,7 @@ export class CloudReleasePipelines {
         key,
         { kind: "release_pipeline.create", input },
         async () => {
+          await requirePlanFeature(sql, "releases");
           await requireDefinitionTargets(sql, actor, input);
           const id = randomUUID();
           const webhook = input.source === "webhook" ? newWebhookToken() : null;

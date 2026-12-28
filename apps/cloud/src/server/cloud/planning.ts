@@ -31,6 +31,7 @@ import type {
   EstimateCard,
 } from "../../lib/cloud-contract";
 import { organizationColumns } from "./branding";
+import { readWorkspacePlan } from "./plans/plan";
 import type { CloudDatabase, CloudSql } from "./database";
 import type { GitProvider } from "../../lib/git-providers";
 import type { CloudPermission } from "../../lib/cloud-permissions";
@@ -269,6 +270,7 @@ export class CloudPlanning {
               )
             ).rows.map((row) => row.provider)
           : [],
+        plan: await readWorkspacePlan(sql),
       };
     });
   }

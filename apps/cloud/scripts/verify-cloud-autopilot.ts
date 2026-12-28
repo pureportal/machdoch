@@ -5,7 +5,10 @@ import { resolve } from "node:path";
 import { chromium, type Page } from "playwright-core";
 import type { ReviewVerdict } from "@machdoch/fleet-protocol/cloud-delivery";
 import type { WorkerClaim } from "@machdoch/fleet-protocol/cloud-execution";
-import { createTestCloudDatabase } from "../src/server/cloud/test-database.ts";
+import {
+  createTestCloudDatabase,
+  setTestPlan,
+} from "../src/server/cloud/test-database.ts";
 import { FleetDatabase } from "../src/server/database.ts";
 import { initializeInstallation } from "../src/server/cloud/installation-storage.ts";
 import { cloudCredentialsCipher } from "../src/server/cloud/credential-storage.ts";
@@ -145,6 +148,7 @@ try {
   assert.ok(setupToken, "The installation already has an owner.");
   await setUpOwner(fixture, ownerContext, setupToken, "Alex Morgan");
   await nameOrganization(fixture, "Northstar Studio");
+  await setTestPlan(database, "pro");
   const workspace = await api("workspace");
   const owner = {
     organizationId: workspace.organization.id as string,

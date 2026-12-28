@@ -8,6 +8,7 @@ import type { GitProvider } from "./git-providers";
 import type { LabelInput } from "./cloud-label-contract";
 import type { IssueFilterCondition } from "./issue-filter-model";
 import type { CloudPermission, RoleScope } from "./cloud-permissions";
+import type { CloudWorkspacePlan } from "./cloud-plan-contract";
 
 export const cloudId = z.uuid();
 export const revision = z.number().int().min(1).max(2_147_483_646);
@@ -281,6 +282,7 @@ export interface CloudWorkspace {
   cycles: CloudCycle[];
   workflows: CloudTeamWorkflow[];
   gitProviders: GitProvider[];
+  plan: CloudWorkspacePlan;
 }
 export interface PokerRound {
   id: string;

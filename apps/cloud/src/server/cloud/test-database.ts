@@ -2,6 +2,8 @@ import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { PGlite } from "@electric-sql/pglite";
 import { ACR_MFA, ACR_SINGLE } from "@pureportal/auth";
+import { freeSnapshot } from "@pureportal/billing";
+import { billingApp } from "@pureportal/billing-catalog";
 import type { Pool } from "pg";
 import {
   cloudMigrationSql,
@@ -10,7 +12,9 @@ import {
   type CloudSql,
 } from "./database";
 import type { CloudActor, CloudIssue } from "../../lib/cloud-contract";
+import { planSlug } from "../../lib/cloud-plan-contract";
 import { cloudSessionCookie } from "./identity";
+import { writePlan } from "./plans/plan";
 
 export async function testStatusReference(
   database: CloudDatabase,
@@ -53,13 +57,33 @@ export async function createTestCloudDatabase(): Promise<
   );
   for (const name of cloudMigrations)
     await engine.exec(await cloudMigrationSql(name));
-  return {
+  const database = {
     engine,
     pool: testPool(engine),
     transaction: <T>(operation: (sql: CloudSql) => Promise<T>) =>
       engine.transaction(operation),
     close: () => engine.close(),
   };
+  await setTestPlan(database, "pro");
+  return database;
+}
+
+export async function setTestPlan(
+  database: CloudDatabase,
+  plan: "free" | "plus" | "pro",
+): Promise<void> {
+  const paid = plan === "free" ? null : billingApp(planSlug).plans[plan];
+  await database.transaction((sql) =>
+    writePlan(sql, {
+      ...freeSnapshot(planSlug),
+      ...(paid && {
+        plan,
+        entitlements: paid.entitlements,
+        limits: paid.limits,
+        validUntil: new Date(Date.now() + 14 * 86_400_000),
+      }),
+    }),
+  );
 }
 
 export async function createTestSession(

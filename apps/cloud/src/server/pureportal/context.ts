@@ -40,6 +40,8 @@ export const cloudErrors = os
           "precondition_failed",
           "The item changed since you read it. Read it again and retry with the new ETag.",
         );
+      if (isCloudError(error) && error.code === "entitlement_required")
+        throw new ApiError("forbidden", error.message, { reason: error.code });
       if (isCloudError(error))
         throw new ApiError(CODES[error.status] ?? "internal", error.message);
       if (error instanceof z.ZodError)

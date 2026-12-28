@@ -26,6 +26,7 @@ import {
   type CloudAccess,
 } from "../access";
 import type { CloudDatabase, CloudSql } from "../database";
+import { requirePlanFeature } from "../plans/plan";
 import { readProduct } from "./products";
 import { derivedCommandId } from "../command-ids";
 import { queueReleaseAutomations } from "../automation/release-automations";
@@ -364,6 +365,7 @@ export class CloudReleases {
         key,
         { kind: "release.create", input },
         async () => {
+          await requirePlanFeature(sql, "releases");
           const duplicate = await sql.query(
             "SELECT 1 FROM cloud_releases WHERE organization_id=$1 AND product_id=$2 AND lower(version)=lower($3)",
             [actor.organizationId, input.productId, input.version],

@@ -30,6 +30,7 @@ export type LoopRejectionCode =
   | "overlap"
   | "month_budget"
   | "capability"
+  | "plan"
   | "unavailable";
 
 export interface LoopRejection {

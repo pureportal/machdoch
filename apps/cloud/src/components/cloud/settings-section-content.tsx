@@ -26,6 +26,7 @@ import { LabelManager } from "./label-manager";
 import { LoopSettingsPanel } from "./loop-settings";
 import { NotificationSettingsPanel } from "./notification-settings";
 import { PersonAvatar } from "./person-avatar";
+import { PlanSettings } from "./plan-settings";
 import { AiProviderSettings } from "./provider-settings";
 import { PulseInstructionsEditor } from "./pulse-instructions";
 import { ProjectStatusManager } from "./project-status-manager";
@@ -84,6 +85,7 @@ export async function SettingsSectionContent({
       <CloudSettings
         data={await runtime.administration.get(actor)}
         actor={workspace.actor}
+        plan={workspace.plan}
         section={section}
       />
     );
@@ -356,6 +358,8 @@ export async function SettingsSectionContent({
           </section>
         </div>
       );
+    case "plan":
+      return <PlanSettings />;
     case "notifications":
       return (
         <NotificationSettingsPanel

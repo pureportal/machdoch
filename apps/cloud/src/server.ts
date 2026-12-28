@@ -85,6 +85,7 @@ async function runServer(
   cloud.git.backlinkLoop.start();
   cloud.git.reviewGuideLoop.start();
   cloud.webhooks.loop.start();
+  cloud.billing.start();
   const clientMonitor = new CloudClientMonitor(cloud.database, getRuntime());
   const clientMonitorLoop = new CloudPeriodicLoop(
     "Client monitor",

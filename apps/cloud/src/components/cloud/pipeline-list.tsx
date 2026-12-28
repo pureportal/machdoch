@@ -19,6 +19,7 @@ import { PipelineWebhookDialog } from "./pipeline-webhook-dialog";
 import { RelativeTime } from "./relative-time";
 import { SearchField } from "./search-field";
 import { useToast } from "./toast";
+import { UpgradeLink } from "./upgrade-link";
 import { ViewTabs } from "./view-tabs";
 
 const stateTabs = [
@@ -83,12 +84,15 @@ export function PipelineList({
         title="Pipelines"
         back={{ href: "/cloud/releases", label: "Releases" }}
       >
-        {canWrite && (
-          <Button data-create="" onClick={() => setCreating(true)}>
-            <Plus />
-            New pipeline
-          </Button>
-        )}
+        {canWrite &&
+          (workspace.plan.features.includes("releases") ? (
+            <Button data-create="" onClick={() => setCreating(true)}>
+              <Plus />
+              New pipeline
+            </Button>
+          ) : (
+            <UpgradeLink actor={workspace.actor} />
+          ))}
       </PageHeader>
       <div className="cloud-toolbar">
         <ViewTabs

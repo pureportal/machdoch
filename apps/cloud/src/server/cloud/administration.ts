@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from "node:util";
 import type { CloudActor } from "../../lib/cloud-contract";
 import type {
   CloudAdministration,
@@ -25,6 +26,8 @@ import { readRoles } from "./roles";
 import { settingsPermissions } from "../../lib/cloud-sidebar-contract";
 import { organizationColumns } from "./branding";
 import type { CloudDatabase, CloudSql } from "./database";
+import { requirePlanFeature } from "./plans/plan";
+import { defaultOrganizationBrand } from "../../lib/organization-brand";
 
 export async function lockAdministration(
   sql: CloudSql,
@@ -147,12 +150,29 @@ export class CloudAdministrationService {
         { kind: "organization.update", input },
         async () => {
           const current = (
-            await sql.query<{ revision: number }>(
-              "SELECT revision FROM organizations WHERE id=$1 FOR UPDATE",
+            await sql.query<{
+              revision: number;
+              brand: OrganizationUpdate["brand"];
+              logoDark: string | null;
+              logoLight: string | null;
+            }>(
+              'SELECT revision,brand,logo_dark AS "logoDark",logo_light AS "logoLight" FROM organizations WHERE id=$1 FOR UPDATE',
               [actor.organizationId],
             )
           ).rows[0]!;
           checkRevision(current.revision, input.revision);
+          const defaultLook = {
+            ...defaultOrganizationBrand,
+            signIn: current.brand.signIn,
+          };
+          if (
+            current.logoDark !== input.logoDark ||
+            current.logoLight !== input.logoLight ||
+            ![current.brand, defaultLook].some((brand) =>
+              isDeepStrictEqual(brand, input.brand),
+            )
+          )
+            await requirePlanFeature(sql, "branding");
           await sql.query(
             "UPDATE organizations SET name=$2,brand=$3,logo_dark=$4,logo_light=$5,revision=revision+1 WHERE id=$1",
             [

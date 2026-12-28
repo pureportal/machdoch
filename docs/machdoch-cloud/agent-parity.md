@@ -6,8 +6,8 @@
 | Operations listed as tools               | 24    |
 | Operations reachable through the catalog | 244   |
 | View operations                          | 0     |
-| Excluded operations                      | 73    |
-| Operations in total                      | 341   |
+| Excluded operations                      | 77    |
+| Operations in total                      | 345   |
 
 ## Task tools
 
@@ -86,6 +86,10 @@
 | `call_integration_view_tool`       | Only the person connects integrations and decides what they may do                                            |
 | `enable_recipe`                    | Recipes create automations and webhook subscriptions with your authority, so they are enabled in the browser. |
 | `disable_recipe`                   | Recipes create automations and webhook subscriptions with your authority, so they are enabled in the browser. |
+| `get_billing_plan`                 | People manage plans and purchases in settings.                                                                |
+| `create_checkout`                  | People manage plans and purchases in settings.                                                                |
+| `get_checkout`                     | People manage plans and purchases in settings.                                                                |
+| `restore_purchases`                | People manage plans and purchases in settings.                                                                |
 | `list_connected_apps`              | Only the person manages which apps can act for them                                                           |
 | `list_connected_app_tool_calls`    | Only the person manages which apps can act for them                                                           |
 | `revoke_connected_app`             | Only the person manages which apps can act for them                                                           |

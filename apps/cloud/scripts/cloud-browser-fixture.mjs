@@ -7,6 +7,7 @@ import { createServer as createHttpsServer } from "node:https";
 import { createServer as createTcpServer } from "node:net";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { billingApp } from "@pureportal/billing-catalog";
 import pg from "pg";
 import { chromium } from "playwright-core";
 import {
@@ -266,6 +267,7 @@ export async function cloudBrowserFixture({
         () => `Production server did not become ready. ${manager.logs()}`,
         180000,
       );
+      await grantProPlan(scopedDatabase);
       process.stdout.write(
         `Production server ready in ${Date.now() - started}ms.\n`,
       );
@@ -316,6 +318,15 @@ export async function cloudBrowserFixture({
     await close();
     throw error;
   }
+}
+
+export async function grantProPlan(database) {
+  const { entitlements, limits } = billingApp("machdoch").plans.pro;
+  await database.query(
+    `INSERT INTO cloud_plan (plan,entitlements,limits,valid_until) VALUES ('pro',$1,$2,now()+interval '1 day')
+     ON CONFLICT (id) DO UPDATE SET valid_until=excluded.valid_until`,
+    [entitlements, JSON.stringify(limits)],
+  );
 }
 
 export async function nameOrganization(fixture, name) {

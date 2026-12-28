@@ -7,6 +7,7 @@ import type {
 import { checkLoopCapabilities } from "../../../lib/loop-capabilities";
 import { admitLoopRun, type LoopAdmission } from "../../../lib/loop-guardrails";
 import type { CloudSql } from "../database";
+import { planIncludes } from "../plans/plan";
 
 export interface LoopRunOrigin {
   originRunId?: string | null;
@@ -43,6 +44,13 @@ export async function admitAutomationRun(
   automation: { id: string; dailyLimit: number },
   origin: LoopRunOrigin,
 ): Promise<LoopAdmission & { maxDurationMinutes: number }> {
+  if (!(await planIncludes(sql, "loops")))
+    return {
+      admitted: false,
+      code: "plan",
+      reason: "Upgrade to run automations.",
+      maxDurationMinutes: 60,
+    };
   const row = (
     await sql.query<AdmissionRow>(
       `WITH RECURSIVE chain(id,automation_id,origin_run_id) AS (

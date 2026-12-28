@@ -7,6 +7,7 @@ import {
   Bot,
   Cable,
   Clock,
+  CreditCard,
   Flag,
   GitPullRequest,
   KeyRound,
@@ -80,6 +81,7 @@ const sectionIcons: Record<SettingsSectionId, LucideIcon> = {
   "sign-in": LogIn,
   email: Mail,
   branding: Palette,
+  plan: CreditCard,
   mimorii: Brain,
 };
 

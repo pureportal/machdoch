@@ -5,7 +5,10 @@ import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { chromium } from "playwright-core";
-import { createTestCloudDatabase } from "../src/server/cloud/test-database.ts";
+import {
+  createTestCloudDatabase,
+  setTestPlan,
+} from "../src/server/cloud/test-database.ts";
 import { FleetDatabase } from "../src/server/database.ts";
 import { initializeInstallation } from "../src/server/cloud/installation-storage.ts";
 import { cloudCredentialsCipher } from "../src/server/cloud/credential-storage.ts";
@@ -322,6 +325,7 @@ try {
   assert.ok(setupToken, "The installation already has an owner.");
   await setUpOwner(fixture, context, setupToken, "Andreas Ehrhardt");
   await nameOrganization(fixture, "Machdoch");
+  await setTestPlan(database, "pro");
   const workspace = await api("workspace");
   const organizationId = workspace.organization.id as string;
   const team = await api("teams", "POST", {

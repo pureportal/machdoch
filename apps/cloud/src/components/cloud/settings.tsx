@@ -17,6 +17,7 @@ import {
   type ManagedMember,
 } from "@/lib/cloud-administration-contract";
 import type { CloudActorMember } from "@/lib/cloud-contract";
+import type { CloudWorkspacePlan } from "@/lib/cloud-plan-contract";
 import { canGrantRole } from "@/lib/cloud-permissions";
 import { Field } from "@/components/field";
 import { FormDialog } from "@/components/form-dialog";
@@ -39,10 +40,12 @@ export type AdministrationSection =
 export function CloudSettings({
   data,
   actor,
+  plan,
   section,
 }: {
   data: CloudAdministration;
   actor: CloudActorMember;
+  plan: CloudWorkspacePlan;
   section: AdministrationSection;
 }) {
   const grantableRoles = data.roles.filter((role) => canGrantRole(actor, role));
@@ -53,7 +56,11 @@ export function CloudSettings({
   return (
     <div className="cloud-settings">
       {section === "branding" && (
-        <OrganizationBranding organization={data.organization} />
+        <OrganizationBranding
+          organization={data.organization}
+          actor={actor}
+          customizable={plan.features.includes("branding")}
+        />
       )}
       {section === "members" && (
         <section className="cloud-settings-section" aria-label="Members">

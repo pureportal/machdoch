@@ -29,6 +29,7 @@ import {
 } from "./schedule-records";
 import { refreshScheduleUsage } from "./schedule-budget";
 import { CloudRecurrencePreview } from "./recurrence";
+import { requirePlanFeature } from "../plans/plan";
 
 function requireOwner(schedule: CloudSchedule, actor: CloudActor): void {
   if (schedule.ownerId !== actor.userId || actor.delegation)
@@ -158,6 +159,7 @@ export class CloudSchedules {
         key,
         { kind: "schedule.create", input },
         async () => {
+          await requirePlanFeature(sql, "loops");
           const count = (
             await sql.query<{ count: number }>(
               "SELECT count(*)::int AS count FROM cloud_schedules WHERE organization_id=$1 AND team_id=$2 AND NOT archived",
@@ -316,6 +318,7 @@ export class CloudSchedules {
           let providerRevision = schedule.providerRevision;
           let waitingRunId: string | null = null;
           if (input.enabled) {
+            await requirePlanFeature(sql, "loops");
             if (schedule.archived)
               throw new CloudError(
                 409,

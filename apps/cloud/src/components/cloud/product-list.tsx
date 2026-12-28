@@ -26,6 +26,7 @@ import { ChannelMark, mediaUrl } from "./release-display";
 import { PageHeader } from "./page-header";
 import { PropertyMenu } from "./property-menu";
 import { useToast } from "./toast";
+import { UpgradeLink } from "./upgrade-link";
 
 const colorFields = [
   ["primary", "Primary"],
@@ -438,6 +439,7 @@ export function ProductList({
     channel?: CloudChannel;
   } | null>(null);
   const admin = holderCan(workspace.actor, "releases.manage");
+  const included = workspace.plan.features.includes("releases");
   const selected =
     products.find((product) => product.id === selectedId) ?? null;
   const loadChannels = useCallback(async (id: string) => {
@@ -476,12 +478,15 @@ export function ProductList({
   return (
     <>
       <PageHeader title="Products">
-        {admin && (
-          <Button data-create="" onClick={() => setSelectedId("new")}>
-            <Plus />
-            New product
-          </Button>
-        )}
+        {admin &&
+          (included ? (
+            <Button data-create="" onClick={() => setSelectedId("new")}>
+              <Plus />
+              New product
+            </Button>
+          ) : (
+            <UpgradeLink actor={workspace.actor} />
+          ))}
       </PageHeader>
       <div className="cloud-automation-layout cloud-product-layout">
         <ul className="cloud-automation-list" aria-label="Products">
@@ -524,7 +529,7 @@ export function ProductList({
           )}
         </ul>
         <div className="cloud-product-detail">
-          {admin && (selectedId === "new" || selected) && (
+          {admin && (selected || (selectedId === "new" && included)) && (
             <ProductForm
               key={selected?.id ?? "new"}
               workspace={workspace}

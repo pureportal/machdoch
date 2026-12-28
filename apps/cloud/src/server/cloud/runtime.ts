@@ -1,5 +1,6 @@
 import type { CloudDatabase } from "./database";
 import { CloudIdentity } from "./identity";
+import { CloudBilling, type BillingHubOptions } from "./plans/billing";
 import { CloudEmailSettingsService } from "./email/email-settings";
 import { CloudRecurrencePreview } from "./automation/recurrence";
 import { CloudSchedules } from "./automation/schedules";
@@ -166,6 +167,7 @@ export interface CloudRuntime {
     mimorii: CloudMimoriiConnections;
     exportLoop: CloudPeriodicLoop;
   };
+  billing: CloudBilling;
   emailSettings: CloudEmailSettingsService;
   planning: CloudPlanning;
   issueChanges: CloudIssueChanges;
@@ -296,6 +298,7 @@ export function createCloudRuntime(
     candidatePush?: typeof pushCandidate;
     sandboxLocation?: () => Promise<HostSandboxLocation>;
     webhookSend?: Sender;
+    billingHub?: BillingHubOptions;
   } = {},
 ): CloudRuntime {
   const webhooks = new CloudWebhooks(database, origin, options.webhookSend);
@@ -651,6 +654,12 @@ export function createCloudRuntime(
         mimoriiBatchSize,
       ),
     },
+    billing: new CloudBilling(
+      database,
+      options.credentialsCipher ?? null,
+      origin,
+      options.billingHub ?? {},
+    ),
     emailSettings: new CloudEmailSettingsService(
       database,
       options.credentialsCipher ?? null,
@@ -826,6 +835,7 @@ export async function closeCloudRuntime(): Promise<void> {
     const current = await runtime;
     await current.execution.hostedRunners.close();
     current.cliLogins.close();
+    current.billing.close();
     await current.scheduleLoop.close();
     await current.automations.loop.close();
     await current.autopilot.loop.close();

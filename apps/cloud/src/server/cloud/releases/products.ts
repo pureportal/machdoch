@@ -16,6 +16,7 @@ import {
 } from "../access";
 import { requireCredentialStorage } from "../credential-storage";
 import type { CloudDatabase, CloudSql } from "../database";
+import { requirePlanFeature } from "../plans/plan";
 
 const maximumProducts = 50;
 const maximumChannels = 20;
@@ -191,6 +192,7 @@ export class CloudProducts {
         key,
         { kind: "product.create", input },
         async () => {
+          await requirePlanFeature(sql, "releases");
           const count = (
             await sql.query<{ count: number }>(
               "SELECT count(*)::integer AS count FROM cloud_products WHERE organization_id=$1",

@@ -276,6 +276,13 @@ export const settingsSections = {
     view: ["settings.manage"],
     manage: "settings.manage",
   },
+  plan: {
+    group: "administration",
+    label: "Plan",
+    keywords: ["upgrade", "billing", "subscription", "purchase", "cancel"],
+    view: ["settings.manage"],
+    manage: "settings.manage",
+  },
   mimorii: {
     group: "administration",
     label: "Mimorii",

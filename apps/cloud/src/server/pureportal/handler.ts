@@ -22,6 +22,7 @@ import { agentSettingsRouter } from "../routers/agent-settings";
 import { aiRouter } from "../routers/ai";
 import { attachmentsRouter } from "../routers/attachments";
 import { automationsRouter } from "../routers/automations";
+import { billingRouter } from "../routers/billing";
 import { recipesRouter } from "../routers/recipes";
 import { chatsRouter } from "../routers/chats";
 import { loopsRouter } from "../routers/loops";
@@ -156,6 +157,7 @@ async function createCloudPurePortal(
       }),
       integrations: integrationsRouter(runtime),
       recipes: recipesRouter(runtime),
+      billing: billingRouter(runtime),
       ...createConnectionsRouter({ authorizationServer, auditStore }),
     },
     origin: runtime.origin,

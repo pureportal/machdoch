@@ -66,6 +66,7 @@ describe("settings navigation", () => {
           "Sign-in",
           "Email",
           "Branding",
+          "Plan",
           "Mimorii",
         ],
       ],

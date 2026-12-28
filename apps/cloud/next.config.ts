@@ -22,6 +22,7 @@ const nextConfig: NextConfig = {
     "@pureportal/ai",
     "@pureportal/api",
     "@pureportal/auth",
+    "@pureportal/billing",
     "@pureportal/host",
     "@pureportal/oauth",
     "@pureportal/server",

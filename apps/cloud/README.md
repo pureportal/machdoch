@@ -52,6 +52,19 @@ People sign in with a password, a passkey, an email link once email delivery is 
 
 **Roles** decide what each person can do. Settings → Roles lists the built-in Owner, Administrator, Member, Viewer and Guest roles and lets you create your own from individual permissions, such as editing issues, commenting, starting AI tasks, merging pull requests or managing Git connections. A role reaches either all teams or only the teams a person is assigned to; Guest and other assigned-team roles suit external collaborators, who see only those teams and the people in them. Settings → Access invites people with a role; Settings → Members sets a person's role and teams. Nobody can grant a permission they lack, and only owners grant roles that manage people or roles. Connected apps and MCP clients need the **Connect apps and MCP clients** permission; they never receive administration permissions, list only the tools the role allows, and the MCP tool `get_my_access` returns the current role, permissions and teams. The API exposes `GET /api/v1/me/access` and `GET`, `POST`, `PATCH` and `DELETE /api/v1/roles`.
 
+## Plans
+
+A plan belongs to the server and covers everyone in its organization.
+
+|               | Free | Plus | Pro       |
+| ------------- | ---- | ---- | --------- |
+| Open projects | 3    | 20   | Unlimited |
+| Automations   |      | ✓    | ✓         |
+| Releases      |      |      | ✓         |
+| Branding      |      |      | ✓         |
+
+Owners and administrators upgrade, cancel and restore a purchase under **Settings → Plan**. Without a paid plan, existing projects, automations, releases and branding stay readable and editable; automations stop running. The server checks its plan with the account server once a day.
+
 ## Clients
 
 Open **Clients** to inspect devices, enroll or revoke them, open remote workspaces, and manage profiles. The remote workspace retains chat, tasks, scheduler, RALPH, files, Git, terminal, services, previews, speech and media controls. Device-backed features still depend on the connected client's capabilities.

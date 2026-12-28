@@ -1,7 +1,7 @@
 {
   "info": {
     "title": "machdoch.cloud",
-    "version": "51.0.6",
+    "version": "51.1.5",
     "description": "Issues, projects, cycles, agent runs, pull requests and releases of a machdoch.cloud organization."
   },
   "servers": [
@@ -102300,6 +102300,362 @@
           "area": "automation",
           "mcp": "excluded",
           "reason": "Recipes create automations and webhook subscriptions with your authority, so they are enabled in the browser.",
+          "scope": "mcp:write"
+        }
+      }
+    },
+    "/billing-plans/current": {
+      "get": {
+        "operationId": "get_billing_plan",
+        "summary": "Get the billing plan",
+        "description": "Reads this server's plan with its entitlements and limits.",
+        "tags": [
+          "Billing"
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "plan": {
+                      "enum": [
+                        "free",
+                        "plus",
+                        "pro",
+                        "business"
+                      ],
+                      "type": "string"
+                    },
+                    "entitlements": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "limits": {
+                      "type": "object",
+                      "propertyNames": {
+                        "type": "string"
+                      },
+                      "additionalProperties": {
+                        "anyOf": [
+                          {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    },
+                    "validUntil": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "plan",
+                    "entitlements",
+                    "limits",
+                    "validUntil"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Problem details",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "x-pureportal": {
+          "area": "settings",
+          "mcp": "excluded",
+          "reason": "People manage plans and purchases in settings.",
+          "scope": "mcp:read"
+        }
+      }
+    },
+    "/checkouts": {
+      "post": {
+        "operationId": "create_checkout",
+        "summary": "Start a checkout",
+        "description": "Starts a browser checkout for an offer.",
+        "tags": [
+          "Billing"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "offerId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  }
+                },
+                "required": [
+                  "offerId"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "intentId": {
+                      "type": "string"
+                    },
+                    "url": {
+                      "type": "string",
+                      "format": "uri"
+                    },
+                    "status": {
+                      "enum": [
+                        "open",
+                        "checkout",
+                        "completed",
+                        "expired",
+                        "refused",
+                        "refunded"
+                      ],
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "intentId",
+                    "url",
+                    "status"
+                  ]
+                }
+              }
+            },
+            "headers": {
+              "Location": {
+                "schema": {
+                  "type": "string",
+                  "maxLength": 2048
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Problem details",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 255
+            }
+          }
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "x-pureportal": {
+          "area": "settings",
+          "mcp": "excluded",
+          "reason": "People manage plans and purchases in settings.",
+          "scope": "mcp:write"
+        }
+      }
+    },
+    "/checkouts/{intentId}": {
+      "get": {
+        "operationId": "get_checkout",
+        "summary": "Get a checkout",
+        "description": "Reads the status of a checkout and updates the plan once it completed.",
+        "tags": [
+          "Billing"
+        ],
+        "parameters": [
+          {
+            "name": "intentId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "intentId": {
+                      "type": "string"
+                    },
+                    "url": {
+                      "type": "string",
+                      "format": "uri"
+                    },
+                    "status": {
+                      "enum": [
+                        "open",
+                        "checkout",
+                        "completed",
+                        "expired",
+                        "refused",
+                        "refunded"
+                      ],
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "intentId",
+                    "url",
+                    "status"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Problem details",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "x-pureportal": {
+          "area": "settings",
+          "mcp": "excluded",
+          "reason": "People manage plans and purchases in settings.",
+          "scope": "mcp:read"
+        }
+      }
+    },
+    "/purchase-restorations": {
+      "post": {
+        "operationId": "restore_purchases",
+        "summary": "Restore purchases",
+        "description": "Returns a link that moves earlier purchases to this server.",
+        "tags": [
+          "Billing"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "url": {
+                      "type": "string",
+                      "format": "uri"
+                    }
+                  },
+                  "required": [
+                    "url"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Problem details",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 255
+            }
+          }
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "x-pureportal": {
+          "area": "settings",
+          "mcp": "excluded",
+          "reason": "People manage plans and purchases in settings.",
           "scope": "mcp:write"
         }
       }

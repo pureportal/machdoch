@@ -8,6 +8,7 @@ import pg from "pg";
 import { chromium } from "playwright-core";
 import {
   assertEventually,
+  grantProPlan,
   nameOrganization,
 } from "./cloud-browser-fixture.mjs";
 import {
@@ -72,6 +73,7 @@ await assertEventually(
   () => "The Cloud server did not start.",
   240_000,
 );
+await grantProPlan(database);
 await assertEventually(() => /setup#token=/u.test(serverOutput));
 await setUpOwner(
   fixture,

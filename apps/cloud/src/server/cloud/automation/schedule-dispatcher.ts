@@ -7,6 +7,7 @@ import { lockExecution, expireRuns } from "../execution/records";
 import { maintainSchedules } from "./schedule-maintenance";
 import { nextAfterCompletion } from "./schedule-plan";
 import { CloudRecurrencePreview } from "./recurrence";
+import { planIncludes } from "../plans/plan";
 import {
   requireScheduleAuthority,
   readSchedule,
@@ -23,6 +24,7 @@ export class CloudScheduleDispatcher {
   async tick(): Promise<number> {
     const maintained = await maintainSchedules(this.database, this.recurrence);
     const due = await this.database.transaction(async (sql) => {
+      if (!(await planIncludes(sql, "loops"))) return [];
       return (
         await sql.query<
           CloudSchedule & { organizationId: string; now: number } & Record<

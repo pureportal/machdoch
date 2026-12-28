@@ -14,6 +14,7 @@ import { IntentLink } from "./intent-link";
 import { PageHeader } from "./page-header";
 import { PlanningCreateDialog } from "./planning-create-dialog";
 import { TeamDirectory, CycleDirectory } from "./planning-directory";
+import { UpgradeLink } from "./upgrade-link";
 import { ProjectTable, projectTabs, type ProjectTab } from "./project-table";
 import { SearchField } from "./search-field";
 import { ViewTabs } from "./view-tabs";
@@ -95,12 +96,16 @@ export function PlanningCatalog({
     <>
       <PageHeader title={labels.title}>
         {kind !== "projects" && filters}
-        {canCreate && (kind === "teams" || workspace.teams.length > 0) && (
-          <Button data-create="" onClick={() => setOpen(true)}>
-            <Plus />
-            New {labels.single}
-          </Button>
-        )}
+        {canCreate &&
+          (kind === "teams" || workspace.teams.length > 0) &&
+          (kind === "projects" && !workspace.plan.moreProjects ? (
+            <UpgradeLink actor={workspace.actor} />
+          ) : (
+            <Button data-create="" onClick={() => setOpen(true)}>
+              <Plus />
+              New {labels.single}
+            </Button>
+          ))}
       </PageHeader>
       {kind === "projects" && workspace.projects.length > 0 && (
         <div className="cloud-toolbar">

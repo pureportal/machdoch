@@ -13,6 +13,7 @@ import { aiContract } from "./ai";
 import { attachmentsContract } from "./attachments";
 import { agentSettingsContract } from "./agent-settings";
 import { automationsContract } from "./automations";
+import { billingContract } from "./billing";
 import { recipesContract } from "./recipes";
 import { chatsContract } from "./chats";
 import { loopsContract } from "./loops";
@@ -80,6 +81,7 @@ export const contract = {
   webhooks: webhookContract(eventTypesOf(cloudEvents)),
   integrations: integrationsContract,
   recipes: recipesContract,
+  billing: billingContract,
   ...connectionsContract,
 };
 

@@ -21,6 +21,7 @@ import type { CloudDatabase, CloudSql } from "./database";
 import { projectColumns } from "./planning-queries";
 import { queueAutomationEvents } from "./automation/automation-events";
 import { readOrganizationSettings } from "./settings-store";
+import { requireProjectCapacity } from "./plans/plan";
 
 export async function readProject(
   sql: CloudSql,
@@ -91,6 +92,10 @@ async function requireLead(
     );
 }
 
+function isOpen(category: ProjectStatusCategory): boolean {
+  return category !== "completed" && category !== "canceled";
+}
+
 export class CloudProjects {
   constructor(private readonly database: CloudDatabase) {}
 
@@ -155,6 +160,7 @@ export class CloudProjects {
             input.statusId,
             input.status ?? "planned",
           );
+          if (isOpen(status.category)) await requireProjectCapacity(sql);
           const updateCadence =
             input.updateCadence ??
             (await readOrganizationSettings(sql, actor.organizationId))[
@@ -231,6 +237,8 @@ export class CloudProjects {
             project.targetOn === input.targetOn
           )
             return { id };
+          if (!isOpen(project.status) && isOpen(status.category))
+            await requireProjectCapacity(sql);
           if (input.leadId !== project.leadId)
             await requireLead(sql, actor, input.leadId);
           await sql.query(

@@ -42,6 +42,7 @@ import { RelativeTime } from "./relative-time";
 import { ScheduleEditor } from "./schedule-editor";
 import { SearchField } from "./search-field";
 import { Timestamp } from "./timestamp";
+import { UpgradeLink } from "./upgrade-link";
 import { useAutomationOptions } from "./use-automation-options";
 import { ViewTabs } from "./view-tabs";
 
@@ -117,6 +118,7 @@ export function LoopList({
   const canWrite =
     holderCan(workspace.actor, "automations.edit") &&
     workspace.teams.length > 0;
+  const included = workspace.plan.features.includes("loops");
   const firstTeam = workspace.teams[0]?.id ?? "";
   const definitions = filterFieldDefinitions(
     workspace,
@@ -152,7 +154,8 @@ export function LoopList({
   return (
     <>
       <PageHeader title="Automations">
-        {canWrite && (
+        {canWrite && !included && <UpgradeLink actor={workspace.actor} />}
+        {canWrite && included && (
           <DropdownMenu.Root>
             <DropdownMenu.Trigger asChild>
               <Button data-create="">
@@ -248,7 +251,7 @@ export function LoopList({
                   <th scope="colgroup" colSpan={10}>
                     <div>
                       <span>{group.path}</span>
-                      {canWrite && (
+                      {canWrite && included && (
                         <Button
                           size="icon"
                           variant="ghost"

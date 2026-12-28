@@ -28,6 +28,7 @@ import { PageHeader } from "./page-header";
 import { ChannelMark, ReleaseStatusPill } from "./release-display";
 import { RelativeTime } from "./relative-time";
 import { useToast } from "./toast";
+import { UpgradeLink } from "./upgrade-link";
 import { ViewTabs } from "./view-tabs";
 
 const stateTabs = [
@@ -128,6 +129,7 @@ export function ReleaseList({
   const toast = useToast();
   const admin = holderCan(workspace.actor, "releases.manage");
   const canWrite = holderCan(workspace.actor, "releases.edit");
+  const included = workspace.plan.features.includes("releases");
   const releases = (showArchived ? (archived ?? []) : initial).filter(
     (release) => !productId || release.productId === productId,
   );
@@ -161,7 +163,8 @@ export function ReleaseList({
             Pipelines
           </IntentLink>
         </Button>
-        {canWrite && products.length > 0 && (
+        {canWrite && !included && <UpgradeLink actor={workspace.actor} />}
+        {canWrite && included && products.length > 0 && (
           <Button data-create="" onClick={() => setCreating(true)}>
             <Plus />
             New release
@@ -198,7 +201,7 @@ export function ReleaseList({
         <div className="cloud-empty">
           <Megaphone aria-hidden="true" />
           <p>No products yet.</p>
-          {admin && (
+          {admin && included && (
             <IntentLink href="/cloud/releases/products">
               Set up a product
             </IntentLink>

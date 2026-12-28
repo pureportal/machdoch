@@ -8,6 +8,7 @@ import { findLegacyConfiguration, openLegacySource } from "./legacy-source";
 import { importLegacySource } from "./legacy-import";
 import { resumeImportCleanup } from "./legacy-cleanup";
 import { cloudCredentialsCipher } from "./credential-storage";
+import { configuredBillingHub } from "./plans/billing";
 import { FleetDatabase } from "../database";
 import { loadWorkspaceEnvironment } from "../config";
 
@@ -64,6 +65,7 @@ export async function createPersistentCloudRuntime(): Promise<CloudRuntime> {
       );
     const runtime = createCloudRuntime(database, installation.origin, {
       credentialsCipher: cloudCredentialsCipher(installation.credentials_key),
+      billingHub: configuredBillingHub(),
     });
     const setupToken = await runtime.identity.issueSetupToken();
     if (setupToken)
