@@ -28,7 +28,6 @@ describe("shutdown and retry controls", () => {
   it("places an accessible shutdown toggle alongside the window controls with an active state", () => {
     const props: ShellTitlebarProps = {
       providerStatuses: [],
-      onUpgrade: vi.fn(),
       onMinimizeWindow: vi.fn(),
       onToggleMaximizeWindow: vi.fn(),
       onCloseWindow: vi.fn(),

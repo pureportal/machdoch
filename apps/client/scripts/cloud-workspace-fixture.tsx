@@ -18,7 +18,7 @@ createRoot(root).render(
   <CommandProvider activeView="chat" platform="windows" runtime="tauri">
     <TooltipProvider>
       <Dialog open commandOverlayId="cloud-verification">
-        <CloudPanel workspaceRoot={null} onUpgrade={() => undefined} />
+        <CloudPanel workspaceRoot={null} />
       </Dialog>
     </TooltipProvider>
   </CommandProvider>,

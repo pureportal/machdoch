@@ -12,7 +12,6 @@ import { cn } from "@machdoch/media-studio/tauri/ui/lib/utils.js";
 import { SUPPORTED_PROVIDER_ORDER } from "../../model-catalog";
 import { getProviderLabel } from "@machdoch/product-ui/provider-labels";
 import type { RuntimeProviderAvailability } from "../../runtime";
-import { useEntitlement } from "../../plan/plan-runtime";
 
 export interface ShellTitlebarProps {
   updateStatus?: ReactNode;
@@ -26,7 +25,6 @@ export interface ShellTitlebarProps {
     toggle: () => Promise<void>;
   };
   providerStatuses: RuntimeProviderAvailability[];
-  onUpgrade: () => void;
   onMinimizeWindow: MouseEventHandler<HTMLButtonElement>;
   onToggleMaximizeWindow: MouseEventHandler<HTMLButtonElement>;
   onCloseWindow: MouseEventHandler<HTMLButtonElement>;
@@ -38,12 +36,10 @@ export const ShellTitlebar = ({
   downloads,
   shutdownWhenIdle,
   providerStatuses,
-  onUpgrade,
   onMinimizeWindow,
   onToggleMaximizeWindow,
   onCloseWindow,
 }: ShellTitlebarProps): JSX.Element => {
-  const shutdownGranted = useEntitlement("scheduler") !== false;
   const runtimeProviderLookup = new Map(
     providerStatuses.map((entry) => [entry.provider, entry.configured]),
   );
@@ -125,10 +121,7 @@ export const ShellTitlebar = ({
               aria-label="Shut down PC when work finishes"
               aria-pressed={shutdownWhenIdle.enabled}
               disabled={shutdownWhenIdle.changing}
-              onClick={() => {
-                if (shutdownGranted) void shutdownWhenIdle.toggle();
-                else onUpgrade();
-              }}
+              onClick={() => void shutdownWhenIdle.toggle()}
               className={cn(
                 "pointer-events-auto inline-flex h-7 w-7 items-center justify-center rounded-lg transition-colors disabled:opacity-50",
                 shutdownWhenIdle.enabled

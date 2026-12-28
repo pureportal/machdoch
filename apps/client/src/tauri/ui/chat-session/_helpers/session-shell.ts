@@ -47,7 +47,6 @@ import {
 } from "./ai-context-window";
 
 export type SettingsSection =
-  | "plan"
   | "answer-language"
   | "session-defaults"
   | "asset-storage"
@@ -97,21 +96,6 @@ export const SETTINGS_SECTIONS: ReadonlyArray<{
   description: string;
   keywords: readonly string[];
 }> = [
-  {
-    id: "plan",
-    label: "Plan",
-    group: "App",
-    description: "",
-    keywords: [
-      "upgrade",
-      "pro",
-      "subscription",
-      "restore",
-      "purchase",
-      "billing",
-      "cancel",
-    ],
-  },
   {
     id: "privacy",
     label: "Privacy",

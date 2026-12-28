@@ -36,7 +36,6 @@ describe("title bar update status", () => {
           error: null,
           toggle: vi.fn(async () => {}),
         },
-        onUpgrade: vi.fn(),
         onMinimizeWindow: vi.fn(),
         onToggleMaximizeWindow: vi.fn(),
         onCloseWindow: vi.fn(),

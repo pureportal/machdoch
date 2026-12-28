@@ -692,12 +692,6 @@ fn synchronize_connection_config(
     state: Arc<Mutex<FleetConnectionInner>>,
     observation: FleetConnectionObservation,
 ) -> Result<(), String> {
-    let observation = observation.map(|config| {
-        config.map(|mut config| {
-            config.enabled &= crate::billing::has(crate::billing::REMOTE_CLOUD);
-            config
-        })
-    });
     let update = {
         let mut inner = state
             .lock()

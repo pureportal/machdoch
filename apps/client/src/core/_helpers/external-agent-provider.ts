@@ -109,7 +109,6 @@ import { createClaudeAuthenticationRecovery } from "./claude-authentication-fail
 import { getWorkspacePresenceEnrollment } from "./workspace-agent-presence.js";
 import { MACHDOCH_STATE_GUIDANCE } from "./machdoch-state-tool-definitions.js";
 import { MACHDOCH_AGENT_SESSION_GUIDANCE } from "./machdoch-session-tool-definitions.js";
-import { hasEntitlement } from "../plan-entitlements.js";
 import { isRunControlAvailable } from "./run-tool-definitions.js";
 import { startLocalMcpHost, type LocalMcpEndpoint } from "../local-mcp/http.js";
 import { upsertMemoryUpdate } from "./agent-runtime-shared.js";
@@ -2774,8 +2773,7 @@ const executeExternalAgentCliTask = async (
       !poseChat
         ? [
             MACHDOCH_STATE_GUIDANCE,
-            ...(params.config.mode === "ask" ||
-            !hasEntitlement("agents.concurrent")
+            ...(params.config.mode === "ask"
               ? []
               : [MACHDOCH_AGENT_SESSION_GUIDANCE]),
           ]
