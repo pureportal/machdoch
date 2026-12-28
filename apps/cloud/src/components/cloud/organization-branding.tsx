@@ -157,7 +157,7 @@ export function OrganizationBranding({
               }
             />
           </Field>
-          {customizable ? (
+          {customizable && (
             <>
               <div className="grid gap-3">
                 <span className="cloud-brand-label">Mark</span>
@@ -287,11 +287,9 @@ export function OrganizationBranding({
                 />
               </div>
             </>
-          ) : (
-            <UpgradeLink actor={actor} />
           )}
         </section>
-        {customizable && (
+        {customizable ? (
           <>
             <section
               className="cloud-settings-section"
@@ -351,6 +349,16 @@ export function OrganizationBranding({
               </BrandSwitch>
             </section>
           </>
+        ) : (
+          <section
+            className="cloud-settings-section"
+            aria-labelledby="brand-look"
+          >
+            <header>
+              <h2 id="brand-look">Mark and colors</h2>
+              <UpgradeLink actor={actor} />
+            </header>
+          </section>
         )}
       </div>
       <div className="cloud-brand-side">

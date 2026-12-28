@@ -158,7 +158,7 @@ export function PlanSettings() {
           </p>
         )}
         {plan.data && (
-          <div className="cloud-release-actions">
+          <div className="flex flex-wrap gap-2">
             {paid && links.plan && (
               <ExternalButton href={links.plan} label="Manage plan" />
             )}
@@ -174,7 +174,10 @@ export function PlanSettings() {
             </Button>
           </div>
         )}
-        <nav className="cloud-release-actions" aria-label="Legal">
+        <nav
+          className="flex flex-wrap gap-4 text-[13px] text-muted-foreground"
+          aria-label="Legal"
+        >
           {[
             { label: "Terms", href: links.legal.terms },
             { label: "Privacy", href: links.legal.privacy },
@@ -182,7 +185,7 @@ export function PlanSettings() {
           ].map(({ label, href }) => (
             <a
               key={label}
-              className="cloud-text-link"
+              className="hover:text-foreground"
               href={href}
               target="_blank"
               rel="noreferrer"
