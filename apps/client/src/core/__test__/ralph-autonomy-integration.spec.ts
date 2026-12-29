@@ -1020,7 +1020,7 @@ describe("RALPH autonomy integration", () => {
       }),
       expect.objectContaining({ id: "ready-second", status: "completed" }),
     ]);
-  });
+  }, 60_000);
 
   it("completes every eligible task in a durable portfolio before succeeding", async () => {
     const workspace = await createWorkspace();
@@ -1253,7 +1253,7 @@ describe("RALPH autonomy integration", () => {
         status: "completed",
       }),
     ]);
-  });
+  }, 60_000);
 
   it("starts a new scope cycle only after prior coverage is terminal", async () => {
     const workspace = await createWorkspace();

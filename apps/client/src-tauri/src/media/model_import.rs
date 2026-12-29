@@ -1165,7 +1165,10 @@ mod tests {
     };
 
     use super::*;
-    use crate::media::{model_removal, RemoveMediaModelRequest};
+    use crate::{
+        media::{model_removal, RemoveMediaModelRequest},
+        test_directory::TestDirectory,
+    };
 
     fn temp_path(name: &str) -> PathBuf {
         let unique = SystemTime::now()
@@ -1711,6 +1714,7 @@ mod tests {
         let source = temp_path("managed");
         let (root, paths) = test_paths("managed");
         fs::create_dir_all(&root).expect("model store should be created");
+        let _directory = TestDirectory::new(root);
         write_safetensors(
             &source,
             serde_json::json!({
@@ -1870,6 +1874,5 @@ mod tests {
             .any(|model| model.id == result.model_id));
 
         let _ = fs::remove_file(source);
-        let _ = fs::remove_dir_all(root);
     }
 }

@@ -86,7 +86,7 @@ fn diagnostic_retention_obeys_small_character_budgets() {
 #[test]
 fn setup_process_keeps_long_stdout_and_stderr_in_final_diagnostic() {
     let mut command = setup_output_command("failure");
-    let diagnostic = process::run(&mut command, Duration::from_secs(30)).unwrap_err();
+    let diagnostic = process::run(&mut command, Duration::from_secs(180)).unwrap_err();
     assert!(diagnostic.starts_with("Setup process exited with"));
     assert!(diagnostic.contains("stdout:\n"));
     assert!(diagnostic.contains("stderr:\n"));
@@ -102,7 +102,7 @@ fn setup_process_keeps_long_stdout_and_stderr_in_final_diagnostic() {
 #[test]
 fn setup_process_returns_successful_stdout_without_diagnostics() {
     let mut command = setup_output_command("success");
-    let output = process::run(&mut command, Duration::from_secs(30)).unwrap();
+    let output = process::run(&mut command, Duration::from_secs(180)).unwrap();
     assert!(output.ends_with("C:/managed python/python.exe\n3.12.10\n"));
     assert!(!output.contains("successful stderr"));
     assert!(!output.contains(OUTPUT_OMITTED));
@@ -160,6 +160,8 @@ fn setup_lock_prevents_concurrent_modification() {
         |_| {},
     );
     assert!(result.unwrap_err().contains("Another Media Studio setup"));
+    drop(lock);
+    fs::remove_dir_all(root).unwrap();
 }
 
 #[test]
@@ -622,7 +624,7 @@ fn runtime_verification_can_acquire_the_use_lock_before_and_after_promotion() {
         sender.send((result, probes, root)).unwrap();
     });
     let (result, probes, root) = receiver
-        .recv_timeout(Duration::from_secs(15))
+        .recv_timeout(Duration::from_secs(180))
         .expect("runtime verification blocked on the use lock");
     result.unwrap();
     assert_eq!(probes, 2);

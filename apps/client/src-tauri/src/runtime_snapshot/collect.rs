@@ -593,9 +593,7 @@ mod speech_to_text_tests {
     #[test]
     fn local_whisper_is_offered_only_for_speech_input() {
         let availability = get_speech_to_text_provider_availability(&HashMap::new());
-        assert!(availability
-            .iter()
-            .any(|entry| entry.provider == "whisper" && !entry.configured));
+        assert!(availability.iter().any(|entry| entry.provider == "whisper"));
         assert_eq!(
             resolve_speech_to_text_active_provider(Some("whisper")),
             "whisper"

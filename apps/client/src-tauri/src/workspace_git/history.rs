@@ -591,6 +591,7 @@ mod tests {
             .collect();
         assert_eq!(agent, vec![("agent change", true), ("user change", false)]);
         assert!(is_agent_commit("Agent@Machdoch.Invalid", ""));
+        fs::remove_dir_all(root).expect("the repository should be removed");
     }
 
     #[test]

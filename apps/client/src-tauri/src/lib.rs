@@ -39,6 +39,10 @@ mod speech;
 mod speech_error;
 mod speech_remote;
 mod storage_space;
+#[cfg(test)]
+mod test_deadline;
+#[cfg(test)]
+mod test_directory;
 mod tls;
 mod ui_control;
 mod ui_operation;

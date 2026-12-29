@@ -77,7 +77,7 @@ void describe(
 
       assert.equal(result, environment);
       assert.equal(setupOptions.cwd, installationPath);
-      assert.equal(setupOptions.timeout, 120_000);
+      assert.equal(setupOptions.timeout, 600_000);
       assert.equal(setupOptions.env.VSCMD_SKIP_SENDTELEMETRY, "1");
       assert.equal(result.VSCMD_ARG_TGT_ARCH, "x64");
       assert.equal(result.INCLUDE, "C:\\Headers");
@@ -110,7 +110,7 @@ void describe(
       assert.throws(
         () => prepareWindowsNativeToolchain({}),
         (error) => {
-          assert.match(error.message, /timed out after 120 seconds/u);
+          assert.match(error.message, /timed out after 10 minutes/u);
           assert.match(error.message, /Compiler setup started/u);
           assert.doesNotMatch(error.message, /API_TOKEN|private-value/u);
           assert.equal(error.cause, timeoutError);
@@ -130,7 +130,7 @@ void describe(
       assert.throws(
         () => prepareWindowsNativeToolchain({}),
         (error) => {
-          assert.match(error.message, /discovery timed out after 10 seconds/u);
+          assert.match(error.message, /discovery timed out after 60 seconds/u);
           assert.doesNotMatch(error.message, /Build Tools are required/u);
           assert.equal(error.cause, timeoutError);
           return true;

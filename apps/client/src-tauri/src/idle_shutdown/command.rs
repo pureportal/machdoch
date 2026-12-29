@@ -55,14 +55,14 @@ mod tests {
 
     #[tokio::test]
     async fn accepts_a_successful_command() {
-        run(fixture("success"), Duration::from_secs(10))
+        run(fixture("success"), Duration::from_secs(180))
             .await
             .unwrap();
     }
 
     #[tokio::test]
     async fn reports_exit_status_and_both_output_streams() {
-        let error = run(fixture("failure"), Duration::from_secs(10))
+        let error = run(fixture("failure"), Duration::from_secs(180))
             .await
             .unwrap_err();
         assert!(error.contains("7"));

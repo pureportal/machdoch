@@ -1047,7 +1047,7 @@ mod tests {
         let output = run_bounded_auxiliary_cli_command(
             &mut command,
             "scheduler",
-            Some(5_000),
+            Some(60_000),
             None,
             SUBPROCESS_OUTPUT_CAPTURE_LIMIT_BYTES,
             AuxiliaryCliProcessMode::Supervised,
@@ -1082,7 +1082,7 @@ mod tests {
         let output = run_bounded_auxiliary_cli_command(
             &mut command,
             "scheduler",
-            Some(10_000),
+            Some(60_000),
             None,
             SUBPROCESS_OUTPUT_CAPTURE_LIMIT_BYTES,
             AuxiliaryCliProcessMode::Supervised,

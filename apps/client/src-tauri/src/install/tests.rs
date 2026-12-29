@@ -20,6 +20,7 @@ use super::{
     store::FileState,
     transfer::part_path,
 };
+use crate::test_directory::TestDirectory;
 
 #[derive(Clone)]
 struct Server {
@@ -162,14 +163,12 @@ fn manifest(files: Vec<FileSpec>) -> Manifest {
     }
 }
 
-fn temp(label: &str) -> PathBuf {
-    let path = std::env::temp_dir().join(format!(
+fn temp(label: &str) -> TestDirectory {
+    TestDirectory::new(std::env::temp_dir().join(format!(
         "machdoch-install-{label}-{}-{}",
         std::process::id(),
-        Instant::now().elapsed().as_nanos() ^ rand_suffix()
-    ));
-    let _ = std::fs::remove_dir_all(&path);
-    path
+        rand_suffix()
+    )))
 }
 
 fn rand_suffix() -> u128 {
@@ -263,7 +262,6 @@ fn download_resumes_with_a_range_request_after_restart() {
     let offset: u64 = resumed.trim_end_matches('-').parse().unwrap();
     assert!(offset > 0 && offset <= partial);
     assert!(!part_path(&location.join("model.bin")).exists());
-    let _ = std::fs::remove_dir_all(location);
 }
 
 #[test]
@@ -278,7 +276,7 @@ fn server_without_range_support_restarts_from_zero() {
         &body,
     );
     let location = temp("no-range");
-    std::fs::create_dir_all(&location).unwrap();
+    std::fs::create_dir_all(&*location).unwrap();
     std::fs::write(part_path(&location.join("weights.bin")), &body[..1000]).unwrap();
     let runtime = runtime();
     let manager = start(&location, manifest(vec![spec]), &runtime);
@@ -300,7 +298,6 @@ fn server_without_range_support_restarts_from_zero() {
         server.requests.lock().unwrap()[0].1.as_deref(),
         Some("1000-")
     );
-    let _ = std::fs::remove_dir_all(location);
 }
 
 #[test]
@@ -334,7 +331,6 @@ fn hash_mismatch_marks_the_file_corrupt_and_repair_recovers_it() {
             == FileState::Complete),
         FileState::Complete
     );
-    let _ = std::fs::remove_dir_all(location);
 }
 
 #[test]
@@ -384,7 +380,6 @@ fn pause_keeps_the_partial_file_and_cancel_removes_it() {
             == FileState::Complete),
         FileState::Complete
     );
-    let _ = std::fs::remove_dir_all(location);
 }
 
 #[test]
@@ -411,8 +406,8 @@ fn changing_the_location_moves_and_verifies_files() {
             == FileState::Complete),
         FileState::Complete
     );
-    manager.relocate(destination.clone()).unwrap();
-    assert_eq!(manager.location(), destination);
+    manager.relocate(destination.to_path_buf()).unwrap();
+    assert_eq!(manager.location(), *destination);
     assert_eq!(
         wait_for(&manager, Duration::from_secs(20), |state| state
             == FileState::Complete),
@@ -437,8 +432,6 @@ fn changing_the_location_moves_and_verifies_files() {
             == FileState::Complete),
         FileState::Complete
     );
-    let _ = std::fs::remove_dir_all(source);
-    let _ = std::fs::remove_dir_all(destination);
 }
 
 #[test]
@@ -486,7 +479,6 @@ fn a_changed_pin_marks_the_file_outdated_until_updated() {
         FileState::Complete
     );
     assert_eq!(std::fs::read(location.join("model.bin")).unwrap(), new);
-    let _ = std::fs::remove_dir_all(location);
 }
 
 #[test]
@@ -536,7 +528,6 @@ fn archive_entries_are_fetched_by_range_and_verified_after_extraction() {
         requested,
         format!("{offset}-{}", offset + compressed_size - 1)
     );
-    let _ = std::fs::remove_dir_all(location);
 }
 
 #[test]
@@ -595,7 +586,6 @@ fn derived_files_follow_their_inputs() {
             == FileState::Corrupt),
         FileState::Corrupt
     );
-    let _ = std::fs::remove_dir_all(location);
 }
 
 fn file_state(manager: &Manager, path: &str) -> (FileState, Option<String>) {
@@ -631,7 +621,7 @@ fn retries_show_their_reason_until_the_download_resumes() {
     let location = temp("retry");
     let runtime = runtime();
     let manager = Manager::new(
-        location.clone(),
+        location.to_path_buf(),
         manifest(vec![spec]),
         Config {
             retry_delays: vec![Duration::from_millis(600)],
@@ -659,7 +649,6 @@ fn retries_show_their_reason_until_the_download_resumes() {
     }
     wait_file(&manager, "retry.bin", FileState::Complete);
     assert_eq!(file_state(&manager, "retry.bin").1, None);
-    let _ = std::fs::remove_dir_all(location);
 }
 
 #[test]
@@ -673,7 +662,7 @@ fn a_damaged_partial_file_is_detected_and_repaired() {
         &body,
     );
     let location = temp("damaged-part");
-    std::fs::create_dir_all(&location).unwrap();
+    std::fs::create_dir_all(&*location).unwrap();
     std::fs::write(part_path(&location.join("weights.bin")), vec![0u8; 4096]).unwrap();
     let runtime = runtime();
     let manager = start(&location, manifest(vec![spec]), &runtime);
@@ -691,7 +680,6 @@ fn a_damaged_partial_file_is_detected_and_repaired() {
         FileState::Complete
     );
     assert_eq!(std::fs::read(location.join("weights.bin")).unwrap(), body);
-    let _ = std::fs::remove_dir_all(location);
 }
 
 #[test]
@@ -718,7 +706,6 @@ fn a_damaged_state_file_is_rebuilt_from_the_files_on_disk() {
         FileState::Complete
     );
     assert_eq!(server.requests.lock().unwrap().len(), 1);
-    let _ = std::fs::remove_dir_all(location);
 }
 
 #[test]
@@ -745,7 +732,6 @@ fn cancelling_ends_a_waiting_install_with_an_error() {
         .expect("the waiting install did not end")
         .unwrap();
     assert!(outcome.unwrap_err().contains("cancelled"));
-    let _ = std::fs::remove_dir_all(location);
 }
 
 #[test]
@@ -829,7 +815,6 @@ fn preparation_can_be_paused_cancelled_and_deleted_while_running() {
             == FileState::Complete),
         FileState::Complete
     );
-    let _ = std::fs::remove_dir_all(location);
 }
 
 #[test]
@@ -856,11 +841,11 @@ fn a_failed_move_puts_the_files_back() {
             == FileState::Complete),
         FileState::Complete
     );
-    std::fs::create_dir_all(&destination).unwrap();
+    std::fs::create_dir_all(&*destination).unwrap();
     std::fs::write(destination.join("nested"), b"blocks the folder").unwrap();
 
-    assert!(manager.relocate(destination.clone()).is_err());
-    assert_eq!(manager.location(), source);
+    assert!(manager.relocate(destination.to_path_buf()).is_err());
+    assert_eq!(manager.location(), *source);
     assert!(!destination.join("LICENSE").exists());
     assert_eq!(std::fs::read(source.join("LICENSE")).unwrap(), first);
     assert_eq!(
@@ -876,8 +861,6 @@ fn a_failed_move_puts_the_files_back() {
         .relocate(source.join("inside"))
         .unwrap_err()
         .contains("outside"));
-    let _ = std::fs::remove_dir_all(source);
-    let _ = std::fs::remove_dir_all(destination);
 }
 
 #[test]
@@ -950,7 +933,6 @@ fn shared_files_do_not_mark_other_components_as_started() {
     assert_eq!(state("tiny"), FileState::Missing);
     assert!(!location.join("speech/LICENSE").exists());
     assert!(!location.join("speech/tiny.bin").exists());
-    let _ = std::fs::remove_dir_all(location);
 }
 
 #[test]
@@ -969,7 +951,6 @@ fn volumes_are_compared_by_their_root() {
             assert!(!super::same_volume(&location, Path::new(other)));
         }
     }
-    let _ = std::fs::remove_dir_all(location);
 }
 
 #[test]
@@ -1127,11 +1108,11 @@ fn installs_canonical_components() {
 #[test]
 #[ignore = "speed measurement; run explicitly with --ignored --nocapture"]
 fn measure_overview_and_verification_speed() {
-    let runtime = runtime();
     let location = temp("speed");
+    let runtime = runtime();
     let manifest = super::manifest::canonical().for_platform(&super::manifest::current_platform());
     let manager = Manager::new(
-        location.clone(),
+        location.to_path_buf(),
         manifest,
         Config::default(),
         runtime.handle().clone(),
@@ -1152,7 +1133,7 @@ fn measure_overview_and_verification_speed() {
     );
 
     let sample = location.join("sample.bin");
-    std::fs::create_dir_all(&location).unwrap();
+    std::fs::create_dir_all(&*location).unwrap();
     {
         use std::io::Write;
         let mut output = std::fs::File::create(&sample).unwrap();
@@ -1175,5 +1156,4 @@ fn measure_overview_and_verification_speed() {
             (512.0 * threads as f64) / seconds
         );
     }
-    let _ = std::fs::remove_dir_all(location);
 }

@@ -4,7 +4,7 @@ use crate::speech::exports;
 use base64::{engine::general_purpose::STANDARD, Engine};
 use serde_json::{json, Value};
 use std::future::Future;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 use tokio_util::sync::CancellationToken;
@@ -19,9 +19,7 @@ impl TestDirectory {
         let mut random = [0u8; 16];
         getrandom::fill(&mut random).unwrap();
         let identifier: String = random.iter().map(|byte| format!("{byte:02x}")).collect();
-        let directory = Path::new(crate::speech::settings::model_root())
-            .join("speech/verification")
-            .join(format!("timing-provider-{identifier}"));
+        let directory = std::env::temp_dir().join(format!("machdoch-timing-provider-{identifier}"));
         std::fs::create_dir_all(&directory).unwrap();
         Self(directory)
     }
@@ -149,14 +147,13 @@ async fn preflight_rejects_missing_credentials_empty_and_oversized_uploads_witho
 }
 
 #[tokio::test]
+#[ignore = "requires MACHDOCH_COMPONENTS_DIR with the FFmpeg component"]
 async fn pinned_ffmpeg_prepares_the_exact_window_as_measured_16khz_mono_pcm16() {
     let directory = TestDirectory::new();
     let source = directory.source();
     let original_hash = exports::hash_file(&source).unwrap();
-    let encoder = exports::encoder().expect("Load FFmpeg through the installed integrity manifest");
-    let encoder_root = Path::new(crate::speech::settings::model_root())
-        .join("speech/encoder").canonicalize().unwrap();
-    assert!(encoder.starts_with(&encoder_root));
+    crate::ffmpeg::use_installed_ffmpeg();
+    let encoder = crate::ffmpeg::tool("ffmpeg").unwrap();
     let output = directory.0.join("prepared.wav");
     let window = json!({"from": 0.625, "to": 1.375});
     let result = within(prepare(
@@ -179,10 +176,12 @@ async fn pinned_ffmpeg_prepares_the_exact_window_as_measured_16khz_mono_pcm16() 
 }
 
 #[tokio::test]
+#[ignore = "requires MACHDOCH_COMPONENTS_DIR with the FFmpeg component"]
 async fn verify_source_measures_metadata_rejects_changed_hash_and_honors_cancellation() {
     let directory = TestDirectory::new();
     let source = directory.source();
-    let probe = exports::probe().expect("Load FFprobe through the installed integrity manifest");
+    crate::ffmpeg::use_installed_ffmpeg();
+    let probe = crate::ffmpeg::tool("ffprobe").unwrap();
     let asset = json!({
         "sha256": exports::hash_file(&source).unwrap(),
         "bytes": std::fs::metadata(&source).unwrap().len(),

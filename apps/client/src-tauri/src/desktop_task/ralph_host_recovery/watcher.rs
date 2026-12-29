@@ -368,14 +368,7 @@ mod tests {
 
     #[test]
     fn restored_desktop_detects_exit_of_its_bound_watcher() {
-        let mut command = Command::new(std::env::var("RALPH_VERIFIER_NODE").unwrap());
-        command.args(["-e", "setInterval(()=>{},1000)"]);
-        configure_child_process_group(&mut command);
-        command
-            .stdin(Stdio::null())
-            .stdout(Stdio::null())
-            .stderr(Stdio::null());
-        let mut child = command.spawn().unwrap();
+        let mut child = super::super::tests::idle_process();
         let birth_time = ParentProcess::birth_time(child.id()).unwrap();
         let mut watcher =
             WatcherProcess::Parent(ParentProcess::open(child.id(), birth_time).unwrap());

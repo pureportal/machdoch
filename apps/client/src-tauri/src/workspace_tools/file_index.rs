@@ -448,13 +448,13 @@ mod tests {
         crate::workspace_watch::subscribe(&canonical.display().to_string()).expect("watch");
         thread::sleep(Duration::from_millis(300));
         fs::write(root.join("src/added-file.ts"), "").expect("file should write");
-        let deadline = Instant::now() + Duration::from_secs(5);
+        let deadline = Instant::now() + Duration::from_secs(60);
         while Instant::now() < deadline && query(&root, "added").is_empty() {
             thread::sleep(Duration::from_millis(25));
         }
         assert_eq!(query(&root, "added"), vec!["src/added-file.ts".to_string()]);
         fs::remove_file(root.join("src/added-file.ts")).expect("file should delete");
-        let deadline = Instant::now() + Duration::from_secs(5);
+        let deadline = Instant::now() + Duration::from_secs(60);
         while Instant::now() < deadline && !query(&root, "added").is_empty() {
             thread::sleep(Duration::from_millis(25));
         }

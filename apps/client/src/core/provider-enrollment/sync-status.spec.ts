@@ -193,6 +193,7 @@ it.each(["workspace", "global"] as const)(
       healthy: false,
     });
   },
+  60_000,
 );
 
 it("does not show another workspace's daemon failure", async () => {

@@ -391,5 +391,6 @@ describe("Machdoch source CLI MCP", () => {
         ).isError,
       ).toBe(true);
     },
+    60_000,
   );
 });

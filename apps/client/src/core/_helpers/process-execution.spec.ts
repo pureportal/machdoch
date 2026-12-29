@@ -8,7 +8,7 @@ import {
 
 const commandOptions = {
   cwd: process.cwd(),
-  timeoutMs: 5_000,
+  timeoutMs: 25_000,
   maxBufferBytes: 8192,
 };
 

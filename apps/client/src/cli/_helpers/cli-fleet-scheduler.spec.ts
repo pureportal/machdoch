@@ -291,7 +291,7 @@ it("discovers, inspects, triggers, cancels, retries and runs due RALPH jobs", as
   expect(history.runs.map((run) => run.status)).toEqual(
     expect.arrayContaining(["cancelled", "succeeded"]),
   );
-});
+}, 120_000);
 
 it("automatically runs persisted jobs and imports scheduled prompts when the host starts", async () => {
   await createVerifiedRalphFixture();

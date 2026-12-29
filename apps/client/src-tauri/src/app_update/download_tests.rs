@@ -51,6 +51,10 @@ fn fixture() -> (tauri::App<MockRuntime>, Webview<MockRuntime>) {
     (app, webview.clone())
 }
 
+fn release_update_lock(webview: &Webview<MockRuntime>) {
+    webview.state::<AppUpdateState>().0.lock().unwrap().take();
+}
+
 async fn read_request(stream: &mut tokio::net::TcpStream) {
     let mut request = Vec::new();
     while !request.windows(4).any(|chunk| chunk == b"\r\n\r\n") {
@@ -126,10 +130,11 @@ async fn cancellation_aborts_a_stalled_http_download_and_prevents_installation()
         .downloaded
         .is_none());
     assert_eq!(
-        install_app_update(webview, rid).await.unwrap_err(),
+        install_app_update(webview.clone(), rid).await.unwrap_err(),
         "The update download was canceled."
     );
     server.await.unwrap();
+    release_update_lock(&webview);
 }
 
 #[tokio::test]
@@ -160,7 +165,8 @@ async fn completed_downloads_still_require_a_valid_signature() {
         .downloaded
         .is_none());
     assert_eq!(
-        install_app_update(webview, rid).await.unwrap_err(),
+        install_app_update(webview.clone(), rid).await.unwrap_err(),
         "Download the update before installing."
     );
+    release_update_lock(&webview);
 }

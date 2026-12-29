@@ -1280,18 +1280,20 @@ mod tests {
     use std::time::{SystemTime, UNIX_EPOCH};
 
     use super::*;
+    use crate::test_directory::TestDirectory;
 
-    fn test_paths(label: &str) -> MediaRuntimePaths {
+    fn test_paths(label: &str) -> (TestDirectory, MediaRuntimePaths) {
         let unique = SystemTime::now()
             .duration_since(UNIX_EPOCH)
             .unwrap()
             .as_nanos();
         let root = std::env::temp_dir().join(format!("machdoch-provider-{label}-{unique}"));
-        MediaRuntimePaths {
+        let paths = MediaRuntimePaths {
             _storage_lease: None,
             database: root.join("media.sqlite3"),
             blobs: root.join("blobs"),
-        }
+        };
+        (TestDirectory::new(root), paths)
     }
 
     fn request(run_id: &str, scenario: &str) -> EnqueueMockRemoteRunRequest {
@@ -1315,7 +1317,7 @@ mod tests {
 
     #[test]
     fn completes_remote_output_through_cas() {
-        let paths = test_paths("success");
+        let (_directory, paths) = test_paths("success");
         database::ensure_initialized(&paths).unwrap();
         enqueue(&paths, &request("run:success", "success")).unwrap();
         execute(&paths, "run:success").unwrap();
@@ -1328,7 +1330,7 @@ mod tests {
 
     #[test]
     fn completed_provider_delivery_enters_the_durable_human_review_gate() {
-        let paths = test_paths("success-review");
+        let (_directory, paths) = test_paths("success-review");
         database::ensure_initialized(&paths).unwrap();
         let mut request = request("run:success-review", "success");
         request.plan_snapshot = Some(crate::media::MediaRunPlanSnapshot {
@@ -1370,7 +1372,7 @@ mod tests {
 
     #[test]
     fn uncertain_acceptance_requires_reconciliation_without_resubmission() {
-        let paths = test_paths("uncertain");
+        let (_directory, paths) = test_paths("uncertain");
         database::ensure_initialized(&paths).unwrap();
         enqueue(&paths, &request("run:uncertain", "acceptance-unknown")).unwrap();
         execute(&paths, "run:uncertain").unwrap();
@@ -1400,7 +1402,7 @@ mod tests {
             "crash-after-success",
             "crash-during-download",
         ] {
-            let paths = test_paths(scenario);
+            let (_directory, paths) = test_paths(scenario);
             database::ensure_initialized(&paths).unwrap();
             let run_id = format!("run:{scenario}");
             enqueue(&paths, &request(&run_id, scenario)).unwrap();
@@ -1420,7 +1422,7 @@ mod tests {
     #[test]
     fn submission_crashes_enter_acceptance_unknown_instead_of_resubmitting() {
         for scenario in ["crash-during-submit", "crash-after-acceptance"] {
-            let paths = test_paths(scenario);
+            let (_directory, paths) = test_paths(scenario);
             database::ensure_initialized(&paths).unwrap();
             let run_id = format!("run:{scenario}");
             enqueue(&paths, &request(&run_id, scenario)).unwrap();

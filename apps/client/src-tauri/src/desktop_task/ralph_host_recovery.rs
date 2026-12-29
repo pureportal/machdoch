@@ -323,7 +323,35 @@ impl RalphHostRecoveryState {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::sync::atomic::{AtomicBool, Ordering};
+    use machdoch_process::configure_child_process_group;
+    use std::{
+        process::{Child, Command, Stdio},
+        sync::atomic::{AtomicBool, Ordering},
+    };
+
+    const IDLE_PROCESS_ENV: &str = "MACHDOCH_RALPH_IDLE_PROCESS";
+
+    #[test]
+    fn idle_process_entrypoint() {
+        if std::env::var_os(IDLE_PROCESS_ENV).is_some() {
+            thread::sleep(Duration::from_secs(60));
+        }
+    }
+
+    pub(super) fn idle_process() -> Child {
+        let mut command = Command::new(std::env::current_exe().unwrap());
+        command
+            .args([
+                "--exact",
+                "desktop_task::ralph_host_recovery::tests::idle_process_entrypoint",
+            ])
+            .env(IDLE_PROCESS_ENV, "1")
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null());
+        configure_child_process_group(&mut command);
+        command.spawn().unwrap()
+    }
 
     struct RecoveryFixture {
         directory: PathBuf,

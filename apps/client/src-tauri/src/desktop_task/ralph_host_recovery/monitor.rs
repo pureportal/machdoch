@@ -122,12 +122,10 @@ mod tests {
     use std::{
         fs,
         path::PathBuf,
-        process::{Command, Stdio},
         time::{SystemTime, UNIX_EPOCH},
     };
 
-    use super::super::{super::RalphCommandRequest, manifest::RecoveryIntent};
-    use machdoch_process::configure_child_process_group;
+    use super::super::{super::RalphCommandRequest, manifest::RecoveryIntent, tests::idle_process};
 
     struct MonitorFixture {
         directory: PathBuf,
@@ -180,17 +178,7 @@ mod tests {
                 &self.manifest,
                 |_, _| {
                     self.launches += 1;
-                    let mut command = Command::new(std::env::var("RALPH_VERIFIER_NODE").unwrap());
-                    command.args(["-e", "setInterval(()=>{},1000)"]);
-                    configure_child_process_group(&mut command);
-                    command
-                        .stdin(Stdio::null())
-                        .stdout(Stdio::null())
-                        .stderr(Stdio::null());
-                    command
-                        .spawn()
-                        .map(WatcherProcess::Child)
-                        .map_err(|error| error.to_string())
+                    Ok(WatcherProcess::Child(idle_process()))
                 },
             )
         }

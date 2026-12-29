@@ -21,6 +21,7 @@ export default defineConfig({
     setupFiles: ["./src/core/__test__/vitest-node-setup.ts"],
     include: [...businessLogicSpecFiles],
     testTimeout: 30_000,
+    hookTimeout: 30_000,
     restoreMocks: true,
     unstubEnvs: true,
     coverage: {

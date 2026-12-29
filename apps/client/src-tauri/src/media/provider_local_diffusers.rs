@@ -4624,7 +4624,7 @@ mod tests {
             &script,
             "test-unicode",
             Some(&serde_json::to_vec(&request).unwrap()),
-            Duration::from_secs(10),
+            Duration::from_secs(60),
             None,
         )
         .unwrap();
@@ -4676,7 +4676,7 @@ import time
 
 marker = pathlib.Path(sys.argv[1])
 marker.with_name('child-ready.txt').write_text('ready', encoding='utf-8')
-deadline = time.monotonic() + 15
+deadline = time.monotonic() + 65
 while time.monotonic() < deadline:
     if marker.with_name('release-child.txt').exists():
         marker.write_text('orphaned', encoding='utf-8')
@@ -4690,24 +4690,25 @@ subprocess.Popen([
     child_code,
     marker,
 ], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-time.sleep(60)
+time.sleep(120)
 "#,
         )
         .unwrap();
 
         let marker_text = marker.to_string_lossy().into_owned();
-        let error = run_worker(
-            Path::new("python"),
-            &script,
-            "test-timeout",
-            Some(marker_text.as_bytes()),
-            Duration::from_secs(2),
-            None,
-        )
-        .unwrap_err();
-        assert!(error.contains("execution deadline"), "{error}");
-
-        let descendant_started = child_ready.exists();
+        let descendant_started = [2, 10, 50].into_iter().any(|seconds| {
+            let error = run_worker(
+                Path::new("python"),
+                &script,
+                "test-timeout",
+                Some(marker_text.as_bytes()),
+                Duration::from_secs(seconds),
+                None,
+            )
+            .unwrap_err();
+            assert!(error.contains("execution deadline"), "{error}");
+            child_ready.exists()
+        });
         fs::write(release_child, "release").unwrap();
         thread::sleep(Duration::from_secs(2));
         let descendant_survived = marker.exists();
@@ -4797,7 +4798,11 @@ time.sleep(60)
             let architecture = profile["architecture"].as_str().unwrap();
             for sampler in profile["samplers"].as_array().unwrap() {
                 let sampler = sampler.as_str().unwrap();
-                let class = classes.iter().find(|entry| entry.0 == sampler).unwrap().1;
+                let class = if architecture.starts_with("moss-image-") {
+                    "MOSSImageScheduler"
+                } else {
+                    classes.iter().find(|entry| entry.0 == sampler).unwrap().1
+                };
                 let mut response: WorkerGenerationResponse = serde_json::from_value(serde_json::json!({
                     "schemaVersion": WORKER_SCHEMA_VERSION, "workerVersion": "test",
                     "device": "cpu", "deviceLabel": "CPU", "prompt": "A red teapot",
@@ -5505,6 +5510,7 @@ time.sleep(60)
             database: root.join("media.sqlite3"),
             blobs: root.join("blobs").join("sha256"),
         };
+        let _directory = crate::test_directory::TestDirectory::new(root);
         database::initialize(&paths).expect("database should initialize");
         let template_id = "local:flux-2-klein-4b";
         let model_id = "local:user:readiness";
@@ -5556,6 +5562,5 @@ time.sleep(60)
         assert!(installed_model(&paths, model_id).is_err());
         fs::remove_file(&checkpoint).unwrap();
         assert!(runnable_model_ids(&paths, &runtime).unwrap().is_empty());
-        let _ = fs::remove_dir_all(root);
     }
 }

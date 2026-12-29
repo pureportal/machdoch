@@ -2312,7 +2312,7 @@ mod tests {
     };
 
     use super::*;
-    use crate::media::catalog;
+    use crate::{media::catalog, test_directory::TestDirectory};
 
     fn temp_path(name: &str) -> PathBuf {
         let unique = SystemTime::now()
@@ -3456,6 +3456,7 @@ mod tests {
         let source = temp_path("managed-embedding");
         let (root, paths) = test_paths("managed-embedding");
         fs::create_dir_all(&root).expect("store should be created");
+        let _directory = TestDirectory::new(root);
         write_safetensors(
             &source,
             serde_json::json!({
@@ -3531,7 +3532,6 @@ mod tests {
         assert_eq!(edited.default_token.as_deref(), Some("<edited-style>"));
         assert_eq!(edited.trigger_words, vec!["<edited-style>"]);
         let _ = fs::remove_file(source);
-        let _ = fs::remove_dir_all(root);
     }
 
     #[test]
@@ -3548,6 +3548,7 @@ mod tests {
         let source = temp_path("managed-lora");
         let (root, paths) = test_paths("managed-lora");
         fs::create_dir_all(&root).expect("store should be created");
+        let _directory = TestDirectory::new(root);
         write_safetensors(
             &source,
             serde_json::json!({
@@ -3658,7 +3659,6 @@ mod tests {
             .iter()
             .all(|addon| addon.id != result.addon_id));
         let _ = fs::remove_file(source);
-        let _ = fs::remove_dir_all(root);
     }
 
     #[test]
@@ -3666,6 +3666,7 @@ mod tests {
         let source = temp_path("reconciled-krea-lora");
         let (root, paths) = test_paths("reconciled-krea-lora");
         fs::create_dir_all(&root).expect("store should be created");
+        let _directory = TestDirectory::new(root);
         write_safetensors(
             &source,
             serde_json::json!({
@@ -3727,7 +3728,6 @@ mod tests {
         assert_eq!(architecture, "krea-2");
         assert_eq!(confidence, "high");
         let _ = fs::remove_file(source);
-        let _ = fs::remove_dir_all(root);
     }
 
     #[test]

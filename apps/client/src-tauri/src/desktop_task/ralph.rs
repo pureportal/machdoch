@@ -926,15 +926,22 @@ mod tests {
         read_ralph_stdout_with_limit, reconcile_ralph_command_response, request_ralph_cli_stop,
         retained_ralph_cancel_path, stop_ralph_cli_after_wait_error, RALPH_CANCEL_PATH_ENV,
     };
-    use crate::desktop_task::process::SUBPROCESS_OUTPUT_CAPTURE_LIMIT_BYTES;
+    use crate::{
+        desktop_task::process::SUBPROCESS_OUTPUT_CAPTURE_LIMIT_BYTES, test_directory::TestDirectory,
+    };
     use machdoch_process::{ChildCleanupKind, SupervisedChild};
 
     const TEST_CHILD_MODE_ENV: &str = "MACHDOCH_RALPH_LIFECYCLE_TEST_MODE";
 
     #[test]
     fn registered_run_cancellation_survives_restoration_and_stays_with_its_task() {
+        let workspace = TestDirectory::new(env::temp_dir().join(format!(
+            "machdoch-ralph-cancel-workspace-{}",
+            std::process::id()
+        )));
+        fs::create_dir(&*workspace).unwrap();
         let request = crate::desktop_task::RalphCommandRequest {
-            workspace_root: env::temp_dir().to_string_lossy().into_owned(),
+            workspace_root: workspace.to_string_lossy().into_owned(),
             arguments: vec![
                 "run".into(),
                 "flow".into(),
@@ -1059,7 +1066,7 @@ mod tests {
         let cancellation_path = env::var_os(RALPH_CANCEL_PATH_ENV)
             .map(std::path::PathBuf::from)
             .expect("Ralph cancellation path should be configured");
-        let deadline = Instant::now() + Duration::from_secs(10);
+        let deadline = Instant::now() + Duration::from_secs(60);
         while !cancellation_path.exists() && Instant::now() < deadline {
             thread::sleep(Duration::from_millis(10));
         }

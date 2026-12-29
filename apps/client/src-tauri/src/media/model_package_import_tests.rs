@@ -103,7 +103,7 @@ fn qwen_quantized_packages_require_a_valid_declared_transformer() {
     .unwrap();
     fs::write(
         package.0.join("transformer/model.gguf"),
-        super::super::gguf_weights::fixture("qwen_image21", 12, 256, 144),
+        crate::gguf::fixture("qwen_image21", 12, 256, 144),
     )
     .unwrap();
     let mut index = json!({
@@ -154,7 +154,7 @@ fn original_qwen_gguf_packages_reject_other_transformer_architectures() {
     for architecture in ["qwen_image21", "flux"] {
         fs::write(
             &checkpoint,
-            super::super::gguf_weights::fixture(architecture, 12, 256, 144),
+            crate::gguf::fixture(architecture, 12, 256, 144),
         )
         .unwrap();
         assert!(inventory(&package.0, true)
@@ -164,7 +164,7 @@ fn original_qwen_gguf_packages_reject_other_transformer_architectures() {
     }
     fs::write(
         &checkpoint,
-        super::super::gguf_weights::fixture("qwen_image", 12, 256, 144),
+        crate::gguf::fixture("qwen_image", 12, 256, 144),
     )
     .unwrap();
     let review = inspect(&package.0).unwrap();

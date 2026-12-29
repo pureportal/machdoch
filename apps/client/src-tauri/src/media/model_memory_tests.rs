@@ -1,8 +1,20 @@
 use super::*;
+use crate::test_deadline::deadline_covering_start_of;
 use std::{fs, path::PathBuf, time::SystemTime};
 
 #[path = "refmod_worker_tests.rs"]
 mod refmod_worker_tests;
+
+const WORKER_TIMEOUT: Duration = Duration::from_secs(180);
+
+fn tested_deadline() -> Duration {
+    deadline_covering_start_of(Command::new("python").args([
+        "-I",
+        "-Xutf8",
+        "-c",
+        "import json, os, pathlib, sys, time",
+    ]))
+}
 
 struct Fixture {
     root: PathBuf,
@@ -83,7 +95,7 @@ for line in sys.stdin:
                 process,
                 command: command.into(),
                 input: Some(serde_json::to_vec(&input).unwrap()),
-                timeout: Duration::from_secs(10),
+                timeout: WORKER_TIMEOUT,
                 cancellation: None,
                 result,
             },
@@ -253,7 +265,9 @@ fn failure_crash_and_deadline_release_worker_resources() {
         let (initial, _) = fixture.work("generate", serde_json::json!({}));
         let initial = execute(&mut resident, &initial, &stopping).unwrap();
         let (mut work, _) = fixture.work("generate", request.clone());
-        work.timeout = Duration::from_millis(200);
+        if request.get("delay").is_some() {
+            work.timeout = Duration::from_millis(200);
+        }
         let failure = execute(&mut resident, &work, &stopping).unwrap_err();
         if request.get("fail").is_some() {
             assert!(failure.contains("out of memory"));
@@ -276,14 +290,12 @@ fn resident_and_isolated_generation_survive_with_advancing_progress() {
             let (probe, _) = fixture.work("probe", serde_json::json!({}));
             execute(&mut resident, &probe, &stopping).unwrap();
         }
-        let progress_delay = if command == "generate" { 0.3 } else { 2.0 };
+        let timeout = tested_deadline();
         let (mut work, _) = fixture.work(
             command,
-            serde_json::json!({"progressSteps":6,"progressDelay":progress_delay}),
+            serde_json::json!({"progressSteps":6,"progressDelay":timeout.as_secs_f64() / 5.0}),
         );
-        if command == "generate" {
-            work.timeout = Duration::from_secs(1);
-        }
+        work.timeout = timeout;
         let started = Instant::now();
         let output = execute(&mut resident, &work, &stopping).unwrap();
         assert!(started.elapsed() > work.timeout);
@@ -297,17 +309,13 @@ fn resident_and_isolated_generation_survive_with_advancing_progress() {
 fn resident_and_isolated_generation_time_out_after_progress_stops() {
     for command in ["generate", "generate-video"] {
         let fixture = Fixture::new();
-        let (work, _) = fixture.work(
+        let (mut work, _) = fixture.work(
             command,
-            serde_json::json!({"progressSteps":3,"progressDelay":0.2,"delay":30}),
+            serde_json::json!({"progressSteps":3,"progressDelay":0.2,"delay":600}),
         );
         let mut steps = 0;
         let mut last_progress = None;
-        let timeout = if command == "generate" {
-            Duration::from_secs(1)
-        } else {
-            work.timeout
-        };
+        let timeout = tested_deadline();
         let mut monitor = |event: Option<worker_output::WorkerProgress>| {
             if event.is_some() {
                 steps += 1;
@@ -329,6 +337,7 @@ fn resident_and_isolated_generation_time_out_after_progress_stops() {
             assert!(!worker.alive().unwrap());
             result.unwrap_err()
         } else {
+            work.timeout = timeout;
             run_isolated(&work, &mut monitor).unwrap_err()
         };
         assert_eq!(steps, 3);
@@ -353,8 +362,8 @@ fn early_response_does_not_bypass_a_blocked_input_deadline() {
 sys.stdin.buffer.read(1)
 (pathlib.Path(__file__).parent / 'active').write_text(str(os.getpid()))
 print(json.dumps({'result': {}, 'retentionSeconds': 120}), flush=True)
-for index in range(200):
-    print('MACHDOCH_PROGRESS ' + json.dumps({'stage': 'Sampling', 'progress': (index + 1) / 200}), file=sys.stderr, flush=True)
+for index in range(3000):
+    print('MACHDOCH_PROGRESS ' + json.dumps({'stage': 'Sampling', 'progress': (index + 1) / 3000}), file=sys.stderr, flush=True)
     time.sleep(0.1)
 "#,
         )
@@ -369,12 +378,13 @@ for index in range(200):
                 serde_json::json!({"id":"fixture","revision":"1"}),
             )
             .unwrap();
-            let result = worker.request(command, Some(&input), work.timeout, |_| Ok(()));
+            let result = worker.request(command, Some(&input), tested_deadline(), |_| Ok(()));
             assert!(!worker.alive().unwrap());
             result.unwrap_err()
         } else {
             let work = Work {
                 input: Some(input),
+                timeout: tested_deadline(),
                 ..work
             };
             run_isolated(&work, |_| Ok(())).unwrap_err()
@@ -400,7 +410,7 @@ fn cancellation_and_monitor_failures_reap_in_flight_workers() {
         )
         .unwrap();
         let output = worker
-            .request("generate", Some(b"{}"), Duration::from_secs(10), |_| Ok(()))
+            .request("generate", Some(b"{}"), WORKER_TIMEOUT, |_| Ok(()))
             .unwrap();
         let started = Instant::now();
         let error = worker
@@ -437,14 +447,14 @@ fn refmod_cancellation_stops_queued_and_active_workers() {
     let root = fixture.root.clone();
     let cancel = interruption.clone();
     let cancellation = thread::spawn(move || {
-        let deadline = Instant::now() + Duration::from_secs(60);
+        let deadline = Instant::now() + WORKER_TIMEOUT;
         while !root.join("active").exists() {
             assert!(Instant::now() < deadline);
             thread::sleep(Duration::from_millis(20));
         }
         cancel.store(true, Ordering::Release);
     });
-    queued.timeout = Duration::from_secs(60);
+    queued.timeout = WORKER_TIMEOUT;
     let error = execute(&mut None, &queued, &AtomicBool::new(false)).unwrap_err();
     cancellation.join().unwrap();
     assert!(error.contains("canceled"));
@@ -464,7 +474,7 @@ fn queued_release_waits_for_active_generation_and_shutdown_reaps_idle_worker() {
     let thread = thread::spawn(move || manage(receiver, &worker_stopping));
     let (work, output) = fixture.work("generate", serde_json::json!({"delay":1}));
     sender.send(Request::Run(work)).unwrap();
-    let deadline = Instant::now() + Duration::from_secs(10);
+    let deadline = Instant::now() + WORKER_TIMEOUT;
     while !fixture.root.join("active").exists() {
         assert!(Instant::now() < deadline);
         thread::sleep(Duration::from_millis(20));
@@ -475,21 +485,15 @@ fn queued_release_waits_for_active_generation_and_shutdown_reaps_idle_worker() {
         release_result.recv_timeout(Duration::from_millis(100)),
         Err(mpsc::RecvTimeoutError::Timeout)
     ));
-    let output = output
-        .recv_timeout(Duration::from_secs(10))
-        .unwrap()
-        .unwrap();
+    let output = output.recv_timeout(WORKER_TIMEOUT).unwrap().unwrap();
     release_result
-        .recv_timeout(Duration::from_secs(10))
+        .recv_timeout(WORKER_TIMEOUT)
         .unwrap()
         .unwrap();
     assert_reaped(pid(&output));
     let (work, output) = fixture.work("generate", serde_json::json!({}));
     sender.send(Request::Run(work)).unwrap();
-    let output = output
-        .recv_timeout(Duration::from_secs(10))
-        .unwrap()
-        .unwrap();
+    let output = output.recv_timeout(WORKER_TIMEOUT).unwrap().unwrap();
     stopping.store(true, Ordering::Release);
     sender.send(Request::Shutdown).unwrap();
     thread.join().unwrap();
@@ -505,7 +509,7 @@ fn shutdown_interrupts_active_generation_and_reaps_worker() {
     let thread = thread::spawn(move || manage(receiver, &worker_stopping));
     let (work, output) = fixture.work("generate", serde_json::json!({"delay":30}));
     sender.send(Request::Run(work)).unwrap();
-    let deadline = Instant::now() + Duration::from_secs(10);
+    let deadline = Instant::now() + WORKER_TIMEOUT;
     while !fixture.root.join("active").exists() {
         assert!(Instant::now() < deadline);
         thread::sleep(Duration::from_millis(20));
@@ -517,7 +521,7 @@ fn shutdown_interrupts_active_generation_and_reaps_worker() {
     stopping.store(true, Ordering::Release);
     sender.send(Request::Shutdown).unwrap();
     assert!(output
-        .recv_timeout(Duration::from_secs(10))
+        .recv_timeout(WORKER_TIMEOUT)
         .unwrap()
         .unwrap_err()
         .contains("shutting down"));

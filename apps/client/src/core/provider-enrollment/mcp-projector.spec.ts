@@ -597,8 +597,10 @@ describe("MCP projector", () => {
         machdochCliLaunch: createLaunch(root, true),
       });
       expect(JSON.stringify(projection.config)).not.toContain("run-secret");
-      return (projection.servers[0]?.providerConfig as { env_vars?: string[] })
-        .env_vars;
+      const providerConfig = projection.servers[0]?.providerConfig as
+        | { env_vars?: string[] }
+        | undefined;
+      return providerConfig?.env_vars;
     };
 
     try {

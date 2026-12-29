@@ -38,7 +38,7 @@ fn dev_package() -> TestPackage {
     .unwrap();
     fs::write(
         package.0.join("transformer/model.gguf"),
-        super::super::super::gguf_weights::fixture("flux", 12, 256, 144),
+        crate::gguf::fixture("flux", 12, 256, 144),
     )
     .unwrap();
     for (path, value) in [
@@ -101,7 +101,7 @@ fn dev_folder_rejects_text_only_encoder_and_wrong_gguf_architecture() {
     let package = dev_package();
     fs::write(
         package.0.join("transformer/model.gguf"),
-        super::super::super::gguf_weights::fixture("qwen_image", 12, 256, 144),
+        crate::gguf::fixture("qwen_image", 12, 256, 144),
     )
     .unwrap();
     assert!(inventory(&package.0, true)
@@ -110,7 +110,7 @@ fn dev_folder_rejects_text_only_encoder_and_wrong_gguf_architecture() {
         .contains("does not match"));
     fs::write(
         package.0.join("transformer/model.gguf"),
-        super::super::super::gguf_weights::fixture("flux", 12, 256, 144),
+        crate::gguf::fixture("flux", 12, 256, 144),
     )
     .unwrap();
     let path = package.0.join("text_encoder/config.json");

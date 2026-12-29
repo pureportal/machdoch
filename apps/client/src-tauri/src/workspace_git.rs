@@ -1366,7 +1366,7 @@ mod tests {
     use test_repository as committed_repository;
 
     fn eventually(condition: impl Fn() -> bool) -> bool {
-        let deadline = Instant::now() + Duration::from_secs(5);
+        let deadline = Instant::now() + Duration::from_secs(60);
         while Instant::now() < deadline {
             if condition() {
                 return true;

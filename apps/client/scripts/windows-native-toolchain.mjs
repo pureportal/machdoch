@@ -17,14 +17,14 @@ const findVisualStudio = (environment, workingDirectory) => {
       cwd: workingDirectory,
       encoding: "utf8",
       windowsHide: true,
-      timeout: 10_000,
+      timeout: 60_000,
     },
   );
   if (result.error || result.status !== 0) {
     throw new Error(
       [
         result.error?.code === "ETIMEDOUT"
-          ? "Visual Studio discovery timed out after 10 seconds."
+          ? "Visual Studio discovery timed out after 60 seconds."
           : "Visual Studio discovery could not run.",
         result.error?.message,
         result.stderr?.trim(),
@@ -126,7 +126,7 @@ export const prepareWindowsNativeToolchain = (environment) => {
       encoding: "utf8",
       windowsHide: true,
       windowsVerbatimArguments: true,
-      timeout: 120_000,
+      timeout: 600_000,
     },
   );
   const setupLines = (setup.stdout ?? "").split(/\r?\n/u);
@@ -138,7 +138,7 @@ export const prepareWindowsNativeToolchain = (environment) => {
       environmentStart < 0 ? setupLines : setupLines.slice(0, environmentStart);
     const details = [
       setup.error?.code === "ETIMEDOUT"
-        ? "Compiler environment setup timed out after 120 seconds."
+        ? "Compiler environment setup timed out after 10 minutes."
         : setup.error?.message,
       setup.stderr?.trim(),
       diagnosticLines.join("\n").trim(),
@@ -203,7 +203,7 @@ export const prepareWindowsNativeToolchain = (environment) => {
       env: environment,
       cwd: workingDirectory,
       windowsHide: true,
-      timeout: 10_000,
+      timeout: 60_000,
     });
     if (result.error || result.status !== 0) {
       throw new Error(

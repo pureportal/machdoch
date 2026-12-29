@@ -166,7 +166,7 @@ print(json.dumps({'unitTest': True}))
             process,
             "generate-audio",
             Some(b"{}"),
-            std::time::Duration::from_secs(10),
+            std::time::Duration::from_secs(180),
             Some(crate::media::model_memory::WorkerCancellation::Generation(
                 workspace.paths.clone(),
                 workspace.request.run_id.clone(),

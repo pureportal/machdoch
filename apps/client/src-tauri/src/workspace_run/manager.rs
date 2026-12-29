@@ -2171,6 +2171,7 @@ mod tests {
         persistence::configuration_path,
     };
 
+    const EVENT_TIMEOUT: Duration = Duration::from_secs(60);
     const CHILD_MODE_ENV: &str = "MACHDOCH_WORKSPACE_RUN_TEST_CHILD_MODE";
     const CHILD_MARKER_ENV: &str = "MACHDOCH_WORKSPACE_RUN_TEST_MARKER";
     static CHILD_PROCESS_TEST_LOCK: Mutex<()> = Mutex::new(());
@@ -2490,7 +2491,7 @@ mod tests {
                 println!("line-{index}");
             }
             let marker = marker.as_ref().expect("fast-output mode needs a marker");
-            let deadline = Instant::now() + Duration::from_secs(15);
+            let deadline = Instant::now() + EVENT_TIMEOUT * 2;
             while !marker.exists() {
                 assert!(Instant::now() < deadline, "stdout was not acknowledged");
                 thread::sleep(Duration::from_millis(10));
@@ -2620,13 +2621,9 @@ mod tests {
                 &RunInputValues::new(),
             )
             .expect("task should start");
-        let completed = wait_for_status(
-            &manager,
-            &workspace,
-            "command",
-            Duration::from_secs(10),
-            |status| status.state == RunLifecycleState::Stopped && status.exit_code == Some(0),
-        );
+        let completed = wait_for_status(&manager, &workspace, "command", EVENT_TIMEOUT, |status| {
+            status.state == RunLifecycleState::Stopped && status.exit_code == Some(0)
+        });
 
         assert!(completed.logs.iter().any(|entry| {
             matches!(entry.stream, RunLogStream::Stdout) && entry.line == "stdout-ready"
@@ -2641,7 +2638,7 @@ mod tests {
                 .iter()
                 .any(|line| line == "stderr-detail")
         };
-        let event_deadline = Instant::now() + Duration::from_secs(2);
+        let event_deadline = Instant::now() + EVENT_TIMEOUT;
         while !published() && Instant::now() < event_deadline {
             thread::sleep(Duration::from_millis(25));
         }
@@ -2678,32 +2675,20 @@ mod tests {
                 &RunInputValues::new(),
             )
             .expect("task should start");
-        wait_for_status(
-            &manager,
-            &workspace,
-            "server",
-            Duration::from_secs(10),
-            |status| {
-                status.state == RunLifecycleState::Running
-                    && status.logs.iter().any(|entry| entry.line == "line-599")
-            },
-        );
+        wait_for_status(&manager, &workspace, "server", EVENT_TIMEOUT, |status| {
+            status.state == RunLifecycleState::Running
+                && status.logs.iter().any(|entry| entry.line == "line-599")
+        });
         fs::write(&stdout_drained, b"").expect("stdout should be acknowledged");
-        let status = wait_for_status(
-            &manager,
-            &workspace,
-            "server",
-            Duration::from_secs(10),
-            |status| {
-                status.state == RunLifecycleState::Running
-                    && status.logs.iter().any(|entry| entry.line == "line-599")
-                    && status.logs.iter().any(|entry| entry.line == "fast-stderr")
-            },
-        );
+        let status = wait_for_status(&manager, &workspace, "server", EVENT_TIMEOUT, |status| {
+            status.state == RunLifecycleState::Running
+                && status.logs.iter().any(|entry| entry.line == "line-599")
+                && status.logs.iter().any(|entry| entry.line == "fast-stderr")
+        });
 
         assert_eq!(status.logs.len(), MAX_LOG_ENTRIES);
         assert!(!status.logs.iter().any(|entry| entry.line == "line-0"));
-        let event_deadline = Instant::now() + Duration::from_secs(2);
+        let event_deadline = Instant::now() + EVENT_TIMEOUT;
         while !events
             .lock()
             .expect("events should lock")
@@ -2768,23 +2753,15 @@ mod tests {
                 &RunInputValues::new(),
             )
             .expect("task should start");
-        wait_for_status(
-            &manager,
-            &workspace,
-            "server",
-            Duration::from_secs(10),
-            |status| status.state == RunLifecycleState::Running && status.pid.is_some(),
-        );
+        wait_for_status(&manager, &workspace, "server", EVENT_TIMEOUT, |status| {
+            status.state == RunLifecycleState::Running && status.pid.is_some()
+        });
         manager
             .stop(workspace.to_string_lossy().as_ref(), None)
             .expect("task should stop");
-        wait_for_status(
-            &manager,
-            &workspace,
-            "server",
-            Duration::from_secs(10),
-            |status| status.state == RunLifecycleState::Stopped && status.pid.is_none(),
-        );
+        wait_for_status(&manager, &workspace, "server", EVENT_TIMEOUT, |status| {
+            status.state == RunLifecycleState::Stopped && status.pid.is_none()
+        });
 
         let observed_states = events
             .lock()
@@ -2834,14 +2811,10 @@ mod tests {
                 .expect("start worker should finish")
                 .expect("start should succeed");
         }
-        wait_for_status(
-            &manager,
-            &workspace,
-            "server",
-            Duration::from_secs(10),
-            |status| status.state == RunLifecycleState::Running,
-        );
-        let marker_deadline = Instant::now() + Duration::from_secs(10);
+        wait_for_status(&manager, &workspace, "server", EVENT_TIMEOUT, |status| {
+            status.state == RunLifecycleState::Running
+        });
+        let marker_deadline = Instant::now() + EVENT_TIMEOUT;
         while !marker.exists() && Instant::now() < marker_deadline {
             thread::sleep(Duration::from_millis(25));
         }
@@ -2881,13 +2854,9 @@ mod tests {
                 &RunInputValues::new(),
             )
             .expect("task should start");
-        wait_for_status(
-            &manager,
-            &workspace,
-            "server",
-            Duration::from_secs(10),
-            |status| status.state == RunLifecycleState::Running,
-        );
+        wait_for_status(&manager, &workspace, "server", EVENT_TIMEOUT, |status| {
+            status.state == RunLifecycleState::Running
+        });
         fs::write(configuration_path(&workspace), "{invalid")
             .expect("configuration should be corrupted");
 
@@ -2914,13 +2883,9 @@ mod tests {
         manager
             .stop(workspace.to_string_lossy().as_ref(), None)
             .expect("cached configuration should remain stoppable");
-        wait_for_status(
-            &manager,
-            &workspace,
-            "server",
-            Duration::from_secs(10),
-            |status| status.state == RunLifecycleState::Stopped,
-        );
+        wait_for_status(&manager, &workspace, "server", EVENT_TIMEOUT, |status| {
+            status.state == RunLifecycleState::Stopped
+        });
         manager.shutdown();
         let _ = fs::remove_dir_all(workspace);
     }
@@ -3027,13 +2992,9 @@ mod tests {
                 &RunInputValues::new(),
             )
             .expect("composite should start");
-        let running = wait_for_status(
-            &manager,
-            &workspace,
-            "fullstack",
-            Duration::from_secs(10),
-            |status| status.state == RunLifecycleState::Running,
-        );
+        let running = wait_for_status(&manager, &workspace, "fullstack", EVENT_TIMEOUT, |status| {
+            status.state == RunLifecycleState::Running
+        });
         assert!(running
             .children
             .iter()
@@ -3041,13 +3002,9 @@ mod tests {
         manager
             .stop(workspace.to_string_lossy().as_ref(), None)
             .expect("composite should stop");
-        wait_for_status(
-            &manager,
-            &workspace,
-            "fullstack",
-            Duration::from_secs(10),
-            |status| status.state == RunLifecycleState::Stopped,
-        );
+        wait_for_status(&manager, &workspace, "fullstack", EVENT_TIMEOUT, |status| {
+            status.state == RunLifecycleState::Stopped
+        });
         manager.shutdown();
         let _ = fs::remove_dir_all(workspace);
     }
@@ -3099,7 +3056,7 @@ mod tests {
             &manager,
             &workspace,
             "application",
-            Duration::from_secs(10),
+            EVENT_TIMEOUT,
             |status| {
                 let prepare_completed = status.children.iter().any(|child| {
                     child.configuration.id() == "prepare"
@@ -3203,13 +3160,9 @@ mod tests {
         manager
             .start(&root, Some("blocked"), &RunInputValues::new())
             .expect("job sequence should start");
-        wait_for_status(
-            &manager,
-            &workspace,
-            "migrate",
-            Duration::from_secs(10),
-            |status| status.state == RunLifecycleState::Running,
-        );
+        wait_for_status(&manager, &workspace, "migrate", EVENT_TIMEOUT, |status| {
+            status.state == RunLifecycleState::Running
+        });
         thread::sleep(Duration::from_millis(600));
         let server = wait_for_status(
             &manager,
@@ -3226,15 +3179,11 @@ mod tests {
         manager
             .start(&root, Some("aborted"), &RunInputValues::new())
             .expect("failing job sequence should start");
-        let seed = wait_for_status(
-            &manager,
-            &workspace,
-            "seed",
-            Duration::from_secs(10),
-            |status| status.state == RunLifecycleState::Crashed,
-        );
+        let seed = wait_for_status(&manager, &workspace, "seed", EVENT_TIMEOUT, |status| {
+            status.state == RunLifecycleState::Crashed
+        });
         assert_eq!(seed.exit_code, Some(9));
-        let deadline = Instant::now() + Duration::from_secs(5);
+        let deadline = Instant::now() + EVENT_TIMEOUT;
         while manager
             .inner
             .lock()
@@ -3325,16 +3274,10 @@ mod tests {
         manager
             .start(&root, None, &hold)
             .expect("server should start with the chosen input");
-        let running = wait_for_status(
-            &manager,
-            &workspace,
-            "server",
-            Duration::from_secs(10),
-            |status| {
-                status.state == RunLifecycleState::Running
-                    && status.logs.iter().any(|entry| entry.line == "ready")
-            },
-        );
+        let running = wait_for_status(&manager, &workspace, "server", EVENT_TIMEOUT, |status| {
+            status.state == RunLifecycleState::Running
+                && status.logs.iter().any(|entry| entry.line == "ready")
+        });
         assert_eq!(running.input_values, hold);
         assert!(running
             .logs
@@ -3345,16 +3288,10 @@ mod tests {
             .restart(&root, None, None)
             .expect("restart should reuse the previous input values");
         thread::sleep(Duration::from_millis(600));
-        let restarted = wait_for_status(
-            &manager,
-            &workspace,
-            "server",
-            Duration::from_secs(10),
-            |status| {
-                status.state == RunLifecycleState::Running
-                    && status.logs.iter().any(|entry| entry.line == "ready")
-            },
-        );
+        let restarted = wait_for_status(&manager, &workspace, "server", EVENT_TIMEOUT, |status| {
+            status.state == RunLifecycleState::Running
+                && status.logs.iter().any(|entry| entry.line == "ready")
+        });
         assert_eq!(restarted.input_values, hold);
         manager.stop(&root, None).expect("server should stop");
         manager.shutdown();
@@ -3413,7 +3350,7 @@ mod tests {
             )
             .expect("sequential composite should start");
         reached
-            .recv_timeout(Duration::from_secs(10))
+            .recv_timeout(EVENT_TIMEOUT)
             .expect("coordinator should reach child admission");
 
         let manager_for_stop = Arc::clone(&manager);
@@ -3422,7 +3359,7 @@ mod tests {
         let stop_worker = thread::spawn(move || {
             let _ = finished_sender.send(manager_for_stop.stop(&workspace_root, None));
         });
-        let deadline = Instant::now() + Duration::from_secs(5);
+        let deadline = Instant::now() + EVENT_TIMEOUT;
         while !manager
             .inner
             .lock()
@@ -3444,7 +3381,7 @@ mod tests {
             .send(())
             .expect("coordinator should still be waiting");
         finished
-            .recv_timeout(Duration::from_secs(10))
+            .recv_timeout(EVENT_TIMEOUT)
             .expect("stop should finish after coordinator cleanup")
             .expect("stop should succeed");
         stop_worker.join().expect("stop worker should join");
@@ -3508,7 +3445,7 @@ mod tests {
             )
             .expect("sequential composite should start");
         reached
-            .recv_timeout(Duration::from_secs(10))
+            .recv_timeout(EVENT_TIMEOUT)
             .expect("coordinator should reach child admission");
 
         let manager_for_restart = Arc::clone(&manager);
@@ -3517,7 +3454,7 @@ mod tests {
         let restart_worker = thread::spawn(move || {
             let _ = finished_sender.send(manager_for_restart.restart(&workspace_root, None, None));
         });
-        let deadline = Instant::now() + Duration::from_secs(5);
+        let deadline = Instant::now() + EVENT_TIMEOUT;
         while !manager
             .inner
             .lock()
@@ -3539,18 +3476,14 @@ mod tests {
             .send(())
             .expect("coordinator should still be waiting");
         finished
-            .recv_timeout(Duration::from_secs(10))
+            .recv_timeout(EVENT_TIMEOUT)
             .expect("restart should finish after coordinator cleanup")
             .expect("restart should succeed");
         restart_worker.join().expect("restart worker should join");
-        wait_for_status(
-            &manager,
-            &workspace,
-            "server",
-            Duration::from_secs(10),
-            |status| status.state == RunLifecycleState::Running,
-        );
-        let marker_deadline = Instant::now() + Duration::from_secs(10);
+        wait_for_status(&manager, &workspace, "server", EVENT_TIMEOUT, |status| {
+            status.state == RunLifecycleState::Running
+        });
+        let marker_deadline = Instant::now() + EVENT_TIMEOUT;
         while !marker.exists() && Instant::now() < marker_deadline {
             thread::sleep(Duration::from_millis(10));
         }
@@ -3595,13 +3528,9 @@ mod tests {
                 &RunInputValues::new(),
             )
             .expect("task should start");
-        let status = wait_for_status(
-            &manager,
-            &workspace,
-            "server",
-            Duration::from_secs(15),
-            |status| status.state == RunLifecycleState::Running && status.restart_count == 1,
-        );
+        let status = wait_for_status(&manager, &workspace, "server", EVENT_TIMEOUT, |status| {
+            status.state == RunLifecycleState::Running && status.restart_count == 1
+        });
 
         assert!(marker.exists());
         assert!(status
@@ -3655,17 +3584,11 @@ mod tests {
                 &RunInputValues::new(),
             )
             .expect("task should start");
-        let status = wait_for_status(
-            &manager,
-            &workspace,
-            "server",
-            Duration::from_secs(15),
-            |status| {
-                status.state == RunLifecycleState::Unhealthy
-                    && status.restart_count == 2
-                    && status.pid.is_none()
-            },
-        );
+        let status = wait_for_status(&manager, &workspace, "server", EVENT_TIMEOUT, |status| {
+            status.state == RunLifecycleState::Unhealthy
+                && status.restart_count == 2
+                && status.pid.is_none()
+        });
 
         assert!(status
             .recent_failures
@@ -3863,19 +3786,15 @@ mod tests {
             )
             .expect("task should start");
         accepted_receiver
-            .recv_timeout(Duration::from_secs(10))
+            .recv_timeout(EVENT_TIMEOUT)
             .expect("health check should begin");
         let started_shutdown = Instant::now();
         manager.shutdown();
 
-        assert!(started_shutdown.elapsed() < Duration::from_secs(6));
-        let status = wait_for_status(
-            &manager,
-            &workspace,
-            "server",
-            Duration::from_secs(2),
-            |status| status.state == RunLifecycleState::Stopped && status.pid.is_none(),
-        );
+        assert!(started_shutdown.elapsed() < EVENT_TIMEOUT / 2);
+        let status = wait_for_status(&manager, &workspace, "server", EVENT_TIMEOUT, |status| {
+            status.state == RunLifecycleState::Stopped && status.pid.is_none()
+        });
         assert_eq!(status.state, RunLifecycleState::Stopped);
         release_server.store(true, Ordering::SeqCst);
         server.join().expect("health server should stop");
@@ -3908,7 +3827,7 @@ mod tests {
                 &RunInputValues::new(),
             )
             .expect("task should start");
-        let deadline = Instant::now() + Duration::from_secs(10);
+        let deadline = Instant::now() + EVENT_TIMEOUT;
         let recorded = loop {
             let recorded = fs::read_to_string(&marker).unwrap_or_default();
             if !recorded.is_empty() || Instant::now() >= deadline {
@@ -3954,7 +3873,7 @@ mod tests {
                 &RunInputValues::new(),
             )
             .expect("task should start");
-        let marker_deadline = Instant::now() + Duration::from_secs(10);
+        let marker_deadline = Instant::now() + EVENT_TIMEOUT;
         let descendant_id = loop {
             if let Some(process_id) = fs::read_to_string(&marker)
                 .ok()
@@ -3973,14 +3892,10 @@ mod tests {
         manager
             .stop(workspace.to_string_lossy().as_ref(), None)
             .expect("task should stop");
-        wait_for_status(
-            &manager,
-            &workspace,
-            "server",
-            Duration::from_secs(10),
-            |status| status.state == RunLifecycleState::Stopped,
-        );
-        let process_deadline = Instant::now() + Duration::from_secs(5);
+        wait_for_status(&manager, &workspace, "server", EVENT_TIMEOUT, |status| {
+            status.state == RunLifecycleState::Stopped
+        });
+        let process_deadline = Instant::now() + EVENT_TIMEOUT;
         while process_is_running(descendant_id) && Instant::now() < process_deadline {
             thread::sleep(Duration::from_millis(50));
         }

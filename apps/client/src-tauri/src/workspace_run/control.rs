@@ -619,7 +619,7 @@ mod tests {
     }
 
     fn wait_for_presence_count(bridge: &RunControlBridge, expected: usize) {
-        let deadline = Instant::now() + Duration::from_secs(2);
+        let deadline = Instant::now() + Duration::from_secs(60);
         while bridge.presence.active_count() != expected && Instant::now() < deadline {
             thread::yield_now();
         }
@@ -781,7 +781,7 @@ mod tests {
         let (server, _) = listener.accept().expect("server accepts");
         assert!(!peer_closed(&server));
         drop(client);
-        let deadline = std::time::Instant::now() + Duration::from_secs(5);
+        let deadline = std::time::Instant::now() + Duration::from_secs(60);
         while !peer_closed(&server) {
             assert!(std::time::Instant::now() < deadline, "hang-up was not detected");
             thread::sleep(Duration::from_millis(20));

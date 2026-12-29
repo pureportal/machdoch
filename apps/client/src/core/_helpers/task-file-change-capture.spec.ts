@@ -2,8 +2,10 @@ import { execFile } from "node:child_process";
 import { mkdir, mkdtemp, rename, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { startTaskFileChangeCapture } from "./task-file-change-capture.ts";
+
+vi.setConfig({ testTimeout: 90_000 });
 
 const workspacesToClean: string[] = [];
 
@@ -55,7 +57,12 @@ const commitWorkspace = async (workspaceRoot: string): Promise<void> => {
 afterEach(async () => {
   await Promise.all(
     workspacesToClean.splice(0).map((workspace) =>
-      rm(workspace, { force: true, recursive: true }),
+      rm(workspace, {
+        force: true,
+        recursive: true,
+        maxRetries: 10,
+        retryDelay: 200,
+      }),
     ),
   );
 });

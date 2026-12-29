@@ -20,11 +20,18 @@ import { FleetRunManager } from "./fleet-runs.ts";
 
 const roots: string[] = [];
 const managers: FleetRunManager[] = [];
+const serviceStart = { timeout: 25_000 };
+
+vi.setConfig({ testTimeout: 90_000 });
 afterEach(async () => {
   await Promise.all(managers.splice(0).map((manager) => manager.shutdown()));
   vi.unstubAllEnvs();
   await Promise.all(
-    roots.splice(0).map((root) => rm(root, { force: true, recursive: true })),
+    roots
+      .splice(0)
+      .map((root) =>
+        rm(root, { force: true, recursive: true, maxRetries: 10 }),
+      ),
   );
 });
 async function setup(script = "setInterval(() => {}, 1000)") {
@@ -192,6 +199,7 @@ describe("headless project services", () => {
           (line) => line.line === "Oversized output line omitted.",
         ),
       ).toBe(true),
+      serviceStart,
     );
     const logs = JSON.stringify(
       (await f.manager.snapshot(f.root)).statuses[0]!.logs,
@@ -227,7 +235,7 @@ describe("headless project services", () => {
             (entry) => entry.line === "[redacted]",
           ),
         ).toBe(true),
-      { timeout: 10000 },
+      serviceStart,
     );
     const pid = (await f.manager.snapshot(f.root)).statuses[0]!.pid!;
     expect((await f.manager.snapshot(f.root, false)).statuses[0]!.logs).toEqual(
@@ -247,7 +255,7 @@ describe("headless project services", () => {
       pid: null,
     });
     expect(() => process.kill(pid, 0)).toThrow();
-  }, 15000);
+  });
   it("blocks stale saves, active edits, escaping paths, and symlinked configuration directories", async () => {
     const f = await setup();
     const initial = await f.manager.snapshot(f.root);
@@ -282,7 +290,7 @@ describe("headless project services", () => {
     await expect(f.manager.snapshot("/unknown")).rejects.toThrow(
       "Unknown workspace",
     );
-  }, 15000);
+  });
   it("preserves stored secrets during redacted edits and detects external file changes", async () => {
     const f = await setup();
     await save(f.manager, f.root, [
@@ -335,7 +343,7 @@ describe("headless project services", () => {
         expect(
           await fetch(`http://127.0.0.1:${port}`).then((res) => res.text()),
         ).toBe("ok"),
-      { timeout: 10000 },
+      serviceStart,
     );
     const endpoint = await f.manager.previewTarget(target);
     const close = vi.fn();
@@ -358,9 +366,9 @@ describe("headless project services", () => {
         expect(
           await fetch(`http://127.0.0.1:${port}`).then((res) => res.text()),
         ).toBe("ok"),
-      { timeout: 10000 },
+      serviceStart,
     );
-  }, 20000);
+  });
   it("rejects occupied ports without adopting another server", async () => {
     const server = createServer();
     await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
@@ -406,12 +414,12 @@ describe("headless project services", () => {
           restartCount: 1,
           exitCode: 7,
         }),
-      { timeout: 15000 },
+      serviceStart,
     );
     const status = (await f.manager.snapshot(f.root)).statuses[0]!;
     expect(status.logs.length).toBeLessThanOrEqual(80);
     expect(status.logs.at(-1)?.line).toContain("Restart limit reached");
-  }, 20000);
+  });
   it("validates composite graphs and rejects network and protocol escapes", () => {
     expect(
       runDocumentSchema.safeParse({
@@ -500,6 +508,7 @@ describe("headless project services", () => {
           (entry) => entry.line,
         ),
       ).toContain("target=prod"),
+      serviceStart,
     );
   });
   it("keeps Unicode logs within the snapshot byte budget", async () => {
@@ -516,6 +525,7 @@ describe("headless project services", () => {
       expect(
         (await f.manager.snapshot(f.root)).statuses[0]!.logs.at(-1)?.sequence,
       ).toBeGreaterThan(100),
+      serviceStart,
     );
     expect(
       Buffer.byteLength(
@@ -553,6 +563,7 @@ describe("headless project services", () => {
           (s) => s.id === "first",
         )?.pid,
       ).toBeGreaterThan(0),
+      serviceStart,
     );
     const pid = (await f.manager.snapshot(f.root)).statuses[0]!.pid;
     await f.manager.execute(f.root, {
@@ -564,7 +575,7 @@ describe("headless project services", () => {
       const status = (await f.manager.snapshot(f.root)).statuses[0]!;
       expect(status.pid).toBeGreaterThan(0);
       expect(status.pid).not.toBe(pid);
-    });
+    }, serviceStart);
     expect(
       (await f.manager.snapshot(f.root)).statuses.find((s) => s.id === "second")
         ?.pid,
@@ -576,5 +587,5 @@ describe("headless project services", () => {
     });
     await f.manager.shutdown();
     expect(f.manager.isInUse(f.root)).toBe(false);
-  }, 15000);
+  });
 });

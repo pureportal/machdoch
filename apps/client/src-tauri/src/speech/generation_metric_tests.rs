@@ -1,11 +1,13 @@
 use super::*;
 use super::super::super::job_lifecycle::{self,RunOutcome};
+use chrono::{DateTime,Duration,SecondsFormat,Utc};
 
 #[test]
 fn dispatch_measurements_preserve_each_queue_wait_and_match_late_worker_observations_by_ordinal(){
-    let directory=TestDirectory::new();let mut store=directory.open();let project=save(&mut store,&draft(),Value::Null).unwrap();let mut queued=job(&project,"queued");queued["createdAt"]=json!("2026-10-20T00:00:00.000Z");queued["updatedAt"]=queued["createdAt"].clone();store.put_job(&queued).unwrap();let id=queued["id"].as_str().unwrap();
-    job_lifecycle::claim_next(&mut store,1,"2026-10-20T00:00:01.500Z".into()).unwrap().unwrap();let yielded=job_lifecycle::finish(&mut store,id,Ok(RunOutcome::Yielded),false,false,"2026-10-20T00:00:02.000Z".into()).unwrap();job_lifecycle::claim_next(&mut store,1,"2026-10-20T00:00:03.000Z".into()).unwrap().unwrap();
-    store.finish_dispatch_measurement(&yielded,&json!({"ordinal":1,"workerRunningMs":22.5,"cancellationInitiatedMs":null,"cancellationWorkerReleasedMs":null})).unwrap();let report=store.generation_performance(id).unwrap();let dispatches=report["dispatches"].as_array().unwrap();assert_eq!(dispatches.len(),2);assert_eq!(dispatches[0]["ordinal"],2);assert_eq!(dispatches[0]["state"],"running");assert_eq!(dispatches[0]["measurements"]["queueDelayMs"],1000.0);assert_eq!(dispatches[1]["measurements"]["queueDelayMs"],1500.0);assert_eq!(dispatches[1]["measurements"]["workerRunningMs"],22.5);assert_eq!(dispatches[1]["finishedAt"],"2026-10-20T00:00:02.000Z");
+    let start:DateTime<Utc>=Utc::now()-Duration::hours(1);let after=|milliseconds:i64|(start+Duration::milliseconds(milliseconds)).to_rfc3339_opts(SecondsFormat::Millis,true);
+    let directory=TestDirectory::new();let mut store=directory.open();let project=save(&mut store,&draft(),Value::Null).unwrap();let mut queued=job(&project,"queued");queued["createdAt"]=json!(after(0));queued["updatedAt"]=queued["createdAt"].clone();store.put_job(&queued).unwrap();let id=queued["id"].as_str().unwrap();
+    job_lifecycle::claim_next(&mut store,1,after(1500)).unwrap().unwrap();let yielded=job_lifecycle::finish(&mut store,id,Ok(RunOutcome::Yielded),false,false,after(2000)).unwrap();job_lifecycle::claim_next(&mut store,1,after(3000)).unwrap().unwrap();
+    store.finish_dispatch_measurement(&yielded,&json!({"ordinal":1,"workerRunningMs":22.5,"cancellationInitiatedMs":null,"cancellationWorkerReleasedMs":null})).unwrap();let report=store.generation_performance(id).unwrap();let dispatches=report["dispatches"].as_array().unwrap();assert_eq!(dispatches.len(),2);assert_eq!(dispatches[0]["ordinal"],2);assert_eq!(dispatches[0]["state"],"running");assert_eq!(dispatches[0]["measurements"]["queueDelayMs"],1000.0);assert_eq!(dispatches[1]["measurements"]["queueDelayMs"],1500.0);assert_eq!(dispatches[1]["measurements"]["workerRunningMs"],22.5);assert_eq!(dispatches[1]["finishedAt"],after(2000));
     drop(store);let store=directory.open();let recovered=store.generation_performance(id).unwrap();assert_eq!(recovered["dispatches"][0]["state"],"uncertain");assert!(recovered["dispatches"][0]["measurements"]["workerRunningMs"].is_null());assert_eq!(recovered["dispatches"][1]["measurements"]["workerRunningMs"],22.5);
 }
 

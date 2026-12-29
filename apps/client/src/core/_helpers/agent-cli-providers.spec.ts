@@ -191,6 +191,7 @@ describe("resolveAgentCliProviderBinary", () => {
       PATH: "",
       PATHEXT: ".CMD;.EXE",
       USERPROFILE: homeDirectory,
+      APPDATA: join(homeDirectory, "AppData", "Roaming"),
       LOCALAPPDATA: localAppData,
     });
 

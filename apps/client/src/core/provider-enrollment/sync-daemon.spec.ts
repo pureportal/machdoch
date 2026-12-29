@@ -1,3 +1,4 @@
+import { once } from "node:events";
 import { spawn } from "node:child_process";
 import {
   mkdir,
@@ -684,12 +685,12 @@ describe("provider sync daemon", () => {
       process.execPath,
       [
         "-e",
-        "const fs=require('node:fs');const [stop,token]=process.argv.slice(1);setInterval(()=>{try{const request=JSON.parse(fs.readFileSync(stop,'utf8'));if(request.token===token)process.exit(0)}catch(error){if(error.code!=='ENOENT')throw error}},100)",
+        "const fs=require('node:fs');const [stop,token]=process.argv.slice(1);setInterval(()=>{try{const request=JSON.parse(fs.readFileSync(stop,'utf8'));if(request.token===token)process.exit(0)}catch(error){if(error.code!=='ENOENT')throw error}},100);process.stdout.write('ready')",
         stopRequestPath,
         token,
       ],
       {
-        stdio: "ignore",
+        stdio: ["ignore", "pipe", "ignore"],
         windowsHide: true,
       },
     );
@@ -698,6 +699,7 @@ describe("provider sync daemon", () => {
       child.kill();
       throw new Error("Expected the daemon test process to expose a PID.");
     }
+    await once(child.stdout, "data");
     await writeFile(
       daemonPath,
       `${JSON.stringify(

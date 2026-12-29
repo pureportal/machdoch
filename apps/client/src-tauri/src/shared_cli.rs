@@ -748,7 +748,7 @@ mod tests {
         }
         fs::create_dir_all(&directory).expect("long runtime directory should be created");
         let executable = env::current_exe().expect("test executable should resolve");
-        let contents = fs::read(executable).expect("test executable should be readable");
+        let contents = fs::read(&executable).expect("test executable should be readable");
         let path = materialize_cached_runtime_file_in_directory(
             &directory,
             "machdoch-node-test.exe",
@@ -756,6 +756,11 @@ mod tests {
             true,
         )
         .expect("long runtime executable should be materialized");
+        fs::copy(
+            executable.with_extension("exe.manifest"),
+            path.with_extension("exe.manifest"),
+        )
+        .expect("test executable manifest should be copied");
         let output = Command::new(path)
             .args([
                 "--exact",

@@ -74,6 +74,7 @@ fn open_tool_window<R: Runtime>(
         &label,
         WebviewUrl::App(window_url(tool, workspace_root).into()),
     )
+    .additional_browser_args(crate::desktop_shell::WEBVIEW_BROWSER_ARGS)
     .title(window_title(tool, workspace_root))
     .inner_size(1100.0, 760.0)
     .min_inner_size(480.0, 320.0)

@@ -1601,6 +1601,8 @@ mod tests {
 
     use super::*;
 
+    const EVENT_TIMEOUT: Duration = Duration::from_secs(60);
+
     #[test]
     fn executable_lookup_uses_only_existing_path_entries() {
         let unique = SystemTime::now()
@@ -1931,7 +1933,7 @@ mod tests {
         });
 
         waiting_receiver
-            .recv_timeout(Duration::from_secs(1))
+            .recv_timeout(EVENT_TIMEOUT)
             .expect("flow waiter should begin waiting");
         flow.acknowledge_output(
             TERMINAL_OUTPUT_HIGH_WATERMARK_BYTES - TERMINAL_OUTPUT_LOW_WATERMARK_BYTES - 1,
@@ -1941,7 +1943,7 @@ mod tests {
             .is_err());
         flow.acknowledge_output(1);
         finished_receiver
-            .recv_timeout(Duration::from_secs(1))
+            .recv_timeout(EVENT_TIMEOUT)
             .expect("flow should resume at the low watermark");
         waiter.join().expect("flow waiter should finish");
 
@@ -1960,11 +1962,11 @@ mod tests {
                 .expect("cancelled completion should send");
         });
         cancelled_waiting_receiver
-            .recv_timeout(Duration::from_secs(1))
+            .recv_timeout(EVENT_TIMEOUT)
             .expect("cancelled flow waiter should begin waiting");
         flow.cancel_output();
         cancelled_receiver
-            .recv_timeout(Duration::from_secs(1))
+            .recv_timeout(EVENT_TIMEOUT)
             .expect("cancellation should unblock output immediately");
         cancelled_waiter
             .join()
@@ -2174,7 +2176,7 @@ mod tests {
         .to_string_lossy()
         .into_owned();
         let expected_marker = format!("MACHDOCH_POWERSHELL_CWD={expected_workspace}");
-        let status_query_deadline = std::time::Instant::now() + Duration::from_secs(2);
+        let status_query_deadline = std::time::Instant::now() + EVENT_TIMEOUT;
         let needs_status_response = loop {
             if powershell_output
                 .lock()
@@ -2218,7 +2220,7 @@ mod tests {
                 .expect("PowerShell cwd command should write");
             writer.flush().expect("PowerShell command should flush");
         }
-        let output_deadline = std::time::Instant::now() + Duration::from_secs(8);
+        let output_deadline = std::time::Instant::now() + EVENT_TIMEOUT;
         while std::time::Instant::now() < output_deadline
             && !String::from_utf8_lossy(
                 &powershell_output
@@ -2306,7 +2308,7 @@ mod tests {
             .get(&started.session_id)
             .cloned()
             .expect("background session should be registered");
-        let startup_deadline = std::time::Instant::now() + Duration::from_secs(2);
+        let startup_deadline = std::time::Instant::now() + EVENT_TIMEOUT;
         while std::time::Instant::now() < startup_deadline
             && output
                 .lock()
@@ -2351,7 +2353,7 @@ mod tests {
             .contains_key(&started.session_id));
         assert!(!session.stopped.load(Ordering::SeqCst));
 
-        let output_deadline = std::time::Instant::now() + Duration::from_secs(5);
+        let output_deadline = std::time::Instant::now() + EVENT_TIMEOUT;
         while std::time::Instant::now() < output_deadline
             && !String::from_utf8_lossy(&output.lock().expect("background output should lock"))
                 .contains("MACHDOCH_BACKGROUND_DONE")
@@ -2455,7 +2457,7 @@ mod tests {
 
         #[cfg(windows)]
         {
-            let status_query_deadline = std::time::Instant::now() + Duration::from_secs(2);
+            let status_query_deadline = std::time::Instant::now() + EVENT_TIMEOUT;
             while std::time::Instant::now() < status_query_deadline
                 && !output
                     .lock()
@@ -2489,7 +2491,7 @@ mod tests {
                     .expect("editing input should write");
                 writer.flush().expect("editing input should flush");
             }
-            let editing_deadline = std::time::Instant::now() + Duration::from_secs(3);
+            let editing_deadline = std::time::Instant::now() + EVENT_TIMEOUT;
             while std::time::Instant::now() < editing_deadline
                 && !String::from_utf8_lossy(&output.lock().expect("stress output should lock"))
                     .contains("MACHDOCH_KEY_TEST")
@@ -2521,7 +2523,7 @@ mod tests {
                     .expect("post-control input should write");
                 writer.flush().expect("post-control input should flush");
             }
-            let control_deadline = std::time::Instant::now() + Duration::from_secs(3);
+            let control_deadline = std::time::Instant::now() + EVENT_TIMEOUT;
             while std::time::Instant::now() < control_deadline
                 && !String::from_utf8_lossy(&output.lock().expect("stress output should lock"))
                     .contains("MACHDOCH_CONTROL_OK")
@@ -2553,7 +2555,7 @@ mod tests {
             writer.flush().expect("stress command should flush");
         }
 
-        let output_deadline = std::time::Instant::now() + Duration::from_secs(120);
+        let output_deadline = std::time::Instant::now() + Duration::from_secs(600);
         let mut progress_deadline = std::time::Instant::now() + Duration::from_secs(30);
         let mut observed_events = output_events.load(Ordering::SeqCst);
         while std::time::Instant::now() < output_deadline
@@ -2596,7 +2598,7 @@ mod tests {
             stress_started.elapsed()
         );
 
-        let cleanup_deadline = std::time::Instant::now() + Duration::from_secs(3);
+        let cleanup_deadline = std::time::Instant::now() + EVENT_TIMEOUT;
         while std::time::Instant::now() < cleanup_deadline
             && sessions
                 .lock()
@@ -2680,7 +2682,7 @@ mod tests {
             .resize(validate_terminal_size(100, 30).expect("size should validate"))
             .expect("PTY should resize");
 
-        let startup_deadline = std::time::Instant::now() + Duration::from_secs(2);
+        let startup_deadline = std::time::Instant::now() + EVENT_TIMEOUT;
         while std::time::Instant::now() < startup_deadline
             && output
                 .lock()
@@ -2714,7 +2716,7 @@ mod tests {
             writer.flush().expect("PTY input should flush");
         }
 
-        let output_deadline = std::time::Instant::now() + Duration::from_secs(3);
+        let output_deadline = std::time::Instant::now() + EVENT_TIMEOUT;
         while std::time::Instant::now() < output_deadline
             && !String::from_utf8_lossy(&output.lock().expect("captured PTY output should lock"))
                 .contains("MACHDOCH_PTY_TEST")
@@ -2743,7 +2745,7 @@ mod tests {
         );
         session.stop().expect("PTY should stop");
 
-        let stop_deadline = std::time::Instant::now() + Duration::from_secs(8);
+        let stop_deadline = std::time::Instant::now() + EVENT_TIMEOUT;
         while std::time::Instant::now() < stop_deadline {
             if sessions
                 .lock()

@@ -6599,6 +6599,7 @@ mod tests {
             .execute("UPDATE runs SET status = 'failed' WHERE id = 'pending'", [])
             .unwrap();
         assert!(!has_pending_work(&paths).unwrap());
+        cleanup(&paths);
     }
 
     #[test]
@@ -6682,6 +6683,7 @@ mod tests {
             serde_json::json!({})
         )
         .is_err());
+        cleanup(&paths);
     }
 
     fn openai_request(run_id: &str) -> GenerateMediaImagesRequest {
@@ -8641,6 +8643,7 @@ mod tests {
             )
             .unwrap();
         assert_eq!(deletion, ("deleted".to_string(), 80_i64, true));
+        drop(connection);
         cleanup(&paths);
     }
 }

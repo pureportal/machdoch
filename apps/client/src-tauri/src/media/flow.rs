@@ -6046,6 +6046,7 @@ mod tests {
             saved.revision.execution_digest
         );
         assert!(first.validate().is_ok());
+        fs::remove_dir_all(paths.database.parent().unwrap()).unwrap();
     }
 
     #[test]
