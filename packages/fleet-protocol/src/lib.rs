@@ -436,6 +436,7 @@ fn valid_managed_provider(value: Option<&str>) -> bool {
                 | "codex-cli"
                 | "claude-cli"
                 | "copilot-cli"
+                | "local"
         )
     })
 }

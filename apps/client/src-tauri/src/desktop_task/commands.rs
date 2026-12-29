@@ -289,14 +289,7 @@ pub(super) fn execute_desktop_task(
         .state::<crate::workspace_run::WorkspaceRunState>()
         .control_credentials()
     {
-        cli_command
-            .command
-            .env("MACHDOCH_RUN_CONTROL_ADDRESS", credentials.address)
-            .env("MACHDOCH_RUN_CONTROL_TOKEN", credentials.token)
-            .env(
-                "MACHDOCH_WORKSPACE_PRESENCE_TOKEN",
-                credentials.presence_token,
-            );
+        credentials.apply_to(&mut cli_command.command);
     }
     if let Some(task_id) = task_id.as_deref() {
         cli_command

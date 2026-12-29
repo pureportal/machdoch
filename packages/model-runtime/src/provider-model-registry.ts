@@ -108,6 +108,11 @@ export const LANGDOCK_IMAGE_MEDIA_TYPES = [
   "image/webp",
 ] as const satisfies readonly AgentModelImageMediaType[];
 
+export const LOCAL_IMAGE_MEDIA_TYPES = [
+  "image/jpeg",
+  "image/png",
+] as const satisfies readonly AgentModelImageMediaType[];
+
 export const PROVIDER_MODEL_MODES: Record<
   ConfiguredModelProvider,
   readonly ProviderModelMode[]
@@ -123,6 +128,7 @@ export const PROVIDER_MODEL_MODES: Record<
     "gemini-function-calling-any",
     "openai-chat-completions",
   ],
+  local: ["openai-chat-completions"],
   openai: ["openai-responses"],
 };
 
@@ -238,6 +244,11 @@ export const PROVIDER_CATALOG_METADATA: readonly ProviderCatalogMetadata[] = [
     provider: "langdock",
     docsUrl: "https://docs.langdock.com/en/developer/overview/api-introduction",
     note: "Langdock exposes provider-specific completion APIs; Machdoch routes GPT and OpenAI-compatible chat models through OpenAI Chat Completions, Claude models through Anthropic Messages, and Gemini models through Google generateContent.",
+  },
+  {
+    provider: "local",
+    docsUrl: "https://huggingface.co/ggml-org/Qwen4-35B-A3B-GGUF",
+    note: "Local models run on this PC through llama.cpp and need no internet connection.",
   },
   {
     provider: "codex-cli",
@@ -804,6 +815,23 @@ export const PROVIDER_MODEL_METADATA = [
     warnings: [
       "Langdock model availability is tied to the API key account; use live model discovery to confirm this key can access the model.",
     ],
+    source: "curated-fallback",
+  },
+  {
+    provider: "local",
+    id: "qwen4-35b-a3b",
+    label: "Qwen4 35B",
+    lifecycle: "open",
+    releaseDate: "2026-12-03",
+    recommendedFor: ["coding", "vision"],
+    capabilities: createCapabilities("local", {
+      imageInput: true,
+      reasoning: true,
+      supportedImageMediaTypes: LOCAL_IMAGE_MEDIA_TYPES,
+      contextWindowTokens: 65_536,
+      maxOutputTokens: 65_536,
+    }),
+    warnings: [],
     source: "curated-fallback",
   },
   {

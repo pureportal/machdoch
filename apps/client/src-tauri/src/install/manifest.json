@@ -4320,6 +4320,526 @@
    ]
   },
   {
+   "id": "runtime-llama-cpp",
+   "group": "runtimes",
+   "name": "llama.cpp",
+   "license": {
+    "name": "MIT",
+    "file": "runtimes/llama-cpp/LICENSE"
+   },
+   "platforms": [
+    "windows-x86_64",
+    "linux-x86_64",
+    "linux-aarch64"
+   ],
+   "files": [
+    {
+     "path": "runtimes/llama-cpp/LICENSE",
+     "repo": "github:ggml-org/llama.cpp",
+     "revision": "db5c03862e5d07b5e29f439287cf682f4a926af2",
+     "source": "LICENSE",
+     "url": "https://raw.githubusercontent.com/ggml-org/llama.cpp/db5c03862e5d07b5e29f439287cf682f4a926af2/LICENSE",
+     "size": 1078,
+     "sha256": "94f29bbed6a22c35b992c5c6ebf0e7c92f13b836b90f36f461c9cf2f0f1d010d"
+    },
+    {
+     "path": "runtimes/llama-cpp/ggml-base.dll",
+     "repo": "github:ggml-org/llama.cpp",
+     "revision": "b13713",
+     "source": "ggml-base.dll",
+     "url": "https://github.com/ggml-org/llama.cpp/releases/download/b13713/llama-b13713-bin-win-vulkan-x64.zip",
+     "size": 892416,
+     "sha256": "2926ac2ff06b7f48a0a812886f9a77c12095689fa90674dc9f404f93ba4380f3",
+     "entry": {
+      "offset": 24655405,
+      "compressedSize": 351938,
+      "method": "deflate"
+     },
+     "platforms": [
+      "windows-x86_64"
+     ]
+    },
+    {
+     "path": "runtimes/llama-cpp/ggml-cpu-alderlake.dll",
+     "repo": "github:ggml-org/llama.cpp",
+     "revision": "b13713",
+     "source": "ggml-cpu-alderlake.dll",
+     "url": "https://github.com/ggml-org/llama.cpp/releases/download/b13713/llama-b13713-bin-win-vulkan-x64.zip",
+     "size": 1547264,
+     "sha256": "4c8050aac2d8f85c04e4cf5ba130db278b844e9fb84d596602e5436951167279",
+     "entry": {
+      "offset": 11416178,
+      "compressedSize": 594471,
+      "method": "deflate"
+     },
+     "platforms": [
+      "windows-x86_64"
+     ]
+    },
+    {
+     "path": "runtimes/llama-cpp/ggml-cpu-cannonlake.dll",
+     "repo": "github:ggml-org/llama.cpp",
+     "revision": "b13713",
+     "source": "ggml-cpu-cannonlake.dll",
+     "url": "https://github.com/ggml-org/llama.cpp/releases/download/b13713/llama-b13713-bin-win-vulkan-x64.zip",
+     "size": 1784832,
+     "sha256": "aea672a8425b54151722c0cd84bfa078f5867386cffb57623dd60ae42b14c7f5",
+     "entry": {
+      "offset": 25669038,
+      "compressedSize": 664405,
+      "method": "deflate"
+     },
+     "platforms": [
+      "windows-x86_64"
+     ]
+    },
+    {
+     "path": "runtimes/llama-cpp/ggml-cpu-cascadelake.dll",
+     "repo": "github:ggml-org/llama.cpp",
+     "revision": "b13713",
+     "source": "ggml-cpu-cascadelake.dll",
+     "url": "https://github.com/ggml-org/llama.cpp/releases/download/b13713/llama-b13713-bin-win-vulkan-x64.zip",
+     "size": 1752576,
+     "sha256": "8dfee4ab18a78da87e1ac2846cb8e67ed735e08f0365ffe0d84e7f40a9edceae",
+     "entry": {
+      "offset": 12722281,
+      "compressedSize": 653037,
+      "method": "deflate"
+     },
+     "platforms": [
+      "windows-x86_64"
+     ]
+    },
+    {
+     "path": "runtimes/llama-cpp/ggml-cpu-cooperlake.dll",
+     "repo": "github:ggml-org/llama.cpp",
+     "revision": "b13713",
+     "source": "ggml-cpu-cooperlake.dll",
+     "url": "https://github.com/ggml-org/llama.cpp/releases/download/b13713/llama-b13713-bin-win-vulkan-x64.zip",
+     "size": 1761280,
+     "sha256": "1c1cedcf5f3d55b5880cecdea9a2b8e9d3bbb903bf9597c6e3e1f86da574ed21",
+     "entry": {
+      "offset": 30520882,
+      "compressedSize": 656718,
+      "method": "deflate"
+     },
+     "platforms": [
+      "windows-x86_64"
+     ]
+    },
+    {
+     "path": "runtimes/llama-cpp/ggml-cpu-haswell.dll",
+     "repo": "github:ggml-org/llama.cpp",
+     "revision": "b13713",
+     "source": "ggml-cpu-haswell.dll",
+     "url": "https://github.com/ggml-org/llama.cpp/releases/download/b13713/llama-b13713-bin-win-vulkan-x64.zip",
+     "size": 1555968,
+     "sha256": "da2fa9466f70824794e1858b295a524fc2ec555fc0752083d76fbeb252c32065",
+     "entry": {
+      "offset": 12010727,
+      "compressedSize": 597697,
+      "method": "deflate"
+     },
+     "platforms": [
+      "windows-x86_64"
+     ]
+    },
+    {
+     "path": "runtimes/llama-cpp/ggml-cpu-icelake.dll",
+     "repo": "github:ggml-org/llama.cpp",
+     "revision": "b13713",
+     "source": "ggml-cpu-icelake.dll",
+     "url": "https://github.com/ggml-org/llama.cpp/releases/download/b13713/llama-b13713-bin-win-vulkan-x64.zip",
+     "size": 1762816,
+     "sha256": "64df667e14dae3080d5043eca79b53fbef978897a3435af4ac736089a9131f56",
+     "entry": {
+      "offset": 3964501,
+      "compressedSize": 658657,
+      "method": "deflate"
+     },
+     "platforms": [
+      "windows-x86_64"
+     ]
+    },
+    {
+     "path": "runtimes/llama-cpp/ggml-cpu-ivybridge.dll",
+     "repo": "github:ggml-org/llama.cpp",
+     "revision": "b13713",
+     "source": "ggml-cpu-ivybridge.dll",
+     "url": "https://github.com/ggml-org/llama.cpp/releases/download/b13713/llama-b13713-bin-win-vulkan-x64.zip",
+     "size": 1421824,
+     "sha256": "c45ac66a55ef433946cf85af0f2debafc85149410c6aa7093fb734db8415c872",
+     "entry": {
+      "offset": 29979546,
+      "compressedSize": 522716,
+      "method": "deflate"
+     },
+     "platforms": [
+      "windows-x86_64"
+     ]
+    },
+    {
+     "path": "runtimes/llama-cpp/ggml-cpu-piledriver.dll",
+     "repo": "github:ggml-org/llama.cpp",
+     "revision": "b13713",
+     "source": "ggml-cpu-piledriver.dll",
+     "url": "https://github.com/ggml-org/llama.cpp/releases/download/b13713/llama-b13713-bin-win-vulkan-x64.zip",
+     "size": 1417216,
+     "sha256": "5255a2ea4e22472d460c9d59187e0dd27cc0bf78ccd0dcd17a1ba465e4376d90",
+     "entry": {
+      "offset": 3284756,
+      "compressedSize": 521470,
+      "method": "deflate"
+     },
+     "platforms": [
+      "windows-x86_64"
+     ]
+    },
+    {
+     "path": "runtimes/llama-cpp/ggml-cpu-sandybridge.dll",
+     "repo": "github:ggml-org/llama.cpp",
+     "revision": "b13713",
+     "source": "ggml-cpu-sandybridge.dll",
+     "url": "https://github.com/ggml-org/llama.cpp/releases/download/b13713/llama-b13713-bin-win-vulkan-x64.zip",
+     "size": 1393664,
+     "sha256": "15eace831806e5c4b671971450dd4f199a7c9e94b53c8374309a7fe575227da3",
+     "entry": {
+      "offset": 29385920,
+      "compressedSize": 516983,
+      "method": "deflate"
+     },
+     "platforms": [
+      "windows-x86_64"
+     ]
+    },
+    {
+     "path": "runtimes/llama-cpp/ggml-cpu-sapphirerapids.dll",
+     "repo": "github:ggml-org/llama.cpp",
+     "revision": "b13713",
+     "source": "ggml-cpu-sapphirerapids.dll",
+     "url": "https://github.com/ggml-org/llama.cpp/releases/download/b13713/llama-b13713-bin-win-vulkan-x64.zip",
+     "size": 2041344,
+     "sha256": "1781eeb7e1978ba77d7e8afd4cb8ae11bf2eb18b675b4b950e49396c29978cf8",
+     "entry": {
+      "offset": 2539397,
+      "compressedSize": 745278,
+      "method": "deflate"
+     },
+     "platforms": [
+      "windows-x86_64"
+     ]
+    },
+    {
+     "path": "runtimes/llama-cpp/ggml-cpu-skylakex.dll",
+     "repo": "github:ggml-org/llama.cpp",
+     "revision": "b13713",
+     "source": "ggml-cpu-skylakex.dll",
+     "url": "https://github.com/ggml-org/llama.cpp/releases/download/b13713/llama-b13713-bin-win-vulkan-x64.zip",
+     "size": 1776128,
+     "sha256": "56e3587a8a57a3d191a0794df292bef855cd397290b365e1133b2a5c19ea8484",
+     "entry": {
+      "offset": 4684815,
+      "compressedSize": 660126,
+      "method": "deflate"
+     },
+     "platforms": [
+      "windows-x86_64"
+     ]
+    },
+    {
+     "path": "runtimes/llama-cpp/ggml-cpu-sse42.dll",
+     "repo": "github:ggml-org/llama.cpp",
+     "revision": "b13713",
+     "source": "ggml-cpu-sse42.dll",
+     "url": "https://github.com/ggml-org/llama.cpp/releases/download/b13713/llama-b13713-bin-win-vulkan-x64.zip",
+     "size": 1015808,
+     "sha256": "21d7d4126c2cd3eb920148b2e35098618cd4f0fd7e31e89c983c7e30d9f296f9",
+     "entry": {
+      "offset": 5439884,
+      "compressedSize": 392825,
+      "method": "deflate"
+     },
+     "platforms": [
+      "windows-x86_64"
+     ]
+    },
+    {
+     "path": "runtimes/llama-cpp/ggml-cpu-x64.dll",
+     "repo": "github:ggml-org/llama.cpp",
+     "revision": "b13713",
+     "source": "ggml-cpu-x64.dll",
+     "url": "https://github.com/ggml-org/llama.cpp/releases/download/b13713/llama-b13713-bin-win-vulkan-x64.zip",
+     "size": 1003520,
+     "sha256": "0ec98936a61fdeb16bfc9e7be113f876704af9e69049ec22c9bd15b43eaf4256",
+     "entry": {
+      "offset": 13541964,
+      "compressedSize": 383226,
+      "method": "deflate"
+     },
+     "platforms": [
+      "windows-x86_64"
+     ]
+    },
+    {
+     "path": "runtimes/llama-cpp/ggml-cpu-zen4.dll",
+     "repo": "github:ggml-org/llama.cpp",
+     "revision": "b13713",
+     "source": "ggml-cpu-zen4.dll",
+     "url": "https://github.com/ggml-org/llama.cpp/releases/download/b13713/llama-b13713-bin-win-vulkan-x64.zip",
+     "size": 1772032,
+     "sha256": "96b37053425fada56d4bd5466cb132d05c737848d123519196cbc81d390cdd30",
+     "entry": {
+      "offset": 25007418,
+      "compressedSize": 661539,
+      "method": "deflate"
+     },
+     "platforms": [
+      "windows-x86_64"
+     ]
+    },
+    {
+     "path": "runtimes/llama-cpp/ggml-vulkan.dll",
+     "repo": "github:ggml-org/llama.cpp",
+     "revision": "b13713",
+     "source": "ggml-vulkan.dll",
+     "url": "https://github.com/ggml-org/llama.cpp/releases/download/b13713/llama-b13713-bin-win-vulkan-x64.zip",
+     "size": 8525824,
+     "sha256": "9652538808f5bff4c5a326af104957b7552e34c06e7a3dbd0f40f8a07b1d397e",
+     "entry": {
+      "offset": 45,
+      "compressedSize": 2539267,
+      "method": "deflate"
+     },
+     "platforms": [
+      "windows-x86_64"
+     ]
+    },
+    {
+     "path": "runtimes/llama-cpp/ggml.dll",
+     "repo": "github:ggml-org/llama.cpp",
+     "revision": "b13713",
+     "source": "ggml.dll",
+     "url": "https://github.com/ggml-org/llama.cpp/releases/download/b13713/llama-b13713-bin-win-vulkan-x64.zip",
+     "size": 78848,
+     "sha256": "f1152a85ffda3df9615d5529a09fa43587c0bec37417e96f17124f9b78d52cfb",
+     "entry": {
+      "offset": 13925256,
+      "compressedSize": 31410,
+      "method": "deflate"
+     },
+     "platforms": [
+      "windows-x86_64"
+     ]
+    },
+    {
+     "path": "runtimes/llama-cpp/libomp.dll",
+     "repo": "github:ggml-org/llama.cpp",
+     "revision": "b13713",
+     "source": "libomp.dll",
+     "url": "https://github.com/ggml-org/llama.cpp/releases/download/b13713/llama-b13713-bin-win-vulkan-x64.zip",
+     "size": 856064,
+     "sha256": "1e4222f195d84e7355109d778e751dfe3c085e42c947f7fe3d7853181329dd40",
+     "entry": {
+      "offset": 21407780,
+      "compressedSize": 385498,
+      "method": "deflate"
+     },
+     "platforms": [
+      "windows-x86_64"
+     ]
+    },
+    {
+     "path": "runtimes/llama-cpp/LICENSE-LLVM-OpenMP",
+     "repo": "github:ggml-org/llama.cpp",
+     "revision": "b13713",
+     "source": "LICENSE-LLVM-OpenMP",
+     "url": "https://github.com/ggml-org/llama.cpp/releases/download/b13713/llama-b13713-bin-win-vulkan-x64.zip",
+     "size": 19741,
+     "sha256": "fdad1758a9e1f9d5a81e18879b3406772115edc92c24bfa36b70c654f325e8e4",
+     "entry": {
+      "offset": 12612381,
+      "compressedSize": 5962,
+      "method": "deflate"
+     },
+     "platforms": [
+      "windows-x86_64"
+     ]
+    },
+    {
+     "path": "runtimes/llama-cpp/llama-common.dll",
+     "repo": "github:ggml-org/llama.cpp",
+     "revision": "b13713",
+     "source": "llama-common.dll",
+     "url": "https://github.com/ggml-org/llama.cpp/releases/download/b13713/llama-b13713-bin-win-vulkan-x64.zip",
+     "size": 8960000,
+     "sha256": "77ae60c6220a1830954f91fd8d663f74e11ffaa87467ab699dfd76572ff5b446",
+     "entry": {
+      "offset": 18404737,
+      "compressedSize": 2999109,
+      "method": "deflate"
+     },
+     "platforms": [
+      "windows-x86_64"
+     ]
+    },
+    {
+     "path": "runtimes/llama-cpp/llama-server-impl.dll",
+     "repo": "github:ggml-org/llama.cpp",
+     "revision": "b13713",
+     "source": "llama-server-impl.dll",
+     "url": "https://github.com/ggml-org/llama.cpp/releases/download/b13713/llama-b13713-bin-win-vulkan-x64.zip",
+     "size": 10701312,
+     "sha256": "629b6fd3eeee9bc699340cd670556735990a08d9a236fcbf3bb49728f2172a38",
+     "entry": {
+      "offset": 5868928,
+      "compressedSize": 5547170,
+      "method": "deflate"
+     },
+     "platforms": [
+      "windows-x86_64"
+     ]
+    },
+    {
+     "path": "runtimes/llama-cpp/llama-server.exe",
+     "repo": "github:ggml-org/llama.cpp",
+     "revision": "b13713",
+     "source": "llama-server.exe",
+     "url": "https://github.com/ggml-org/llama.cpp/releases/download/b13713/llama-b13713-bin-win-vulkan-x64.zip",
+     "size": 10240,
+     "sha256": "a980efe9b6f79e03c55b6d732b57ceb0399fed32620e5d2c8f2f3c7bd897ae7a",
+     "entry": {
+      "offset": 3960617,
+      "compressedSize": 3806,
+      "method": "deflate"
+     },
+     "platforms": [
+      "windows-x86_64"
+     ],
+     "executable": true
+    },
+    {
+     "path": "runtimes/llama-cpp/llama.dll",
+     "repo": "github:ggml-org/llama.cpp",
+     "revision": "b13713",
+     "source": "llama.dll",
+     "url": "https://github.com/ggml-org/llama.cpp/releases/download/b13713/llama-b13713-bin-win-vulkan-x64.zip",
+     "size": 4723200,
+     "sha256": "052022611a1c97f743bea12f0f00a5bbf6c2f9de5ff0a374d3ab0a5f399f57d1",
+     "entry": {
+      "offset": 27619955,
+      "compressedSize": 1765883,
+      "method": "deflate"
+     },
+     "platforms": [
+      "windows-x86_64"
+     ]
+    },
+    {
+     "path": "runtimes/llama-cpp/mtmd.dll",
+     "repo": "github:ggml-org/llama.cpp",
+     "revision": "b13713",
+     "source": "mtmd.dll",
+     "url": "https://github.com/ggml-org/llama.cpp/releases/download/b13713/llama-b13713-bin-win-vulkan-x64.zip",
+     "size": 3519488,
+     "sha256": "b45131893f33a0a4e34368520de8546b3c286e8db1fd0145ec528d67230fcd52",
+     "entry": {
+      "offset": 26362540,
+      "compressedSize": 1257348,
+      "method": "deflate"
+     },
+     "platforms": [
+      "windows-x86_64"
+     ]
+    },
+    {
+     "path": "runtimes/llama-cpp/linux-x86_64.tar.gz",
+     "repo": "github:ggml-org/llama.cpp",
+     "revision": "b13713",
+     "source": "llama-b13713-bin-ubuntu-vulkan-x64.tar.gz",
+     "url": "https://github.com/ggml-org/llama.cpp/releases/download/b13713/llama-b13713-bin-ubuntu-vulkan-x64.tar.gz",
+     "size": 29526695,
+     "sha256": "6568423ebafc6a455ff6cf168b99aacd955f56afccb071f61bcee36f3a3ee082",
+     "platforms": [
+      "linux-x86_64"
+     ]
+    },
+    {
+     "path": "runtimes/llama-cpp/linux-aarch64.tar.gz",
+     "repo": "github:ggml-org/llama.cpp",
+     "revision": "b13713",
+     "source": "llama-b13713-bin-ubuntu-vulkan-arm64.tar.gz",
+     "url": "https://github.com/ggml-org/llama.cpp/releases/download/b13713/llama-b13713-bin-ubuntu-vulkan-arm64.tar.gz",
+     "size": 24954858,
+     "sha256": "e3bba7444088d615ec24cec73ed20a1bb3b53be1ab24af7f6daab1f1433e0043",
+     "platforms": [
+      "linux-aarch64"
+     ]
+    }
+   ],
+   "derived": [
+    {
+     "path": "runtimes/llama-cpp/linux-x86_64",
+     "kind": "extract-tar-files",
+     "inputs": [
+      "runtimes/llama-cpp/linux-x86_64.tar.gz"
+     ],
+     "options": {
+      "files": {
+       "llama-b13713/libggml-base.so.1.3.0": "libggml-base.so.1",
+       "llama-b13713/libggml.so.1.3.0": "libggml.so.1",
+       "llama-b13713/libllama.so.1.2.0": "libllama.so.1",
+       "llama-b13713/libggml-vulkan.so": "libggml-vulkan.so",
+       "llama-b13713/libggml-cpu-alderlake.so": "libggml-cpu-alderlake.so",
+       "llama-b13713/libggml-cpu-cannonlake.so": "libggml-cpu-cannonlake.so",
+       "llama-b13713/libggml-cpu-cascadelake.so": "libggml-cpu-cascadelake.so",
+       "llama-b13713/libggml-cpu-cooperlake.so": "libggml-cpu-cooperlake.so",
+       "llama-b13713/libggml-cpu-haswell.so": "libggml-cpu-haswell.so",
+       "llama-b13713/libggml-cpu-icelake.so": "libggml-cpu-icelake.so",
+       "llama-b13713/libggml-cpu-ivybridge.so": "libggml-cpu-ivybridge.so",
+       "llama-b13713/libggml-cpu-piledriver.so": "libggml-cpu-piledriver.so",
+       "llama-b13713/libggml-cpu-sandybridge.so": "libggml-cpu-sandybridge.so",
+       "llama-b13713/libggml-cpu-sapphirerapids.so": "libggml-cpu-sapphirerapids.so",
+       "llama-b13713/libggml-cpu-skylakex.so": "libggml-cpu-skylakex.so",
+       "llama-b13713/libggml-cpu-sse42.so": "libggml-cpu-sse42.so",
+       "llama-b13713/libggml-cpu-x64.so": "libggml-cpu-x64.so",
+       "llama-b13713/libggml-cpu-zen4.so": "libggml-cpu-zen4.so"
+      }
+     },
+     "size": 43477976,
+     "platforms": [
+      "linux-x86_64"
+     ]
+    },
+    {
+     "path": "runtimes/llama-cpp/linux-aarch64",
+     "kind": "extract-tar-files",
+     "inputs": [
+      "runtimes/llama-cpp/linux-aarch64.tar.gz"
+     ],
+     "options": {
+      "files": {
+       "llama-b13713/libggml-base.so.1.3.0": "libggml-base.so.1",
+       "llama-b13713/libggml.so.1.3.0": "libggml.so.1",
+       "llama-b13713/libllama.so.1.2.0": "libllama.so.1",
+       "llama-b13713/libggml-vulkan.so": "libggml-vulkan.so",
+       "llama-b13713/libggml-cpu-armv8.0_1.so": "libggml-cpu-armv8.0_1.so",
+       "llama-b13713/libggml-cpu-armv8.2_1.so": "libggml-cpu-armv8.2_1.so",
+       "llama-b13713/libggml-cpu-armv8.2_2.so": "libggml-cpu-armv8.2_2.so",
+       "llama-b13713/libggml-cpu-armv8.2_3.so": "libggml-cpu-armv8.2_3.so",
+       "llama-b13713/libggml-cpu-armv8.6_1.so": "libggml-cpu-armv8.6_1.so",
+       "llama-b13713/libggml-cpu-armv8.6_2.so": "libggml-cpu-armv8.6_2.so",
+       "llama-b13713/libggml-cpu-armv9.2_1.so": "libggml-cpu-armv9.2_1.so",
+       "llama-b13713/libggml-cpu-armv9.2_2.so": "libggml-cpu-armv9.2_2.so"
+      }
+     },
+     "size": 30101792,
+     "platforms": [
+      "linux-aarch64"
+     ]
+    }
+   ]
+  },
+  {
    "id": "model-flux-2-klein-4b",
    "group": "models",
    "name": "FLUX.2 klein 4B",
@@ -11953,6 +12473,74 @@
      "url": "https://huggingface.co/xinsir/controlnet-openpose-sdxl-1.0/resolve/23f966cd5cfdd3f7729c903e243d87152162d2b7/README.md",
      "size": 7520,
      "sha256": "861acd4a9812e9a9aee81d5afea030e89cbcd4a31fd96a684ab15b91cabb77c5"
+    }
+   ]
+  },
+  {
+   "id": "model-qwen4-35b-a3b",
+   "group": "models",
+   "name": "Qwen4 35B-A3B",
+   "license": {
+    "name": "Apache-2.0",
+    "file": "models/qwen4-35b-a3b/README.md"
+   },
+   "platforms": [
+    "windows-x86_64"
+   ],
+   "requires": [
+    "runtime-llama-cpp"
+   ],
+   "hardware": {
+    "residentVramBytes": 23622320128,
+    "streamedVramBytes": 12884901888,
+    "ramBytes": 25769803776,
+    "backends": []
+   },
+   "files": [
+    {
+     "path": "models/qwen4-35b-a3b/Qwen4-35B-A3B-Q4_K_M-00001-of-00003.gguf",
+     "repo": "huggingface:ggml-org/Qwen4-35B-A3B-GGUF",
+     "revision": "3491e7cd686ae33d406931faf76db98fc6cb9c06",
+     "source": "Qwen4-35B-A3B-Q4_K_M-00001-of-00003.gguf",
+     "url": "https://huggingface.co/ggml-org/Qwen4-35B-A3B-GGUF/resolve/3491e7cd686ae33d406931faf76db98fc6cb9c06/Qwen4-35B-A3B-Q4_K_M-00001-of-00003.gguf",
+     "size": 10948032,
+     "sha256": "3541f3a49fa532033534566924d059f408365636fb0bb7e43743e3a1868e972c"
+    },
+    {
+     "path": "models/qwen4-35b-a3b/Qwen4-35B-A3B-Q4_K_M-00002-of-00003.gguf",
+     "repo": "huggingface:ggml-org/Qwen4-35B-A3B-GGUF",
+     "revision": "3491e7cd686ae33d406931faf76db98fc6cb9c06",
+     "source": "Qwen4-35B-A3B-Q4_K_M-00002-of-00003.gguf",
+     "url": "https://huggingface.co/ggml-org/Qwen4-35B-A3B-GGUF/resolve/3491e7cd686ae33d406931faf76db98fc6cb9c06/Qwen4-35B-A3B-Q4_K_M-00002-of-00003.gguf",
+     "size": 27989660224,
+     "sha256": "5adee87dac6970b651dae0221d822f8ffbe99f3dbd49b9f654c750ae091a0634"
+    },
+    {
+     "path": "models/qwen4-35b-a3b/Qwen4-35B-A3B-Q4_K_M-00003-of-00003.gguf",
+     "repo": "huggingface:ggml-org/Qwen4-35B-A3B-GGUF",
+     "revision": "3491e7cd686ae33d406931faf76db98fc6cb9c06",
+     "source": "Qwen4-35B-A3B-Q4_K_M-00003-of-00003.gguf",
+     "url": "https://huggingface.co/ggml-org/Qwen4-35B-A3B-GGUF/resolve/3491e7cd686ae33d406931faf76db98fc6cb9c06/Qwen4-35B-A3B-Q4_K_M-00003-of-00003.gguf",
+     "size": 4897230240,
+     "sha256": "70d8ede707bb6c36bdd91c3d728b76378e61a991177cdcc7b65bee70dde5f5e7"
+    },
+    {
+     "path": "models/qwen4-35b-a3b/README.md",
+     "repo": "huggingface:ggml-org/Qwen4-35B-A3B-GGUF",
+     "revision": "3491e7cd686ae33d406931faf76db98fc6cb9c06",
+     "source": "README.md",
+     "url": "https://huggingface.co/ggml-org/Qwen4-35B-A3B-GGUF/resolve/3491e7cd686ae33d406931faf76db98fc6cb9c06/README.md",
+     "size": 1259,
+     "sha256": "c05be12a71ea58bfa2bb3a477319d7ed93d77ebf068c2112a62b49c5be562a8a"
+    },
+    {
+     "path": "models/qwen4-35b-a3b/mmproj-Qwen4-35B-A3B-Q8_0.gguf",
+     "repo": "huggingface:ggml-org/Qwen4-35B-A3B-GGUF",
+     "revision": "3491e7cd686ae33d406931faf76db98fc6cb9c06",
+     "source": "mmproj-Qwen4-35B-A3B-Q8_0.gguf",
+     "url": "https://huggingface.co/ggml-org/Qwen4-35B-A3B-GGUF/resolve/3491e7cd686ae33d406931faf76db98fc6cb9c06/mmproj-Qwen4-35B-A3B-Q8_0.gguf",
+     "size": 614194208,
+     "sha256": "a9a7a9f782a7865bf7df063814d0c7914d4c726979c397f9bcad7bd8a79cc491"
     }
    ]
   },

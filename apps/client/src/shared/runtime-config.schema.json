@@ -79,7 +79,8 @@
         "langdock",
         "codex-cli",
         "claude-cli",
-        "copilot-cli"
+        "copilot-cli",
+        "local"
       ]
     },
     "ModelProvider": {
@@ -92,6 +93,7 @@
         "codex-cli",
         "claude-cli",
         "copilot-cli",
+        "local",
         "unconfigured"
       ]
     },
@@ -1290,7 +1292,8 @@
       "langdock": "gpt-5.5",
       "codex-cli": "gpt-5.6-sol",
       "claude-cli": "sonnet",
-      "copilot-cli": "auto"
+      "copilot-cli": "auto",
+      "local": "qwen4-35b-a3b"
     },
     "runtimeEnvKeys": [
       "MACHDOCH_MODE",

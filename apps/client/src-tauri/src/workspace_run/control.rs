@@ -18,7 +18,10 @@ use super::{
     manager::RunManager,
     presence::{WorkspaceAgentRegistration, WorkspacePresenceRegistry},
 };
-use crate::{app_control::AppControlRequest, runtime_snapshot::resolve_workspace_root_path};
+use crate::{
+    app_control::AppControlRequest, inference::chat_server,
+    runtime_snapshot::resolve_workspace_root_path,
+};
 
 const MAX_REQUEST_BYTES: u64 = 64 * 1024;
 const MAX_ACTIVE_CONNECTIONS: usize = 128;
@@ -28,6 +31,19 @@ pub struct ControlCredentials {
     pub address: String,
     pub token: String,
     pub presence_token: String,
+}
+
+impl ControlCredentials {
+    pub fn apply_to(self, command: &mut std::process::Command) {
+        command
+            .env("MACHDOCH_RUN_CONTROL_ADDRESS", self.address)
+            .env("MACHDOCH_RUN_CONTROL_TOKEN", self.token)
+            .env("MACHDOCH_WORKSPACE_PRESENCE_TOKEN", self.presence_token)
+            .env(
+                "MACHDOCH_LOCAL_MODEL",
+                if chat_server::installed() { "1" } else { "0" },
+            );
+    }
 }
 
 pub struct RunControlBridge {
@@ -208,6 +224,7 @@ enum ControlAction {
     UnregisterPresence,
     ReadState,
     AppControl,
+    LocalModel,
 }
 
 #[derive(Serialize)]
@@ -401,6 +418,10 @@ fn execute_request(
                 .ok_or_else(|| "An app control request is required.".to_string())?,
             &|| peer_closed(connection),
         ),
+        ControlAction::LocalModel => {
+            serde_json::to_value(chat_server::endpoint(&|| peer_closed(connection))?)
+                .map_err(|error| format!("Failed to serialize the local model endpoint: {error}"))
+        }
         ControlAction::GetPresence
         | ControlAction::RegisterPresence
         | ControlAction::UnregisterPresence => {
@@ -441,7 +462,8 @@ fn execute_presence_request(
         | ControlAction::Stop
         | ControlAction::Restart
         | ControlAction::ReadState
-        | ControlAction::AppControl => {
+        | ControlAction::AppControl
+        | ControlAction::LocalModel => {
             Err("Run-control actions are not valid on a presence connection.".to_string())
         }
     }

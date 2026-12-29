@@ -118,7 +118,7 @@ export const deviceSettingsCommands = {
   }),
   get_global_provider_availability: noArgs,
   get_provider_model_catalog: z.strictObject({
-    provider: z.enum(["openai", "anthropic", "google", "langdock", "codex-cli", "claude-cli", "copilot-cli"]).optional(),
+    provider: z.enum(["openai", "anthropic", "google", "langdock", "codex-cli", "claude-cli", "copilot-cli", "local"]).optional(),
     forceRefresh: z.boolean().optional(),
   }),
   get_user_provider_api_keys: noArgs,

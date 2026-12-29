@@ -36,6 +36,7 @@ import { consolidateTaskReasoning } from "./reasoning-bank-consolidation.js";
 import { runWithTaskModelUsageRecording } from "./model-usage.js";
 import { resolveTaskContext } from "./task-context.js";
 import { executeWithSessionGoal } from "./goals/goal-execution.js";
+import { isProviderReachable } from "./_helpers/local-model.js";
 import { runWithWorkspaceAgentPresence } from "./_helpers/workspace-agent-presence.js";
 import {
   createInstructionDeliveryPlan,
@@ -82,7 +83,7 @@ const shouldPrepareModelInstructionDelivery = (
 ): boolean =>
   options.deterministicAction === undefined &&
   (options.modelAdapter !== undefined ||
-    (!config.offline &&
+    (isProviderReachable(config) &&
       config.provider !== "unconfigured" &&
       providerIsConfigured(config)));
 
@@ -97,7 +98,7 @@ const createLiveExecutionUnavailableMessage = (
     ...(userConfigPath ? [`user config: ${userConfigPath}`] : []),
   ];
 
-  if (config.offline) {
+  if (!isProviderReachable(config)) {
     return {
       summary:
         "This task needs the model-driven agent loop, but offline mode is enabled.",
@@ -124,6 +125,16 @@ const createLiveExecutionUnavailableMessage = (
       return {
         summary: `This task needs the model-driven agent loop, but the selected provider \`${config.provider}\` is not configured.`,
         reason: `Install ${label} so its binary is on PATH, or configure \`agent-cli.${config.provider}.path\` with the CLI binary path.`,
+        sectionLines,
+      };
+    }
+
+    if (config.provider === "local") {
+      return {
+        summary:
+          "This task needs the model-driven agent loop, but the local model is not available.",
+        reason:
+          "Install Qwen4 35B-A3B in the desktop app under Settings > Components, then run the task from the app.",
         sectionLines,
       };
     }

@@ -11,8 +11,11 @@ import {
   type AiUsage,
   type ReasoningEffort,
 } from "@pureportal/ai";
-import type { ApiModelProvider, ModelConnection } from "./connections.ts";
+import { limitChatHistory } from "./chat-history-limit.ts";
+import type { LocalModelConnection, ModelConnection } from "./connections.ts";
 import { FinalAnswerSnapshots } from "./final-answer-snapshots.ts";
+import { runLocalModel } from "./local-model-run.ts";
+import { getModelContextWindowTokens } from "./model-capabilities.ts";
 import { supportsNativeSubagents } from "./native-subagents.ts";
 import { normalizeModelId } from "./normalize-model-id.ts";
 import { resolveProviderPromptCacheKey } from "./provider-prompt-cache.ts";
@@ -32,12 +35,16 @@ import type {
   ReasoningMode,
 } from "./types.ts";
 
+type AdapterConnection = ModelConnection | LocalModelConnection;
+type AdapterProvider = AdapterConnection["provider"];
+
 const KIT_PROVIDERS = {
   openai: "openai",
   anthropic: "anthropic",
   google: "gemini",
   langdock: "langdock",
-} as const satisfies Record<ApiModelProvider, AiProvider>;
+  local: "compatible",
+} as const satisfies Record<AdapterProvider, AiProvider>;
 const NATIVE_SUBAGENT_LIMIT = 4;
 const ADAPTIVE_THINKING_MODEL =
   /^claude-(?:(?:fable|mythos|opus|sonnet|haiku)-5|5-(?:fable|mythos|opus|sonnet|haiku)|opus-4-[678]|4-[678]-opus|sonnet-4-6|4-6-sonnet|mythos-preview)(?:-|$)/u;
@@ -50,7 +57,7 @@ interface TurnCall {
 }
 
 function effortOf(
-  provider: ApiModelProvider,
+  provider: AdapterProvider,
   model: string,
   reasoning: ReasoningMode | undefined,
 ): ReasoningEffort | undefined {
@@ -62,7 +69,7 @@ function effortOf(
 }
 
 function toolChoiceOf(
-  connection: ModelConnection,
+  connection: AdapterConnection,
   start: AgentModelStartParams,
 ): AiToolChoice | undefined {
   if (!start.tools.length) return undefined;
@@ -154,8 +161,9 @@ function send(
 export class KitModelAdapter implements AgentModelAdapter {
   private start: AgentModelStartParams | undefined;
   private history: AiMessage[] = [];
+  private usedTokens = 0;
 
-  constructor(private readonly connection: ModelConnection) {}
+  constructor(private readonly connection: AdapterConnection) {}
 
   async startTurn(params: AgentModelStartParams): Promise<AgentModelTurn> {
     this.start = params;
@@ -182,21 +190,38 @@ export class KitModelAdapter implements AgentModelAdapter {
         ...(result.isError ? { isError: true } : {}),
         ...(result.content ? { content: result.content } : {}),
       });
-    this.history.push(...params.toolResults.map(toolMessage));
+    this.history = this.historyWith(
+      this.start.model,
+      params.toolResults.map(toolMessage),
+    );
     return this.turn(this.start, {}, { ...params, operation: "continueTurn" });
   }
 
+  private historyWith(model: string, results: AiMessage[]): AiMessage[] {
+    const contextTokens =
+      this.connection.provider === "local"
+        ? getModelContextWindowTokens(this.connection.provider, model)
+        : null;
+    return contextTokens === null
+      ? [...this.history, ...results]
+      : limitChatHistory(this.history, results, this.usedTokens, contextTokens);
+  }
+
   private request(start: AgentModelStartParams): AiRequest {
-    const provider = this.connection.provider;
+    const { connection } = this;
+    const provider = connection.provider;
     const model = start.model;
-    const reasoningMode = this.connection.reasoningMode ?? "standard";
+    const reasoningMode =
+      connection.provider === "local"
+        ? "standard"
+        : (connection.reasoningMode ?? "standard");
     assertReasoningExecutionModeSupportedForProviderModel(
       reasoningMode,
       provider,
       model,
     );
     const effort = effortOf(provider, model, start.reasoning);
-    const toolChoice = toolChoiceOf(this.connection, start);
+    const toolChoice = toolChoiceOf(connection, start);
     const promptCacheKey = resolveProviderPromptCacheKey(
       provider,
       model,
@@ -205,16 +230,18 @@ export class KitModelAdapter implements AgentModelAdapter {
     );
     return {
       provider: KIT_PROVIDERS[provider],
-      connection: {
-        apiKey: this.connection.apiKey,
-        ...(this.connection.baseUrl
-          ? { baseUrl: this.connection.baseUrl }
-          : {}),
-        ...(this.connection.region ? { region: this.connection.region } : {}),
-        ...(this.connection.allowPrivateNetwork
-          ? { allowPrivateNetwork: true }
-          : {}),
-      },
+      ...(connection.provider === "local"
+        ? {}
+        : {
+            connection: {
+              apiKey: connection.apiKey,
+              ...(connection.baseUrl ? { baseUrl: connection.baseUrl } : {}),
+              ...(connection.region ? { region: connection.region } : {}),
+              ...(connection.allowPrivateNetwork
+                ? { allowPrivateNetwork: true }
+                : {}),
+            },
+          }),
       model,
       ...(effort ? { effort } : {}),
       ...(reasoningMode === "pro" ? { pro: true } : {}),
@@ -308,13 +335,16 @@ export class KitModelAdapter implements AgentModelAdapter {
     };
     let result: AiResult;
     try {
-      result = await run({
+      const request: AiRequest = {
         ...this.request(start),
         ...input,
         history: this.history,
         ...(call.signal ? { signal: call.signal } : {}),
         onEvent,
-      });
+      };
+      result = await (this.connection.provider === "local"
+        ? runLocalModel(this.connection, request)
+        : run(request));
     } catch (error) {
       call.onRequestAttempt?.({
         provider,
@@ -361,6 +391,7 @@ export class KitModelAdapter implements AgentModelAdapter {
     if (completed)
       send(stream, { type: "final-answer", provider, snapshot: completed });
     const usage = agentModelUsage(result.usage);
+    this.usedTokens = usage.totalTokens ?? 0;
     send(stream, { type: "usage", provider, usage });
     return {
       text: (start.structuredOutput && result.structured !== null

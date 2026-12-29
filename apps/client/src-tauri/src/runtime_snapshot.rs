@@ -163,7 +163,7 @@ pub async fn get_provider_model_catalog(
             .filter(|id| provider.as_deref().is_none_or(|selected| selected == *id))
             .map(|id| async move {
                 provider_model_catalog_caches()[id]
-                    .get_or_refresh(force_refresh.unwrap_or(false), || async {
+                    .get_or_refresh(force_refresh.unwrap_or(false) || id == "local", || async {
                         let env = tokio::task::spawn_blocking(load_global_env)
                             .await
                             .map_err(|error| {

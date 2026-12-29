@@ -7,7 +7,8 @@ type RunControlAction =
   | "stop"
   | "restart"
   | "readState"
-  | "appControl";
+  | "appControl"
+  | "localModel";
 
 interface RunControlRequestOptions {
   configurationId?: string | undefined;

@@ -204,6 +204,11 @@ const COPILOT_CLI_TRANSPORT_REASONING_MODES = [
   ...COPILOT_CLI_REASONING_MODES.slice(1),
 ] as const satisfies readonly ReasoningMode[];
 
+const LOCAL_REASONING_MODES = [
+  "default",
+  "none",
+] as const satisfies readonly ReasoningMode[];
+
 const TRANSPORT_REASONING_MODES: Record<
   ConfiguredModelProvider,
   readonly ReasoningMode[]
@@ -215,6 +220,7 @@ const TRANSPORT_REASONING_MODES: Record<
   "codex-cli": ALL_REASONING_MODES,
   "claude-cli": ["default", "low", "medium", "high", "xhigh", "max"],
   "copilot-cli": COPILOT_CLI_TRANSPORT_REASONING_MODES,
+  local: LOCAL_REASONING_MODES,
 };
 
 type OpenAiGpt6Variant = "astra" | "sol" | "terra" | "luna";
@@ -525,6 +531,8 @@ export const getReasoningModesForProviderModel = (
       }
     case "copilot-cli":
       return COPILOT_CLI_REASONING_MODES;
+    case "local":
+      return LOCAL_REASONING_MODES;
   }
 };
 

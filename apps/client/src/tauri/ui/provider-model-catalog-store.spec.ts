@@ -33,7 +33,9 @@ describe("provider model catalog background cache", () => {
     const stop = store.subscribe(vi.fn());
     const loading = store.load();
     await vi.waitFor(() =>
-      expect(store.getSnapshot().catalog?.providers).toHaveLength(6),
+      expect(store.getSnapshot().catalog?.providers).toHaveLength(
+        SUPPORTED_PROVIDER_ORDER.length - 1,
+      ),
     );
     expect(store.getSnapshot().loadingProviders.has("codex-cli")).toBe(true);
     expect(
@@ -59,13 +61,16 @@ describe("provider model catalog background cache", () => {
     await store.load();
     stopFirst();
     await vi.advanceTimersByTimeAsync(9 * 60_000);
-    expect(fetch).toHaveBeenCalledTimes(7);
+    expect(fetch).toHaveBeenCalledTimes(SUPPORTED_PROVIDER_ORDER.length);
     await vi.advanceTimersByTimeAsync(60_000);
-    expect(fetch).toHaveBeenCalledTimes(14);
-    expect(fetch).toHaveBeenLastCalledWith("copilot-cli", true);
+    expect(fetch).toHaveBeenCalledTimes(2 * SUPPORTED_PROVIDER_ORDER.length);
+    expect(fetch).toHaveBeenLastCalledWith(
+      SUPPORTED_PROVIDER_ORDER.at(-1),
+      true,
+    );
     stopSecond();
     await vi.advanceTimersByTimeAsync(20 * 60_000);
-    expect(fetch).toHaveBeenCalledTimes(14);
+    expect(fetch).toHaveBeenCalledTimes(2 * SUPPORTED_PROVIDER_ORDER.length);
   });
 
   it("manual retry bypasses fresh failure cache for just the selected provider and deduplicates clicks", async () => {
@@ -78,12 +83,12 @@ describe("provider model catalog background cache", () => {
     const store = new ProviderModelCatalogStore(fetch);
     await store.load();
     await store.load();
-    expect(fetch).toHaveBeenCalledTimes(7);
+    expect(fetch).toHaveBeenCalledTimes(SUPPORTED_PROVIDER_ORDER.length);
     await Promise.all([
       store.refresh("codex-cli", true),
       store.refresh("codex-cli", true),
     ]);
-    expect(fetch).toHaveBeenCalledTimes(8);
+    expect(fetch).toHaveBeenCalledTimes(SUPPORTED_PROVIDER_ORDER.length + 1);
     expect(fetch).toHaveBeenLastCalledWith("codex-cli", true);
   });
 

@@ -47,6 +47,7 @@ import {
   prepareConversationPromptContext,
   type PreparedConversationPromptContext,
 } from "./_helpers/conversation-prompt-context.js";
+import { isProviderReachable } from "./_helpers/local-model.js";
 import { maybeExecuteExternalAgentProviderTask } from "./_helpers/external-agent-provider.js";
 import { hasAlignedProviderSession } from "./_helpers/provider-session-store.js";
 import { createParallelAgentSessionTool } from "./_helpers/parallel-agent-sessions.js";
@@ -2461,7 +2462,7 @@ const shouldAttemptModelExecution = (
     return true;
   }
 
-  if (config.offline || config.provider === "unconfigured") {
+  if (!isProviderReachable(config) || config.provider === "unconfigured") {
     return false;
   }
 
@@ -2577,7 +2578,7 @@ export const maybeExecuteModelDrivenTask = async (
     const parallelTool =
       (parallelMode === "read-only" || parallelMode === "machdoch") &&
       hasEntitlement("agents.concurrent") &&
-      !executionConfig.offline &&
+      isProviderReachable(executionConfig) &&
       executionConfig.providerAvailability.some(
         (entry) =>
           entry.provider === executionConfig.provider && entry.configured,

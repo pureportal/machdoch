@@ -33,6 +33,33 @@ fn provider_model_catalog_unavailable(provider: &str, error: &str) -> ProviderMo
     }
 }
 
+fn local_model() -> ProviderRuntimeModel {
+    ProviderRuntimeModel {
+        id: crate::inference::chat_server::MODEL_ID.to_string(),
+        label: Some("Qwen4 35B".to_string()),
+        stage: Some("open".to_string()),
+        release_date: Some("2026-12-03".to_string()),
+        recommended_for: vec!["coding".to_string(), "vision".to_string()],
+        capabilities: ProviderRuntimeModelCapabilities {
+            image_input: Some(true),
+            tool_use: Some(true),
+            reasoning: Some(true),
+            streaming: Some(true),
+            context_window_tokens: Some(crate::inference::chat_server::CONTEXT_TOKENS),
+            max_output_tokens: Some(crate::inference::chat_server::CONTEXT_TOKENS),
+            reasoning_modes: Some(vec!["default".to_string(), "none".to_string()]),
+            default_reasoning_mode: Some("default".to_string()),
+            supported_image_media_types: Some(vec![
+                "image/jpeg".to_string(),
+                "image/png".to_string(),
+            ]),
+            ..Default::default()
+        },
+        warnings: Vec::new(),
+        source: "provider-probe".to_string(),
+    }
+}
+
 pub(super) async fn fetch_provider_model_catalog(
     env: &HashMap<String, String>,
     provider: &str,
@@ -165,6 +192,22 @@ async fn fetch_provider_model_catalog_once(
                 return provider_model_catalog_unavailable(provider, &error);
             }
         },
+        "local" => {
+            return if crate::inference::chat_server::installed() {
+                ProviderModelCatalogProvider {
+                    provider: provider.to_string(),
+                    source: "provider-probe".to_string(),
+                    available: true,
+                    error: None,
+                    models: vec![local_model()],
+                }
+            } else {
+                provider_model_catalog_unavailable(
+                    provider,
+                    "Install Qwen4 35B-A3B under Settings > Components.",
+                )
+            };
+        }
         _ => {
             return provider_model_catalog_unavailable(provider, "Unsupported provider.");
         }

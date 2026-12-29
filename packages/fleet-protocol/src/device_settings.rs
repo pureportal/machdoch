@@ -99,7 +99,7 @@ pub fn valid_device_settings_invocation(command: &str, args: &Value) -> bool {
         }
         "get_provider_model_catalog" => {
             fields(args, &[], &["provider", "forceRefresh"]).is_some()
-                && args.get("provider").is_none_or(|value| matches!(value.as_str(), Some("openai" | "anthropic" | "google" | "langdock" | "codex-cli" | "claude-cli" | "copilot-cli")))
+                && args.get("provider").is_none_or(|value| matches!(value.as_str(), Some("openai" | "anthropic" | "google" | "langdock" | "codex-cli" | "claude-cli" | "copilot-cli" | "local")))
                 && args.get("forceRefresh").is_none_or(Value::is_boolean)
         }
         "get_global_provider_availability"

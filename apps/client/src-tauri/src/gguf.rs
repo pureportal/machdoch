@@ -4,19 +4,28 @@ use std::{
     path::Path,
 };
 
-use super::MediaResult;
+pub(crate) const F32: u32 = 0;
+pub(crate) const BF16: u32 = 30;
 
 struct HeaderReader {
     stream: BufReader<File>,
 }
 
-pub(super) struct GgufWeights {
-    pub tensor_count: u32,
-    pub architecture: String,
+pub(crate) struct Tensor {
+    pub(crate) name: String,
+    pub(crate) shape: Vec<i64>,
+    pub(crate) kind: u32,
+    pub(crate) offset: u64,
+    pub(crate) bytes: u64,
+}
+
+pub(crate) struct Weights {
+    pub(crate) architecture: String,
+    pub(crate) tensors: Vec<Tensor>,
 }
 
 impl HeaderReader {
-    fn bytes<const N: usize>(&mut self) -> MediaResult<[u8; N]> {
+    fn bytes<const N: usize>(&mut self) -> Result<[u8; N], String> {
         if self
             .stream
             .stream_position()
@@ -32,15 +41,15 @@ impl HeaderReader {
         Ok(value)
     }
 
-    fn u32(&mut self) -> MediaResult<u32> {
+    fn u32(&mut self) -> Result<u32, String> {
         Ok(u32::from_le_bytes(self.bytes()?))
     }
 
-    fn u64(&mut self) -> MediaResult<u64> {
+    fn u64(&mut self) -> Result<u64, String> {
         Ok(u64::from_le_bytes(self.bytes()?))
     }
 
-    fn string(&mut self) -> MediaResult<String> {
+    fn string(&mut self) -> Result<String, String> {
         let length = self.u64()?;
         if length > 1024 * 1024 {
             return Err("The GGUF string exceeds its size limit.".to_string());
@@ -52,7 +61,7 @@ impl HeaderReader {
         String::from_utf8(value).map_err(|error| format!("Invalid GGUF text: {error}"))
     }
 
-    fn skip_value(&mut self, kind: u32, depth: u32) -> MediaResult<()> {
+    fn skip_value(&mut self, kind: u32, depth: u32) -> Result<(), String> {
         let size = match kind {
             0 | 1 | 7 => 1,
             2 | 3 => 2,
@@ -82,7 +91,7 @@ impl HeaderReader {
     }
 }
 
-pub(super) fn validate(path: &Path) -> MediaResult<GgufWeights> {
+pub(crate) fn read(path: &Path) -> Result<Weights, String> {
     let file = File::open(path).map_err(|error| error.to_string())?;
     let file_size = file.metadata().map_err(|error| error.to_string())?.len();
     let mut header = HeaderReader {
@@ -119,10 +128,10 @@ pub(super) fn validate(path: &Path) -> MediaResult<GgufWeights> {
         }
     }
     let mut names = std::collections::HashSet::new();
-    let mut ranges = Vec::with_capacity(tensor_count as usize);
+    let mut tensors = Vec::with_capacity(tensor_count as usize);
     for _ in 0..tensor_count {
         let name = header.string()?;
-        if name.is_empty() || !names.insert(name) {
+        if name.is_empty() || !names.insert(name.clone()) {
             return Err("The GGUF tensor names must be nonempty and unique.".to_string());
         }
         let dimensions = header.u32()?;
@@ -131,6 +140,7 @@ pub(super) fn validate(path: &Path) -> MediaResult<GgufWeights> {
         }
         let mut elements = 1_u64;
         let mut row = 0;
+        let mut shape = Vec::with_capacity(dimensions as usize);
         for dimension in 0..dimensions {
             let size = header.u64()?;
             if size == 0 {
@@ -142,10 +152,15 @@ pub(super) fn validate(path: &Path) -> MediaResult<GgufWeights> {
             elements = elements
                 .checked_mul(size)
                 .ok_or("The GGUF tensor is too large")?;
+            shape.insert(
+                0,
+                i64::try_from(size).map_err(|_| "The GGUF tensor is too large")?,
+            );
         }
-        let (block, bytes) = match header.u32()? {
-            0 => (1, 4),
-            1 | 30 => (1, 2),
+        let kind = header.u32()?;
+        let (block, bytes) = match kind {
+            F32 => (1, 4),
+            1 | BF16 => (1, 2),
             2 => (32, 18),
             3 => (32, 20),
             6 => (32, 22),
@@ -172,10 +187,16 @@ pub(super) fn validate(path: &Path) -> MediaResult<GgufWeights> {
         if start % alignment != 0 {
             return Err("The GGUF tensor offset is not aligned.".to_string());
         }
-        let end = start
+        start
             .checked_add(length)
             .ok_or("The GGUF tensor offset is too large")?;
-        ranges.push((start, end));
+        tensors.push(Tensor {
+            name,
+            shape,
+            kind,
+            offset: start,
+            bytes: length,
+        });
     }
     let position = header
         .stream
@@ -185,22 +206,24 @@ pub(super) fn validate(path: &Path) -> MediaResult<GgufWeights> {
     let data_size = file_size
         .checked_sub(data_start)
         .ok_or("The GGUF tensor data is missing")?;
-    ranges.sort_unstable();
+    tensors.sort_unstable_by_key(|tensor| tensor.offset);
     let mut previous_end = 0;
-    for (start, end) in ranges {
-        if start < previous_end || end > data_size {
+    for tensor in &mut tensors {
+        let end = tensor.offset + tensor.bytes;
+        if tensor.offset < previous_end || end > data_size {
             return Err("The GGUF tensor data is truncated or overlapping.".to_string());
         }
         previous_end = end;
+        tensor.offset += data_start;
     }
-    Ok(GgufWeights {
-        tensor_count: tensor_count as u32,
+    Ok(Weights {
         architecture: architecture.ok_or("The GGUF architecture metadata is missing")?,
+        tensors,
     })
 }
 
 #[cfg(test)]
-pub(super) fn fixture(architecture: &str, quantization: u32, row: u64, payload: usize) -> Vec<u8> {
+pub(crate) fn fixture(architecture: &str, quantization: u32, row: u64, payload: usize) -> Vec<u8> {
     let mut bytes = b"GGUF".to_vec();
     bytes.extend(3_u32.to_le_bytes());
     bytes.extend(1_u64.to_le_bytes());
@@ -229,9 +252,11 @@ mod tests {
 
     impl TestWeights {
         fn new(bytes: &[u8]) -> Self {
+            static NEXT: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
             let path = std::env::temp_dir().join(format!(
-                "machdoch-gguf-test-{}.gguf",
-                crate::media::model_import::new_import_id().unwrap()
+                "machdoch-gguf-test-{}-{}.gguf",
+                std::process::id(),
+                NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
             ));
             std::fs::write(&path, bytes).unwrap();
             Self(path)
@@ -254,7 +279,11 @@ mod tests {
             (14, 256, 210),
         ] {
             let weights = TestWeights::new(&fixture("qwen_image21", kind, row, size));
-            assert_eq!(validate(&weights.0).unwrap().tensor_count, 1);
+            let [tensor] = &read(&weights.0).unwrap().tensors[..] else {
+                panic!("one tensor was expected");
+            };
+            assert_eq!(tensor.shape, [1, row as i64]);
+            assert_eq!(tensor.bytes, size as u64);
         }
     }
 
@@ -268,11 +297,11 @@ mod tests {
             b"invalid GGUF".to_vec(),
         ] {
             let weights = TestWeights::new(&bytes);
-            assert!(validate(&weights.0).is_err());
+            assert!(read(&weights.0).is_err());
         }
         let mut bytes = fixture("qwen_image21", 0, 4, 16);
         bytes[4..8].copy_from_slice(&2_u32.to_le_bytes());
         let weights = TestWeights::new(&bytes);
-        assert!(validate(&weights.0).err().unwrap().contains("version 3"));
+        assert!(read(&weights.0).err().unwrap().contains("version 3"));
     }
 }

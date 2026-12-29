@@ -8,6 +8,7 @@ export const modelProviderSchema = z.enum([
   "codex-cli",
   "claude-cli",
   "copilot-cli",
+  "local",
 ]);
 export const runModeSchema = z.enum(["ask", "machdoch"]);
 export const reasoningModeSchema = z.enum([

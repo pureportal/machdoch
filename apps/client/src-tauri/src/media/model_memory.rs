@@ -101,7 +101,7 @@ pub(super) fn run(
         .map_err(|_| "Model memory monitor stopped")?
 }
 
-pub(super) fn release_idle() -> MediaResult<()> {
+pub(crate) fn release_idle() -> MediaResult<()> {
     let Some(manager) = MANAGER.get() else {
         return Ok(());
     };
@@ -308,6 +308,7 @@ fn execute(
     ) || (work.command == "probe" && resident.is_some())
     {
         if resident.is_none() {
+            crate::inference::chat_server::release();
             *resident = Some(ResidentWorker::spawn(
                 copy_command(&work.process),
                 identity,
@@ -337,6 +338,7 @@ fn execute(
         });
     }
     release(resident)?;
+    crate::inference::chat_server::release();
     run_isolated(work, monitor)
 }
 

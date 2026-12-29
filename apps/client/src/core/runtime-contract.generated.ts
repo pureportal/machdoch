@@ -54,6 +54,7 @@ export const VALID_MODEL_PROVIDERS = [
   "codex-cli",
   "claude-cli",
   "copilot-cli",
+  "local",
 ] as const;
 export type ConfiguredModelProvider = (typeof VALID_MODEL_PROVIDERS)[number];
 
@@ -65,6 +66,7 @@ export const MODEL_PROVIDERS = [
   "codex-cli",
   "claude-cli",
   "copilot-cli",
+  "local",
   "unconfigured",
 ] as const;
 export type ModelProvider = (typeof MODEL_PROVIDERS)[number];
@@ -159,6 +161,7 @@ export const DEFAULT_MODEL_BY_PROVIDER = {
   "codex-cli": "gpt-5.6-sol",
   "claude-cli": "sonnet",
   "copilot-cli": "auto",
+  local: "qwen4-35b-a3b",
 } as const satisfies Record<ConfiguredModelProvider, string>;
 
 export const RUNTIME_ENV_KEYS = [

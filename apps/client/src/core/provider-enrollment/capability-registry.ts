@@ -49,6 +49,15 @@ export const PROVIDER_CAPABILITY_REGISTRY = {
     supportsPerServerProxy: false,
     refreshBoundary: "request",
   },
+  local: {
+    provider: "local",
+    instructionAuthority: "system",
+    instructionMechanism: "first system message",
+    mcpMechanism: "application-managed",
+    supportedMcpTransports: ["stdio", "streamable-http", "sse"],
+    supportsPerServerProxy: false,
+    refreshBoundary: "request",
+  },
   "codex-cli": {
     provider: "codex-cli",
     instructionAuthority: "developer",

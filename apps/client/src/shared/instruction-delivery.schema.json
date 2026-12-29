@@ -16,7 +16,8 @@
         "langdock",
         "codex-cli",
         "claude-cli",
-        "copilot-cli"
+        "copilot-cli",
+        "local"
       ]
     },
     "lifecycleSupport": {

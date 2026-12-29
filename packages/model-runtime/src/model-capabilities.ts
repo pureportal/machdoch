@@ -3,6 +3,7 @@ import {
   COPILOT_CLI_IMAGE_MEDIA_TYPES,
   findProviderModelMetadata,
   GOOGLE_IMAGE_MEDIA_TYPES,
+  LOCAL_IMAGE_MEDIA_TYPES,
   OPENAI_IMAGE_MEDIA_TYPES,
   PROVIDER_MODEL_MODES,
   type ConfiguredModelProvider,
@@ -217,6 +218,13 @@ const PROVIDER_CAPABILITY_PROFILES: Record<
     providerManagedImageInput: false,
     providerModes: PROVIDER_MODEL_MODES.langdock,
     promptCaching: "provider-managed",
+  },
+  local: {
+    provider: "local",
+    imageInputMediaTypes: LOCAL_IMAGE_MEDIA_TYPES,
+    providerManagedImageInput: false,
+    providerModes: PROVIDER_MODEL_MODES.local,
+    promptCaching: "automatic",
   },
   openai: {
     provider: "openai",

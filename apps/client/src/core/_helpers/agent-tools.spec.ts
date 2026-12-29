@@ -17,6 +17,7 @@ import type {
   AgentToolDefinition,
   ConversationMemoryRuntime,
 } from "./agent-tools-shared.ts";
+import { LOCAL_MODEL_TOOLS } from "./local-model.ts";
 
 const createRuntimeConfig = (
   overrides: Partial<RuntimeConfig> = {},
@@ -121,6 +122,29 @@ describe("resolveActionDecision", () => {
 });
 
 describe("createToolDefinitions", () => {
+  it("offers the local model only the tools it needs", () => {
+    const webSearch: RuntimeConfig["webSearch"] = {
+      activeProvider: "tavily",
+      providerAvailability: [{ provider: "tavily", configured: true }],
+    };
+    const rememberEverything: ConversationMemoryRuntime = {
+      ...memory,
+      sessionEnabled: true,
+      workspaceEnabled: true,
+      globalEnabled: true,
+      chatHistory: [],
+    };
+    const offeredBy = (provider: RuntimeConfig["provider"]): string[] =>
+      createToolDefinitions(
+        createRuntimeConfig({ mode: "machdoch", provider, webSearch }),
+        rememberEverything,
+      ).map((definition) => definition.spec.name);
+
+    const local = offeredBy("local");
+    expect(new Set(local)).toEqual(LOCAL_MODEL_TOOLS);
+    expect(offeredBy("openai")).toEqual(expect.arrayContaining(local));
+  });
+
   it("exposes scheduler reads in ask mode and mutations in machdoch mode", () => {
     const askToolNames = createToolDefinitions(
       createRuntimeConfig({ mode: "ask" }),

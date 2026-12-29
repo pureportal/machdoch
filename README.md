@@ -71,7 +71,7 @@ You can also download a package from [Machdoch releases](https://github.com/pure
 
 Run the Windows installer or open a Linux package with your package manager. Make an AppImage executable with `chmod +x machdoch-linux-amd64.AppImage`, then run it. Linux desktop use requires a graphical session.
 
-There is no published macOS package. AI tasks need either a key for a supported model provider or an installed, signed-in **Codex CLI**, **Claude CLI**, or **Copilot CLI**. Provider usage may cost money; Machdoch does not include model credits.
+There is no published macOS package. AI tasks need either a key for a supported model provider or an installed, signed-in **Codex CLI**, **Claude CLI**, or **Copilot CLI**. On Windows, chat and agent tasks can also run offline with Qwen4 35B from **Settings > Components**; it needs a graphics card with 16 GB of memory and 32 GB of RAM. Provider usage may cost money; Machdoch does not include model credits.
 
 ## Your first session
 

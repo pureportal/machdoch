@@ -24,7 +24,7 @@ const INSTRUCTION_ADAPTER_VERSION = "machdoch-instruction-adapter/1";
 const API_CAPABILITIES: Record<
   Extract<
     ConfiguredModelProvider,
-    "openai" | "anthropic" | "google" | "langdock"
+    "openai" | "anthropic" | "google" | "langdock" | "local"
   >,
   InstructionCapabilityDescriptor
 > = {
@@ -128,6 +128,31 @@ const API_CAPABILITIES: Record<
     evidence: [
       "The authenticated Langdock contract has not been independently verified.",
       "Machdoch uses the existing adapter's system-message mapping without claiming stronger authority.",
+    ],
+  },
+  local: {
+    adapterVersion: INSTRUCTION_ADAPTER_VERSION,
+    providerId: "local",
+    surface: "api",
+    authority: "system",
+    contentFidelity: "exact",
+    scopeFidelity: "declarative-envelope",
+    acceptsArbitraryContent: true,
+    nativeDiscovery: "isolated",
+    acceptsTemporaryInstructionFile: false,
+    conformance: "protocol-tested",
+    receiptDigestVerification: true,
+    lifecycle: {
+      initial: "reattached",
+      continuation: "reattached",
+      retry: "reattached",
+      roles: "reattached",
+      subagents: "unsupported",
+    },
+    mechanism: "Chat Completions system message",
+    maxInstructionBytes: MAX_INSTRUCTION_ENVELOPE_BYTES,
+    evidence: [
+      "Machdoch sends the same system message with every request to the local server.",
     ],
   },
 };

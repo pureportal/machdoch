@@ -12,8 +12,18 @@ export interface ModelConnection {
   allowPrivateNetwork?: boolean;
 }
 
+export interface LocalModelEndpoint {
+  baseUrl: string;
+  apiKey: string;
+}
+export interface LocalModelConnection {
+  provider: "local";
+  model: string;
+  openEndpoint: (signal?: AbortSignal) => Promise<LocalModelEndpoint>;
+}
+
 export function createModelAdapter(
-  connection: ModelConnection,
+  connection: ModelConnection | LocalModelConnection,
 ): AgentModelAdapter {
   return new KitModelAdapter(connection);
 }

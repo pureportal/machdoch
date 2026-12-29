@@ -5,6 +5,7 @@ import type {
 } from "@machdoch/model-runtime/types";
 import { createModelAdapter } from "@machdoch/model-runtime/connections";
 import type { RuntimeConfig } from "../runtime-contract.generated.js";
+import { openLocalModelEndpoint } from "./local-model.js";
 import { AsyncLocalStorage } from "node:async_hooks";
 
 type ProviderAdapterFactory = (
@@ -29,6 +30,13 @@ export const createProviderAdapter = async (
   if (scopedFactory) return scopedFactory(config, tools);
   if (overrideAdapter) return overrideAdapter;
   const provider = config.provider;
+  if (provider === "local")
+    return createModelAdapter({
+      provider,
+      model: config.model,
+      openEndpoint: (signal) =>
+        openLocalModelEndpoint(config.workspaceRoot, signal),
+    });
   if (
     config.offline ||
     (provider !== "openai" &&

@@ -42,6 +42,7 @@ import { createSpeechToolDefinitions } from "./speech-tool-definitions.js";
 import { createWorkspaceLibraryToolDefinitions } from "./workspace-library-tool-definitions.js";
 import { createManagedSkillToolDefinitions } from "./managed-skill-tool-definitions.js";
 import { isAgentToolGranted } from "./agent-tool-policy.js";
+import { LOCAL_MODEL_TOOLS } from "./local-model.js";
 
 const READ_ONLY_EFFECTS: ReadonlySet<ToolCallEffect> = new Set([
   "read",
@@ -127,10 +128,15 @@ export const createToolDefinitions = (
     ...createSchedulerToolDefinitions(),
     ...createWorkflowToolDefinitions(config),
     ...createSpeechToolDefinitions(),
+  ];
+  const offeredDefinitions = [
+    ...(config.provider === "local"
+      ? definitions.filter((definition) => LOCAL_MODEL_TOOLS.has(definition.spec.name))
+      : definitions),
     ...createDesktopUiToolDefinitions(uiControl),
   ];
 
-  return definitions.filter(
+  return offeredDefinitions.filter(
     (definition) =>
       isAgentToolGranted(definition) &&
       (config.mode !== "ask" || isReadOnlyToolDefinition(definition)),

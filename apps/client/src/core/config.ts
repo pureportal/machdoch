@@ -33,6 +33,7 @@ import {
   getAgentCliProviders,
   resolveAgentCliProviderBinary,
 } from "./_helpers/agent-cli-providers.js";
+import { isLocalModelInstalled } from "./_helpers/local-model.js";
 import { normalizeAgentLimitOverrides } from "./_helpers/agent-runtime-types.js";
 import {
   DEFAULT_MODEL_BY_PROVIDER,
@@ -398,6 +399,7 @@ const getProviderAvailability = (
       provider,
       configured: resolveAgentCliProviderBinary(provider, env).available,
     })),
+    { provider: "local", configured: isLocalModelInstalled() },
   ];
 };
 

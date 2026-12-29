@@ -35,7 +35,8 @@
         "langdock",
         "codex-cli",
         "claude-cli",
-        "copilot-cli"
+        "copilot-cli",
+        "local"
       ]
     },
     "surface": { "enum": ["api", "cli"] },

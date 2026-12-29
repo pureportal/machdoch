@@ -188,12 +188,12 @@ fn inventory(source: &Path, verify_pinned_weights: bool) -> MediaResult<PackageI
         {
             return Err("Choose a model folder with its declared GGUF transformer.".to_string());
         }
-        let quantized = super::gguf_weights::validate(gguf_files[0])?;
+        let quantized = crate::gguf::read(gguf_files[0])?;
         if quantized.architecture != architecture {
             return Err("The GGUF transformer does not match the pipeline.".to_string());
         }
         tensor_count = tensor_count
-            .checked_add(quantized.tensor_count)
+            .checked_add(quantized.tensors.len() as u32)
             .ok_or("The model folder contains too many tensors")?;
     }
     if pipeline == "Flux2Pipeline" {

@@ -58,6 +58,7 @@ export const SUPPORTED_PROVIDER_ORDER: RuntimeProvider[] = [
   "codex-cli",
   "claude-cli",
   "copilot-cli",
+  "local",
 ];
 
 export const RUNNABLE_PROVIDER_ORDER: RuntimeProvider[] = [
@@ -78,6 +79,7 @@ const REVIEW_MODEL_PATTERNS: Record<RuntimeProvider, readonly RegExp[]> = {
   "codex-cli": [/(?:^|-)mini$/u, /(?:^|-)nano$/u],
   "claude-cli": [/haiku/u, /sonnet/u],
   "copilot-cli": [/auto/u],
+  local: [],
 };
 
 // These provider CLIs return their catalog in their own picker order.

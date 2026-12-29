@@ -48,6 +48,7 @@ machdoch-fleet-protocol = { path = "../../../packages/fleet-protocol" }
 network-interface = "=2.0.5"
 ort = { version = "=2.0.0-rc.12", default-features = false, features = ["std", "load-dynamic", "directml", "cuda", "api-24", "half"] }
 half = "2"
+libloading = "0.8"
 tokenizers = { version = "0.22", default-features = false, features = ["fancy-regex"] }
 pureportal-billing = { git = "https://github.com/pureportal/pureportal-kit", rev = "1821f6216f1b45f139d00ef5bf84284a27bce783", default-features = false }
 qrcode = { version = "0.14.1", default-features = false, features = ["svg"] }

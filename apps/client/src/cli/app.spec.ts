@@ -1376,7 +1376,7 @@ describe("parseCliArgs", () => {
         currentWorkingDirectory: "C:/workspace",
       }),
     ).toThrow(
-      "Expected --runtime-provider to be followed by openai, anthropic, google, langdock, codex-cli, claude-cli, copilot-cli.",
+      "Expected --runtime-provider to be followed by openai, anthropic, google, langdock, codex-cli, claude-cli, copilot-cli, local.",
     );
 
     expect(() =>

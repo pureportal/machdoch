@@ -216,7 +216,8 @@ export interface SchedulerCreateJobInput {
     | "langdock"
     | "codex-cli"
     | "claude-cli"
-    | "copilot-cli";
+    | "copilot-cli"
+    | "local";
   model?: string;
   reasoning?: NonNullable<ProductShell["composer"]>["reasoning"];
 }

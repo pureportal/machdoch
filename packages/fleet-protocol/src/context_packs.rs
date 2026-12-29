@@ -145,6 +145,7 @@ fn overrides(value: &Map<String, Value>) -> bool {
                     | "codex-cli"
                     | "claude-cli"
                     | "copilot-cli"
+                    | "local"
             )
         )
     }) && value

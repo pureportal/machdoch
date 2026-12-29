@@ -1,4 +1,5 @@
 pub(crate) mod causal;
+pub(crate) mod chat_server;
 pub(crate) mod device;
 pub(crate) mod flux2_vae;
 pub(crate) mod graph;
@@ -6,6 +7,7 @@ pub(crate) mod hy_mt3;
 pub(crate) mod kandinsky_sr;
 pub(crate) mod kandinsky_vsr;
 pub(crate) mod layers;
+pub(crate) mod llama;
 pub(crate) mod network;
 pub(crate) mod omnievie;
 pub(crate) mod planner;
@@ -86,6 +88,9 @@ pub(crate) enum Resident {
 }
 
 pub(crate) fn keep_only(kept: Resident) {
+    if kept != Resident::Retrieval {
+        chat_server::release();
+    }
     if kept != Resident::Translator {
         hy_mt3::release();
     }
@@ -107,7 +112,13 @@ pub(crate) fn release() {
 static GPU_JOB: RwLock<()> = RwLock::new(());
 
 pub(crate) fn claim_gpu() -> RwLockWriteGuard<'static, ()> {
-    GPU_JOB.write().unwrap_or_else(|poisoned| poisoned.into_inner())
+    let claim = GPU_JOB.write().unwrap_or_else(PoisonError::into_inner);
+    chat_server::release();
+    claim
+}
+
+pub(crate) fn wait_for_gpu() -> RwLockReadGuard<'static, ()> {
+    GPU_JOB.read().unwrap_or_else(PoisonError::into_inner)
 }
 
 pub(crate) fn share_gpu() -> Option<RwLockReadGuard<'static, ()>> {

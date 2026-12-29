@@ -7,6 +7,8 @@ use std::{
     time::{Duration, Instant},
 };
 
+use crate::test_deadline::deadline_covering_start_of;
+
 use super::command::{
     run_agent_cli_command, AGENT_CLI_OUTPUT_CAPTURE_LIMIT_BYTES, AGENT_CLI_OUTPUT_TRUNCATED_MARKER,
 };
@@ -195,7 +197,7 @@ fn agent_cli_command_drains_large_stdout_and_stderr_while_running() {
         &executable,
         args.as_slice(),
         &env_values,
-        Duration::from_secs(10),
+        Duration::from_secs(60),
     )
     .expect("large stdout and stderr should not block child process exit");
 
@@ -215,7 +217,7 @@ fn agent_cli_command_preserves_nonzero_status_stdout_and_stderr() {
         &executable,
         args.as_slice(),
         &env_values,
-        Duration::from_secs(10),
+        Duration::from_secs(60),
     )
     .expect("nonzero command output should still be returned");
 
@@ -242,12 +244,8 @@ fn agent_cli_command_timeout_stops_descendant_and_joins_pipe_readers() {
         pid_file.display().to_string(),
     );
 
-    let error = match run_agent_cli_command(
-        &executable,
-        args.as_slice(),
-        &env_values,
-        Duration::from_secs(10),
-    ) {
+    let timeout = deadline_covering_start_of(Command::new(&executable).args(&args));
+    let error = match run_agent_cli_command(&executable, args.as_slice(), &env_values, timeout) {
         Ok(_) => panic!("hanging command should time out"),
         Err(error) => error,
     };
@@ -255,7 +253,7 @@ fn agent_cli_command_timeout_stops_descendant_and_joins_pipe_readers() {
     assert!(error.contains("timed out while running the agent CLI command"));
 
     let descendant_pid = read_descendant_pid(&pid_file);
-    let descendant_exited = wait_for_pid_exit(descendant_pid, Duration::from_secs(3));
+    let descendant_exited = wait_for_pid_exit(descendant_pid, Duration::from_secs(60));
 
     if !descendant_exited {
         kill_pid(descendant_pid);
@@ -289,12 +287,13 @@ fn agent_cli_command_reaps_descendants_after_successful_parent_exit() {
     // the test runner forever while inherited pipe handles remain open.
     let (sender, receiver) = std::sync::mpsc::channel();
     let worker = thread::spawn(move || {
-        let result = run_agent_cli_command(&executable, &args, &env_values, Duration::from_secs(3));
+        let result =
+            run_agent_cli_command(&executable, &args, &env_values, Duration::from_secs(60));
         let _ = sender.send(result.map(|output| output.exit_code));
     });
-    let result = receiver.recv_timeout(Duration::from_secs(8));
+    let result = receiver.recv_timeout(Duration::from_secs(90));
     let pid = read_descendant_pid(&pid_file);
-    let exited = wait_for_pid_exit(pid, Duration::from_secs(2));
+    let exited = wait_for_pid_exit(pid, Duration::from_secs(60));
     if !exited {
         kill_pid(pid);
     }

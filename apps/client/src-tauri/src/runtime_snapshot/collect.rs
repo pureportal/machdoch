@@ -176,6 +176,10 @@ pub(super) fn get_provider_availability(
                 configured: resolve_agent_cli_binary(provider, env).is_some(),
             }),
     );
+    availability.push(ProviderAvailability {
+        provider: "local".to_string(),
+        configured: crate::inference::chat_server::installed(),
+    });
 
     availability
 }

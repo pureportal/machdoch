@@ -20,6 +20,7 @@ mod embedded_runtime_inputs;
 mod fleet;
 mod fleet_control;
 mod fleet_operations;
+mod gguf;
 mod idle_shutdown;
 mod inference;
 mod install;
@@ -624,6 +625,7 @@ pub fn run() {
                 desktop_shell::placement::save(app);
                 app.state::<fleet::FleetConnectionState>().shutdown();
                 app.state::<cloud_runners::CloudRunnerState>().shutdown();
+                inference::chat_server::release();
                 media::model_memory::shutdown();
                 app.state::<desktop_shell::display_layout::DisplayLayoutState>()
                     .shutdown();

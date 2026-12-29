@@ -198,6 +198,7 @@
       "deb": {
         "depends": [
           "libgbm1",
+          "libgomp1",
           "libpipewire-0.3-0",
           "libvulkan1"
         ],
@@ -218,6 +219,7 @@
         "depends": [
           "libayatana-appindicator3.so.1()(64bit)",
           "libgbm.so.1()(64bit)",
+          "libgomp.so.1()(64bit)",
           "libgtk-3.so.0()(64bit)",
           "libpipewire-0.3.so.0()(64bit)",
           "libvulkan.so.1()(64bit)",

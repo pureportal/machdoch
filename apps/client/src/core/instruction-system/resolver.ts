@@ -413,6 +413,10 @@ const exactBodyDiagnostics = (
   return diagnostics;
 };
 
+const countsOwnTokens = (
+  providerId: InstructionResolutionInput["providerId"],
+): boolean => providerId === "local";
+
 const createBudgetReport = (
   selected: readonly ResolvedInstructionSource[],
   bodyGroups: readonly InstructionBodyGroup[],
@@ -436,7 +440,7 @@ const createBudgetReport = (
   const estimatedTotalInstructionTokens =
     estimatedTokens + estimatedRuntimeSupplementTokens;
   const providerLimitTokens =
-    input.model === undefined
+    input.model === undefined || countsOwnTokens(input.providerId)
       ? null
       : getModelContextWindowTokens(input.providerId, input.model);
   const providerReserveTokens =
@@ -475,7 +479,11 @@ const createBudgetReport = (
       `The canonical envelope and frozen runtime instruction supplements are conservatively estimated at ${estimatedTotalInstructionTokens} tokens (${estimatedTokens} envelope and ${estimatedRuntimeSupplementTokens} supplement), but model ${input.model ?? "unknown"} exposes ${providerLimitTokens} context tokens and Machdoch reserves ${providerReserveTokens} for product, task, tool, conversation, and output context. Only ${availableInstructionTokens} tokens remain for instructions.`,
     );
   }
-  if (input.model !== undefined && providerLimitTokens === null) {
+  if (
+    input.model !== undefined &&
+    providerLimitTokens === null &&
+    !countsOwnTokens(input.providerId)
+  ) {
     advisories.push(
       `The input capacity for model ${input.model} is unknown; full budget conformance cannot be claimed.`,
     );
@@ -502,7 +510,7 @@ const createBudgetReport = (
 const createBudgetDiagnostics = (
   selected: readonly ResolvedInstructionSource[],
   budget: InstructionBudgetReport,
-  model?: string,
+  { providerId, model }: Pick<InstructionResolutionInput, "providerId" | "model">,
 ): InstructionDiagnostic[] => [
   ...(budget.envelopeBytes > INSTRUCTION_ADVISORY_BYTES
     ? [
@@ -530,7 +538,9 @@ const createBudgetDiagnostics = (
         threshold: INSTRUCTION_ADVISORY_LINES,
       },
     })),
-  ...(model !== undefined && budget.providerLimitTokens === undefined
+  ...(model !== undefined &&
+  budget.providerLimitTokens === undefined &&
+  !countsOwnTokens(providerId)
     ? [
         {
           code: "INSTRUCTION_MODEL_BUDGET_UNKNOWN",
@@ -901,7 +911,7 @@ export const resolveInstructionSet = async (
       })),
     ...structuralDiagnostics(selected),
     ...exactBodyDiagnostics(selected, bodyGroups),
-    ...createBudgetDiagnostics(selected, budget, input.model),
+    ...createBudgetDiagnostics(selected, budget, input),
   ];
 
   return deepFreeze({
@@ -1118,7 +1128,7 @@ export const adaptFrozenInstructionSet = async (
             message: `Provider-native instruction inventory could not be completed: ${nativeInventoryResult.error}`,
           },
         ]),
-    ...createBudgetDiagnostics(resolution.selectedSources, budget, input.model),
+    ...createBudgetDiagnostics(resolution.selectedSources, budget, input),
   ];
   return deepFreeze({
     ...providerNeutral,
