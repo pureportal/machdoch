@@ -1,43 +1,27 @@
-"use client";
-
-import Link from "next/link";
-import { useEffect, useState } from "react";
 import type { ExecutionProfile } from "@machdoch/fleet-protocol/cloud-execution";
-import { listExecutionProfiles } from "./execution-client";
+import { IntentLink } from "./intent-link";
 
 export function ProjectAi({
   projectId,
+  profiles,
   administrator,
 }: {
   projectId: string;
+  profiles: ExecutionProfile[];
   administrator: boolean;
 }) {
-  const [profiles, setProfiles] = useState<ExecutionProfile[] | null>(null);
-  useEffect(() => {
-    const abort = new AbortController();
-    listExecutionProfiles(abort.signal, projectId)
-      .then((result) =>
-        setProfiles(result.filter((profile) => profile.enabled)),
-      )
-      .catch(() => {
-        if (!abort.signal.aborted) setProfiles([]);
-      });
-    return () => abort.abort();
-  }, [projectId]);
-  if (!profiles || (!profiles.length && !administrator)) return null;
+  const enabled = profiles.filter((profile) => profile.enabled);
+  if (!enabled.length && !administrator) return null;
   const setup =
-    profiles.find((profile) => profile.autopilot) ?? profiles[0] ?? null;
+    enabled.find((profile) => profile.autopilot) ?? enabled[0] ?? null;
   return (
     <section className="cloud-card cloud-project-runs">
       <header className="cloud-project-section-header">
         <h2>AI</h2>
         {administrator && (
-          <Link
-            href={`/cloud/settings/execution?project=${projectId}`}
-            prefetch={false}
-          >
+          <IntentLink href={`/cloud/settings/execution?project=${projectId}`}>
             {setup ? "Edit" : "Set up"}
-          </Link>
+          </IntentLink>
         )}
       </header>
       {setup && (

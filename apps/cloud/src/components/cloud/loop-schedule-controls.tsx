@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -12,6 +11,7 @@ import {
   type CloudSchedule,
 } from "@/lib/cloud-schedule-contract";
 import { describeRecurrence } from "@/lib/schedule-summary";
+import { IntentLink } from "./intent-link";
 import { ScheduleEditor } from "./schedule-editor";
 import { ScheduleHistory } from "./schedule-history";
 import {
@@ -193,9 +193,9 @@ export function LoopScheduleControls({
           <>
             <dt>Waiting for</dt>
             <dd>
-              <Link href={`/cloud/tasks/${schedule.waitingRunId}`}>
+              <IntentLink href={`/cloud/tasks/${schedule.waitingRunId}`}>
                 Open task
-              </Link>
+              </IntentLink>
             </dd>
           </>
         )}

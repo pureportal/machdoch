@@ -1,9 +1,8 @@
 "use client";
 
 import { holderCan } from "@/lib/cloud-permissions";
-import Link from "next/link";
 import { useState } from "react";
-import { ArrowLeft, CalendarRange } from "lucide-react";
+import { CalendarRange } from "lucide-react";
 import { MarkdownContent } from "@machdoch/client-ui/conversation/markdown-content";
 import type {
   CloudProjectProgress,
@@ -17,6 +16,7 @@ import type { CloudProjectUpdate } from "@/lib/cloud-project-update-contract";
 import { Button } from "@/components/ui/button";
 import { InitiativeDialog } from "./initiative-dialog";
 import { initiativeProgress } from "./initiative-list";
+import { PageHeader } from "./page-header";
 import { PersonAvatar } from "./person-avatar";
 import { HealthLabel, ProgressRing, ProjectTable } from "./project-table";
 
@@ -51,19 +51,16 @@ export function InitiativeDetail({
   const percent = initiativeProgress(initiative);
   return (
     <>
-      <header className="cloud-page-header">
-        <div>
-          <Link className="cloud-back-link" href="/cloud/initiatives">
-            <ArrowLeft size={14} aria-hidden="true" /> Initiatives
-          </Link>
-          <h1>{initiative.name}</h1>
-        </div>
+      <PageHeader
+        title={initiative.name}
+        back={{ href: "/cloud/initiatives", label: "Initiatives" }}
+      >
         {writable && (
           <Button variant="outline" onClick={() => setEditing(true)}>
-            Edit initiative
+            Edit
           </Button>
         )}
-      </header>
+      </PageHeader>
       <div className="cloud-project-page">
         <div className="cloud-project-main">
           {initiative.description && (

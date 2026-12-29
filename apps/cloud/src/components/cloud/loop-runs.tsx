@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { pollWhileVisible } from "@machdoch/product-ui/view-visibility";
 import { useCallback, useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -11,6 +10,7 @@ import type { CloudLoopRunDetail } from "@/lib/cloud-loop-contract";
 import { formatLoopCost } from "@/lib/loop-list";
 import { api, call } from "@/api/client";
 import { AutomationRuns, runStateLabels } from "./automation-runs";
+import { IntentLink } from "./intent-link";
 import { useToast } from "./toast";
 
 const pollMs = 10_000;
@@ -69,7 +69,7 @@ function RunDetailDialog({
 
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="max-w-3xl" aria-describedby={undefined}>
+      <DialogContent size="xl" aria-describedby={undefined}>
         <DialogTitle>Run</DialogTitle>
         {run && (
           <div className="cloud-loop-run">
@@ -148,7 +148,9 @@ function RunDetailDialog({
                   {run.steps.map((step, index) => (
                     <li key={index} data-state={step.state}>
                       <span>{step.detail}</span>
-                      {step.link && <Link href={step.link}>Open</Link>}
+                      {step.link && (
+                        <IntentLink href={step.link}>Open</IntentLink>
+                      )}
                     </li>
                   ))}
                 </ul>

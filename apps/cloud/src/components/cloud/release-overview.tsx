@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { GitPullRequest, Plus, RefreshCw, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { Field } from "@/components/field";
@@ -9,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import type { ReleaseHighlight } from "@/lib/cloud-release-contract";
 import { api, call, ifMatch } from "@/api/client";
+import { IntentLink } from "./intent-link";
 import { MarkdownTextarea } from "./markdown-textarea";
 import type { StudioContext } from "./release-studio";
 import { useToast } from "./toast";
@@ -254,9 +254,9 @@ export function ReleaseOverview({ context }: { context: StudioContext }) {
                       )
                     }
                   />
-                  <Link href={`/cloud/issues/${item.identifier}`}>
+                  <IntentLink href={`/cloud/issues/${item.identifier}`}>
                     {item.identifier}
-                  </Link>
+                  </IntentLink>
                   <span>{item.title}</span>
                 </label>
                 {item.pullRequests.map((pullRequest) => (

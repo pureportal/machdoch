@@ -1,6 +1,6 @@
 "use client";
 
-import { LoadingState } from "@machdoch/product-ui";
+import { LoadingState } from "@machdoch/product-ui/loading-state";
 import { RotateCcw } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ConfirmButton } from "@/components/confirm-button";

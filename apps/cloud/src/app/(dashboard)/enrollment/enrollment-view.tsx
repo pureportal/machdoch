@@ -1,7 +1,7 @@
 "use client";
 
 import { KeyRound } from "lucide-react";
-import { PageHeader } from "@/components/page-header";
+import { PageHeader } from "@/components/cloud/page-header";
 import { ShowMore } from "@/components/show-more";
 import { EnrollmentKeyForm } from "@/components/enrollment/enrollment-key-form";
 import { useEnrollmentKeys } from "@/components/enrollment/use-enrollment-keys";
@@ -14,9 +14,9 @@ export function EnrollmentView(): React.ReactElement {
   const { grants, loading, loadError, revoking, pending, reload, revoke } =
     enrollment;
   return (
-    <section className="grid gap-6">
+    <section>
       <PageHeader title="Enrollment" />
-      <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
+      <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
         <Card>
           <CardHeader>
             <CardTitle>Enrollment key</CardTitle>
@@ -30,6 +30,7 @@ export function EnrollmentView(): React.ReactElement {
             <CardTitle>Unused keys</CardTitle>
             <Button
               variant="outline"
+              size="sm"
               disabled={loading || pending || revoking !== null}
               onClick={() => void reload()}
             >

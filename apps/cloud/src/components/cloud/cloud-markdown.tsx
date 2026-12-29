@@ -1,27 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { createContext, useContext, useMemo, type ComponentProps } from "react";
+import { useMemo, type ComponentProps } from "react";
 import { MarkdownContent } from "@machdoch/client-ui/conversation/markdown-content";
 import { referenceLinkRemarkPlugin } from "@/lib/reference-links";
+import { useTeamKeys } from "./team-keys";
 
 type MarkdownComponents = NonNullable<
   ComponentProps<typeof MarkdownContent>["components"]
 >;
-
-const TeamKeysContext = createContext<readonly string[]>([]);
-
-export function TeamKeysProvider({
-  keys,
-  children,
-}: {
-  keys: readonly string[];
-  children: React.ReactNode;
-}) {
-  return (
-    <TeamKeysContext.Provider value={keys}>{children}</TeamKeysContext.Provider>
-  );
-}
 
 const linkComponents: MarkdownComponents = {
   a: ({ href, children }) =>
@@ -50,7 +37,7 @@ export function CloudMarkdown({
   className?: string;
   components?: MarkdownComponents;
 }) {
-  const keys = useContext(TeamKeysContext);
+  const keys = useTeamKeys();
   const remarkPlugins = useMemo(() => [referenceLinkRemarkPlugin(keys)], [keys]);
   const merged = useMemo(
     () => ({ ...linkComponents, ...components }),

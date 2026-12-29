@@ -1,10 +1,10 @@
 "use client";
 
 import { holderCan } from "@/lib/cloud-permissions";
-import Link from "next/link";
-import { ArrowLeft, CalendarRange, Users } from "lucide-react";
+import { CalendarRange, Users } from "lucide-react";
 import { CycleOverview } from "./cycle-overview";
 import { CycleIssueView } from "./cycle-issue-view";
+import { IntentLink } from "./intent-link";
 import { IssueBreakdownCard } from "./issue-breakdown-card";
 import { CycleDates } from "./cycle-dates";
 import { useState } from "react";
@@ -19,6 +19,7 @@ import { Select } from "@/components/ui/select";
 import { api, call, ifMatch } from "@/api/client";
 import { formReference } from "./api-client";
 import { useAgentPageEntity } from "./agent/agent-shell";
+import { PageHeader } from "./page-header";
 
 export function CyclePlanning({
   detail,
@@ -49,37 +50,35 @@ export function CyclePlanning({
   );
   return (
     <>
-      <header className="cloud-page-header">
-        <div>
-          <Link className="cloud-cycle-back" href="/cloud/cycles">
-            <ArrowLeft size={13} aria-hidden="true" />
-            Cycles
-          </Link>
-          <h1>{cycle.name}</h1>
-        </div>
-        <div className="cloud-editor-actions">
-          {writable && cycle.status === "planned" && (
-            <Button onClick={() => setAction("start")}>Start cycle</Button>
-          )}
-          {writable && cycle.status === "active" && (
-            <Button onClick={() => setAction("close")}>Complete cycle</Button>
-          )}
-        </div>
-      </header>
-      <div className="cloud-cycle-context">
-        <span className="cloud-cycle-status" data-status={cycle.status}>
-          {cycle.status}
-        </span>
-        <span>
-          <CalendarRange size={14} aria-hidden="true" />
-          <CycleDates cycle={cycle} />
-        </span>
-        <span>{cycle.timezone}</span>
-        <Link href={`/cloud/issues?teamId=${cycle.teamId}`}>
-          <Users size={14} aria-hidden="true" />
-          {workspace.teams.find((team) => team.id === cycle.teamId)?.name}
-        </Link>
-      </div>
+      <PageHeader
+        title={cycle.name}
+        back={{ href: "/cloud/cycles", label: "Cycles" }}
+        meta={
+          <>
+            <span className="cloud-cycle-status" data-status={cycle.status}>
+              {cycle.status}
+            </span>
+            <span className="cloud-meta-item" title={cycle.timezone}>
+              <CalendarRange size={14} aria-hidden="true" />
+              <CycleDates cycle={cycle} />
+            </span>
+            <IntentLink
+              className="cloud-meta-item"
+              href={`/cloud/teams/${cycle.teamId}`}
+            >
+              <Users size={14} aria-hidden="true" />
+              {workspace.teams.find((team) => team.id === cycle.teamId)?.name}
+            </IntentLink>
+          </>
+        }
+      >
+        {writable && cycle.status === "planned" && (
+          <Button onClick={() => open("start")}>Start cycle</Button>
+        )}
+        {writable && cycle.status === "active" && (
+          <Button onClick={() => open("close")}>Complete cycle</Button>
+        )}
+      </PageHeader>
       <div className="cloud-cycle-page">
         <CycleIssueView cycle={cycle} issues={issues} workspace={workspace} />
         <aside className="cloud-cycle-sidebar" aria-label="Cycle details">
@@ -94,9 +93,9 @@ export function CyclePlanning({
               <ul>
                 {commitment.map((issue) => (
                   <li key={issue.id}>
-                    <Link href={`/cloud/issues/${issue.id}`}>
+                    <IntentLink href={`/cloud/issues/${issue.id}`}>
                       {issue.identifier} · {issue.title}
-                    </Link>
+                    </IntentLink>
                     <span>{issue.estimatePoints ?? "—"} points</span>
                   </li>
                 ))}

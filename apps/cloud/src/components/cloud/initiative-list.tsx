@@ -1,7 +1,6 @@
 "use client";
 
 import { holderCan } from "@/lib/cloud-permissions";
-import Link from "next/link";
 import { useState } from "react";
 import { Plus, Target } from "lucide-react";
 import type { CloudWorkspace } from "@/lib/cloud-contract";
@@ -11,6 +10,8 @@ import {
 } from "@/lib/cloud-initiative-contract";
 import { Button } from "@/components/ui/button";
 import { InitiativeDialog } from "./initiative-dialog";
+import { IntentLink } from "./intent-link";
+import { PageHeader } from "./page-header";
 import { PersonAvatar } from "./person-avatar";
 import { HealthLabel, ProgressRing } from "./project-table";
 
@@ -38,15 +39,14 @@ export function InitiativeList({
   const writable = holderCan(workspace.actor, "planning.edit");
   return (
     <>
-      <header className="cloud-page-header">
-        <h1>Initiatives</h1>
+      <PageHeader title="Initiatives">
         {writable && (
-          <Button onClick={() => setOpen(true)}>
+          <Button data-create="" onClick={() => setOpen(true)}>
             <Plus />
             New initiative
           </Button>
         )}
-      </header>
+      </PageHeader>
       {!initiatives.length ? (
         <div className="cloud-empty">
           <Target aria-hidden="true" />
@@ -76,12 +76,12 @@ export function InitiativeList({
               <div className="cloud-project-row" role="row" key={initiative.id}>
                 <span role="cell" className="cloud-project-name">
                   <Target size={14} aria-hidden="true" />
-                  <Link
+                  <IntentLink
                     href={`/cloud/initiatives/${initiative.id}`}
-                    prefetch={false}
+                    data-list-item=""
                   >
                     {initiative.name}
-                  </Link>
+                  </IntentLink>
                 </span>
                 <span role="cell">
                   <HealthLabel health={initiative.health} />
@@ -98,6 +98,7 @@ export function InitiativeList({
                   ) : (
                     <span
                       className="cloud-avatar-empty"
+                      role="img"
                       aria-label="No owner"
                     />
                   )}

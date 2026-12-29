@@ -3,7 +3,6 @@ import { pollWhileVisible } from "@machdoch/product-ui/view-visibility";
 import { holderCan } from "@/lib/cloud-permissions";
 import { executionTargetLabels, profileAgentLabel } from "./execution-labels";
 
-import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Bot, Plus } from "lucide-react";
@@ -18,6 +17,8 @@ import { FormDialog } from "@/components/form-dialog";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
+import { IntentLink } from "./intent-link";
+import { PageHeader } from "./page-header";
 import { TaskResults } from "./task-results";
 import { api, call } from "@/api/client";
 import { CloudRequestError, formText } from "./api-client";
@@ -36,12 +37,10 @@ export function TaskList({
   workspace,
   initial = [],
   issue,
-  dirty = false,
 }: {
   workspace: CloudWorkspace;
   initial?: CloudRun[];
   issue?: CloudIssue;
-  dirty?: boolean;
 }) {
   const [runs, setRuns] = useState(initial);
   const [profiles, setProfiles] = useState<ExecutionProfile[]>([]);
@@ -135,29 +134,29 @@ export function TaskList({
   return (
     <section
       className={issue ? "cloud-issue-tasks" : undefined}
-      aria-labelledby={issue ? "issue-tasks-heading" : "tasks-heading"}
+      aria-label="AI tasks"
     >
-      <header className="cloud-page-header">
-        {issue ? (
-          <h2 id="issue-tasks-heading">AI tasks</h2>
-        ) : (
-          <h1 id="tasks-heading">AI tasks</h1>
-        )}
-        {canStart && (
+      {issue ? (
+        canStart && (
           <Button
-            variant={issue ? "outline" : "default"}
-            disabled={dirty || starting || !profilesReady}
+            variant="outline"
+            size="sm"
+            disabled={starting || !profilesReady}
             onClick={start}
           >
-            {issue ? <Bot /> : <Plus />}
-            {starting ? "Starting…" : issue ? "Start AI task" : "New task"}
+            <Bot />
+            {starting ? "Starting…" : "Start AI task"}
           </Button>
-        )}
-      </header>
-      {dirty && (
-        <p className="text-muted-foreground mb-4">
-          Save changes before starting a task.
-        </p>
+        )
+      ) : (
+        <PageHeader title="AI tasks">
+          {canStart && (
+            <Button data-create="" disabled={!profilesReady} onClick={start}>
+              <Plus />
+              New task
+            </Button>
+          )}
+        </PageHeader>
       )}
       {error && (
         <p role="alert" className="cloud-error">
@@ -170,7 +169,7 @@ export function TaskList({
           <p>No tasks yet.</p>
         </div>
       ) : (
-        <TaskResults runs={runs} workspace={workspace} />
+        <TaskResults runs={runs} filterable={!issue} workspace={workspace} />
       )}
       <FormDialog
         open={open}
@@ -272,9 +271,12 @@ export function TaskList({
             {holderCan(workspace.actor, "ai.manage") && (
               <>
                 {" "}
-                <Link className="underline" href="/cloud/settings/execution">
+                <IntentLink
+                  className="underline"
+                  href="/cloud/settings/execution"
+                >
                   Set up AI
-                </Link>
+                </IntentLink>
               </>
             )}
           </p>

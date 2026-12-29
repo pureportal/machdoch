@@ -1,9 +1,9 @@
 "use client";
 
-import Link from "next/link";
 import { Bot } from "lucide-react";
 import type { CloudIssueSummary, CloudWorkspace } from "@/lib/cloud-contract";
 import type { IssueChangeSet } from "@/lib/cloud-issue-changes-contract";
+import { IntentLink } from "./intent-link";
 import { IssuePriority } from "./issue-priority";
 import {
   PullRequestStageIcon,
@@ -57,6 +57,7 @@ export function StatusCell({
       <button
         type="button"
         className="cloud-cell-button"
+        data-property="status"
         title={issue.statusName}
         aria-label={`Status of ${issue.identifier}: ${issue.statusName}`}
       >
@@ -89,6 +90,7 @@ export function PriorityCell({
       <button
         type="button"
         className="cloud-cell-button"
+        data-property="priority"
         aria-label={`Priority of ${issue.identifier}: ${issue.priority}`}
       >
         {icon}
@@ -134,6 +136,7 @@ export function AssigneeCell({
       <button
         type="button"
         className="cloud-cell-button"
+        data-property="assignee"
         aria-label={`Assignee of ${issue.identifier}: ${issue.aiAssigned ? "Machdoch AI" : (assignee?.name ?? "Unassigned")}`}
       >
         {avatar}
@@ -175,6 +178,7 @@ export function EstimateCell({
       <button
         type="button"
         className="cloud-issue-estimate"
+        data-property="estimate"
         data-empty={!issue.estimate || undefined}
         aria-label={`Estimate of ${issue.identifier}: ${issue.estimate ?? "not estimated"}`}
       >
@@ -187,17 +191,16 @@ export function EstimateCell({
 export function RunIndicator({ issue }: { issue: CloudIssueSummary }) {
   if (!issue.activeRun) return null;
   return (
-    <Link
+    <IntentLink
       className="cloud-run-indicator"
       data-state={issue.activeRun.state}
       href={`/cloud/tasks/${issue.activeRun.id}`}
-      prefetch={false}
       title={`AI task ${issue.activeRun.state.replaceAll("_", " ")}`}
       aria-label={`AI task for ${issue.identifier}`}
       onClick={(event) => event.stopPropagation()}
     >
       <Bot size={13} aria-hidden="true" />
-    </Link>
+    </IntentLink>
   );
 }
 

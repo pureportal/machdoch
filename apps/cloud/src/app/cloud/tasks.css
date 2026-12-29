@@ -54,17 +54,6 @@
 .cloud-task-created {
   text-align: right;
 }
-.cloud-back-link {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  margin-bottom: 12px;
-  color: var(--muted-foreground);
-  font-size: 12px;
-}
-.cloud-back-link:hover {
-  color: var(--foreground);
-}
 .cloud-task-context {
   display: flex;
   align-items: center;
@@ -143,24 +132,6 @@
 .cloud-task-properties dd {
   overflow-wrap: anywhere;
 }
-.cloud-task-repository summary {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  cursor: pointer;
-  font-weight: 500;
-}
-.cloud-task-repository summary::after {
-  content: "+";
-  margin-left: auto;
-  color: var(--muted-foreground);
-}
-.cloud-task-repository[open] summary::after {
-  content: "−";
-}
-.cloud-task-repository[open] summary {
-  margin-bottom: 20px;
-}
 .cloud-attempt-list li > div {
   display: flex;
   align-items: center;
@@ -185,9 +156,6 @@
   }
   .cloud-task-sidebar {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .cloud-task-repository {
-    grid-column: 1 / -1;
   }
 }
 @media (max-width: 600px) {

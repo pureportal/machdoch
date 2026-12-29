@@ -1,10 +1,8 @@
 "use client";
 
 import { holderCan } from "@/lib/cloud-permissions";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
-  Archive,
   CalendarClock,
   Images,
   ListChecks,
@@ -25,9 +23,17 @@ import type {
 import type { CloudWorkspace } from "@/lib/cloud-contract";
 import { allPages, api, call } from "@/api/client";
 import { formText } from "./api-client";
+import { IntentLink } from "./intent-link";
+import { PageHeader } from "./page-header";
 import { ChannelMark, ReleaseStatusPill } from "./release-display";
 import { RelativeTime } from "./relative-time";
 import { useToast } from "./toast";
+import { ViewTabs } from "./view-tabs";
+
+const stateTabs = [
+  { id: "active", label: "Active" },
+  { id: "archived", label: "Archived" },
+];
 
 function NewReleaseDialog({
   products,
@@ -35,7 +41,7 @@ function NewReleaseDialog({
   onClose,
 }: {
   products: CloudProduct[];
-  productId: string | null;
+  productId: string;
   onClose: () => void;
 }) {
   const router = useRouter();
@@ -65,7 +71,7 @@ function NewReleaseDialog({
           <Select
             id="release-product"
             name="product"
-            defaultValue={productId ?? products[0]?.id}
+            defaultValue={productId || products[0]?.id}
             required
           >
             {products.map((product) => (
@@ -115,22 +121,22 @@ export function ReleaseList({
   products: CloudProduct[];
   initial: CloudReleaseSummary[];
 }) {
-  const [productId, setProductId] = useState<string | null>(null);
+  const [productId, setProductId] = useState("");
   const [creating, setCreating] = useState(false);
   const [archived, setArchived] = useState<CloudReleaseSummary[] | null>(null);
-  const [loadingArchived, setLoadingArchived] = useState(false);
+  const [showArchived, setShowArchived] = useState(false);
   const toast = useToast();
   const admin = holderCan(workspace.actor, "releases.manage");
   const canWrite = holderCan(workspace.actor, "releases.edit");
-  const releases = (archived ?? initial).filter(
+  const releases = (showArchived ? (archived ?? []) : initial).filter(
     (release) => !productId || release.productId === productId,
   );
-  async function toggleArchived() {
-    if (archived) {
+  async function showReleases(next: boolean) {
+    setShowArchived(next);
+    if (!next) {
       setArchived(null);
       return;
     }
-    setLoadingArchived(true);
     try {
       setArchived(
         await allPages((cursor) =>
@@ -142,66 +148,50 @@ export function ReleaseList({
         ),
       );
     } catch (reason) {
+      setShowArchived(false);
       toast(reason instanceof Error ? reason.message : "Try again.", "error");
-    } finally {
-      setLoadingArchived(false);
     }
   }
   return (
     <>
-      <header className="cloud-page-header">
-        <h1>Releases</h1>
-        <div className="cloud-release-actions">
-          <Button variant="outline" asChild>
-            <Link href="/cloud/releases/pipelines">
-              <Workflow />
-              Pipelines
-            </Link>
+      <PageHeader title="Releases">
+        <Button variant="outline" asChild>
+          <IntentLink href="/cloud/releases/pipelines">
+            <Workflow />
+            Pipelines
+          </IntentLink>
+        </Button>
+        {canWrite && products.length > 0 && (
+          <Button data-create="" onClick={() => setCreating(true)}>
+            <Plus />
+            New release
           </Button>
-          {canWrite && products.length > 0 && (
-            <Button onClick={() => setCreating(true)}>
-              <Plus />
-              New release
-            </Button>
-          )}
-        </div>
-      </header>
+        )}
+      </PageHeader>
       {products.length > 0 && (
-        <div className="cloud-release-filter" role="group" aria-label="Filter">
-          {(products.length > 1
-            ? [null, ...products.map((product) => product.id)]
-            : []
-          ).map((id) => {
-            const product = products.find((entry) => entry.id === id);
-            return (
-              <button
-                key={id ?? "all"}
-                type="button"
-                className="cloud-automation-chip"
-                aria-pressed={productId === id}
-                onClick={() => setProductId(id)}
+        <div className="cloud-toolbar">
+          <ViewTabs
+            label="State"
+            tabs={stateTabs}
+            current={showArchived ? "archived" : "active"}
+            onSelect={(id) => void showReleases(id === "archived")}
+          />
+          {products.length > 1 && (
+            <div className="cloud-toolbar-end">
+              <Select
+                aria-label="Product"
+                value={productId}
+                onChange={(event) => setProductId(event.target.value)}
               >
-                {product && (
-                  <span
-                    className="cloud-product-dot"
-                    style={{ background: product.brand.primary }}
-                  />
-                )}
-                {product?.name ?? "All products"}
-              </button>
-            );
-          })}
-          <span className="cloud-automation-spacer" />
-          <button
-            type="button"
-            className="cloud-automation-chip"
-            aria-pressed={archived !== null}
-            disabled={loadingArchived}
-            onClick={() => void toggleArchived()}
-          >
-            <Archive size={13} aria-hidden="true" />
-            Archived
-          </button>
+                <option value="">All products</option>
+                {products.map((product) => (
+                  <option key={product.id} value={product.id}>
+                    {product.name}
+                  </option>
+                ))}
+              </Select>
+            </div>
+          )}
         </div>
       )}
       {!products.length ? (
@@ -209,19 +199,24 @@ export function ReleaseList({
           <Megaphone aria-hidden="true" />
           <p>No products yet.</p>
           {admin && (
-            <Link href="/cloud/releases/products">Set up a product</Link>
+            <IntentLink href="/cloud/releases/products">
+              Set up a product
+            </IntentLink>
           )}
         </div>
-      ) : !releases.length ? (
+      ) : showArchived && !archived ? null : !releases.length ? (
         <div className="cloud-empty">
           <Megaphone aria-hidden="true" />
-          <p>{archived ? "No archived releases." : "No releases yet."}</p>
+          <p>{showArchived ? "No archived releases." : "No releases yet."}</p>
         </div>
       ) : (
         <ul className="cloud-release-list" aria-label="Releases">
           {releases.map((release) => (
             <li key={release.id}>
-              <Link href={`/cloud/releases/${release.id}`}>
+              <IntentLink
+                href={`/cloud/releases/${release.id}`}
+                data-list-item=""
+              >
                 <span
                   className="cloud-release-badge"
                   style={{
@@ -280,7 +275,7 @@ export function ReleaseList({
                 <span className="cloud-release-updated">
                   <RelativeTime value={release.updatedAt} compact />
                 </span>
-              </Link>
+              </IntentLink>
             </li>
           ))}
         </ul>

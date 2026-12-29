@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   CalendarRange,
@@ -22,6 +21,8 @@ import {
   resolveSidebar,
   type SidebarPreferences,
 } from "@/lib/cloud-sidebar-contract";
+import { IntentLink } from "./intent-link";
+import { moveWithin } from "./keyboard/page-focus";
 import { navigationItem, sidebarAccess } from "./navigation";
 import { Section, SidebarLink, useCollapsed } from "./sidebar-parts";
 import { SidebarTeams } from "./sidebar-teams";
@@ -70,7 +71,11 @@ export function Sidebar({
     />
   );
   return (
-    <nav aria-label="Cloud navigation" className="cloud-navigation-groups">
+    <nav
+      aria-label="Cloud navigation"
+      className="cloud-navigation-groups"
+      onKeyDown={moveWithin}
+    >
       {sidebar.top.length > 0 && (
         <div className="cloud-navigation-group">{sidebar.top.map(link)}</div>
       )}
@@ -113,7 +118,7 @@ export function Sidebar({
             const href = favoriteHref(favorite);
             const Icon = favoriteIcons[favorite.kind];
             return (
-              <Link
+              <IntentLink
                 key={`${favorite.kind}:${favorite.id}`}
                 href={href}
                 onClick={onNavigate}
@@ -121,7 +126,7 @@ export function Sidebar({
               >
                 <Icon size={15} strokeWidth={1.7} />
                 <span>{favorite.label}</span>
-              </Link>
+              </IntentLink>
             );
           })}
         </Section>
@@ -135,7 +140,7 @@ export function Sidebar({
           {devices.slice(0, visibleDevices).map((device) => {
             const href = `/instances/${encodeURIComponent(device.instanceId)}`;
             return (
-              <Link
+              <IntentLink
                 key={device.instanceId}
                 href={href}
                 onClick={onNavigate}
@@ -152,15 +157,15 @@ export function Sidebar({
                   aria-hidden="true"
                 />
                 <span>{device.displayName}</span>
-              </Link>
+              </IntentLink>
             );
           })}
           {devices.length > visibleDevices && (
-            <Link href="/instances" onClick={onNavigate}>
+            <IntentLink href="/instances" onClick={onNavigate}>
               <Monitor size={15} strokeWidth={1.7} />
               <span>All clients</span>
               <span className="cloud-navigation-badge">{devices.length}</span>
-            </Link>
+            </IntentLink>
           )}
         </Section>
       )}

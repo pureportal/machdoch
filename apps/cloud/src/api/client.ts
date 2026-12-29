@@ -11,6 +11,9 @@ type Json<Operation extends keyof operations, Status extends number = 200> =
     ? Body
     : never;
 
+export type PersonalSettingsUpdate = NonNullable<
+  operations["update_my_settings"]["requestBody"]
+>["content"]["application/json"];
 export type IssueSummary = Json<"search_issues">["items"][number];
 export type IssueHistoryEntry = Json<"list_issue_history">["items"][number];
 export type CloudLabel = Json<"list_labels">["items"][number];

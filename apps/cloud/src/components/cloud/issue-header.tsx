@@ -1,12 +1,12 @@
 "use client";
 
 import { holderCan } from "@/lib/cloud-permissions";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import {
   Archive,
   ArchiveRestore,
+  ArrowLeft,
   ChevronDown,
   ChevronRight,
   ChevronUp,
@@ -33,6 +33,9 @@ import {
 import { Button } from "@/components/ui/button";
 import { FavoriteButton } from "./favorite-button";
 import { ClientLaunch } from "./client-launch";
+import { IntentLink } from "./intent-link";
+import { useShortcuts } from "./keyboard/shortcut-provider";
+import { useIssuePropertyShortcuts } from "./keyboard/use-property-shortcuts";
 import { PropertyMenu } from "./property-menu";
 import { useToast } from "./toast";
 import { useAgentShell } from "./agent/agent-shell";
@@ -54,13 +57,14 @@ function useIssueNavigation(issueId: string) {
       setList(null);
     }
   }, [issueId]);
-  if (!list) return null;
-  const index = list.ids.indexOf(issueId);
+  const ids = list?.ids ?? [];
+  const index = ids.indexOf(issueId);
   return {
     index,
-    total: list.ids.length,
-    previous: index > 0 ? list.ids[index - 1]! : null,
-    next: index < list.ids.length - 1 ? list.ids[index + 1]! : null,
+    total: ids.length,
+    previous: ids[index - 1] ?? null,
+    next: index === -1 ? null : (ids[index + 1] ?? null),
+    listHref: list?.href ?? "/cloud/issues",
   };
 }
 
@@ -90,30 +94,30 @@ export function IssueHeader({
     (entry) => entry.id === issue.projectId,
   );
   const cycle = workspace.cycles.find((entry) => entry.id === issue.cycleId);
-  useEffect(() => {
-    if (!navigation) return;
-    const onKeyDown = (event: KeyboardEvent) => {
-      const target = event.target as HTMLElement | null;
-      if (
-        event.metaKey ||
-        event.ctrlKey ||
-        event.altKey ||
-        target?.closest("input,textarea,select,[contenteditable=true]")
-      )
-        return;
-      const destination =
-        event.key === "j" || event.key === "ArrowDown"
-          ? navigation.next
-          : event.key === "k" || event.key === "ArrowUp"
-            ? navigation.previous
-            : null;
-      if (!destination) return;
-      event.preventDefault();
-      router.push(`/cloud/issues/${destination}`);
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [navigation, router]);
+  const go = (target: string | null) => {
+    if (target) router.push(`/cloud/issues/${target}`);
+  };
+  useShortcuts([
+    {
+      keys: ["j"],
+      label: "Next issue",
+      group: "This page",
+      run: () => go(navigation.next),
+    },
+    {
+      keys: ["k"],
+      label: "Previous issue",
+      group: "This page",
+      run: () => go(navigation.previous),
+    },
+    {
+      keys: ["escape"],
+      label: "Back to issues",
+      group: "This page",
+      run: () => router.push(navigation.listHref),
+    },
+  ]);
+  useIssuePropertyShortcuts(writable);
   function copy(value: string, label: string) {
     void navigator.clipboard
       .writeText(value)
@@ -123,17 +127,31 @@ export function IssueHeader({
   return (
     <header className="cloud-issue-header">
       <nav className="cloud-issue-breadcrumb" aria-label="Issue location">
-        <Link href={`/cloud/issues?teamId=${team.id}`}>{team.name}</Link>
+        <IntentLink
+          className="cloud-page-back"
+          href={navigation.listHref}
+          aria-label="Back to issues"
+          title="Back to issues"
+        >
+          <ArrowLeft size={16} aria-hidden="true" />
+        </IntentLink>
+        <IntentLink href={`/cloud/issues?teamId=${team.id}`}>
+          {team.name}
+        </IntentLink>
         <ChevronRight size={13} aria-hidden="true" />
         {project && (
           <>
-            <Link href={`/cloud/projects/${project.id}`}>{project.name}</Link>
+            <IntentLink href={`/cloud/projects/${project.id}`}>
+              {project.name}
+            </IntentLink>
             <ChevronRight size={13} aria-hidden="true" />
           </>
         )}
         {!project && cycle && (
           <>
-            <Link href={`/cloud/cycles/${cycle.id}`}>{cycle.name}</Link>
+            <IntentLink href={`/cloud/cycles/${cycle.id}`}>
+              {cycle.name}
+            </IntentLink>
             <ChevronRight size={13} aria-hidden="true" />
           </>
         )}
@@ -214,7 +232,7 @@ export function IssueHeader({
             <Copy size={14} />
           </button>
         </PropertyMenu>
-        {navigation && (
+        {navigation.total > 1 && (
           <span className="cloud-issue-navigation">
             <span>
               {navigation.index + 1} / {navigation.total}
@@ -225,10 +243,7 @@ export function IssueHeader({
               aria-label="Next issue"
               aria-keyshortcuts="J"
               disabled={!navigation.next}
-              onClick={() =>
-                navigation.next &&
-                router.push(`/cloud/issues/${navigation.next}`)
-              }
+              onClick={() => go(navigation.next)}
             >
               <ChevronDown />
             </Button>
@@ -238,10 +253,7 @@ export function IssueHeader({
               aria-label="Previous issue"
               aria-keyshortcuts="K"
               disabled={!navigation.previous}
-              onClick={() =>
-                navigation.previous &&
-                router.push(`/cloud/issues/${navigation.previous}`)
-              }
+              onClick={() => go(navigation.previous)}
             >
               <ChevronUp />
             </Button>

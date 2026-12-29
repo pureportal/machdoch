@@ -11,6 +11,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { formText } from "./api-client";
 import { useAgentShell } from "./agent/agent-shell";
 import { StateIcon } from "./issue-properties";
+import { Kbd } from "./keyboard/kbd";
+import { useShortcuts } from "./keyboard/shortcut-provider";
 import { PropertyMenu } from "./property-menu";
 import { RelationPicker } from "./relation-picker";
 import { useToast } from "./toast";
@@ -61,12 +63,37 @@ export function TriageActions({
       setPending(false);
     }
   };
+  useShortcuts(
+    pending
+      ? []
+      : [
+          {
+            keys: ["1"],
+            label: "Accept",
+            group: "This page",
+            run: () => void accept(null),
+          },
+          {
+            keys: ["2"],
+            label: "Mark as duplicate",
+            group: "This page",
+            run: () => setDialog("duplicate"),
+          },
+          {
+            keys: ["3"],
+            label: "Decline",
+            group: "This page",
+            run: () => setDialog("decline"),
+          },
+        ],
+  );
   return (
     <div className="cloud-triage-actions">
       <div className="cloud-triage-accept">
         <Button size="sm" disabled={pending} onClick={() => void accept(null)}>
           <Check />
           Accept
+          <Kbd keys="1" />
         </Button>
         <PropertyMenu
           label="Accept into"
@@ -91,6 +118,7 @@ export function TriageActions({
       >
         <Copy />
         Duplicate
+        <Kbd keys="2" />
       </Button>
       <Button
         size="sm"
@@ -100,6 +128,7 @@ export function TriageActions({
       >
         <X />
         Decline
+        <Kbd keys="3" />
       </Button>
       <Button
         size="sm"

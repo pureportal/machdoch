@@ -1,6 +1,6 @@
 "use client";
 
-import { LoadingState } from "@machdoch/product-ui";
+import { LoadingState } from "@machdoch/product-ui/loading-state";
 import { Settings2 } from "lucide-react";
 import { useCallback, useReducer, useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -8,8 +8,8 @@ import { ConfirmButton } from "@/components/confirm-button";
 import { api, jsonBody } from "@machdoch/product-ui/fleet-api";
 import { Card } from "@/components/ui/card";
 import { Select } from "@/components/ui/select";
-import { PageHeader } from "@/components/page-header";
-import { Input } from "@/components/ui/input";
+import { PageHeader } from "@/components/cloud/page-header";
+import { SearchField } from "@/components/cloud/search-field";
 import { cn } from "@/lib/utils";
 import { CreateProfile } from "./create-profile";
 import { ProfileEditor } from "./profile-editor";
@@ -43,8 +43,8 @@ export function SettingsManager({
     profile.name.toLocaleLowerCase().includes(query.toLocaleLowerCase()),
   );
   return (
-    <section className="grid min-w-0 gap-6">
-      <PageHeader title="Profiles">
+    <section className="grid min-w-0 gap-4">
+      <PageHeader title="Profiles" className="mb-0">
         <ConfirmButton
           destructive={false}
           trigger={
@@ -99,87 +99,80 @@ export function SettingsManager({
           state.profiles.length > 0 && "xl:grid-cols-[200px_minmax(0,1fr)]",
         )}
       >
-        {state.profiles.length ? (
-          <Select
-            className="xl:hidden"
-            aria-label="Profile"
-            value={state.selectedId ?? ""}
-            disabled={pending}
-            onChange={(event) => void state.selectProfile(event.target.value)}
-          >
-            {state.profiles.map((profile) => (
-              <option key={profile.profileId} value={profile.profileId}>
-                {profile.name}
-              </option>
-            ))}
-          </Select>
-        ) : null}
-        <Card
-          className={cn(
-            "h-fit min-w-0 p-2 xl:sticky xl:top-6",
-            state.profiles.length && "hidden xl:block",
-          )}
-        >
-          <div
-            className={cn(
-              "grid gap-3 px-2 pb-3 pt-2",
-              !state.profiles.length && "sr-only",
-            )}
-          >
-            <h2 className="text-sm font-semibold">Profiles</h2>
-            {state.profiles.length > 5 ? (
-              <Input
-                type="search"
-                aria-label="Search profiles"
-                placeholder="Search profiles"
-                value={query}
-                onChange={(event) => setQuery(event.target.value)}
-              />
-            ) : null}
-          </div>
-          <div
-            className="grid max-h-[70dvh] gap-1 overflow-y-auto overscroll-contain"
-            aria-label="Profiles"
-          >
-            {profiles.map((item) => (
-              <button
-                key={item.profileId}
-                type="button"
-                disabled={pending}
-                aria-pressed={state.selectedId === item.profileId}
-                className={cn(
-                  "min-w-0 rounded-lg px-3 py-2.5 text-left transition-colors hover:bg-muted disabled:opacity-50",
-                  state.selectedId === item.profileId &&
-                    "bg-primary/10 text-primary",
-                )}
-                onClick={() => {
-                  if (state.selectedId !== item.profileId)
-                    void state.selectProfile(item.profileId);
-                }}
-              >
-                <span
-                  className="block truncate text-sm font-medium"
-                  title={item.name}
-                >
-                  {item.name}
-                </span>
-              </button>
-            ))}
-            {!state.loading && !state.error && !state.profiles.length ? (
-              <div className="grid min-h-60 content-center justify-items-center gap-4 px-3 py-8 text-center">
-                <span className="grid size-12 place-items-center rounded-2xl bg-primary/10 text-primary">
-                  <Settings2 aria-hidden="true" />
-                </span>
-                <p className="font-medium">No profiles yet</p>
+        {!state.profiles.length ? (
+          !state.loading &&
+          !state.error && (
+            <div className="cloud-empty">
+              <Settings2 aria-hidden="true" />
+              <p>No profiles yet.</p>
+            </div>
+          )
+        ) : (
+          <>
+            <Select
+              className="xl:hidden"
+              aria-label="Profile"
+              value={state.selectedId ?? ""}
+              disabled={pending}
+              onChange={(event) => void state.selectProfile(event.target.value)}
+            >
+              {state.profiles.map((profile) => (
+                <option key={profile.profileId} value={profile.profileId}>
+                  {profile.name}
+                </option>
+              ))}
+            </Select>
+            <Card className="hidden h-fit min-w-0 p-2 xl:sticky xl:top-6 xl:block">
+              <div className="grid gap-3 px-2 pb-3 pt-2">
+                <h2 className="text-sm font-semibold">Profiles</h2>
+                {state.profiles.length > 5 ? (
+                  <SearchField
+                    label="Search profiles"
+                    value={query}
+                    onChange={setQuery}
+                  />
+                ) : null}
               </div>
-            ) : null}
-            {state.profiles.length > 0 && profiles.length === 0 ? (
-              <p className="p-3 text-sm text-muted-foreground" role="status">
-                No matching profiles.
-              </p>
-            ) : null}
-          </div>
-        </Card>
+              <div
+                className="grid max-h-[70dvh] gap-1 overflow-y-auto overscroll-contain"
+                aria-label="Profiles"
+              >
+                {profiles.map((item) => (
+                  <button
+                    key={item.profileId}
+                    type="button"
+                    disabled={pending}
+                    aria-pressed={state.selectedId === item.profileId}
+                    className={cn(
+                      "min-w-0 rounded-lg px-3 py-2.5 text-left transition-colors hover:bg-muted disabled:opacity-50",
+                      state.selectedId === item.profileId &&
+                        "bg-primary/10 text-primary",
+                    )}
+                    onClick={() => {
+                      if (state.selectedId !== item.profileId)
+                        void state.selectProfile(item.profileId);
+                    }}
+                  >
+                    <span
+                      className="block truncate text-sm font-medium"
+                      title={item.name}
+                    >
+                      {item.name}
+                    </span>
+                  </button>
+                ))}
+                {profiles.length === 0 ? (
+                  <p
+                    className="p-3 text-sm text-muted-foreground"
+                    role="status"
+                  >
+                    No matching profiles.
+                  </p>
+                ) : null}
+              </div>
+            </Card>
+          </>
+        )}
         {state.loading ? <LoadingState label="Loading settings…" /> : null}
         {state.profile && state.catalog && generalDraft ? (
           <ProfileEditor

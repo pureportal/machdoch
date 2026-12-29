@@ -56,13 +56,7 @@ export function CloudSettings({
         <OrganizationBranding organization={data.organization} />
       )}
       {section === "members" && (
-        <section
-          className="cloud-settings-section"
-          aria-labelledby="members-heading"
-        >
-          <header>
-            <h2 id="members-heading">Members</h2>
-          </header>
+        <section className="cloud-settings-section" aria-label="Members">
           <ul className="cloud-member-list">
             {data.members.map((person) => (
               <li key={person.id}>
@@ -74,6 +68,7 @@ export function CloudSettings({
                 <span>{person.active ? person.roleName : "Suspended"}</span>
                 {editable(person) && (
                   <Button
+                    size="sm"
                     variant="outline"
                     aria-label={`Edit access for ${person.name}`}
                     onClick={() => setMember(person)}

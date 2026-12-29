@@ -1,15 +1,19 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { FileText } from "lucide-react";
+import { useEffect, useState, type ReactElement } from "react";
 import { api, call } from "@/api/client";
 import { defaultPulseInstructions } from "@/lib/cloud-pulse-contract";
+import { Slot } from "radix-ui";
 import { FormDialog } from "@/components/form-dialog";
 import { Button } from "@/components/ui/button";
 import { MarkdownTextarea } from "./markdown-textarea";
 import { useToast } from "./toast";
 
-export function PulseInstructionsEditor() {
+export function PulseInstructionsEditor({
+  children,
+}: {
+  children: ReactElement<{ onClick?: () => void }>;
+}) {
   const toast = useToast();
   const [open, setOpen] = useState(false);
   const [text, setText] = useState<string | null>(null);
@@ -26,10 +30,7 @@ export function PulseInstructionsEditor() {
   }, [open, toast]);
   return (
     <>
-      <Button variant="ghost" size="sm" onClick={() => setOpen(true)}>
-        <FileText aria-hidden="true" />
-        Instructions
-      </Button>
+      <Slot.Root onClick={() => setOpen(true)}>{children}</Slot.Root>
       <FormDialog
         open={open}
         onOpenChange={setOpen}

@@ -1,6 +1,6 @@
 "use client";
 
-import { LoadingState } from "@machdoch/product-ui";
+import { LoadingState } from "@machdoch/product-ui/loading-state";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, call, type CloudLabel } from "@/api/client";
 import { labelColors } from "@/lib/cloud-label-contract";
@@ -61,8 +61,13 @@ export function LabelManager({
   }, [open, refresh]);
   return (
     <>
-      <Button variant="outline" onClick={() => setOpen(true)}>
-        Labels
+      <Button
+        variant="outline"
+        size="sm"
+        aria-label={`${writable ? "Edit" : "View"} ${teamName} labels`}
+        onClick={() => setOpen(true)}
+      >
+        {writable ? "Edit" : "View"}
       </Button>
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent aria-describedby={undefined}>

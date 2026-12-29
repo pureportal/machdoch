@@ -3,6 +3,7 @@
 import { useState } from "react";
 import type { GitReviewSettings } from "@/lib/cloud-git-contract";
 import { api, call, ifMatch } from "@/api/client";
+import { Switch } from "@/components/ui/switch";
 
 type ReviewToggleKey = keyof Omit<GitReviewSettings, "revision">;
 
@@ -52,11 +53,8 @@ export function GitReviewSettingsSection({
             {group.toggles.map((toggle) => (
               <li key={toggle.key}>
                 <span id={`git-review-${toggle.key}`}>{toggle.label}</span>
-                <button
-                  type="button"
-                  role="switch"
-                  className="cloud-automation-switch"
-                  aria-checked={settings[toggle.key]}
+                <Switch
+                  checked={settings[toggle.key]}
                   aria-labelledby={`git-review-${toggle.key}`}
                   disabled={pending}
                   onClick={() => {

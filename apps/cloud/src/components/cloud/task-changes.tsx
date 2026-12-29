@@ -2,7 +2,7 @@
 
 import { Fragment, useEffect, useState } from "react";
 import { FileDiff } from "lucide-react";
-import { LoadingState } from "@machdoch/product-ui";
+import { LoadingState } from "@machdoch/product-ui/loading-state";
 import type { ReviewFinding } from "@machdoch/fleet-protocol/cloud-delivery";
 import type { DiffFile } from "@/lib/unified-diff";
 import { Button } from "@/components/ui/button";

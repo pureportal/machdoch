@@ -14,9 +14,12 @@ import {
   Users,
   Bot,
 } from "lucide-react";
+import type { CloudIssueRelation } from "@/lib/cloud-relation-contract";
 import { IssueDeliveryTimeline } from "./issue-delivery";
 import { IssuePullRequests } from "./issue-pull-requests";
 import { IssueCustomerRequests } from "./issue-customer-requests";
+import type { CloudAutomation } from "@/lib/cloud-automation-contract";
+import type { CloudComment } from "@/lib/cloud-comment-contract";
 import type { CloudIssue, CloudWorkspace } from "@/lib/cloud-contract";
 import type { IssueChangeSet } from "@/lib/cloud-issue-changes-contract";
 import {
@@ -28,6 +31,7 @@ import {
 } from "@/api/client";
 import { readIssue } from "@/api/issues";
 import { CloudRequestError } from "./api-client";
+import type { IssueSubscription } from "@/lib/cloud-favorite-contract";
 import { PokerPanel } from "./poker-panel";
 import { IssueComments } from "./comments";
 import { TaskList } from "./task-list";
@@ -92,6 +96,7 @@ const pollMs = 15_000;
 
 function Property({
   label,
+  property,
   writable,
   options,
   value,
@@ -99,6 +104,7 @@ function Property({
   onSelect,
 }: {
   label: string;
+  property: string;
   writable: boolean;
   options: PropertyOption[];
   value: string;
@@ -117,13 +123,15 @@ function Property({
           <button
             type="button"
             className="cloud-property-value"
-            aria-label={label}
+            data-property={property}
           >
+            <span className="sr-only">{label}: </span>
             {display}
           </button>
         </PropertyMenu>
       ) : (
-        <span className="cloud-property-value" aria-label={label}>
+        <span className="cloud-property-value">
+          <span className="sr-only">{label}: </span>
           {display}
         </span>
       )}
@@ -131,12 +139,23 @@ function Property({
   );
 }
 
+interface IssueActivity {
+  comments: CloudComment[];
+  history: IssueHistoryEntry[];
+  relations: CloudIssueRelation[];
+  subscription: IssueSubscription;
+}
+
 export function IssueEditor({
   initial,
+  activity,
+  automations,
   workspace,
   favorite,
 }: {
   initial: CloudIssue;
+  activity: IssueActivity;
+  automations: CloudAutomation[];
   workspace: CloudWorkspace;
   favorite: boolean;
 }) {
@@ -148,7 +167,7 @@ export function IssueEditor({
     "idle",
   );
   const [conflict, setConflict] = useState("");
-  const [history, setHistory] = useState<IssueHistoryEntry[]>([]);
+  const [history, setHistory] = useState(activity.history);
   const [opened, setOpened] = useState<string[]>([]);
   const [criteriaOpen, setCriteriaOpen] = useState(false);
   const latest = useRef(initial);
@@ -157,7 +176,7 @@ export function IssueEditor({
   latest.current = issue;
   const writable = holderCan(workspace.actor, "issues.edit");
   const team = workspace.teams.find((entry) => entry.id === issue.teamId)!;
-  const relations = useIssueRelations(issue.id);
+  const relations = useIssueRelations(issue.id, activity.relations);
   const milestones = useProjectMilestones(issue.projectId);
   const milestone = milestones.find((entry) => entry.id === issue.milestoneId);
   useAgentPageEntity({
@@ -284,7 +303,7 @@ export function IssueEditor({
           writable &&
           !issue.archived && (
             <>
-              <IssueAutomations issueId={issue.id} />
+              <IssueAutomations issueId={issue.id} automations={automations} />
               {!["triage", "complete", "canceled"].includes(issue.state) && (
                 <IssueDelegate
                   issue={issue}
@@ -418,9 +437,15 @@ export function IssueEditor({
             issue={issue}
             workspace={workspace}
             history={history}
+            initialComments={activity.comments}
+            initialSubscription={activity.subscription}
           />
         </div>
-        <aside className="cloud-issue-aside" aria-label="Issue properties">
+        <aside
+          className="cloud-issue-aside"
+          aria-label="Issue properties"
+          data-issue-properties=""
+        >
           <section
             className="cloud-aside-section cloud-aside-properties"
             aria-label="Properties"
@@ -429,13 +454,15 @@ export function IssueEditor({
               <h2>Properties</h2>
             </header>
             <div className="cloud-property">
-              <span className="cloud-property-value" aria-label="Team">
+              <span className="cloud-property-value">
+                <span className="sr-only">Team: </span>
                 <Users size={14} aria-hidden="true" />
                 {team.name}
               </span>
             </div>
             <Property
               label="Status"
+              property="status"
               writable={writable}
               options={statusOptions(workspace, [issue.teamId])}
               value={JSON.stringify(issue.status)}
@@ -448,6 +475,7 @@ export function IssueEditor({
             />
             <Property
               label="Priority"
+              property="priority"
               writable={writable}
               options={priorityOptions}
               value={issue.priority}
@@ -463,6 +491,7 @@ export function IssueEditor({
             />
             <Property
               label="Assignee"
+              property="assignee"
               writable={writable}
               options={assigneeOptions(workspace)}
               value={assigneeValue(issue)}
@@ -493,6 +522,7 @@ export function IssueEditor({
             />
             <Property
               label="Estimate"
+              property="estimate"
               writable={writable}
               options={estimateOptions(team, issue.estimate)}
               value={issue.estimate ?? noValue}
@@ -515,6 +545,7 @@ export function IssueEditor({
             />
             <Property
               label="Cycle"
+              property="cycle"
               writable={writable}
               options={cycleOptions(workspace, issue.teamId, issue.cycleId)}
               value={issue.cycleId ?? noValue}
@@ -556,6 +587,7 @@ export function IssueEditor({
             </header>
             <Property
               label="Project"
+              property="project"
               writable={writable}
               options={projectOptions(workspace, issue.teamId)}
               value={issue.projectId ?? noValue}
@@ -579,6 +611,7 @@ export function IssueEditor({
             {project && (
               <Property
                 label="Milestone"
+                property="milestone"
                 writable={writable}
                 options={[
                   { value: noValue, label: "No milestone" },

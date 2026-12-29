@@ -1,8 +1,3 @@
-.cloud-team-home-title {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
 .cloud-team-home {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 300px;

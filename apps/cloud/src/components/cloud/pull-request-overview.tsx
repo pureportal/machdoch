@@ -1,4 +1,3 @@
-import Link from "next/link";
 import {
   CircleCheck,
   CircleDashed,
@@ -10,6 +9,7 @@ import type {
   CloudPullRequestDetails,
   GitCheckRun,
 } from "@/lib/cloud-git-contract";
+import { IntentLink } from "./intent-link";
 import { StateIcon } from "./issue-properties";
 import { PullRequestStack } from "./pull-request-stack";
 
@@ -101,10 +101,10 @@ export function PullRequestOverview({
             {details.issues.map((issue) => (
               <li key={issue.id}>
                 <StateIcon state={issue.state} />
-                <Link href={`/cloud/issues/${issue.id}`} prefetch={false}>
+                <IntentLink href={`/cloud/issues/${issue.id}`}>
                   <span className="cloud-issue-key">{issue.identifier}</span>
                   <span>{issue.title}</span>
-                </Link>
+                </IntentLink>
                 <span className="cloud-pull-request-muted">
                   {issue.statusName}
                 </span>

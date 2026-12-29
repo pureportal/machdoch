@@ -7,6 +7,7 @@ import {
   issueBreakdown,
   type BreakdownKind,
 } from "@/lib/issue-breakdown";
+import { Segmented } from "@/components/ui/segmented";
 import { PersonAvatar } from "./person-avatar";
 
 function entryName(
@@ -31,6 +32,10 @@ function entryName(
     : "No label";
 }
 
+const breakdownOptions = (Object.keys(breakdownKinds) as BreakdownKind[]).map(
+  (value) => ({ value, label: breakdownKinds[value] }),
+);
+
 export function IssueBreakdownCard({
   issues,
   workspace,
@@ -42,18 +47,13 @@ export function IssueBreakdownCard({
   const entries = issueBreakdown(issues, kind);
   return (
     <section className="cloud-card cloud-breakdown" aria-label="Breakdown">
-      <div className="cloud-breakdown-tabs" role="group" aria-label="Group by">
-        {(Object.keys(breakdownKinds) as BreakdownKind[]).map((entry) => (
-          <button
-            key={entry}
-            type="button"
-            aria-pressed={kind === entry}
-            onClick={() => setKind(entry)}
-          >
-            {breakdownKinds[entry]}
-          </button>
-        ))}
-      </div>
+      <Segmented
+        label="Group by"
+        layout="fill"
+        value={kind}
+        onChange={setKind}
+        options={breakdownOptions}
+      />
       {!entries.length ? (
         <p className="cloud-empty-inline">No issues.</p>
       ) : (

@@ -1,6 +1,6 @@
 "use client";
 
-import { LoadingState } from "@machdoch/product-ui";
+import { LoadingState } from "@machdoch/product-ui/loading-state";
 import { useEffect, useRef, useState } from "react";
 import type {
   ArtifactPreview,
@@ -118,9 +118,7 @@ export function TaskFiles({
       {rows(currentFiles)}
       {previousCommits.length > 0 && (
         <details className="mt-4">
-          <summary className="cursor-pointer text-sm text-muted-foreground">
-            Earlier candidates
-          </summary>
+          <summary>Earlier candidates</summary>
           <div className="mt-4 grid gap-4">
             {previousCommits.map((commit) => (
               <div key={commit}>
@@ -140,7 +138,7 @@ export function TaskFiles({
         }}
       >
         <DialogContent
-          className="max-w-4xl"
+          size="xl"
           aria-describedby={undefined}
           onCloseAutoFocus={(event) => {
             if (returnFocus.current?.isConnected) {

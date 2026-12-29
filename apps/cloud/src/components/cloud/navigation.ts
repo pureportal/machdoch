@@ -3,7 +3,6 @@ import {
   BrainCircuit,
   CalendarRange,
   CircleDot,
-  CircleDotDashed,
   CircleUserRound,
   FolderKanban,
   GitPullRequest,
@@ -58,6 +57,44 @@ export const sidebarIcons: Record<SidebarItemId, LucideIcon> = {
   providers: Layers,
   settings: Settings2,
 };
+
+export const goToKeys: Partial<Record<SidebarItemId, string>> = {
+  inbox: "i",
+  my_issues: "m",
+  pulse: "u",
+  agent: "a",
+  activity: "y",
+  issues: "e",
+  pull_requests: "r",
+  initiatives: "n",
+  projects: "p",
+  views: "v",
+  cycles: "c",
+  releases: "l",
+  automations: "o",
+  clients: "d",
+  teams: "t",
+  settings: "s",
+};
+
+export function goToTargets(access: SidebarAccess): {
+  href: string;
+  label: string;
+  key: string;
+}[] {
+  return sidebarItems.flatMap((item) => {
+    const key = goToKeys[item.id];
+    return key && canSeeSidebarItem(item, access)
+      ? [
+          {
+            href: sidebarPages(item, access)[0]!.href,
+            label: item.label,
+            key,
+          },
+        ]
+      : [];
+  });
+}
 
 export function navigationItem(
   item: SidebarItem,
@@ -123,10 +160,22 @@ export function navigationSection(
   return null;
 }
 
-export const pageNavigation: NavigationItem[] = [
-  { href: "/cloud/triage", label: "Triage", icon: CircleDotDashed },
-  { href: "/cloud/settings/profile", label: "Account", icon: CircleUserRound },
-];
+export function currentNavigationLabel(
+  access: SidebarAccess,
+  pathname: string,
+  search: URLSearchParams,
+): string | null {
+  if (pathname === "/cloud/triage") return "Triage";
+  const items = navigationFor({ ...access, git: true });
+  const current =
+    items.find((item) => isNavigationActive(item.href, pathname, search)) ??
+    items.find(
+      (item) =>
+        !item.href.includes("?") &&
+        (pathname === item.href || pathname.startsWith(`${item.href}/`)),
+    );
+  return current?.label ?? null;
+}
 
 export function isNavigationActive(
   href: string,

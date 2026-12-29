@@ -57,72 +57,6 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.cloud-automation-switch {
-  position: relative;
-  flex-shrink: 0;
-  width: 32px;
-  height: 18px;
-  border-radius: 999px;
-  background: var(--input);
-  transition: background 0.15s;
-}
-.cloud-automation-switch::after {
-  content: "";
-  position: absolute;
-  top: 2px;
-  left: 2px;
-  width: 14px;
-  height: 14px;
-  border-radius: 50%;
-  background: var(--card);
-  transition: transform 0.15s;
-}
-.cloud-automation-switch[aria-checked="true"] {
-  background: var(--primary);
-}
-.cloud-automation-switch[aria-checked="true"]::after {
-  transform: translateX(14px);
-}
-.cloud-automation-switch:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-.cloud-automation-switch:focus-visible {
-  outline: 2px solid var(--ring);
-  outline-offset: 2px;
-}
-.cloud-automation-detail {
-  position: sticky;
-  top: 16px;
-  display: grid;
-  gap: 16px;
-  padding: 20px;
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  background: var(--card);
-  min-width: 0;
-}
-.cloud-automation-detail > header {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 10px;
-  flex-wrap: wrap;
-}
-.cloud-automation-detail h2 {
-  font-size: 15px;
-  font-weight: 600;
-  overflow-wrap: anywhere;
-}
-.cloud-automation-detail h3 {
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--muted-foreground);
-}
-.cloud-automation-detail [role="alert"] {
-  color: var(--cloud-danger);
-  font-size: 12px;
-}
 .cloud-automation-facts {
   display: grid;
   grid-template-columns: 80px minmax(0, 1fr);
@@ -332,6 +266,7 @@
   font-weight: 400;
   font-size: 13px;
   cursor: pointer;
+  line-height: 1.4;
 }
 .cloud-automation-action {
   display: grid;
@@ -385,9 +320,6 @@
   .cloud-automation-layout {
     grid-template-columns: minmax(0, 1fr);
   }
-  .cloud-automation-detail {
-    position: static;
-  }
 }
 .cloud-automation-hint {
   margin: 0;
@@ -398,9 +330,6 @@
   display: grid;
   gap: 20px;
   min-width: 0;
-}
-.cloud-loop-detail > .cloud-page-header {
-  margin-bottom: 0;
 }
 .cloud-loop-detail [role="alert"] {
   color: var(--cloud-danger);
@@ -611,7 +540,6 @@
   text-underline-offset: 3px;
 }
 .cloud-loop-table .cloud-loop-team-row > th {
-  display: table-cell;
   padding-block: 4px;
   background: var(--cloud-subtle);
   color: var(--muted-foreground);
@@ -649,14 +577,6 @@
   .cloud-form-grid-3 {
     grid-template-columns: minmax(0, 1fr);
   }
-}
-.cloud-loop-switch-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  font-size: 13px;
-  font-weight: 500;
 }
 .cloud-loop-usage {
   display: grid;

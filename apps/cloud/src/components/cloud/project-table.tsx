@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import type {
   CloudProject,
   CloudProjectProgress,
@@ -12,6 +11,7 @@ import {
   type ProjectHealth as HealthValue,
 } from "@/lib/cloud-project-update-contract";
 import type { CloudInitiative } from "@/lib/cloud-initiative-contract";
+import { IntentLink } from "./intent-link";
 import { PersonAvatar } from "./person-avatar";
 import { RelativeTime } from "./relative-time";
 import { ProjectEditor } from "./project-editor";
@@ -24,7 +24,7 @@ const targetFormat = new Intl.DateTimeFormat("en", {
 });
 
 export const projectTabs = {
-  all: { label: "All projects", statuses: null },
+  all: { label: "All", statuses: null },
   active: { label: "Active", statuses: ["planned", "active", "paused"] },
   backlog: { label: "Backlog", statuses: ["backlog"] },
   closed: { label: "Closed", statuses: ["completed", "canceled"] },
@@ -173,12 +173,12 @@ export function ProjectTable({
                       data-state={projectStatusStates[project.status]}
                       aria-hidden="true"
                     />
-                    <Link
+                    <IntentLink
                       href={`/cloud/projects/${project.id}`}
-                      prefetch={false}
+                      data-list-item=""
                     >
                       {project.name}
-                    </Link>
+                    </IntentLink>
                   </span>
                   <span role="cell">
                     <ProjectHealth
@@ -197,13 +197,12 @@ export function ProjectTable({
                           initiative.projectIds.includes(project.id),
                         )
                         .map((initiative) => (
-                          <Link
+                          <IntentLink
                             key={initiative.id}
                             href={`/cloud/initiatives/${initiative.id}`}
-                            prefetch={false}
                           >
                             {initiative.name}
-                          </Link>
+                          </IntentLink>
                         ))}
                     </span>
                   )}
@@ -219,6 +218,7 @@ export function ProjectTable({
                     ) : (
                       <span
                         className="cloud-avatar-empty"
+                        role="img"
                         aria-label="No lead"
                       />
                     )}

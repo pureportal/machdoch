@@ -1,7 +1,6 @@
 "use client";
 
 import { pollWhileVisible } from "@machdoch/product-ui/view-visibility";
-import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Plus, X } from "lucide-react";
 import type { CloudIssue } from "@/lib/cloud-contract";
@@ -10,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { FormDialog } from "@/components/form-dialog";
 import { allPages, api, call } from "@/api/client";
 import { CloudRequestError } from "./api-client";
+import { IntentLink } from "./intent-link";
 import { LinkIssueDialog } from "./link-issue-dialog";
 
 export interface IssueRelationsState {
@@ -18,8 +18,11 @@ export interface IssueRelationsState {
   refresh: () => Promise<void>;
 }
 
-export function useIssueRelations(issueId: string): IssueRelationsState {
-  const [relations, setRelations] = useState<CloudIssueRelation[]>([]);
+export function useIssueRelations(
+  issueId: string,
+  initial: CloudIssueRelation[],
+): IssueRelationsState {
+  const [relations, setRelations] = useState(initial);
   const [error, setError] = useState("");
   const sequence = useRef(0);
   const load = useCallback(
@@ -104,12 +107,12 @@ export function IssueSubIssues({
                 data-state={relation.issue.state}
                 aria-label={relation.issue.statusName}
               />
-              <Link href={`/cloud/issues/${relation.issue.id}`}>
+              <IntentLink href={`/cloud/issues/${relation.issue.id}`}>
                 <span className="cloud-issue-key">
                   {relation.issue.identifier}
                 </span>
                 <span>{relation.issue.title}</span>
-              </Link>
+              </IntentLink>
             </li>
           ))}
         </ul>
@@ -248,12 +251,12 @@ export function IssueRelationSidebar({
                   data-state={relation.issue.state}
                   aria-label={relation.issue.statusName}
                 />
-                <Link href={`/cloud/issues/${relation.issue.id}`}>
+                <IntentLink href={`/cloud/issues/${relation.issue.id}`}>
                   <span className="cloud-issue-key">
                     {relation.issue.identifier}
                   </span>{" "}
                   {relation.issue.title}
-                </Link>
+                </IntentLink>
                 {writable && (
                   <button
                     type="button"

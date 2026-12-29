@@ -9,28 +9,30 @@ export const Dialog = DialogPrimitive.Root;
 export const DialogTrigger = DialogPrimitive.Trigger;
 export const DialogClose = DialogPrimitive.Close;
 
+export type DialogSize = "sm" | "md" | "lg" | "xl";
+
 export function DialogContent({
   className,
   children,
   closeDisabled = false,
+  size = "md",
   ...props
 }: React.ComponentProps<typeof DialogPrimitive.Content> & {
   closeDisabled?: boolean;
+  size?: DialogSize;
 }): React.ReactElement {
   return (
     <DialogPrimitive.Portal>
-      <DialogPrimitive.Overlay className="fleet-overlay fixed inset-0 z-50 bg-slate-950/50 backdrop-blur-sm" />
+      <DialogPrimitive.Overlay className="fleet-overlay" />
       <DialogPrimitive.Content
-        className={cn(
-          "fleet-dialog fixed left-1/2 top-[calc(var(--m-viewport-offset-top,0px)+var(--m-viewport-height,100dvh)/2)] z-50 grid min-w-0 max-h-[calc(var(--m-viewport-height,100dvh)-2rem)] w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 gap-6 overflow-y-auto overscroll-contain rounded-xl border border-border bg-card p-5 shadow-2xl outline-none sm:p-7",
-          className,
-        )}
+        className={cn("fleet-dialog", className)}
+        data-size={size}
         {...props}
       >
-        {children}
+        <div className="fleet-dialog-body">{children}</div>
         <DialogPrimitive.Close
           disabled={closeDisabled}
-          className="absolute right-2 top-2 grid size-9 cursor-pointer place-items-center rounded-md text-muted-foreground outline-none hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
+          className="fleet-dialog-close"
         >
           <X className="size-4" />
           <span className="sr-only">Close</span>
@@ -46,10 +48,7 @@ export function DialogTitle({
 }: React.ComponentProps<typeof DialogPrimitive.Title>): React.ReactElement {
   return (
     <DialogPrimitive.Title
-      className={cn(
-        "pr-9 [overflow-wrap:anywhere] text-lg font-semibold",
-        className,
-      )}
+      className={cn("fleet-dialog-title", className)}
       {...props}
     />
   );
@@ -73,13 +72,5 @@ export function DialogFooter({
   className,
   ...props
 }: React.ComponentProps<"div">): React.ReactElement {
-  return (
-    <div
-      className={cn(
-        "fleet-dialog-footer flex flex-wrap justify-end gap-2 border-t pt-5",
-        className,
-      )}
-      {...props}
-    />
-  );
+  return <div className={cn("fleet-dialog-footer", className)} {...props} />;
 }

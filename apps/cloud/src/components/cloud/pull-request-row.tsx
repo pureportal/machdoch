@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import {
   CircleCheck,
   CircleDashed,
@@ -13,6 +12,7 @@ import type {
   CloudPullRequestListing,
 } from "@/lib/cloud-git-contract";
 import { attentionReasons, type AttentionReason } from "@/lib/git-automation";
+import { IntentLink } from "./intent-link";
 import { PullRequestStageIcon } from "./pull-request-state";
 import { RelativeTime } from "./relative-time";
 
@@ -80,9 +80,12 @@ export function PullRequestRow({ entry }: { entry: CloudPullRequestListing }) {
     <li className="cloud-pull-request-row">
       <PullRequestStageIcon stage={pullRequest.stage} />
       <div className="cloud-pull-request-row-main">
-        <Link href={`/cloud/pull-requests/${pullRequest.id}`} prefetch={false}>
+        <IntentLink
+          href={`/cloud/pull-requests/${pullRequest.id}`}
+          data-list-item=""
+        >
           {pullRequest.title}
-        </Link>
+        </IntentLink>
         <span className="cloud-pull-request-row-meta">
           <span>
             {pullRequest.repository}#{pullRequest.number}
@@ -110,14 +113,13 @@ export function PullRequestRow({ entry }: { entry: CloudPullRequestListing }) {
       <div className="cloud-pull-request-row-side">
         <span className="cloud-pull-request-row-issues">
           {issues.map((issue) => (
-            <Link
+            <IntentLink
               key={issue.id}
               href={`/cloud/issues/${issue.id}`}
-              prefetch={false}
               title={`${issue.identifier} ${issue.title} · ${issue.statusName}`}
             >
               {issue.identifier}
-            </Link>
+            </IntentLink>
           ))}
         </span>
         <Signals pullRequest={pullRequest} />

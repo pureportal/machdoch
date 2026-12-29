@@ -127,7 +127,6 @@ export function createMobileDevice(socket) {
           },
         ],
         tags: [],
-        statuses: ["empty"],
       };
     if (command === "get_session_composer_text")
       return {

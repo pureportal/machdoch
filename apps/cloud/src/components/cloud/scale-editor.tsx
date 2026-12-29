@@ -23,6 +23,8 @@ export function EstimateScaleEditor({ team }: { team: CloudTeam }) {
     <>
       <Button
         variant="outline"
+        size="sm"
+        aria-label="Edit estimate scale"
         onClick={() => {
           setCards(
             team.estimateScale.map((card) => ({
@@ -33,7 +35,7 @@ export function EstimateScaleEditor({ team }: { team: CloudTeam }) {
           setOpen(true);
         }}
       >
-        Estimate scale
+        Edit
       </Button>
       <FormDialog
         title={`${team.name} estimate scale`}

@@ -1,7 +1,7 @@
 "use client";
 
 import { pollWhileVisible } from "@machdoch/product-ui/view-visibility";
-import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ArrowUpRight,
@@ -24,14 +24,19 @@ import {
 import { Button } from "@/components/ui/button";
 import { readIssue } from "@/api/issues";
 import { allPages, api, call } from "@/api/client";
+import { inboxChangedEvent } from "./events";
+import { IntentLink } from "./intent-link";
 import { IssuePriority } from "./issue-priority";
 import { priorityNames } from "./issue-properties";
+import { useShortcuts } from "./keyboard/shortcut-provider";
+import { useSelectableList } from "./keyboard/use-selectable-list";
 import { PersonAvatar } from "./person-avatar";
 import { RelativeTime } from "./relative-time";
+import { SplitView } from "./split-view";
 import { TaskState } from "./task-state";
 import { useToast } from "./toast";
+import { ViewTabs } from "./view-tabs";
 
-export const inboxChangedEvent = "machdoch:inbox-changed";
 const pollMs = 20_000;
 const priorityKinds: InboxEntry["kind"][] = [
   "assigned",
@@ -73,10 +78,10 @@ function IssuePreview({ entry }: { entry: InboxEntry }) {
                   : "AI task")}
         </span>
         <Button asChild variant="ghost" size="sm">
-          <Link href={inboxEntryPath(entry)} prefetch={false}>
+          <IntentLink href={inboxEntryPath(entry)}>
             Open
             <ArrowUpRight />
-          </Link>
+          </IntentLink>
         </Button>
       </header>
       <h2>
@@ -118,6 +123,7 @@ function IssuePreview({ entry }: { entry: InboxEntry }) {
 }
 
 export function Inbox({ initial }: { initial: InboxEntry[] }) {
+  const router = useRouter();
   const toast = useToast();
   const [entries, setEntries] = useState(initial);
   const [tab, setTab] = useState<InboxTab>("priority");
@@ -198,165 +204,162 @@ export function Inbox({ initial }: { initial: InboxEntry[] }) {
       ),
     [update],
   );
-  useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
-      const target = event.target as HTMLElement | null;
-      if (
-        event.metaKey ||
-        event.ctrlKey ||
-        event.altKey ||
-        target?.closest("input,textarea,select,[role=dialog]")
-      )
-        return;
-      const index = visible.findIndex((entry) => entry.id === selectedId);
-      if (event.key === "j" || event.key === "ArrowDown") {
-        const next = visible[Math.min(visible.length - 1, index + 1)];
-        if (next) {
-          event.preventDefault();
-          select(next);
-        }
-      } else if (event.key === "k" || event.key === "ArrowUp") {
-        const previous = visible[Math.max(0, index - 1)];
-        if (previous) {
-          event.preventDefault();
-          select(previous);
-        }
-      } else if (event.key === "e" && selected) {
-        event.preventDefault();
-        const next = visible[index + 1] ?? visible[index - 1];
-        dismiss(selected);
-        setSelectedId(next?.id ?? null);
-      }
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [visible, selectedId, selected, select, dismiss]);
+  const list = useSelectableList(visible, selectedId, select);
+  useShortcuts(
+    selected
+      ? [
+          {
+            keys: ["o"],
+            label: "Open notification",
+            group: "This page",
+            run: () => router.push(inboxEntryPath(selected)),
+          },
+          {
+            keys: ["e"],
+            label: "Dismiss notification",
+            group: "This page",
+            run: () => {
+              const index = visible.indexOf(selected);
+              const next = visible[index + 1] ?? visible[index - 1];
+              dismiss(selected);
+              setSelectedId(next?.id ?? null);
+            },
+          },
+        ]
+      : [],
+  );
   const unread = entries.filter((entry) => !entry.read).length;
   return (
-    <div className="cloud-inbox-layout">
-      <section className="cloud-inbox-pane" aria-label="Notifications">
-        <header className="cloud-inbox-header">
-          <h1>Inbox</h1>
-          {unread > 0 && (
-            <Button
-              variant="ghost"
-              size="icon"
-              aria-label="Mark all read"
-              onClick={() =>
-                update({ kind: "read-all" }, (current) =>
-                  current.map((entry) => ({ ...entry, read: true })),
-                )
-              }
-            >
-              <CheckCheck />
-            </Button>
-          )}
-        </header>
-        <nav className="cloud-inbox-tabs" aria-label="Inbox views">
-          {(["priority", "other"] as const).map((entry) => (
-            <button
-              key={entry}
-              type="button"
-              aria-current={tab === entry ? "page" : undefined}
-              onClick={() => {
-                setTab(entry);
-                setSelectedId(null);
-              }}
-            >
-              {entry === "priority" ? "Priority" : "Other"}
-              {unreadIn(entry) > 0 && <span>{unreadIn(entry)}</span>}
-            </button>
-          ))}
-        </nav>
-        {!visible.length ? (
-          <div className="cloud-inbox-empty">
-            <InboxIcon aria-hidden="true" />
-            <p>You’re all caught up.</p>
-          </div>
-        ) : (
-          <ul className="cloud-inbox-list">
-            {visible.map((entry) => (
-              <li
-                key={entry.id}
-                data-unread={!entry.read || undefined}
-                aria-current={entry.id === selectedId || undefined}
+    <SplitView
+      listLabel="Inbox"
+      detailLabel="Notification"
+      open={selected !== null}
+      onClose={() => setSelectedId(null)}
+      list={
+        <>
+          <header className="cloud-inbox-header">
+            <h1>Inbox</h1>
+            {unread > 0 && (
+              <Button
+                variant="ghost"
+                size="icon"
+                aria-label="Mark all read"
+                onClick={() =>
+                  update({ kind: "read-all" }, (current) =>
+                    current.map((entry) => ({ ...entry, read: true })),
+                  )
+                }
               >
-                <button
-                  type="button"
-                  className="cloud-inbox-entry"
-                  onClick={() => select(entry)}
+                <CheckCheck />
+              </Button>
+            )}
+          </header>
+          <ViewTabs
+            label="Inbox views"
+            current={tab}
+            tabs={[
+              {
+                id: "priority",
+                label: "Priority",
+                count: unreadIn("priority"),
+              },
+              { id: "other", label: "Other", count: unreadIn("other") },
+            ]}
+            onSelect={(id) => {
+              setTab(id);
+              setSelectedId(null);
+            }}
+          />
+          {!visible.length ? (
+            <div className="cloud-inbox-empty">
+              <InboxIcon aria-hidden="true" />
+              <p>You’re all caught up.</p>
+            </div>
+          ) : (
+            <ul ref={list} className="cloud-inbox-list">
+              {visible.map((entry) => (
+                <li
+                  key={entry.id}
+                  data-unread={!entry.read || undefined}
+                  aria-current={entry.id === selectedId || undefined}
                 >
-                  {entry.kind === "task_finished" ? (
-                    <span className="cloud-icon-tile cloud-inbox-icon">
-                      <Bot size={14} aria-hidden="true" />
-                    </span>
-                  ) : entry.kind === "pull_request" ? (
-                    <span className="cloud-icon-tile cloud-inbox-icon">
-                      <GitPullRequest size={14} aria-hidden="true" />
-                    </span>
-                  ) : loopInboxKinds.includes(entry.kind) ? (
-                    <span className="cloud-icon-tile cloud-inbox-icon">
-                      <Repeat size={14} aria-hidden="true" />
-                    </span>
-                  ) : entry.kind === "connected_app" ? (
-                    <span className="cloud-icon-tile cloud-inbox-icon">
-                      <Plug size={14} aria-hidden="true" />
-                    </span>
-                  ) : (
-                    <PersonAvatar name={entry.actor ?? "?"} />
-                  )}
-                  <span className="cloud-inbox-body">
-                    <span className="cloud-inbox-title">
-                      {entry.issueIdentifier && (
-                        <span className="cloud-issue-key">
-                          {entry.issueIdentifier}
+                  <button
+                    type="button"
+                    className="cloud-inbox-entry"
+                    data-item={entry.id}
+                    onClick={() => select(entry)}
+                  >
+                    {entry.kind === "task_finished" ? (
+                      <span className="cloud-icon-tile cloud-inbox-icon">
+                        <Bot size={14} aria-hidden="true" />
+                      </span>
+                    ) : entry.kind === "pull_request" ? (
+                      <span className="cloud-icon-tile cloud-inbox-icon">
+                        <GitPullRequest size={14} aria-hidden="true" />
+                      </span>
+                    ) : loopInboxKinds.includes(entry.kind) ? (
+                      <span className="cloud-icon-tile cloud-inbox-icon">
+                        <Repeat size={14} aria-hidden="true" />
+                      </span>
+                    ) : entry.kind === "connected_app" ? (
+                      <span className="cloud-icon-tile cloud-inbox-icon">
+                        <Plug size={14} aria-hidden="true" />
+                      </span>
+                    ) : (
+                      <PersonAvatar name={entry.actor ?? "?"} />
+                    )}
+                    <span className="cloud-inbox-body">
+                      <span className="cloud-inbox-title">
+                        {entry.issueIdentifier && (
+                          <span className="cloud-issue-key">
+                            {entry.issueIdentifier}
+                          </span>
+                        )}
+                        <span>
+                          {entry.issueTitle ??
+                            entry.projectName ??
+                            entry.runTitle ??
+                            entry.actor}
                         </span>
-                      )}
-                      <span>
-                        {entry.issueTitle ??
-                          entry.projectName ??
-                          entry.runTitle ??
-                          entry.actor}
+                      </span>
+                      <span className="cloud-inbox-detail">
+                        {describeInboxEntry(entry)}
                       </span>
                     </span>
-                    <span className="cloud-inbox-detail">
-                      {describeInboxEntry(entry)}
+                    <span className="cloud-inbox-meta">
+                      <RelativeTime value={entry.createdAt} compact />
+                      {entry.issueState && (
+                        <span
+                          className="cloud-state"
+                          data-state={entry.issueState}
+                          aria-hidden="true"
+                        />
+                      )}
                     </span>
-                  </span>
-                  <span className="cloud-inbox-meta">
-                    <RelativeTime value={entry.createdAt} compact />
-                    {entry.issueState && (
-                      <span
-                        className="cloud-state"
-                        data-state={entry.issueState}
-                        aria-hidden="true"
-                      />
-                    )}
-                  </span>
-                </button>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  className="cloud-inbox-dismiss"
-                  aria-label="Dismiss"
-                  onClick={() => dismiss(entry)}
-                >
-                  <X />
-                </Button>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
-      <section className="cloud-inbox-detail-pane" aria-label="Notification">
-        {selected ? (
-          <IssuePreview key={selected.id} entry={selected} />
-        ) : (
-          <div className="cloud-inbox-placeholder">
-            <InboxIcon aria-hidden="true" />
-          </div>
-        )}
-      </section>
-    </div>
+                  </button>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="cloud-inbox-dismiss"
+                    aria-label="Dismiss"
+                    onClick={() => dismiss(entry)}
+                  >
+                    <X />
+                  </Button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </>
+      }
+    >
+      {selected ? (
+        <IssuePreview key={selected.id} entry={selected} />
+      ) : (
+        <div className="cloud-inbox-placeholder">
+          <InboxIcon aria-hidden="true" />
+        </div>
+      )}
+    </SplitView>
   );
 }

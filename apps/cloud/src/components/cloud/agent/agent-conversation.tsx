@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import {
   ArrowDown,
@@ -21,6 +20,7 @@ import type { CloudWorkspace } from "@/lib/cloud-contract";
 import { holderCan } from "@/lib/cloud-permissions";
 import { sidebarItems } from "@/lib/cloud-sidebar-contract";
 import { Button } from "@/components/ui/button";
+import { IntentLink } from "../intent-link";
 import { PropertyMenu } from "../property-menu";
 import { AgentTurn, contextIcons } from "./agent-turn";
 import { AgentContextPicker, contextKey } from "./agent-context-picker";
@@ -322,8 +322,11 @@ export function AgentConversation({
             </span>
             <h2>Ask Agent</h2>
             <p>{agentDescription}</p>
-            {writable && available && (
-              <div className="cloud-agent-suggestions">
+            {writable && (!settings || available) && (
+              <div
+                className="cloud-agent-suggestions"
+                data-pending={!settings || undefined}
+              >
                 {suggestions[pageEntity?.kind ?? "workspace"].map(
                   (question) => (
                     <button
@@ -401,9 +404,9 @@ export function AgentConversation({
           {canConfigure && (
             <>
               {" "}
-              <Link href="/cloud/settings/ai" className="underline">
+              <IntentLink href="/cloud/settings/ai" className="underline">
                 Configure providers
-              </Link>
+              </IntentLink>
             </>
           )}
         </p>

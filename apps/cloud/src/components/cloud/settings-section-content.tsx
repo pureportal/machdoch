@@ -1,16 +1,16 @@
-import Link from "next/link";
 import { connectTargets } from "@pureportal/catalog";
 import { SLUG, TITLE } from "@/contract/shared";
 import type {
   SettingsAccess,
   SettingsSectionId,
 } from "@/lib/settings-navigation";
-import { settingsSections, teamSettingsHref } from "@/lib/settings-navigation";
+import { teamSettingsHref } from "@/lib/settings-navigation";
 import type { CloudWorkspace } from "@/lib/cloud-contract";
 import { holderCan } from "@/lib/cloud-permissions";
 import { setupChecklist } from "@/lib/setup-checklist";
 import { AppearancePreferences } from "@/components/fleet-appearance";
 import { PrivacyPreferences } from "@/components/usage-analytics";
+import { Button } from "@/components/ui/button";
 import type { requireCloudPageSession } from "@/server/cloud/page-auth";
 import { AccessTokens } from "./access-tokens";
 import { AgentPersonalizationSettings } from "./agent-personalization-settings";
@@ -21,6 +21,7 @@ import { ExecutionSettings } from "./execution-settings";
 import { GitAccountSettings } from "./git-accounts";
 import { GitSettings } from "./git-settings";
 import { IntegrationSettings } from "./integration-settings";
+import { IntentLink } from "./intent-link";
 import { LabelManager } from "./label-manager";
 import { LoopSettingsPanel } from "./loop-settings";
 import { NotificationSettingsPanel } from "./notification-settings";
@@ -59,14 +60,6 @@ function isAdministrationSection(
 ): section is AdministrationSection {
   return administrationSections.has(section);
 }
-
-const sectionLinks: Partial<
-  Record<SettingsSectionId, { href: string; label: string }>
-> = {
-  automations: { href: "/cloud/automations", label: "Open automations" },
-  initiatives: { href: "/cloud/initiatives", label: "Open initiatives" },
-  releases: { href: "/cloud/releases", label: "Open releases" },
-};
 
 export async function SettingsSectionContent({
   section,
@@ -173,6 +166,7 @@ export async function SettingsSectionContent({
       return (
         <div className="cloud-settings">
           <GitAccountSettings
+            initial={await runtime.git.accounts.get(actor)}
             canManage={holderCan(workspace.actor, "git.manage")}
           />
         </div>
@@ -234,27 +228,25 @@ export async function SettingsSectionContent({
       ]);
       const teamsWritable = holderCan(workspace.actor, "teams.manage");
       return (
-        <>
+        <div className="cloud-settings">
           <AiProviderSettings settings={providers} />
-          <div className="cloud-settings">
+          <AgentInstructionsSetting
+            label={`${workspace.organization.name} instructions`}
+            scope="organization"
+            initial={organization["agent.instructions"] ?? ""}
+            writable={holderCan(workspace.actor, "settings.manage")}
+          />
+          {teams.map(({ team, values }) => (
             <AgentInstructionsSetting
-              label={`${workspace.organization.name} instructions`}
-              scope="organization"
-              initial={organization["agent.instructions"] ?? ""}
-              writable={holderCan(workspace.actor, "settings.manage")}
+              key={team.id}
+              label={`${team.name} instructions`}
+              scope="team"
+              teamId={team.id}
+              initial={values["agent.instructions"] ?? ""}
+              writable={teamsWritable}
             />
-            {teams.map(({ team, values }) => (
-              <AgentInstructionsSetting
-                key={team.id}
-                label={`${team.name} instructions`}
-                scope="team"
-                teamId={team.id}
-                initial={values["agent.instructions"] ?? ""}
-                writable={teamsWritable}
-              />
-            ))}
-          </div>
-        </>
+          ))}
+        </div>
       );
     }
     case "execution": {
@@ -322,12 +314,14 @@ export async function SettingsSectionContent({
       return (
         <TeamRows workspace={workspace}>
           {(team) => (
-            <Link
-              className="cloud-text-link"
-              href={teamSettingsHref(team.id, "workflow")}
-            >
-              {settingsSections["workflow-states"].label}
-            </Link>
+            <Button asChild variant="outline" size="sm">
+              <IntentLink
+                href={teamSettingsHref(team.id, "workflow")}
+                aria-label={`${writable ? "Edit" : "View"} ${team.name} statuses`}
+              >
+                {writable ? "Edit" : "View"}
+              </IntentLink>
+            </Button>
           )}
         </TeamRows>
       );
@@ -350,8 +344,14 @@ export async function SettingsSectionContent({
         <div className="cloud-settings">
           <section className="cloud-settings-section">
             <header>
-              <h2>Instructions</h2>
-              {writable && <PulseInstructionsEditor />}
+              <h2>Pulse instructions</h2>
+              {writable && (
+                <PulseInstructionsEditor>
+                  <Button variant="outline" size="sm">
+                    Edit
+                  </Button>
+                </PulseInstructionsEditor>
+              )}
             </header>
           </section>
         </div>
@@ -365,19 +365,12 @@ export async function SettingsSectionContent({
           ]}
         />
       );
-    default: {
-      const link = sectionLinks[section];
+    case "automations":
       return (
         <div className="cloud-empty">
-          <p>Nothing to configure yet.</p>
-          {link && (
-            <Link className="cloud-text-link" href={link.href}>
-              {link.label}
-            </Link>
-          )}
+          <p>Only AI administrators can change these settings.</p>
         </div>
       );
-    }
   }
 }
 

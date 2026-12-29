@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ExternalLink, Megaphone, Plus, X } from "lucide-react";
 import { useState } from "react";
@@ -17,7 +16,9 @@ import type { CloudProduct } from "@/lib/cloud-release-contract";
 import { useAgentPageEntity } from "./agent/agent-shell";
 import { api, call } from "@/api/client";
 import { formText } from "./api-client";
+import { IntentLink } from "./intent-link";
 import { RelationPicker } from "./relation-picker";
+import { PageHeader } from "./page-header";
 import { RelativeTime } from "./relative-time";
 import { useToast } from "./toast";
 
@@ -166,15 +167,15 @@ export function PipelineRelease({
   }
   return (
     <>
-      <header className="cloud-page-header">
-        <h1>
-          <Link href={`/cloud/releases/pipelines/${release.pipelineId}`}>
-            {release.pipelineName}
-          </Link>{" "}
-          › {release.version}
-        </h1>
+      <PageHeader
+        title={`${release.pipelineName} ${release.version}`}
+        back={{
+          href: `/cloud/releases/pipelines/${release.pipelineId}`,
+          label: release.pipelineName,
+        }}
+      >
         {canWrite && (
-          <div className="cloud-release-actions">
+          <>
             <Button variant="outline" onClick={() => setAdding(true)}>
               <Plus />
               Add issue
@@ -185,9 +186,9 @@ export function PipelineRelease({
                 Create launch post
               </Button>
             )}
-          </div>
+          </>
         )}
-      </header>
+      </PageHeader>
       <dl className="cloud-pipeline-fields">
         <dt>Environment</dt>
         <dd>{release.environment}</dd>
@@ -228,7 +229,7 @@ export function PipelineRelease({
           <ul className="cloud-release-list" aria-labelledby="issues">
             {release.issues.map((issue) => (
               <li key={issue.issueId} className="cloud-pipeline-issue">
-                <Link href={`/cloud/issues/${issue.issueId}`}>
+                <IntentLink href={`/cloud/issues/${issue.issueId}`}>
                   <span className="cloud-release-title">
                     <strong>
                       {issue.identifier} {issue.title}
@@ -239,7 +240,7 @@ export function PipelineRelease({
                       {issue.pullRequests.map((pull) => ` · #${pull.number}`)}
                     </span>
                   </span>
-                </Link>
+                </IntentLink>
                 {canWrite && (
                   <Button
                     variant="ghost"

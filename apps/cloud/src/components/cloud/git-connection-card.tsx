@@ -17,6 +17,7 @@ import { CopyField } from "@/components/copy-field";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
 import { api, call, ifMatch } from "@/api/client";
+import { Switch } from "@/components/ui/switch";
 import { GitRepositoryPicker } from "./git-repository-picker";
 import { RelativeTime } from "./relative-time";
 
@@ -93,11 +94,8 @@ export function GitConnectionCard({
         </div>
         <label className="cloud-git-code-access">
           Code access
-          <button
-            type="button"
-            role="switch"
-            className="cloud-automation-switch"
-            aria-checked={connection.codeAccess}
+          <Switch
+            checked={connection.codeAccess}
             aria-label="Code access"
             disabled={pending}
             onClick={() =>
@@ -248,11 +246,8 @@ export function GitConnectionCard({
                 </Select>
                 <label className="cloud-git-code-access">
                   Issues
-                  <button
-                    type="button"
-                    role="switch"
-                    className="cloud-automation-switch"
-                    aria-checked={repository.issueSync}
+                  <Switch
+                    checked={repository.issueSync}
                     aria-label={`Sync issues for ${repository.fullName}`}
                     disabled={pending || !repository.teamId}
                     onClick={() =>

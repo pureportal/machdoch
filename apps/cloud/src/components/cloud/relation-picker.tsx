@@ -1,6 +1,6 @@
 "use client";
 
-import { LoadingState } from "@machdoch/product-ui";
+import { LoadingState } from "@machdoch/product-ui/loading-state";
 import { useEffect, useState } from "react";
 import { api, call, type IssueSummary } from "@/api/client";
 import { Input } from "@/components/ui/input";

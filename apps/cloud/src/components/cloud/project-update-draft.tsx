@@ -4,14 +4,13 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import {
   maximumUpdateSummaryLength,
-  projectHealthLabels,
-  projectHealths,
   type CloudProjectUpdate,
   type ProjectHealth,
 } from "@/lib/cloud-project-update-contract";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { api, call } from "@/api/client";
+import { HealthPicker } from "./health-picker";
 import { MarkdownTextarea } from "./markdown-textarea";
 import { useToast } from "./toast";
 
@@ -46,25 +45,7 @@ export function ProjectUpdateDraft({ draft }: { draft: CloudProjectUpdate }) {
         );
       }}
     >
-      <div
-        className="cloud-health-picker"
-        role="radiogroup"
-        aria-label="Health"
-      >
-        {projectHealths.map((entry) => (
-          <button
-            key={entry}
-            type="button"
-            role="radio"
-            aria-checked={health === entry}
-            data-health={entry}
-            onClick={() => setHealth(entry)}
-          >
-            <span aria-hidden="true" />
-            {projectHealthLabels[entry]}
-          </button>
-        ))}
-      </div>
+      <HealthPicker value={health} onChange={setHealth} />
       <Input
         aria-label="Summary"
         value={summary}

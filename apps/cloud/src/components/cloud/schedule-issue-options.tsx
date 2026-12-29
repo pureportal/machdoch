@@ -27,7 +27,7 @@ export function ScheduleIssueOptions({
       ?.estimateScale.filter((card) => card.points !== null) ?? [];
   return (
     <details ref={detailsRef}>
-      <summary className="cursor-pointer text-sm">Issue options</summary>
+      <summary>Issue options</summary>
       <div className="grid min-w-0 gap-4 pt-4">
         {workspace.workflows.find((workflow) => workflow.teamId === teamId) && (
           <WorkflowStatusField

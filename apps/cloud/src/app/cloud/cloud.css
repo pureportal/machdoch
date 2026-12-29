@@ -1,5 +1,8 @@
 @import "./theme.css";
 @import "./shell.css";
+@import "./page.css";
+@import "./controls.css";
+@import "./keyboard.css";
 @import "./collections.css";
 @import "./issues.css";
 @import "./details.css";
@@ -17,6 +20,7 @@
 @import "./projects.css";
 @import "./inbox.css";
 @import "./sidebar.css";
+@import "./settings.css";
 @import "./providers.css";
 @import "./activity.css";
 @import "./github.css";

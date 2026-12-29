@@ -1,7 +1,6 @@
 "use client";
 
 import { pollWhileVisible } from "@machdoch/product-ui/view-visibility";
-import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { ChevronRight, GitCommitHorizontal } from "lucide-react";
 import type {
@@ -11,6 +10,7 @@ import type {
   GitPullRequestFile,
 } from "@/lib/cloud-git-contract";
 import { allPages, api, call } from "@/api/client";
+import { IntentLink } from "./intent-link";
 import {
   PullRequestStageIcon,
   pullRequestStageLabels,
@@ -48,18 +48,18 @@ function ChangedFiles({ pullRequest }: { pullRequest: CloudPullRequest }) {
     <ul className="cloud-aside-changes">
       {files.slice(0, shownFiles).map((file) => (
         <li key={file.filename}>
-          <Link href={href} prefetch={false} title={file.filename}>
+          <IntentLink href={href} title={file.filename}>
             <code>{file.filename.split("/").at(-1)}</code>
             <span className="cloud-diff-added">+{file.additions}</span>
             <span className="cloud-diff-removed">−{file.deletions}</span>
-          </Link>
+          </IntentLink>
         </li>
       ))}
       {files.length > shownFiles && (
         <li>
-          <Link href={href} prefetch={false} className="cloud-aside-more">
+          <IntentLink href={href} className="cloud-aside-more">
             {files.length - shownFiles} more files
-          </Link>
+          </IntentLink>
         </li>
       )}
     </ul>
@@ -72,9 +72,8 @@ function PullRequestItem({ pullRequest }: { pullRequest: CloudPullRequest }) {
   return (
     <li>
       <div className="cloud-aside-pull-request">
-        <Link
+        <IntentLink
           href={`/cloud/pull-requests/${pullRequest.id}`}
-          prefetch={false}
           title={`${pullRequest.repository}#${pullRequest.number}: ${pullRequestStageLabels[pullRequest.stage]}`}
         >
           <PullRequestStageIcon stage={pullRequest.stage} />
@@ -84,16 +83,16 @@ function PullRequestItem({ pullRequest }: { pullRequest: CloudPullRequest }) {
           <span className="cloud-aside-pull-request-number">
             #{pullRequest.number}
           </span>
-        </Link>
+        </IntentLink>
         {changed && (
           <button
             type="button"
             className="cloud-aside-diffstat"
             aria-expanded={expanded}
-            aria-label={`Changes in #${pullRequest.number}`}
             onClick={() => setExpanded(!expanded)}
           >
             <ChevronRight size={12} aria-hidden="true" />
+            <span className="sr-only">Changes in #{pullRequest.number}: </span>
             <span className="cloud-diff-added">+{pullRequest.additions}</span>
             <span className="cloud-diff-removed">−{pullRequest.deletions}</span>
             <span>

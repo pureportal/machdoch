@@ -1,4 +1,4 @@
-body:has(.cloud-shell, .cloud-auth, .cloud-remote-surface) {
+body:has(.cloud-shell, .cloud-auth) {
   --background: #141519;
   --foreground: #eeedf2;
   --card: #1a1b20;
@@ -20,8 +20,7 @@ body:has(.cloud-shell, .cloud-auth, .cloud-remote-surface) {
   --cloud-warning: #e6be74;
   --cloud-danger: #ff949e;
 }
-html[data-theme="light"]
-  body:has(.cloud-shell, .cloud-auth, .cloud-remote-surface) {
+html[data-theme="light"] body:has(.cloud-shell, .cloud-auth) {
   --background: #ffffff;
   --foreground: #20212a;
   --card: #ffffff;
@@ -42,7 +41,7 @@ html[data-theme="light"]
   --cloud-warning: #96630b;
   --cloud-danger: #bc304b;
 }
-body:has(.cloud-shell, .cloud-auth, .cloud-remote-surface),
+body:has(.cloud-shell, .cloud-auth),
 .cloud-shell {
   --app-sky-100: var(--primary);
   --app-sky-200: var(--primary);
@@ -50,12 +49,12 @@ body:has(.cloud-shell, .cloud-auth, .cloud-remote-surface),
   --app-sky-400: var(--primary);
   --app-sky-500: color-mix(in srgb, var(--primary) 70%, var(--foreground));
 }
-body:has(.cloud-shell, .cloud-auth, .cloud-remote-surface)
+body:has(.cloud-shell, .cloud-auth)
   :where(button, a, input, select, textarea, summary):focus-visible {
   outline: 2px solid var(--ring);
   outline-offset: 3px;
 }
-body:has(.cloud-shell, .cloud-auth, .cloud-remote-surface)
+body:has(.cloud-shell, .cloud-auth)
   :where(
     textarea,
     input:not(
@@ -69,7 +68,7 @@ body:has(.cloud-shell, .cloud-auth, .cloud-remote-surface)
   outline: 1px solid var(--primary);
   outline-offset: -1px;
 }
-body:has(.cloud-shell, .cloud-auth, .cloud-remote-surface)
+body:has(.cloud-shell, .cloud-auth)
   :is(
     .cloud-menu-search,
     [cmdk-input],
@@ -86,7 +85,7 @@ body:has(.cloud-shell, .cloud-auth, .cloud-remote-surface)
   margin: 12px 0;
   overflow-wrap: anywhere;
 }
-.cloud-content :where(p[role="alert"], div[role="alert"]) {
+.cloud-content :where(p[role="alert"], div[role="alert"]:not(.cloud-empty)) {
   padding: 12px 16px;
   border: 1px solid color-mix(in srgb, var(--destructive) 30%, transparent);
   border-radius: 8px;

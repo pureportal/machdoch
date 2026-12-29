@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Archive, ArchiveRestore, KeyRound, Pencil } from "lucide-react";
 import { useState } from "react";
@@ -13,6 +12,8 @@ import {
   type CloudPipeline,
 } from "@/lib/cloud-release-pipeline-contract";
 import { api, call, ifMatch } from "@/api/client";
+import { IntentLink } from "./intent-link";
+import { PageHeader } from "./page-header";
 import { PipelineFormDialog } from "./pipeline-form-dialog";
 import { PipelineWebhookDialog } from "./pipeline-webhook-dialog";
 import { RelativeTime } from "./relative-time";
@@ -80,13 +81,12 @@ export function PipelineDetail({
   }
   return (
     <>
-      <header className="cloud-page-header">
-        <h1>
-          <Link href="/cloud/releases/pipelines">Pipelines</Link> ›{" "}
-          {pipeline.name}
-        </h1>
+      <PageHeader
+        title={pipeline.name}
+        back={{ href: "/cloud/releases/pipelines", label: "Pipelines" }}
+      >
         {canWrite && (
-          <div className="cloud-release-actions">
+          <>
             {pipeline.source === "webhook" && (
               <Button
                 variant="outline"
@@ -109,9 +109,9 @@ export function PipelineDetail({
               <Pencil />
               Edit
             </Button>
-          </div>
+          </>
         )}
-      </header>
+      </PageHeader>
       <dl className="cloud-pipeline-fields">
         <dt>Teams</dt>
         <dd>{pipeline.teams.map((team) => team.name).join(", ")}</dd>
@@ -167,7 +167,7 @@ export function PipelineDetail({
           <ul className="cloud-release-list" aria-labelledby="releases">
             {pipeline.releases.map((release) => (
               <li key={release.id}>
-                <Link
+                <IntentLink
                   href={`/cloud/releases/pipelines/${pipeline.id}/${release.id}`}
                 >
                   <span className="cloud-release-title">
@@ -183,7 +183,7 @@ export function PipelineDetail({
                   <span className="cloud-release-updated">
                     <RelativeTime value={release.deployedAt} compact />
                   </span>
-                </Link>
+                </IntentLink>
               </li>
             ))}
           </ul>

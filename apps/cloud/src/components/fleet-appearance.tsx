@@ -1,6 +1,7 @@
 "use client";
 
-import { AppearanceOptions, useBrowserAppearance } from "@machdoch/product-ui";
+import { AppearanceOptions } from "@machdoch/product-ui/appearance-options";
+import { useBrowserAppearance } from "@machdoch/product-ui/use-browser-appearance";
 
 export function FleetAppearance(): null {
   useBrowserAppearance();
@@ -10,14 +11,13 @@ export function FleetAppearance(): null {
 export function AppearancePreferences(): React.ReactElement {
   const appearance = useBrowserAppearance();
   return (
-    <section className="cloud-settings-section">
-      <h2 className="mb-5 font-semibold">Appearance</h2>
+    <section className="cloud-settings-section" aria-label="Appearance">
       <AppearanceOptions
         settings={appearance.settings}
         onChange={appearance.save}
       />
       {appearance.error ? (
-        <p role="alert" className="mt-3 text-sm text-destructive">
+        <p role="alert" className="cloud-error">
           {appearance.error}
         </p>
       ) : null}

@@ -22,6 +22,7 @@ import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { api, call, ifMatch } from "@/api/client";
 import { formText } from "./api-client";
+import { SettingsActions } from "./settings-page";
 
 export const roleScopeLabels: Record<RoleScope, string> = {
   organization: "All teams",
@@ -51,16 +52,14 @@ export function RoleSettings({
   const role = editing === "new" ? null : editing;
   return (
     <>
-      <section
-        className="cloud-settings-section"
-        aria-labelledby="roles-heading"
-      >
-        <header>
-          <h2 id="roles-heading">Roles</h2>
-          {manage && (
-            <Button onClick={() => setEditing("new")}>Create role</Button>
-          )}
-        </header>
+      {manage && (
+        <SettingsActions>
+          <Button data-create="" onClick={() => setEditing("new")}>
+            Create role
+          </Button>
+        </SettingsActions>
+      )}
+      <section className="cloud-settings-section" aria-label="Roles">
         <ul className="cloud-member-list">
           {roles.map((entry) => (
             <li key={entry.key}>

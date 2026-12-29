@@ -9,6 +9,12 @@ import {
 } from "lucide-react";
 import { Popover } from "radix-ui";
 import { useEffect, useRef, useState, type ReactElement } from "react";
+import {
+  chooseNumberedOption,
+  numberable,
+  OptionNumber,
+} from "@/components/ui/option-menu";
+import { useShortcuts } from "./keyboard/shortcut-provider";
 import type { PropertyOption } from "./property-menu";
 
 export interface FilterMenuField {
@@ -17,15 +23,6 @@ export interface FilterMenuField {
   icon: LucideIcon;
   options: PropertyOption[];
   multiple: boolean;
-}
-
-function isTyping(target: EventTarget | null): boolean {
-  return (
-    target instanceof HTMLElement &&
-    !!target.closest(
-      "input,textarea,select,[contenteditable=true],[role=dialog]",
-    )
-  );
 }
 
 export function FilterMenu({
@@ -53,23 +50,18 @@ export function FilterMenu({
   useEffect(() => {
     if (open) input.current?.focus();
   }, [open, step]);
-  useEffect(() => {
-    if (!shortcut) return;
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (
-        event.key.toLowerCase() !== "f" ||
-        event.metaKey ||
-        event.ctrlKey ||
-        event.altKey ||
-        isTyping(event.target)
-      )
-        return;
-      event.preventDefault();
-      setOpen(true);
-    };
-    document.addEventListener("keydown", onKeyDown);
-    return () => document.removeEventListener("keydown", onKeyDown);
-  }, [shortcut]);
+  useShortcuts(
+    shortcut
+      ? [
+          {
+            keys: ["f"],
+            label: "Filter",
+            group: "This page",
+            run: () => setOpen(true),
+          },
+        ]
+      : [],
+  );
   const change = (next: boolean) => {
     setOpen(next);
     if (!next) {
@@ -85,7 +77,12 @@ export function FilterMenu({
       setQuery("");
     }
   };
-  const valueItem = (entry: FilterMenuField, option: PropertyOption) => {
+  const numbered = field ? numberable(field.options) : true;
+  const valueItem = (
+    entry: FilterMenuField,
+    option: PropertyOption,
+    index = -1,
+  ) => {
     const active = selected(entry.key).includes(option.value);
     return (
       <Command.Item
@@ -105,7 +102,8 @@ export function FilterMenu({
         <span className="cloud-menu-label">
           {field ? option.label : `${entry.label}: ${option.label}`}
         </span>
-        {!entry.multiple && active && <Check size={14} />}
+        {!entry.multiple && active && <Check size={14} aria-hidden="true" />}
+        {numbered && <OptionNumber index={index} />}
       </Command.Item>
     );
   };
@@ -119,7 +117,12 @@ export function FilterMenu({
           sideOffset={4}
           collisionPadding={12}
         >
-          <Command label="Filter" loop>
+          <Command
+            key={step}
+            label="Filter"
+            loop
+            onKeyDown={numbered ? chooseNumberedOption : undefined}
+          >
             <div className="cloud-filter-menu-head">
               {field && !initialKey && (
                 <button
@@ -158,8 +161,10 @@ export function FilterMenu({
                 No matches
               </Command.Empty>
               {field
-                ? field.options.map((option) => valueItem(field, option))
-                : fields.map((entry) => {
+                ? field.options.map((option, index) =>
+                    valueItem(field, option, index),
+                  )
+                : fields.map((entry, index) => {
                     const Icon = entry.icon;
                     const count = selected(entry.key).length;
                     return (
@@ -177,6 +182,7 @@ export function FilterMenu({
                           <span className="cloud-filter-count">{count}</span>
                         )}
                         <ChevronRight size={13} aria-hidden="true" />
+                        <OptionNumber index={index} />
                       </Command.Item>
                     );
                   })}

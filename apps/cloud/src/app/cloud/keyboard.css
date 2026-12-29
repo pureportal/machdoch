@@ -1,0 +1,227 @@
+.cloud-keys {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 3px;
+}
+.cloud-keys kbd,
+.cloud-menu-number {
+  display: inline-grid;
+  place-items: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--foreground) 4%, transparent);
+  color: var(--muted-foreground);
+  font-family: inherit;
+  font-size: 10.5px;
+  font-weight: 500;
+  line-height: 1;
+}
+.cloud-key-mac,
+html[data-platform="mac"] .cloud-key-other {
+  display: none;
+}
+html[data-platform="mac"] .cloud-key-mac {
+  display: inline;
+}
+.cloud-palette {
+  position: fixed;
+  top: calc(
+    var(--m-viewport-offset-top, 0px) +
+      clamp(16px, calc(var(--m-viewport-height, 100dvh) * 0.12), 120px)
+  );
+  left: 50%;
+  z-index: 50;
+  width: calc(100% - 32px);
+  max-width: 640px;
+  height: min(460px, calc(var(--m-viewport-height, 100dvh) * 0.7));
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--card);
+  color: var(--foreground);
+  box-shadow: 0 24px 64px #00000066;
+  font-size: 13px;
+  outline: none;
+  translate: -50% 0;
+}
+.cloud-command {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+.cloud-palette-input {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 10px;
+  height: 48px;
+  padding: 0 14px 0 16px;
+  border-bottom: 1px solid var(--border);
+  color: var(--muted-foreground);
+}
+.cloud-palette-input input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  min-height: 0;
+  background: transparent;
+  color: var(--foreground);
+  font-size: 15px;
+  outline: none;
+}
+.cloud-palette-input input::placeholder {
+  color: var(--muted-foreground);
+}
+.cloud-palette-list {
+  flex: 1;
+  min-height: 0;
+  padding: 6px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scroll-padding-block: 32px 6px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--border) transparent;
+}
+.cloud-command [cmdk-group-heading] {
+  padding: 10px 10px 4px;
+  color: var(--muted-foreground);
+  font-size: 11.5px;
+  font-weight: 500;
+}
+.cloud-command [cmdk-item] {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 36px;
+  padding: 5px 10px;
+  border-radius: 7px;
+  cursor: pointer;
+}
+.cloud-command [cmdk-item] > svg {
+  flex-shrink: 0;
+  color: var(--muted-foreground);
+}
+.cloud-command [cmdk-item][data-selected="true"] {
+  background: var(--cloud-hover);
+}
+.cloud-command [cmdk-item][data-selected="true"] > svg {
+  color: var(--foreground);
+}
+.cloud-command [cmdk-item] > .cloud-state,
+.cloud-command [cmdk-item] > .cloud-device-status {
+  flex-shrink: 0;
+  justify-content: center;
+  width: 15px;
+}
+.cloud-command [cmdk-item] > .cloud-device-status {
+  width: 8px;
+}
+.cloud-palette-label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cloud-palette-label .cloud-issue-key {
+  margin-right: 10px;
+}
+.cloud-palette-meta {
+  flex-shrink: 0;
+  color: var(--muted-foreground);
+  font-size: 12px;
+}
+.cloud-shortcut-groups {
+  columns: 2;
+  column-gap: 36px;
+}
+body:has(.cloud-shell) .cloud-shortcut-groups:focus-visible {
+  outline: none;
+}
+.cloud-shortcut-groups section {
+  break-inside: avoid;
+  margin-bottom: 20px;
+}
+.cloud-shortcut-groups h3 {
+  margin-bottom: 4px;
+  color: var(--muted-foreground);
+  font-size: 11.5px;
+  font-weight: 500;
+}
+.cloud-shortcut-groups dl > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 28px;
+}
+.cloud-shortcut-groups dd {
+  display: flex;
+  gap: 10px;
+}
+.cloud-go-to {
+  position: fixed;
+  bottom: 24px;
+  left: 50%;
+  z-index: 60;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(120px, auto));
+  gap: 6px 20px;
+  max-width: calc(100vw - 32px);
+  padding: 14px 18px;
+  border: 1px solid var(--input);
+  border-radius: 12px;
+  background: var(--card);
+  box-shadow: 0 16px 48px #00000059;
+  font-size: 12.5px;
+  translate: -50% 0;
+  animation: cloud-go-to 100ms ease-out 250ms both;
+}
+.cloud-go-to > span {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  white-space: nowrap;
+}
+@keyframes cloud-go-to {
+  from {
+    opacity: 0;
+  }
+}
+@media (max-width: 800px) {
+  .cloud-palette {
+    top: var(--m-viewport-offset-top, 0px);
+    width: 100%;
+    height: var(--m-viewport-height, 100dvh);
+    padding-top: env(safe-area-inset-top);
+    border: 0;
+    border-radius: 0;
+  }
+  .cloud-command [cmdk-item] {
+    min-height: 44px;
+  }
+  .cloud-palette-input {
+    height: 56px;
+  }
+  .cloud-palette-input input {
+    font-size: 16px;
+  }
+  .cloud-palette-list .cloud-keys {
+    display: none;
+  }
+  .cloud-shortcut-groups {
+    columns: 1;
+  }
+  .cloud-go-to {
+    grid-template-columns: repeat(2, minmax(0, auto));
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .cloud-palette {
+    animation: fleet-dialog-enter 120ms ease-out;
+  }
+}

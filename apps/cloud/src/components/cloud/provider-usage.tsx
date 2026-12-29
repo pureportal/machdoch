@@ -5,36 +5,32 @@ import type { ProviderBudget } from "@/lib/cloud-chat-contract";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { api, call } from "@/api/client";
+import { useToast } from "./toast";
 
 export function ProviderUsage({ providerId }: { providerId: string }) {
   const [usage, setUsage] = useState<ProviderBudget | null>(null);
   const [pending, setPending] = useState(false);
-  const [error, setError] = useState("");
+  const toast = useToast();
   return (
     <>
       <Button
+        size="sm"
         variant="outline"
         disabled={pending}
         onClick={() => {
           setPending(true);
-          setError("");
           void call(
             api.GET("/inference-budgets/{providerId}", {
               params: { path: { providerId } },
             }),
           )
             .then(setUsage)
-            .catch((reason: Error) => setError(reason.message))
+            .catch((reason: Error) => toast(reason.message, "error"))
             .finally(() => setPending(false));
         }}
       >
-        Token usage
+        Usage
       </Button>
-      {error && (
-        <p role="alert" className="cloud-error">
-          {error}
-        </p>
-      )}
       <Dialog
         open={usage !== null}
         onOpenChange={(open) => {

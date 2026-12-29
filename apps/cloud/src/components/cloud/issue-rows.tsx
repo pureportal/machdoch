@@ -1,9 +1,8 @@
 "use client";
 
 import { AlarmClock, MessageSquareQuote } from "lucide-react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
-import type { KeyboardEvent, MouseEvent } from "react";
+import type { MouseEvent } from "react";
 import type { CloudIssueSummary, CloudWorkspace } from "@/lib/cloud-contract";
 import type { IssueDisplayProperty } from "@/lib/issue-display";
 import { slaState, slaTimeLeft } from "@/lib/issue-sla";
@@ -20,6 +19,10 @@ import {
 import { issueGroupSummary } from "@/lib/issue-group-summary";
 import type { IssueGroup } from "./issue-grouping";
 import { IssuePriority } from "./issue-priority";
+import { IntentLink } from "./intent-link";
+import { activeListItem } from "./keyboard/page-focus";
+import { useShortcuts } from "./keyboard/shortcut-provider";
+import { useIssuePropertyShortcuts } from "./keyboard/use-property-shortcuts";
 import { PersonAvatar } from "./person-avatar";
 import { useIssueDisplay } from "./use-issue-display";
 
@@ -91,39 +94,37 @@ export function IssueRows({
     }
     router.push(`/cloud/issues/${id}`);
   };
-  const onKeyDown = (event: KeyboardEvent<HTMLElement>) => {
-    if (event.altKey || event.ctrlKey || event.metaKey) return;
-    if ((event.target as HTMLElement).closest("input,[role=dialog]")) return;
-    const links = [
-      ...event.currentTarget.querySelectorAll<HTMLAnchorElement>(
-        "a[data-issue-link]",
-      ),
-    ];
-    const index = links.indexOf(document.activeElement as HTMLAnchorElement);
-    if (event.key === "x" && index !== -1) {
-      event.preventDefault();
-      onToggle(links[index]!.dataset.issueLink!, event.shiftKey);
-      return;
-    }
-    const step =
-      event.key === "j" || event.key === "ArrowDown"
-        ? 1
-        : event.key === "k" || event.key === "ArrowUp"
-          ? -1
-          : 0;
-    if (!step) return;
-    const next = index === -1 ? links[0] : links[index + step];
-    if (!next) return;
-    event.preventDefault();
-    next.focus();
+  const toggleActive = (range: boolean) => {
+    const id = activeListItem()?.dataset.issueLink;
+    if (!id) return false;
+    onToggle(id, range);
+    return true;
   };
+  useIssuePropertyShortcuts(writable);
+  useShortcuts(
+    writable
+      ? [
+          {
+            keys: ["x"],
+            label: "Select",
+            group: "Lists",
+            run: () => toggleActive(false),
+          },
+          {
+            keys: ["shift+x"],
+            label: "Select range",
+            group: "Lists",
+            run: () => toggleActive(true),
+          },
+        ]
+      : [],
+  );
   return (
     <div
       className="cloud-issue-rows"
       data-density={density}
       role="region"
       aria-label="Issues"
-      onKeyDown={onKeyDown}
     >
       {groups
         .filter((group) => showEmpty || group.issues.length)
@@ -220,14 +221,14 @@ function IssueRow({
           />
         </span>
       )}
-      <Link
+      <IntentLink
         className="cloud-issue-cell-title"
+        data-list-item=""
         data-issue-link={issue.id}
         href={`/cloud/issues/${issue.id}`}
-        prefetch={false}
       >
         {issue.title}
-      </Link>
+      </IntentLink>
       <RunIndicator issue={issue} />
       {shows("pullRequest") && <PullRequestIndicator issue={issue} />}
       <span

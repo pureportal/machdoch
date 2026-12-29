@@ -23,12 +23,8 @@ import {
   organizationInitials,
   type OrganizationBrand,
 } from "@/lib/organization-brand";
-import {
-  BrandColorField,
-  BrandSegmented,
-  BrandSwitch,
-  moveRadioSelection,
-} from "./brand-controls";
+import { BrandColorField, BrandSwitch } from "./brand-controls";
+import { moveRadioSelection, Segmented } from "@/components/ui/segmented";
 import { BrandLogoField } from "./brand-logo-field";
 import { brandIconComponents } from "./brand-mark";
 import { BrandPreview } from "./brand-preview";
@@ -157,7 +153,7 @@ export function OrganizationBranding({
           </Field>
           <div className="grid gap-3">
             <span className="cloud-brand-label">Mark</span>
-            <BrandSegmented
+            <Segmented
               label="Mark"
               value={draft.brand.mark}
               onChange={(mark) => updateBrand({ mark })}
@@ -255,7 +251,7 @@ export function OrganizationBranding({
           </div>
           <div className="grid gap-3">
             <span className="cloud-brand-label">Shape</span>
-            <BrandSegmented
+            <Segmented
               label="Shape"
               value={draft.brand.shape}
               onChange={(shape) => updateBrand({ shape })}

@@ -1,9 +1,9 @@
 "use client";
 
-import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { ChevronRight } from "lucide-react";
+import { IntentLink } from "./intent-link";
 import { isNavigationActive, type NavigationItem } from "./navigation";
 
 const collapsedStorageKey = "machdoch.cloud.sidebar.collapsed";
@@ -79,7 +79,7 @@ export function SidebarLink({
   const search = useSearchParams();
   const Icon = item.icon;
   return (
-    <Link
+    <IntentLink
       href={item.href}
       onClick={onNavigate}
       aria-current={
@@ -98,6 +98,6 @@ export function SidebarLink({
           {countLabel && <span className="sr-only"> {countLabel}</span>}
         </span>
       )}
-    </Link>
+    </IntentLink>
   );
 }

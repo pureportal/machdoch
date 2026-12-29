@@ -21,29 +21,6 @@
   background: var(--cloud-warning);
   opacity: 1;
 }
-.cloud-provider-kinds {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
-  gap: 6px;
-}
-.cloud-provider-kinds button {
-  min-height: 36px;
-  padding: 0 12px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  color: var(--muted-foreground);
-  font-size: 13px;
-  text-align: left;
-  cursor: pointer;
-}
-.cloud-provider-kinds button:hover {
-  background: var(--cloud-hover);
-}
-.cloud-provider-kinds button[aria-checked="true"] {
-  border-color: color-mix(in srgb, var(--primary) 55%, var(--border));
-  background: color-mix(in srgb, var(--primary) 12%, transparent);
-  color: var(--foreground);
-}
 .cloud-provider-model-field {
   display: grid;
   gap: 10px;
@@ -82,11 +59,6 @@
   margin-left: auto;
   color: var(--muted-foreground);
   font-size: 11.5px;
-}
-.cloud-provider-limits summary {
-  color: var(--muted-foreground);
-  font-size: 13px;
-  cursor: pointer;
 }
 .cloud-provider-limits[open] summary {
   margin-bottom: 12px;

@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import {
@@ -28,7 +27,9 @@ import { ConfirmButton } from "@/components/confirm-button";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
 import { api, call } from "@/api/client";
+import { Switch } from "@/components/ui/switch";
 import { ClientLaunch } from "./client-launch";
+import { IntentLink } from "./intent-link";
 import { hasConflicts } from "./pull-request-overview";
 import { useToast } from "./toast";
 
@@ -240,9 +241,9 @@ export function PullRequestActions({
       )}
       {details.canMerge && !actingAs && (
         <Button asChild variant="outline" size="sm">
-          <Link href="/cloud/settings/connected-accounts">
+          <IntentLink href="/cloud/settings/connected-accounts">
             Link {label} account
-          </Link>
+          </IntentLink>
         </Button>
       )}
       {acts && (
@@ -284,11 +285,8 @@ export function PullRequestActions({
           />
           <label className="cloud-git-code-access">
             Auto-merge
-            <button
-              type="button"
-              role="switch"
-              className="cloud-automation-switch"
-              aria-checked={autoMerge}
+            <Switch
+              checked={autoMerge}
               aria-label="Auto-merge"
               disabled={changingAutoMerge || pullRequest.draft}
               onClick={() => {

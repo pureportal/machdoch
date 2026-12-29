@@ -294,7 +294,7 @@ export function EnrollmentSettingsEditor({
               key={addition.key}
               className="min-w-0 rounded border border-border p-3"
             >
-              <summary className="cursor-pointer break-words text-sm [overflow-wrap:anywhere]">
+              <summary className="break-words [overflow-wrap:anywhere]">
                 {addition.label}
                 <span className="text-muted-foreground">
                   {" "}

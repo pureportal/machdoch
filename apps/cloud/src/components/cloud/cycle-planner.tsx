@@ -1,17 +1,18 @@
 "use client";
 
 import { holderCan } from "@/lib/cloud-permissions";
-import Link from "next/link";
 import { useMemo, useState } from "react";
-import { ArrowLeft, ArrowLeftRight } from "lucide-react";
+import { ArrowLeftRight } from "lucide-react";
 import type {
   CloudCycle,
   CloudIssueSummary,
   CloudWorkspace,
 } from "@/lib/cloud-contract";
 import { Button } from "@/components/ui/button";
+import { IntentLink } from "./intent-link";
 import { EstimateCell, PriorityCell, StatusCell } from "./issue-cells";
 import { sortIssues } from "@/lib/issue-sorting";
+import { PageHeader } from "./page-header";
 import { useIssueList } from "./use-issue-list";
 
 const dragType = "application/x-machdoch-issue";
@@ -84,14 +85,14 @@ function PlanColumn({
               writable={writable}
               apply={apply}
             />
-            <Link
+            <IntentLink
               className="cloud-issue-cell-title"
+              data-list-item=""
               href={`/cloud/issues/${issue.id}`}
-              prefetch={false}
               draggable={false}
             >
               {issue.title}
-            </Link>
+            </IntentLink>
             <EstimateCell
               issue={issue}
               workspace={workspace}
@@ -156,15 +157,10 @@ export function CyclePlanner({
   };
   return (
     <>
-      <header className="cloud-page-header">
-        <div>
-          <Link className="cloud-cycle-back" href={`/cloud/cycles/${cycle.id}`}>
-            <ArrowLeft size={13} aria-hidden="true" />
-            {cycle.name}
-          </Link>
-          <h1>Plan cycle</h1>
-        </div>
-      </header>
+      <PageHeader
+        title="Plan cycle"
+        back={{ href: `/cloud/cycles/${cycle.id}`, label: cycle.name }}
+      />
       <div className="cloud-plan">
         <PlanColumn
           title="Backlog"

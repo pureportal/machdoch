@@ -2,7 +2,7 @@
 
 import { pollWhileVisible } from "@machdoch/product-ui/view-visibility";
 import { holderCan } from "@/lib/cloud-permissions";
-import { LoadingState } from "@machdoch/product-ui";
+import { LoadingState } from "@machdoch/product-ui/loading-state";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Check, Layers, RotateCcw, Eye } from "lucide-react";
 import type { CloudIssue, CloudWorkspace } from "@/lib/cloud-contract";

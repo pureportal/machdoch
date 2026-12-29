@@ -142,20 +142,6 @@ export const settingsSections = {
     view: null,
     manage: "settings.manage",
   },
-  "issue-templates": {
-    group: "planning",
-    label: "Issue templates",
-    keywords: ["forms"],
-    view: null,
-    manage: "planning.edit",
-  },
-  "project-labels": {
-    group: "planning",
-    label: "Project labels",
-    keywords: ["tags"],
-    view: null,
-    manage: "planning.edit",
-  },
   "project-statuses": {
     group: "planning",
     label: "Project statuses",
@@ -169,13 +155,6 @@ export const settingsSections = {
     keywords: ["cadence", "reminders"],
     view: null,
     manage: "settings.manage",
-  },
-  initiatives: {
-    group: "planning",
-    label: "Initiatives",
-    keywords: ["roadmap"],
-    view: null,
-    manage: "planning.edit",
   },
   ai: {
     group: "automation",
@@ -225,13 +204,6 @@ export const settingsSections = {
     keywords: ["requests", "intake", "customers"],
     view: null,
     manage: "settings.manage",
-  },
-  releases: {
-    group: "workspace",
-    label: "Releases",
-    keywords: ["pipelines", "deployments", "products", "channels"],
-    view: ["releases.view"],
-    manage: "releases.manage",
   },
   pulse: {
     group: "workspace",
@@ -320,9 +292,7 @@ export const settingsSectionIds = Object.keys(
 
 export const teamSettingsTabs = [
   { id: "workflow", label: "Workflow" },
-  { id: "cycles", label: "Cycles" },
   { id: "estimates", label: "Estimates" },
-  { id: "triage", label: "Triage" },
   { id: "members", label: "Members" },
 ] as const;
 export type TeamSettingsTab = (typeof teamSettingsTabs)[number]["id"];

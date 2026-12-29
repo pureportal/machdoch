@@ -23,15 +23,31 @@ export default async function IssuePage({
     redirect(`/cloud/issues/${issue.id}`);
   }
   try {
-    const [issue, { workspace }, favorites] = await Promise.all([
+    const [
+      issue,
+      { workspace },
+      favorites,
+      comments,
+      history,
+      relations,
+      subscription,
+      automations,
+    ] = await Promise.all([
       runtime.planning.getIssue(actor, id.data),
       requireCloudWorkspace(),
       runtime.favorites.list(actor),
+      runtime.comments.list(actor, id.data, null),
+      runtime.planning.history(actor, id.data),
+      runtime.relations.list(actor, id.data),
+      runtime.subscriptions.get(actor, id.data),
+      runtime.automations.service.forIssue(actor, id.data),
     ]);
     return (
       <IssueEditor
         key={issue.id}
         initial={issue}
+        activity={{ comments, history, relations, subscription }}
+        automations={automations}
         workspace={workspace}
         favorite={favorites.some(
           (entry) => entry.kind === "issue" && entry.id === issue.id,

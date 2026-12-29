@@ -1,7 +1,6 @@
 "use client";
 
 import { pollWhileVisible } from "@machdoch/product-ui/view-visibility";
-import Link from "next/link";
 import { useEffect, useState, type ReactNode } from "react";
 import {
   Bot,
@@ -23,6 +22,7 @@ import type {
 import { formatAge } from "@/lib/format";
 import { api, call } from "@/api/client";
 import { CloudMarkdown } from "./cloud-markdown";
+import { IntentLink } from "./intent-link";
 
 const pollMs = 15_000;
 const lanes = 4;
@@ -179,9 +179,9 @@ function Title({
       {value}
     </a>
   ) : (
-    <Link className="cloud-delivery-title" href={href} prefetch={false}>
+    <IntentLink className="cloud-delivery-title" href={href}>
       {value}
-    </Link>
+    </IntentLink>
   );
 }
 
@@ -260,17 +260,16 @@ export function IssueDeliveryTimeline({ issueId }: { issueId: string }) {
                       {formatAge(entry.at)}
                     </time>
                     {owner && (
-                      <Link
+                      <IntentLink
                         className="cloud-delivery-lane"
                         data-lane={owner.index}
                         href={`/cloud/pull-requests/${owner.pullRequest.id}`}
-                        prefetch={false}
                         title={owner.pullRequest.title}
                       >
                         <CircleDot size={10} aria-hidden="true" />
                         {owner.pullRequest.repository.split("/").at(-1)}#
                         {owner.pullRequest.number}
-                      </Link>
+                      </IntentLink>
                     )}
                   </span>
                 </div>

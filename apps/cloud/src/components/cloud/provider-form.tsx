@@ -20,6 +20,7 @@ import { api, call, ifMatch } from "@/api/client";
 import { Field } from "@/components/field";
 import { FormDialog } from "@/components/form-dialog";
 import { Input } from "@/components/ui/input";
+import { Segmented } from "@/components/ui/segmented";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { formText } from "./api-client";
@@ -121,23 +122,16 @@ export function ProviderDialog({
       }}
     >
       {!provider && (
-        <div
-          className="cloud-provider-kinds"
-          role="radiogroup"
-          aria-label="Provider"
-        >
-          {choices.map((choice) => (
-            <button
-              key={choice}
-              type="button"
-              role="radio"
-              aria-checked={choice === kind}
-              onClick={() => choose(choice)}
-            >
-              {providerLabels[choice]}
-            </button>
-          ))}
-        </div>
+        <Segmented
+          label="Provider"
+          layout="grid"
+          value={kind}
+          onChange={choose}
+          options={choices.map((value) => ({
+            value,
+            label: providerLabels[value],
+          }))}
+        />
       )}
       <Field label="Name" htmlFor="ai-provider-name">
         <Input

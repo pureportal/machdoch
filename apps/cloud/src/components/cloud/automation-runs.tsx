@@ -1,9 +1,9 @@
 "use client";
 
-import Link from "next/link";
 import { CircleCheck, CircleSlash, CircleX } from "lucide-react";
 import type { CloudAutomationRun } from "@/lib/cloud-automation-contract";
 import { actionKinds, triggerLabel } from "./automation-display";
+import { IntentLink } from "./intent-link";
 import { RelativeTime } from "./relative-time";
 
 export const runStateLabels: Record<CloudAutomationRun["state"], string> = {
@@ -43,9 +43,9 @@ export function AutomationRuns({
             {showAutomation && <strong>{run.automationName}</strong>}
             <span>{triggerLabel(run.trigger)}</span>
             {run.issueIdentifier && (
-              <Link href={`/cloud/issues/${run.issueIdentifier}`}>
+              <IntentLink href={`/cloud/issues/${run.issueIdentifier}`}>
                 {run.issueIdentifier}
-              </Link>
+              </IntentLink>
             )}
             {run.actorName && <span>{run.actorName}</span>}
             {run.trial ? (
@@ -79,19 +79,21 @@ export function AutomationRuns({
                     <span className="cloud-automation-muted">
                       {step.detail}
                     </span>
-                    {step.link && <Link href={step.link}>Open</Link>}
+                    {step.link && (
+                      <IntentLink href={step.link}>Open</IntentLink>
+                    )}
                   </li>
                 );
               })}
             </ul>
           )}
           {run.chatId && (
-            <Link
+            <IntentLink
               className="cloud-automation-run-link"
               href={`/cloud/chat/${run.chatId}`}
             >
               Open conversation
-            </Link>
+            </IntentLink>
           )}
           {run.error && run.state !== "failed" && (
             <p className="cloud-automation-muted">{run.error}</p>

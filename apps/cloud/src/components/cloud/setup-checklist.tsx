@@ -1,7 +1,7 @@
-import Link from "next/link";
 import { Check } from "lucide-react";
 import type { SetupStep } from "@/lib/setup-checklist";
 import { Button } from "@/components/ui/button";
+import { IntentLink } from "./intent-link";
 
 export function SetupChecklist({ steps }: { steps: SetupStep[] }) {
   if (!steps.length)
@@ -25,10 +25,10 @@ export function SetupChecklist({ steps }: { steps: SetupStep[] }) {
                 {step.done ? <Check size={14} strokeWidth={2.4} /> : index + 1}
               </span>
               {step.done ? (
-                <Link className="cloud-setup-label" href={step.href}>
+                <IntentLink className="cloud-setup-label" href={step.href}>
                   {step.label}
                   <span className="sr-only"> (done)</span>
-                </Link>
+                </IntentLink>
               ) : (
                 <>
                   <span className="cloud-setup-label">{step.label}</span>
@@ -37,7 +37,7 @@ export function SetupChecklist({ steps }: { steps: SetupStep[] }) {
                     size="sm"
                     variant={step === next ? "default" : "outline"}
                   >
-                    <Link href={step.href}>{step.action}</Link>
+                    <IntentLink href={step.href}>{step.action}</IntentLink>
                   </Button>
                 </>
               )}

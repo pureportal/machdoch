@@ -1,7 +1,6 @@
 "use client";
 
-import { Command } from "cmdk";
-import { Check, ChevronDown } from "lucide-react";
+import { ChevronDown } from "lucide-react";
 import { Popover } from "radix-ui";
 import {
   Children,
@@ -15,6 +14,7 @@ import {
   type ReactNode,
 } from "react";
 import { cn } from "@/lib/utils";
+import { OptionMenu } from "./option-menu";
 
 interface SelectOption {
   value: string;
@@ -23,11 +23,6 @@ interface SelectOption {
   group: string;
 }
 
-const searchThreshold = 8;
-
-function itemValue(option: SelectOption): string {
-  return `${option.label}${option.group}${option.value}`;
-}
 const openKeys = new Set(["Enter", " ", "ArrowDown", "ArrowUp", "F4"]);
 
 function text(node: ReactNode): string {
@@ -72,7 +67,6 @@ export function Select({
   ...props
 }: ComponentProps<"select">): ReactElement {
   const native = useRef<HTMLSelectElement>(null);
-  const search = useRef<HTMLInputElement>(null);
   const [open, setOpen] = useState(false);
   const [uncontrolled, setUncontrolled] = useState(
     defaultValue === undefined ? undefined : String(defaultValue),
@@ -86,7 +80,6 @@ export function Select({
   const placeholder = options.find(
     (option) => option.value === "" && option.disabled,
   );
-  const groups = [...new Set(options.map((option) => option.group))];
 
   function choose(next: string) {
     setOpen(false);
@@ -150,55 +143,17 @@ export function Select({
           align="start"
           sideOffset={4}
           collisionPadding={12}
-          onOpenAutoFocus={(event) => {
-            if (options.length < searchThreshold) return;
-            event.preventDefault();
-            search.current?.focus();
-          }}
           onCloseAutoFocus={(event) => {
             event.preventDefault();
             native.current?.focus();
           }}
         >
-          <Command
+          <OptionMenu
             label={props["aria-label"] ?? "Options"}
-            loop
-            value={selected ? itemValue(selected) : undefined}
-          >
-            {options.length >= searchThreshold && (
-              <Command.Input
-                ref={search}
-                className="cloud-menu-search"
-                placeholder="Search…"
-              />
-            )}
-            <Command.List className="cloud-menu-list">
-              <Command.Empty className="cloud-menu-empty">
-                No matches
-              </Command.Empty>
-              {groups.map((group) => (
-                <Command.Group key={group} heading={group || undefined}>
-                  {options
-                    .filter(
-                      (option) =>
-                        option.group === group &&
-                        !(option.disabled && option.value === ""),
-                    )
-                    .map((option) => (
-                      <Command.Item
-                        key={option.value}
-                        value={itemValue(option)}
-                        disabled={option.disabled}
-                        onSelect={() => choose(option.value)}
-                      >
-                        <span className="cloud-menu-label">{option.label}</span>
-                        {option.value === current && <Check size={14} />}
-                      </Command.Item>
-                    ))}
-                </Command.Group>
-              ))}
-            </Command.List>
-          </Command>
+            options={options.filter((option) => option !== placeholder)}
+            value={current}
+            onSelect={choose}
+          />
         </Popover.Content>
       </Popover.Portal>
     </Popover.Root>

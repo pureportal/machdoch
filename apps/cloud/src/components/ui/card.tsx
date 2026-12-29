@@ -8,7 +8,7 @@ export function Card({
   return (
     <div
       className={cn(
-        "min-w-0 rounded-xl border border-border bg-card shadow-[var(--cloud-shadow)]",
+        "min-w-0 rounded-xl border border-border bg-card",
         className,
       )}
       {...props}
@@ -22,7 +22,7 @@ export function CardHeader({
 }: React.ComponentProps<"div">): React.ReactElement {
   return (
     <div
-      className={cn("flex flex-col gap-1.5 p-5 sm:p-6", className)}
+      className={cn("flex flex-col gap-1.5 px-5 py-4", className)}
       {...props}
     />
   );
@@ -32,14 +32,12 @@ export function CardTitle({
   className,
   ...props
 }: React.ComponentProps<"h2">): React.ReactElement {
-  return <h2 className={cn("text-base font-semibold", className)} {...props} />;
+  return <h2 className={cn("text-sm font-semibold", className)} {...props} />;
 }
 
 export function CardContent({
   className,
   ...props
 }: React.ComponentProps<"div">): React.ReactElement {
-  return (
-    <div className={cn("p-5 pt-0 sm:p-6 sm:pt-0", className)} {...props} />
-  );
+  return <div className={cn("p-5 pt-0", className)} {...props} />;
 }

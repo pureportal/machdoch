@@ -15,46 +15,210 @@
   outline: 2px solid var(--ring);
 }
 
+.fleet-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  background: #0708108c;
+}
+
+.fleet-dialog {
+  --dialog-inline: 20px;
+  --dialog-top: clamp(16px, calc(var(--m-viewport-height, 100dvh) * 0.1), 96px);
+  position: fixed;
+  top: calc(var(--m-viewport-offset-top, 0px) + var(--dialog-top));
+  left: 50%;
+  z-index: 50;
+  display: flex;
+  flex-direction: column;
+  width: calc(100% - 32px);
+  max-width: 520px;
+  min-width: 0;
+  max-height: calc(var(--m-viewport-height, 100dvh) - var(--dialog-top) - 16px);
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--card);
+  color: var(--foreground);
+  box-shadow: 0 24px 64px #00000059;
+  font-size: 13px;
+  line-height: 1.55;
+  outline: none;
+  translate: -50% 0;
+}
+
+.fleet-dialog[data-size="sm"] {
+  max-width: 420px;
+}
+
+.fleet-dialog[data-size="lg"] {
+  max-width: 660px;
+}
+
+.fleet-dialog[data-size="xl"] {
+  max-width: 920px;
+}
+
+.fleet-dialog-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 18px;
+  min-height: 0;
+  padding: 0 var(--dialog-inline) var(--dialog-inline);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--border) transparent;
+}
+
+.fleet-dialog-body:has(.fleet-dialog-footer) {
+  padding-bottom: 0;
+}
+
+.fleet-dialog-title {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  margin-inline: calc(var(--dialog-inline) * -1);
+  padding: 13px 52px 13px var(--dialog-inline);
+  border-bottom: 1px solid var(--border);
+  background: var(--card);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 20px;
+  overflow-wrap: anywhere;
+}
+
+.fleet-dialog-close {
+  position: absolute;
+  top: 7px;
+  right: 9px;
+  z-index: 4;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  min-height: 0;
+  border-radius: 7px;
+  color: var(--muted-foreground);
+  cursor: pointer;
+}
+
+.fleet-dialog-close:hover {
+  background: var(--muted);
+  color: var(--foreground);
+}
+
+.fleet-dialog-close:disabled {
+  opacity: 0.5;
+}
+
 .fleet-dialog-footer {
   position: sticky;
-  bottom: -1.75rem;
-  z-index: 1;
+  bottom: 0;
+  z-index: 3;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-inline: calc(var(--dialog-inline) * -1);
+  padding: 12px var(--dialog-inline);
+  border-top: 1px solid var(--border);
   background: var(--card);
-  padding-bottom: 0.25rem;
+}
+
+.fleet-dialog-error {
+  flex: 1 1 200px;
+  max-height: 36px;
+  overflow-y: auto;
+  color: var(--destructive);
+  font-size: 12.5px;
+  line-height: 18px;
+  overflow-wrap: anywhere;
 }
 
 @media (max-width: 639px) {
   .fleet-dialog {
-    max-height: calc(
-      var(--m-viewport-height, 100dvh) - 1rem - env(safe-area-inset-top) -
-        env(safe-area-inset-bottom)
+    --dialog-inline: 16px;
+    top: calc(
+      var(--m-viewport-offset-top, 0px) + var(--m-viewport-height, 100dvh)
     );
-    width: calc(100% - 1rem);
+    width: 100%;
+    max-width: none;
+    max-height: calc(
+      var(--m-viewport-height, 100dvh) - 12px - env(safe-area-inset-top)
+    );
+    border-width: 1px 0 0;
+    border-radius: 16px 16px 0 0;
+    translate: -50% -100%;
+  }
+
+  .fleet-dialog[data-size] {
+    max-width: none;
+  }
+
+  .fleet-dialog-body {
+    padding-bottom: calc(16px + env(safe-area-inset-bottom));
+  }
+
+  .fleet-dialog-title {
+    padding-block: 16px;
+    font-size: 15px;
+  }
+
+  .fleet-dialog-close {
+    top: 4px;
+    right: 6px;
+    width: 44px;
+    height: 44px;
   }
 
   .fleet-dialog-footer {
-    bottom: -1.25rem;
-    padding-bottom: 0.25rem;
+    padding-bottom: calc(12px + env(safe-area-inset-bottom));
   }
 
   .fleet-dialog-footer > :where(button, a) {
     flex: 1 1 auto;
   }
+
+  .fleet-dialog-error {
+    flex-basis: 100%;
+    max-height: 54px;
+  }
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .fleet-dialog[data-state="open"] {
+  .fleet-overlay {
+    animation: fleet-overlay-enter 120ms ease-out;
+  }
+
+  .fleet-dialog {
     animation: fleet-dialog-enter 140ms ease-out;
+  }
+
+  @keyframes fleet-overlay-enter {
+    from {
+      opacity: 0;
+    }
   }
 
   @keyframes fleet-dialog-enter {
     from {
       opacity: 0;
-      scale: 0.98;
+      transform: translateY(8px);
     }
-    to {
-      opacity: 1;
-      scale: 1;
+  }
+
+  @media (max-width: 639px) {
+    .fleet-dialog {
+      animation: fleet-sheet-enter 200ms cubic-bezier(0.2, 0.8, 0.2, 1);
+    }
+
+    @keyframes fleet-sheet-enter {
+      from {
+        transform: translateY(100%);
+      }
     }
   }
 }

@@ -1,16 +1,16 @@
 "use client";
 
-import { LoadingState } from "@machdoch/product-ui";
+import { LoadingState } from "@machdoch/product-ui/loading-state";
 import { useState } from "react";
-import { FolderTree, Plus, RefreshCw, Search, X } from "lucide-react";
+import { FolderTree, Plus, RefreshCw } from "lucide-react";
 import { cancelFleetTasks } from "@/lib/cancel-fleet-tasks";
 import {
   canOpenSessions,
   type FleetSessionTarget,
 } from "@/lib/fleet-session-routing";
-import { PageHeader } from "@/components/page-header";
+import { PageHeader } from "@/components/cloud/page-header";
+import { SearchField } from "@/components/cloud/search-field";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { DeviceWorkspaces } from "./device-workspaces";
 import { NewSessionDialog } from "./new-session-dialog";
@@ -60,10 +60,17 @@ export function WorkspacesView(): React.ReactElement {
   };
 
   return (
-    <section className="grid gap-5">
-      <PageHeader title="Workspaces">
+    <section className="grid grid-cols-[minmax(0,1fr)] gap-4">
+      <PageHeader title="Workspaces" className="mb-0">
+        {allDevices.length > 0 && (
+          <SearchField
+            label="Search workspaces and sessions"
+            value={query}
+            onChange={setQuery}
+          />
+        )}
         <Button
-          variant="outline"
+          variant="ghost"
           size="icon"
           disabled={loading}
           onClick={() => void refresh()}
@@ -73,7 +80,7 @@ export function WorkspacesView(): React.ReactElement {
           <RefreshCw className={cn(loading && "motion-safe:animate-spin")} />
         </Button>
         {launchable.length ? (
-          <Button onClick={() => setCreating(true)}>
+          <Button data-create="" onClick={() => setCreating(true)}>
             <Plus />
             New session
           </Button>
@@ -106,33 +113,6 @@ export function WorkspacesView(): React.ReactElement {
           {commandError}
         </p>
       ) : null}
-      {allDevices.length ? (
-        <div className="relative max-w-md">
-          <Search
-            className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
-            aria-hidden="true"
-          />
-          <Input
-            type="search"
-            aria-label="Search workspaces and sessions"
-            placeholder="Search workspaces and sessions"
-            className="pl-9 pr-9"
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-          />
-          {query ? (
-            <Button
-              variant="ghost"
-              size="icon"
-              className="absolute right-0 top-1/2 -translate-y-1/2"
-              aria-label="Clear search"
-              onClick={() => setQuery("")}
-            >
-              <X />
-            </Button>
-          ) : null}
-        </div>
-      ) : null}
       {!status && loading ? (
         <LoadingState label="Loading workspaces…" />
       ) : !status ? (
@@ -143,11 +123,9 @@ export function WorkspacesView(): React.ReactElement {
           Workspaces could not be loaded.
         </p>
       ) : !allDevices.length ? (
-        <div className="grid min-h-60 content-center justify-items-center gap-3 rounded-xl border text-center">
-          <span className="grid size-11 place-items-center rounded-xl bg-primary/10 text-primary">
-            <FolderTree className="size-5" aria-hidden="true" />
-          </span>
-          <p className="text-sm font-medium">No devices connected</p>
+        <div className="cloud-empty">
+          <FolderTree aria-hidden="true" />
+          <p>No devices connected.</p>
           <Button asChild variant="outline" size="sm">
             <a href="/instances">Add a device</a>
           </Button>

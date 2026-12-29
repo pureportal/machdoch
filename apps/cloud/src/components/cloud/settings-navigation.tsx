@@ -1,12 +1,12 @@
 "use client";
 
-import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
+  ArrowLeft,
   Bell,
   Bot,
   Cable,
   Clock,
-  FileText,
   Flag,
   GitPullRequest,
   KeyRound,
@@ -19,22 +19,17 @@ import {
   Palette,
   GitBranch,
   Plug,
-  Rocket,
-  Search,
   Server,
   Shield,
   SlidersHorizontal,
   Sparkles,
   Tag,
-  Target,
-  Tags,
   UserRound,
   Users,
   Activity,
   Brain,
   CircleDot,
   Webhook,
-  X,
   Zap,
   type LucideIcon,
 } from "lucide-react";
@@ -47,7 +42,10 @@ import {
   type SettingsSectionId,
   type SettingsTeamNode,
 } from "@/lib/settings-navigation";
-import { Input } from "@/components/ui/input";
+import { IntentLink } from "./intent-link";
+import { moveWithin } from "./keyboard/page-focus";
+import { useShortcuts } from "./keyboard/shortcut-provider";
+import { SearchField } from "./search-field";
 import { Section, SidebarLink, useCollapsed } from "./sidebar-parts";
 
 const sectionIcons: Record<SettingsSectionId, LucideIcon> = {
@@ -66,16 +64,12 @@ const sectionIcons: Record<SettingsSectionId, LucideIcon> = {
   "issue-labels": Tag,
   "workflow-states": CircleDot,
   slas: Clock,
-  "issue-templates": FileText,
-  "project-labels": Tags,
   "project-statuses": Flag,
   "project-updates": MessageSquareText,
-  initiatives: Target,
   ai: Bot,
   execution: Server,
   automations: Zap,
   "customer-requests": Users,
-  releases: Rocket,
   pulse: Activity,
   integrations: Plug,
   git: GitBranch,
@@ -117,39 +111,59 @@ function TeamLinks({
 
 export function SettingsNavigation({
   workspace,
+  returnHref,
   onNavigate,
 }: {
   workspace: CloudWorkspace;
+  returnHref: string;
   onNavigate: () => void;
 }) {
+  const router = useRouter();
   const [query, setQuery] = useState("");
   const sections = useCollapsed();
   const groups = settingsNavigation(workspace.actor, query);
   const teams = settingsTeamTree(workspace.teams);
+  const firstResult = query && groups[0]?.entries[0];
+  useShortcuts([
+    {
+      keys: ["escape"],
+      label: "Close settings",
+      group: "General",
+      run: () => router.push(returnHref),
+    },
+  ]);
   return (
     <>
       <div className="cloud-sidebar-header cloud-settings-sidebar-header">
-        <strong>Settings</strong>
-        <Link
-          href="/cloud/issues"
+        <IntentLink
+          href={returnHref}
           className="cloud-settings-close"
           aria-label="Close settings"
+          title="Close settings"
           onClick={onNavigate}
         >
-          <X size={15} strokeWidth={1.7} />
-        </Link>
+          <ArrowLeft size={15} strokeWidth={1.7} />
+        </IntentLink>
+        <strong>Settings</strong>
       </div>
-      <label className="cloud-settings-search">
-        <Search size={14} aria-hidden="true" />
-        <Input
-          type="search"
-          aria-label="Search settings"
-          placeholder="Search"
-          value={query}
-          onChange={(event) => setQuery(event.target.value)}
-        />
-      </label>
-      <nav aria-label="Settings" className="cloud-navigation-groups">
+      <SearchField
+        className="cloud-settings-search"
+        label="Search settings"
+        value={query}
+        onChange={setQuery}
+        onKeyDown={(event) => {
+          if (event.key !== "Enter" || !firstResult) return;
+          event.preventDefault();
+          setQuery("");
+          onNavigate();
+          router.push(firstResult.href);
+        }}
+      />
+      <nav
+        aria-label="Settings"
+        className="cloud-navigation-groups"
+        onKeyDown={moveWithin}
+      >
         {groups.map((group) => (
           <Section
             key={group.id}

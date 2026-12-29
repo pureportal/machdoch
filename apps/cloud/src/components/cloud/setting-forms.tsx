@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useState } from "react";
 import {
   projectUpdateCadences,
   type ProjectUpdateCadence,
@@ -17,34 +17,37 @@ import { projectUpdateCadenceLabels } from "@/lib/project-status";
 import { Field } from "@/components/field";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
-import { api, call } from "@/api/client";
-import { formText } from "./api-client";
+import { api, call, type PersonalSettingsUpdate } from "@/api/client";
+import { Switch } from "@/components/ui/switch";
 import { MarkdownTextarea } from "./markdown-textarea";
+import { SettingRow } from "./setting-row";
 import { agentModelValue, parseAgentModelValue } from "./use-agent-models";
 import { useToast } from "./toast";
+import { useAutosave } from "./use-autosave";
 
-function useSettingWriter() {
-  const toast = useToast();
-  const [pending, setPending] = useState(false);
-  async function write(request: () => Promise<unknown>) {
-    setPending(true);
-    try {
-      await request();
-      toast("Saved");
-    } catch (reason) {
-      toast((reason as Error).message, "error");
-    } finally {
-      setPending(false);
-    }
-  }
-  return { pending, write };
+interface AgentInstructionsTarget {
+  scope: SettingScope;
+  teamId?: string;
 }
 
-function pick<Option extends string>(
-  options: readonly Option[],
-  value: string,
-): Option | undefined {
-  return options.find((option) => option === value);
+function savePersonal(body: PersonalSettingsUpdate) {
+  return call(api.PATCH("/personal-settings", { body }));
+}
+
+function saveAgentInstructions(
+  { scope, teamId }: AgentInstructionsTarget,
+  agentInstructions: string,
+) {
+  const body = { agentInstructions };
+  if (scope === "user") return savePersonal(body);
+  if (scope === "organization")
+    return call(api.PATCH("/organization-settings", { body }));
+  return call(
+    api.PATCH("/teams/{teamId}/settings", {
+      params: { path: { teamId: teamId! } },
+      body,
+    }),
+  );
 }
 
 export function ReviewPreferences({
@@ -54,51 +57,40 @@ export function ReviewPreferences({
   diffLayout: "unified" | "split";
   showWhitespace: boolean;
 }) {
-  const { pending, write } = useSettingWriter();
-  function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const form = new FormData(event.currentTarget);
-    void write(() =>
-      call(
-        api.PATCH("/personal-settings", {
-          body: {
-            reviewDiffLayout: pick(
-              ["unified", "split"],
-              formText(form, "diffLayout"),
-            ),
-            reviewShowWhitespace: form.has("showWhitespace"),
-          },
-        }),
-      ),
-    );
-  }
+  const [layout, setLayout] = useAutosave(diffLayout, (reviewDiffLayout) =>
+    savePersonal({ reviewDiffLayout }),
+  );
+  const [whitespace, setWhitespace] = useAutosave(
+    showWhitespace,
+    (reviewShowWhitespace) => savePersonal({ reviewShowWhitespace }),
+  );
   return (
-    <form
-      className="cloud-settings-section cloud-setting-form"
-      onSubmit={submit}
-    >
-      <Field label="Diff layout" htmlFor="setting-diff-layout">
-        <Select
-          id="setting-diff-layout"
-          name="diffLayout"
-          defaultValue={diffLayout}
+    <section className="cloud-settings-section" aria-label="Code review">
+      <div className="cloud-setting-rows">
+        <SettingRow label="Diff layout" htmlFor="setting-diff-layout">
+          <Select
+            id="setting-diff-layout"
+            value={layout}
+            onChange={(event) =>
+              setLayout(event.target.value as typeof diffLayout)
+            }
+          >
+            <option value="unified">Unified</option>
+            <option value="split">Split</option>
+          </Select>
+        </SettingRow>
+        <SettingRow
+          label="Show whitespace changes"
+          htmlFor="setting-show-whitespace"
         >
-          <option value="unified">Unified</option>
-          <option value="split">Split</option>
-        </Select>
-      </Field>
-      <label className="cloud-setting-check">
-        <input
-          type="checkbox"
-          name="showWhitespace"
-          defaultChecked={showWhitespace}
-        />
-        Show whitespace changes
-      </label>
-      <Button type="submit" disabled={pending}>
-        Save
-      </Button>
-    </form>
+          <Switch
+            id="setting-show-whitespace"
+            checked={whitespace}
+            onClick={() => setWhitespace(!whitespace)}
+          />
+        </SettingRow>
+      </div>
+    </section>
   );
 }
 
@@ -108,34 +100,33 @@ export function AgentInstructionsSetting({
   teamId,
   initial,
   writable,
-}: {
+}: AgentInstructionsTarget & {
   label: string;
-  scope: SettingScope;
-  teamId?: string;
   initial: string;
   writable: boolean;
 }) {
-  const { pending, write } = useSettingWriter();
+  const toast = useToast();
   const [text, setText] = useState(initial);
+  const [saved, setSaved] = useState(initial);
+  const [pending, setPending] = useState(false);
   const id = `agent-instructions-${scope}-${teamId ?? "all"}`;
+  async function save() {
+    setPending(true);
+    try {
+      await saveAgentInstructions({ scope, teamId }, text);
+      setSaved(text);
+    } catch (reason) {
+      toast((reason as Error).message, "error");
+    } finally {
+      setPending(false);
+    }
+  }
   return (
     <form
-      className="cloud-settings-section cloud-setting-form"
+      className="cloud-settings-section"
       onSubmit={(event) => {
         event.preventDefault();
-        const body = { agentInstructions: text };
-        void write(() =>
-          call(
-            scope === "user"
-              ? api.PATCH("/personal-settings", { body })
-              : scope === "organization"
-                ? api.PATCH("/organization-settings", { body })
-                : api.PATCH("/teams/{teamId}/settings", {
-                    params: { path: { teamId: teamId! } },
-                    body,
-                  }),
-          ),
-        );
+        void save();
       }}
     >
       <Field label={label} htmlFor={id}>
@@ -144,12 +135,12 @@ export function AgentInstructionsSetting({
           value={text}
           readOnly={!writable}
           maxLength={20000}
-          rows={8}
+          rows={5}
           onChange={(event) => setText(event.target.value)}
         />
       </Field>
       {writable && (
-        <Button type="submit" disabled={pending}>
+        <Button type="submit" disabled={pending || text === saved}>
           Save
         </Button>
       )}
@@ -159,46 +150,34 @@ export function AgentInstructionsSetting({
 
 export function AgentDefaultsSetting({
   providers,
-  model,
-  harness,
-  placement,
+  model: initialModel,
+  harness: initialHarness,
+  placement: initialPlacement,
 }: {
   providers: { id: string; name: string; models: string[] }[];
   model: { providerId: string; model: string } | null;
   harness: LoopHarness;
   placement: LoopPlacement;
 }) {
-  const { pending, write } = useSettingWriter();
-  function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const form = new FormData(event.currentTarget);
-    void write(() =>
-      call(
-        api.PATCH("/personal-settings", {
-          body: {
-            agentModel: parseAgentModelValue(formText(form, "model")),
-            agentHarness: pick(loopHarnesses, formText(form, "harness")),
-            agentPlacement: pick(loopPlacements, formText(form, "placement")),
-          },
-        }),
-      ),
-    );
-  }
+  const [model, setModel] = useAutosave(initialModel, (agentModel) =>
+    savePersonal({ agentModel }),
+  );
+  const [harness, setHarness] = useAutosave(initialHarness, (agentHarness) =>
+    savePersonal({ agentHarness }),
+  );
+  const [placement, setPlacement] = useAutosave(
+    initialPlacement,
+    (agentPlacement) => savePersonal({ agentPlacement }),
+  );
   return (
-    <form
-      className="cloud-settings-section cloud-setting-form"
-      onSubmit={submit}
-    >
-      <header>
-        <h2>Defaults</h2>
-      </header>
-      <div className="cloud-setting-form-row">
-        <Field label="Model" htmlFor="setting-agent-model">
+    <section className="cloud-settings-section" aria-label="Defaults">
+      <div className="cloud-setting-rows">
+        <SettingRow label="Model" htmlFor="setting-agent-model">
           <Select
             id="setting-agent-model"
-            name="model"
-            defaultValue={
-              model ? agentModelValue(model.providerId, model.model) : ""
+            value={model ? agentModelValue(model.providerId, model.model) : ""}
+            onChange={(event) =>
+              setModel(parseAgentModelValue(event.target.value))
             }
           >
             <option value="">{placementLabels.automatic}</option>
@@ -213,12 +192,12 @@ export function AgentDefaultsSetting({
               )),
             )}
           </Select>
-        </Field>
-        <Field label="Harness" htmlFor="setting-agent-harness">
+        </SettingRow>
+        <SettingRow label="Harness" htmlFor="setting-agent-harness">
           <Select
             id="setting-agent-harness"
-            name="harness"
-            defaultValue={harness}
+            value={harness}
+            onChange={(event) => setHarness(event.target.value as LoopHarness)}
           >
             {loopHarnesses.map((entry) => (
               <option key={entry} value={entry}>
@@ -226,12 +205,14 @@ export function AgentDefaultsSetting({
               </option>
             ))}
           </Select>
-        </Field>
-        <Field label="Placement" htmlFor="setting-agent-placement">
+        </SettingRow>
+        <SettingRow label="Placement" htmlFor="setting-agent-placement">
           <Select
             id="setting-agent-placement"
-            name="placement"
-            defaultValue={placement}
+            value={placement}
+            onChange={(event) =>
+              setPlacement(event.target.value as LoopPlacement)
+            }
           >
             {loopPlacements.map((entry) => (
               <option key={entry} value={entry}>
@@ -239,63 +220,47 @@ export function AgentDefaultsSetting({
               </option>
             ))}
           </Select>
-        </Field>
+        </SettingRow>
       </div>
-      <Button type="submit" disabled={pending}>
-        Save
-      </Button>
-    </form>
+    </section>
   );
 }
 
 export function ProjectUpdateCadenceSetting({
-  cadence,
+  cadence: initial,
   writable,
 }: {
   cadence: ProjectUpdateCadence;
   writable: boolean;
 }) {
-  const { pending, write } = useSettingWriter();
-  function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const form = new FormData(event.currentTarget);
-    void write(() =>
-      call(
-        api.PATCH("/organization-settings", {
-          body: {
-            projectUpdateCadence: pick(
-              projectUpdateCadences,
-              formText(form, "cadence"),
-            ),
-          },
-        }),
-      ),
-    );
-  }
+  const [cadence, setCadence] = useAutosave(initial, (projectUpdateCadence) =>
+    call(
+      api.PATCH("/organization-settings", { body: { projectUpdateCadence } }),
+    ),
+  );
   return (
-    <form
-      className="cloud-settings-section cloud-setting-form"
-      onSubmit={submit}
-    >
-      <Field label="Default update cadence" htmlFor="setting-update-cadence">
-        <Select
-          id="setting-update-cadence"
-          name="cadence"
-          defaultValue={cadence}
-          disabled={!writable}
+    <section className="cloud-settings-section" aria-label="Cadence">
+      <div className="cloud-setting-rows">
+        <SettingRow
+          label="Default update cadence"
+          htmlFor="setting-update-cadence"
         >
-          {projectUpdateCadences.map((value) => (
-            <option key={value} value={value}>
-              {projectUpdateCadenceLabels[value]}
-            </option>
-          ))}
-        </Select>
-      </Field>
-      {writable && (
-        <Button type="submit" disabled={pending}>
-          Save
-        </Button>
-      )}
-    </form>
+          <Select
+            id="setting-update-cadence"
+            value={cadence}
+            disabled={!writable}
+            onChange={(event) =>
+              setCadence(event.target.value as ProjectUpdateCadence)
+            }
+          >
+            {projectUpdateCadences.map((value) => (
+              <option key={value} value={value}>
+                {projectUpdateCadenceLabels[value]}
+              </option>
+            ))}
+          </Select>
+        </SettingRow>
+      </div>
+    </section>
   );
 }

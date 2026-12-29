@@ -1,7 +1,6 @@
 "use client";
 
 import { pollWhileVisible } from "@machdoch/product-ui/view-visibility";
-import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowUpRight, BrainCircuit, X } from "lucide-react";
 import {
@@ -17,7 +16,10 @@ import {
   type AiActivityFilter,
 } from "@/lib/cloud-activity-contract";
 import { Button } from "@/components/ui/button";
+import { IntentLink } from "./intent-link";
+import { PageHeader } from "./page-header";
 import { RelativeTime } from "./relative-time";
+import { ViewTabs } from "./view-tabs";
 
 export type AiActivityScope =
   | { kind: "run"; id: string; title: string }
@@ -95,18 +97,22 @@ function ActivityEntry({ entry }: { entry: AiActivityEntry }) {
         <p className="cloud-ai-activity-title">
           <span>{entry.title}</span>
           {entry.run && (
-            <Link href={`/cloud/tasks/${entry.run.id}`}>
+            <IntentLink href={`/cloud/tasks/${entry.run.id}`}>
               {entry.issue && <span>{entry.issue.identifier}</span>}
               {entry.run.title}
-            </Link>
+            </IntentLink>
           )}
           {entry.chatId && (
-            <Link href={`/cloud/chat/${entry.chatId}`}>Conversation</Link>
+            <IntentLink href={`/cloud/chat/${entry.chatId}`}>
+              Conversation
+            </IntentLink>
           )}
           {entry.client && (
-            <Link href={`/instances/${encodeURIComponent(entry.client.id)}`}>
+            <IntentLink
+              href={`/instances/${encodeURIComponent(entry.client.id)}`}
+            >
               {entry.client.name}
-            </Link>
+            </IntentLink>
           )}
         </p>
         {entry.detail && (
@@ -204,66 +210,69 @@ export function AiActivityView({
   const mimorii = latest.mimorii;
   return (
     <>
-      <header className="cloud-page-header">
-        <h1>AI activity</h1>
-        <div className="flex flex-wrap items-center gap-2">
-          {mimorii?.enabled && (
-            <Button variant="outline" asChild>
-              <a
-                href={mimoriiLogsUrl(mimorii.url)}
-                target="_blank"
-                rel="noreferrer"
-              >
-                Open in Mimorii
-                <ArrowUpRight />
-              </a>
-            </Button>
-          )}
-          {admin && !mimorii && (
-            <Button variant="outline" asChild>
-              <Link href="/cloud/settings/mimorii">Connect Mimorii</Link>
-            </Button>
-          )}
-        </div>
-      </header>
+      <PageHeader title="AI activity">
+        {mimorii?.enabled && (
+          <Button variant="outline" asChild>
+            <a
+              href={mimoriiLogsUrl(mimorii.url)}
+              target="_blank"
+              rel="noreferrer"
+            >
+              Open in Mimorii
+              <ArrowUpRight />
+            </a>
+          </Button>
+        )}
+        {admin && !mimorii && (
+          <Button variant="outline" asChild>
+            <IntentLink href="/cloud/settings/mimorii">
+              Connect Mimorii
+            </IntentLink>
+          </Button>
+        )}
+      </PageHeader>
       {mimorii?.enabled && mimorii.failing && (
         <p role="alert" className="cloud-error">
           Mimorii is not receiving AI activity.
           {admin && (
             <>
               {" "}
-              <Link href="/cloud/settings/mimorii">Review the connection</Link>
+              <IntentLink href="/cloud/settings/mimorii">
+                Review the connection
+              </IntentLink>
             </>
           )}
         </p>
       )}
-      <div className="cloud-ai-activity-toolbar">
-        <nav className="cloud-inbox-tabs" aria-label="Activity types">
-          {filters.map((entry) => (
-            <button
-              key={entry}
-              type="button"
-              aria-current={filter === entry ? "page" : undefined}
-              onClick={() => choose(entry, problems)}
+      <div className="cloud-toolbar">
+        <ViewTabs
+          label="Activity types"
+          current={filter}
+          tabs={filters.map((entry) => ({
+            id: entry,
+            label: filterLabels[entry],
+          }))}
+          onSelect={(id) => choose(id, problems)}
+        />
+        <div className="cloud-toolbar-end">
+          {scope && (
+            <IntentLink
+              className="cloud-ai-activity-scope"
+              href="/cloud/activity"
             >
-              {filterLabels[entry]}
-            </button>
-          ))}
-        </nav>
-        <Button
-          variant="ghost"
-          size="sm"
-          aria-pressed={problems}
-          onClick={() => choose(filter, !problems)}
-        >
-          Problems only
-        </Button>
-        {scope && (
-          <Link className="cloud-ai-activity-scope" href="/cloud/activity">
-            {scope.title}
-            <X size={13} aria-label="Show all activity" />
-          </Link>
-        )}
+              {scope.title}
+              <X size={13} aria-label="Show all activity" />
+            </IntentLink>
+          )}
+          <Button
+            variant="ghost"
+            size="sm"
+            aria-pressed={problems}
+            onClick={() => choose(filter, !problems)}
+          >
+            Problems only
+          </Button>
+        </div>
       </div>
       {error && (
         <p role="alert" className="cloud-error">

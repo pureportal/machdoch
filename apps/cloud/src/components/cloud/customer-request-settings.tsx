@@ -8,6 +8,7 @@ import { Field } from "@/components/field";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
+import { Switch } from "@/components/ui/switch";
 import type { CloudWorkspace } from "@/lib/cloud-contract";
 import {
   requestChannelLabels,
@@ -123,11 +124,8 @@ function IntakeSettings({
               <RefreshCw />
               {state.configured ? "Rotate secret" : "Create secret"}
             </Button>
-            <button
-              type="button"
-              role="switch"
-              className="cloud-automation-switch"
-              aria-checked={state.enabled}
+            <Switch
+              checked={state.enabled}
               aria-label={requestChannelLabels[state.channel]}
               disabled={pending === state.channel}
               onClick={() => {

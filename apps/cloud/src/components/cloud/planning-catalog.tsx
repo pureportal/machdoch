@@ -1,22 +1,29 @@
 "use client";
 
 import { holderCan } from "@/lib/cloud-permissions";
-import Link from "next/link";
 import { useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { CalendarRange, FolderKanban, Plus, Search, Users } from "lucide-react";
+import { CalendarRange, FolderKanban, Plus, Users } from "lucide-react";
 import type {
   CloudProjectProgress,
   CloudWorkspace,
 } from "@/lib/cloud-contract";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
+import { IntentLink } from "./intent-link";
+import { PageHeader } from "./page-header";
 import { PlanningCreateDialog } from "./planning-create-dialog";
 import { TeamDirectory, CycleDirectory } from "./planning-directory";
 import { ProjectTable, projectTabs, type ProjectTab } from "./project-table";
+import { SearchField } from "./search-field";
+import { ViewTabs } from "./view-tabs";
 import type { CloudProjectUpdate } from "@/lib/cloud-project-update-contract";
 import type { CloudInitiative } from "@/lib/cloud-initiative-contract";
+
+const projectViews = (Object.keys(projectTabs) as ProjectTab[]).map((id) => ({
+  id,
+  label: projectTabs[id].label,
+}));
 
 export function PlanningCatalog({
   kind,
@@ -65,60 +72,45 @@ export function PlanningCatalog({
       ].some((value) => value.toLowerCase().includes(term)),
   );
   const visibleIds = new Set(items.map((item) => item.id));
+  const filters = workspace[kind].length > 0 && (
+    <>
+      <SearchField label={`Search ${kind}`} value={query} onChange={setQuery} />
+      {kind !== "teams" && workspace.teams.length > 1 && (
+        <Select
+          aria-label="Filter by team"
+          value={teamId}
+          onChange={(event) => setTeamId(event.target.value)}
+        >
+          <option value="">All teams</option>
+          {workspace.teams.map((team) => (
+            <option key={team.id} value={team.id}>
+              {team.name}
+            </option>
+          ))}
+        </Select>
+      )}
+    </>
+  );
   return (
     <>
-      <header className="cloud-page-header">
-        <h1>{labels.title}</h1>
+      <PageHeader title={labels.title}>
+        {kind !== "projects" && filters}
         {canCreate && (kind === "teams" || workspace.teams.length > 0) && (
-          <Button onClick={() => setOpen(true)}>
+          <Button data-create="" onClick={() => setOpen(true)}>
             <Plus />
             New {labels.single}
           </Button>
         )}
-      </header>
+      </PageHeader>
       {kind === "projects" && workspace.projects.length > 0 && (
-        <nav
-          className="cloud-scope-tabs cloud-project-tabs"
-          aria-label="Project views"
-        >
-          {(Object.keys(projectTabs) as ProjectTab[]).map((entry) => (
-            <button
-              key={entry}
-              type="button"
-              aria-current={entry === tab ? "page" : undefined}
-              onClick={() => setTab(entry)}
-            >
-              {projectTabs[entry].label}
-            </button>
-          ))}
-        </nav>
-      )}
-      {workspace[kind].length > 0 && (
         <div className="cloud-toolbar">
-          <div className="cloud-issue-search">
-            <Search size={15} aria-hidden="true" />
-            <Input
-              aria-label={`Search ${kind}`}
-              placeholder={`Search ${kind}…`}
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-              type="search"
-            />
-          </div>
-          {kind !== "teams" && workspace.teams.length > 1 && (
-            <Select
-              aria-label="Filter by team"
-              value={teamId}
-              onChange={(event) => setTeamId(event.target.value)}
-            >
-              <option value="">All teams</option>
-              {workspace.teams.map((team) => (
-                <option key={team.id} value={team.id}>
-                  {team.name}
-                </option>
-              ))}
-            </Select>
-          )}
+          <ViewTabs
+            label="Project views"
+            tabs={projectViews}
+            current={tab}
+            onSelect={setTab}
+          />
+          <div className="cloud-toolbar-end">{filters}</div>
         </div>
       )}
       {!items.length ? (
@@ -131,6 +123,7 @@ export function PlanningCatalog({
           </p>
           {(query || teamId || tab !== "all") && (
             <Button
+              size="sm"
               variant="outline"
               onClick={() => {
                 setQuery("");
@@ -142,9 +135,9 @@ export function PlanningCatalog({
             </Button>
           )}
           {kind !== "teams" && !workspace.teams.length && (
-            <Link className="underline" href="/cloud/teams">
+            <IntentLink className="underline" href="/cloud/teams">
               Create a team
-            </Link>
+            </IntentLink>
           )}
         </div>
       ) : kind === "projects" ? (

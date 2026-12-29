@@ -19,7 +19,7 @@ export function ExecutionSandboxStatus({
 }) {
   const files = sandbox.missing.filter((entry) => entry !== "cgroup");
   return (
-    <p role="status" className="cloud-error mt-8">
+    <p role="status" className="cloud-error">
       Tasks can't run on this server: missing{" "}
       {sandbox.missing.map((entry) => requirementLabels[entry]).join(", ")}.
       {files.length > 0 && (

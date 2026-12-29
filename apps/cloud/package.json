@@ -6,6 +6,7 @@
   "type": "module",
   "scripts": {
     "verify:cloud:design": "node scripts/verify-cloud-design.mjs",
+    "verify:cloud:keyboard": "node scripts/verify-cloud-keyboard.mjs",
     "verify:cloud:surfaces": "node scripts/verify-cloud-surfaces.mjs",
     "verify:cloud:design:remote": "node --import @oxc-node/core/register scripts/verify-cloud-remote-design.mjs",
     "test:cloud": "pnpm build:workers && vitest run src/server/cloud src/components/cloud --maxWorkers=1",

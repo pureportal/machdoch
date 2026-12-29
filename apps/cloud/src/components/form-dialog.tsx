@@ -8,6 +8,7 @@ import {
   DialogContent,
   DialogFooter,
   DialogTitle,
+  type DialogSize,
 } from "@/components/ui/dialog";
 
 export function FormDialog({
@@ -20,6 +21,7 @@ export function FormDialog({
   focusWhenOpenerRemoved,
   submitDisabled = false,
   pendingLabel = "Saving…",
+  size = "lg",
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -30,17 +32,15 @@ export function FormDialog({
   focusWhenOpenerRemoved?: React.RefObject<HTMLElement | null>;
   submitDisabled?: boolean;
   pendingLabel?: string;
+  size?: DialogSize;
 }): React.ReactElement {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
   const submitting = useRef(false);
   const returnFocus = useRef<HTMLElement | null>(null);
-  const footer = useRef<HTMLDivElement>(null);
   const submit = useRef<HTMLButtonElement>(null);
   useEffect(() => {
-    if (pending || !error) return;
-    submit.current?.focus({ preventScroll: true });
-    footer.current?.scrollIntoView({ block: "nearest" });
+    if (!pending && error) submit.current?.focus({ preventScroll: true });
   }, [error, pending]);
   return (
     <Dialog
@@ -52,7 +52,7 @@ export function FormDialog({
       }}
     >
       <DialogContent
-        className="max-w-2xl"
+        size={size}
         aria-describedby={undefined}
         closeDisabled={pending}
         onOpenAutoFocus={() => {
@@ -73,6 +73,12 @@ export function FormDialog({
       >
         <DialogTitle>{title}</DialogTitle>
         <form
+          onKeyDown={(event) => {
+            if (event.key !== "Enter" || !(event.metaKey || event.ctrlKey))
+              return;
+            event.preventDefault();
+            event.currentTarget.requestSubmit();
+          }}
           onSubmit={(event) => {
             event.preventDefault();
             if (submitting.current || submitDisabled) return;
@@ -98,15 +104,15 @@ export function FormDialog({
         >
           <fieldset
             disabled={pending}
-            className="grid min-w-0 gap-5 text-[13px]"
+            className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-[18px]"
           >
             {children}
-            {error ? (
-              <p role="alert" className="break-words text-sm text-destructive">
-                {error}
-              </p>
-            ) : null}
-            <DialogFooter ref={footer}>
+            <DialogFooter>
+              {error ? (
+                <p role="alert" className="fleet-dialog-error">
+                  {error}
+                </p>
+              ) : null}
               <DialogClose asChild>
                 <Button type="button" variant="outline">
                   Cancel

@@ -1,10 +1,9 @@
 "use client";
 
 import { holderCan } from "@/lib/cloud-permissions";
-import Link from "next/link";
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Bookmark, CircleDot, Search } from "lucide-react";
+import { Bookmark, CircleDot } from "lucide-react";
 import type { CloudIssueSummary, CloudWorkspace } from "@/lib/cloud-contract";
 import type { CloudLabel } from "@/api/client";
 import {
@@ -21,8 +20,8 @@ import {
   parseIssueFilterTree,
 } from "@/lib/issue-filter-model";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { api, call } from "@/api/client";
+import { IntentLink } from "./intent-link";
 import { IssueBoard } from "./issue-board";
 import { IssueBulkBar } from "./issue-bulk-bar";
 import {
@@ -36,13 +35,16 @@ import {
   filterFieldDefinitions,
   type FilterReferences,
 } from "./issue-filter-fields";
-import { CreateIssue } from "./issue-form";
+import { CreateIssue } from "./create-issue";
 import { IssueRows } from "./issue-rows";
 import { issueNavigationKey } from "./issue-header";
 import { useAgentPageEntity } from "./agent/agent-shell";
 import { SaveViewDialog } from "./save-view-dialog";
+import { SearchField } from "./search-field";
 import { useToast } from "./toast";
 import { useIssueList } from "./use-issue-list";
+import { useUrlSearch } from "./use-url-search";
+import { ViewTabs } from "./view-tabs";
 import { useIssueSelection } from "./use-issue-selection";
 import { useIssueGroups } from "./use-issue-groups";
 import { useIssueDisplay } from "./use-issue-display";
@@ -57,6 +59,11 @@ import {
 } from "@/lib/cloud-view-contract";
 
 const filterParameters = [...issueFilterKeys, "teamId", "query", "archived"];
+
+function issuesHref(parameters: URLSearchParams): string {
+  const encoded = parameters.toString();
+  return `/cloud/issues${encoded ? `?${encoded}` : ""}`;
+}
 
 export function IssueList({
   workspace,
@@ -81,7 +88,6 @@ export function IssueList({
   const toast = useToast();
   const { issues, apply, append } = useIssueList(initial, workspace, listKey);
   const writable = holderCan(workspace.actor, "issues.edit");
-  const query = search.get("query") ?? "";
   const scope = parseIssueScope(search.get("scope"));
   const teamId = search.get("teamId");
   const team = workspace.teams.find((entry) => entry.id === teamId);
@@ -120,7 +126,12 @@ export function IssueList({
     ...viewFilters(search),
     hide: hiddenPropertyList(display.hidden),
   };
-  const [searchText, setSearchText] = useState(query);
+  const [query, setQuery] = useUrlSearch(search.get("query") ?? "", (value) => {
+    const next = new URLSearchParams(search);
+    if (value) next.set("query", value);
+    else next.delete("query");
+    router.replace(issuesHref(next));
+  });
   const { selected, selectedIssues, toggle, clear } = useIssueSelection(
     issues,
     groups,
@@ -132,7 +143,6 @@ export function IssueList({
     cursor: string | null;
   } | null>(null);
   const cursor = loaded?.listKey === listKey ? loaded.cursor : nextCursor;
-  useEffect(() => setSearchText(query), [query]);
   useEffect(() => {
     sessionStorage.setItem(
       issueNavigationKey,
@@ -143,8 +153,7 @@ export function IssueList({
     );
   }, [groups]);
   function navigate(next: URLSearchParams) {
-    const encoded = next.toString();
-    router.push(`/cloud/issues${encoded ? `?${encoded}` : ""}`);
+    router.push(issuesHref(next));
   }
   function setFilter(name: string, value: string) {
     const next = new URLSearchParams(search);
@@ -156,12 +165,7 @@ export function IssueList({
     const parameters = new URLSearchParams(search);
     if (entry === "all") parameters.delete("scope");
     else parameters.set("scope", entry);
-    const encoded = parameters.toString();
-    return `/cloud/issues${encoded ? `?${encoded}` : ""}`;
-  }
-  function submitSearch(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    setFilter("query", searchText.trim());
+    return issuesHref(parameters);
   }
   async function loadMore() {
     if (!cursor) return;
@@ -176,7 +180,7 @@ export function IssueList({
               teamId: team?.id,
               scope,
               filter: filter || undefined,
-              query: query || undefined,
+              query: parameters.query || undefined,
               archived: parameters.archived === "true" ? "true" : undefined,
               sort: `${parameters.order === "reverse" ? "-" : ""}${parseIssueSort(parameters.sort)}`,
               cursor,
@@ -206,44 +210,32 @@ export function IssueList({
           pinnedIds={pinned?.map((view) => view.id) ?? null}
         />
       )}
-      <div className="cloud-issue-toolbar">
-        <nav className="cloud-scope-tabs" aria-label="Issue views">
-          {(Object.keys(issueScopes) as IssueScope[]).map((entry) => (
-            <Link
-              key={entry}
-              href={scopeHref(entry)}
-              aria-current={entry === scope && !activeView ? "page" : undefined}
-            >
-              {issueScopes[entry].label}
-            </Link>
-          ))}
-          {teamId &&
-            pinned?.map((view) => (
-              <Link
-                key={view.id}
-                href={pinnedViewHref(view, teamId)}
-                aria-current={view.id === activeView?.id ? "page" : undefined}
-              >
-                {view.name}
-              </Link>
-            ))}
-        </nav>
-        <form
-          className="cloud-issue-search"
-          role="search"
-          onSubmit={submitSearch}
-        >
-          <Search size={14} aria-hidden="true" />
-          <Input
-            name="query"
-            aria-label="Search issues"
-            placeholder="Search…"
-            value={searchText}
-            onChange={(event) => setSearchText(event.target.value)}
-            maxLength={200}
+      <h1 className="sr-only">Issues</h1>
+      <div className="cloud-toolbar">
+        <ViewTabs
+          label="Issue views"
+          current={activeView?.id ?? scope}
+          tabs={[
+            ...(Object.keys(issueScopes) as IssueScope[]).map((entry) => ({
+              id: entry,
+              label: issueScopes[entry].label,
+              href: scopeHref(entry),
+            })),
+            ...(teamId && pinned
+              ? pinned.map((view) => ({
+                  id: view.id,
+                  label: view.name,
+                  href: pinnedViewHref(view, teamId),
+                }))
+              : []),
+          ]}
+        />
+        <div className="cloud-toolbar-end">
+          <SearchField
+            label="Search issues"
+            value={query}
+            onChange={setQuery}
           />
-        </form>
-        <div className="cloud-issue-toolbar-actions">
           <IssueFilterButton
             fields={filters.fields}
             selected={filters.selected}
@@ -268,14 +260,11 @@ export function IssueList({
             </Button>
           )}
           <CreateIssue
-            workspace={workspace}
             teamId={teamId ?? undefined}
             projectId={singleValue("project")}
             cycleId={singleValue("cycle")}
             compactLabel="New issue"
             shortcut
-            key={search.has("new") ? "new" : "default"}
-            autoOpen={search.has("new")}
           />
         </div>
       </div>
@@ -302,9 +291,9 @@ export function IssueList({
                 : `No issues in ${issueScopes[scope].label.toLowerCase()}.`}
           </p>
           {!workspace.teams.length && writable && (
-            <Link className="underline" href="/cloud/teams">
+            <IntentLink className="underline" href="/cloud/teams">
               Create a team
-            </Link>
+            </IntentLink>
           )}
         </div>
       ) : options.board ? (

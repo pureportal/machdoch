@@ -1,7 +1,6 @@
 "use client";
 
 import { pollWhileVisible } from "@machdoch/product-ui/view-visibility";
-import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { CloudIssue } from "@/lib/cloud-contract";
 import {
@@ -15,6 +14,7 @@ import { FormDialog } from "@/components/form-dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { CloudRequestError } from "./api-client";
+import { IntentLink } from "./intent-link";
 import { LabelChip } from "./label-chip";
 import { teamLabels } from "./team-labels";
 import { Plus } from "lucide-react";
@@ -97,12 +97,12 @@ export function IssueLabels({
   return (
     <section aria-label="Issue labels" className="cloud-issue-label-list">
       {current.labels.map((label) => (
-        <Link
+        <IntentLink
           key={label.id}
           href={`/cloud/issues?teamId=${issue.teamId}&label=${label.id}`}
         >
           <LabelChip label={label} />
-        </Link>
+        </IntentLink>
       ))}
       {writable && !issue.archived && (
         <Button

@@ -1,7 +1,6 @@
 "use client";
 
-import { ArrowLeft, OctagonX, Play } from "lucide-react";
-import Link from "next/link";
+import { OctagonX, Play } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { ConfirmButton } from "@/components/confirm-button";
@@ -20,6 +19,7 @@ import { LoopMemory } from "./loop-memory";
 import { LoopRuns } from "./loop-runs";
 import { LoopScheduleControls } from "./loop-schedule-controls";
 import { LoopTrials } from "./loop-trials";
+import { PageHeader } from "./page-header";
 import { RevisionHistory } from "./revision-history";
 import { useToast } from "./toast";
 import { useAutomationOptions } from "./use-automation-options";
@@ -69,20 +69,17 @@ export function LoopDetail({
 
   return (
     <div className="cloud-loop-detail">
-      <header className="cloud-page-header">
-        <div className="flex items-center gap-2">
-          <Button asChild size="icon" variant="ghost" aria-label="Automations">
-            <Link href="/cloud/automations">
-              <ArrowLeft />
-            </Link>
-          </Button>
-          <h1>{loop.name}</h1>
-          {loop.killed && (
+      <PageHeader
+        title={loop.name}
+        back={{ href: "/cloud/automations", label: "Automations" }}
+        meta={
+          loop.killed && (
             <span className="cloud-task-state" data-state="failed">
               Killed
             </span>
-          )}
-        </div>
+          )
+        }
+      >
         {canKill &&
           (loop.killed ? (
             <Button
@@ -107,7 +104,7 @@ export function LoopDetail({
               onConfirm={() => setKilled(true)}
             />
           ))}
-      </header>
+      </PageHeader>
       {options.error && <p role="alert">{options.error}</p>}
       {automation && (
         <LoopAutomationControls

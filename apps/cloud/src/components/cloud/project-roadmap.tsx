@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { Map as MapIcon } from "lucide-react";
 import type {
   CloudProject,
@@ -7,6 +6,8 @@ import type {
 } from "@/lib/cloud-contract";
 import type { CloudMilestone } from "@/lib/cloud-milestone-contract";
 import { projectStatusStates } from "@/lib/project-status";
+import { IntentLink } from "./intent-link";
+import { PageHeader } from "./page-header";
 
 const dayMs = 86_400_000;
 const monthsVisible = 9;
@@ -68,14 +69,12 @@ export function ProjectRoadmap({
   );
   return (
     <>
-      <header className="cloud-page-header">
-        <h1>Roadmap</h1>
-      </header>
+      <PageHeader title="Roadmap" />
       {!projects.length ? (
         <div className="cloud-empty">
           <MapIcon aria-hidden="true" />
           <p>No projects yet.</p>
-          <Link href="/cloud/projects">Create a project</Link>
+          <IntentLink href="/cloud/projects">Create a project</IntentLink>
         </div>
       ) : (
         <div
@@ -116,10 +115,9 @@ export function ProjectRoadmap({
                     const start = parseDate(cycle.startsOn);
                     const end = parseDate(cycle.endsOn);
                     return (
-                      <Link
+                      <IntentLink
                         key={cycle.id}
                         href={`/cloud/cycles/${cycle.id}`}
-                        prefetch={false}
                         className="cloud-roadmap-cycle"
                         data-status={cycle.status}
                         title={cycle.name}
@@ -129,7 +127,7 @@ export function ProjectRoadmap({
                         }}
                       >
                         <span className="sr-only">{cycle.name}</span>
-                      </Link>
+                      </IntentLink>
                     );
                   })}
                 </div>
@@ -148,10 +146,9 @@ export function ProjectRoadmap({
               const barPercent = ((end - start + dayMs) / span) * 100;
               return (
                 <div className="cloud-roadmap-row" key={project.id}>
-                  <Link
+                  <IntentLink
                     className="cloud-roadmap-name"
                     href={`/cloud/projects/${project.id}`}
-                    prefetch={false}
                   >
                     <span
                       className="cloud-state"
@@ -159,12 +156,11 @@ export function ProjectRoadmap({
                       title={project.statusName}
                     />
                     <span>{project.name}</span>
-                  </Link>
+                  </IntentLink>
                   <div className="cloud-roadmap-track">
                     {range && (
-                      <Link
+                      <IntentLink
                         href={`/cloud/projects/${project.id}`}
-                        prefetch={false}
                         tabIndex={-1}
                         className="cloud-roadmap-bar"
                         data-status={project.status}
@@ -183,7 +179,7 @@ export function ProjectRoadmap({
                             {percent}%
                           </span>
                         )}
-                      </Link>
+                      </IntentLink>
                     )}
                     {milestones
                       .filter(

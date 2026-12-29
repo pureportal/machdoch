@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { CloudIssueSummary } from "@/lib/cloud-contract";
+import { useShortcuts } from "./keyboard/shortcut-provider";
 
 export function useIssueSelection(
   issues: CloudIssueSummary[],
@@ -16,14 +17,6 @@ export function useIssueSelection(
       return next.size === current.size ? current : next;
     });
   }, [issues]);
-  useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape" && !document.querySelector("[role=dialog]"))
-        setSelected((current) => (current.size ? new Set() : current));
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, []);
   const toggle = useCallback(
     (id: string, range: boolean) => {
       setSelected((current) => {
@@ -49,6 +42,18 @@ export function useIssueSelection(
     [groups],
   );
   const clear = useCallback(() => setSelected(new Set()), []);
+  useShortcuts(
+    selected.size
+      ? [
+          {
+            keys: ["escape"],
+            label: "Clear selection",
+            group: "Lists",
+            run: clear,
+          },
+        ]
+      : [],
+  );
   return {
     selected,
     selectedIssues: issues.filter((issue) => selected.has(issue.id)),

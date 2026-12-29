@@ -22,6 +22,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { api, call, ifMatch } from "@/api/client";
 import { CloudRequestError, formText } from "./api-client";
+import { Segmented } from "@/components/ui/segmented";
 import { GitConnectionCard } from "./git-connection-card";
 import { GitReviewSettingsSection } from "./git-review-settings";
 import { GitStatusRules } from "./git-status-rules";
@@ -69,22 +70,15 @@ function GitHubAppDialog({
         location.assign(url);
       }}
     >
-      <div
-        className="cloud-segmented self-start"
-        role="group"
-        aria-label="Owner"
-      >
-        {(["organization", "personal"] as const).map((value) => (
-          <button
-            key={value}
-            type="button"
-            aria-pressed={owner === value}
-            onClick={() => setOwner(value)}
-          >
-            {value === "organization" ? "Organization" : "Personal account"}
-          </button>
-        ))}
-      </div>
+      <Segmented
+        label="Owner"
+        value={owner}
+        onChange={setOwner}
+        options={[
+          { value: "organization", label: "Organization" },
+          { value: "personal", label: "Personal account" },
+        ]}
+      />
       {owner === "organization" && (
         <Field label="GitHub organization" htmlFor="github-app-owner">
           <Input

@@ -1,21 +1,23 @@
 "use client";
 
 import { pollWhileVisible } from "@machdoch/product-ui/view-visibility";
-import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
-import { GitPullRequest, Search } from "lucide-react";
+import { GitPullRequest } from "lucide-react";
 import type { CloudPullRequestList } from "@/lib/cloud-git-contract";
 import { pullRequestStages, type PullRequestStage } from "@/lib/git-automation";
-import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { useAgentPageEntity } from "./agent/agent-shell";
 import { allPages, api, call } from "@/api/client";
+import { IntentLink } from "./intent-link";
+import { PageHeader } from "./page-header";
 import { PullRequestRow } from "./pull-request-row";
 import {
   PullRequestStageIcon,
   pullRequestStageLabels,
 } from "./pull-request-state";
+import { SearchField } from "./search-field";
+import { ViewTabs } from "./view-tabs";
 
 const pollMs = 30_000;
 const openStages: PullRequestStage[] = [
@@ -125,27 +127,33 @@ export function PullRequestList({
     }))
     .filter((group) => group.entries.length);
   const openCount = openStages.reduce((sum, stage) => sum + counts[stage], 0);
-  const tabs: { scope: Scope; label: string; count: number }[] = [
-    { scope: "open", label: "Open", count: openCount },
+  const tabs = [
+    {
+      id: "open",
+      label: "Open",
+      count: openCount,
+      href: "/cloud/pull-requests",
+    },
     ...pullRequestStages
       .filter((stage) => stage !== "closed" || counts.closed > 0)
       .map((stage) => ({
-        scope: stage,
+        id: stage,
         label: pullRequestStageLabels[stage],
         count: counts[stage],
+        href: `/cloud/pull-requests?stage=${stage}`,
       })),
   ];
   return (
-    <section aria-labelledby="pull-requests-heading">
-      <header className="cloud-page-header">
-        <h1 id="pull-requests-heading">Pull requests</h1>
-      </header>
+    <>
+      <PageHeader title="Pull requests" />
       {!data.connected ? (
         <div className="cloud-empty">
           <GitPullRequest aria-hidden="true" />
           {manageGit ? (
             <p>
-              <Link href="/cloud/settings/git">Connect GitHub or GitLab</Link>{" "}
+              <IntentLink href="/cloud/settings/git">
+                Connect GitHub or GitLab
+              </IntentLink>{" "}
               to follow pull requests.
             </p>
           ) : (
@@ -154,63 +162,43 @@ export function PullRequestList({
         </div>
       ) : (
         <>
-          <nav className="cloud-scope-tabs" aria-label="Pull request stages">
-            {tabs.map((tab) => (
-              <Link
-                key={tab.scope}
-                href={
-                  tab.scope === "open"
-                    ? "/cloud/pull-requests"
-                    : `/cloud/pull-requests?stage=${tab.scope}`
-                }
-                aria-current={tab.scope === scope ? "page" : undefined}
-              >
-                {tab.label}
-                {tab.count > 0 && (
-                  <span className="cloud-tab-count">{tab.count}</span>
-                )}
-              </Link>
-            ))}
-          </nav>
-          <div className="cloud-pull-request-filters">
-            <label className="cloud-issue-search">
-              <Search size={14} aria-hidden="true" />
-              <Input
-                aria-label="Search pull requests"
-                placeholder="Search…"
+          <div className="cloud-toolbar">
+            <ViewTabs label="Pull request stages" tabs={tabs} current={scope} />
+            <div className="cloud-toolbar-end">
+              <SearchField
+                label="Search pull requests"
                 value={query}
-                maxLength={200}
-                onChange={(event) => setQuery(event.target.value)}
+                onChange={setQuery}
               />
-            </label>
-            {authors.length > 1 && (
-              <Select
-                aria-label="Author"
-                value={author}
-                onChange={(event) => setAuthor(event.target.value)}
-              >
-                <option value={allRepositories}>All authors</option>
-                {authors.map((entry) => (
-                  <option key={entry} value={entry}>
-                    {entry}
-                  </option>
-                ))}
-              </Select>
-            )}
-            {repositories.length > 1 && (
-              <Select
-                aria-label="Repository"
-                value={repository}
-                onChange={(event) => setRepository(event.target.value)}
-              >
-                <option value={allRepositories}>All repositories</option>
-                {repositories.map((entry) => (
-                  <option key={entry} value={entry}>
-                    {entry}
-                  </option>
-                ))}
-              </Select>
-            )}
+              {authors.length > 1 && (
+                <Select
+                  aria-label="Author"
+                  value={author}
+                  onChange={(event) => setAuthor(event.target.value)}
+                >
+                  <option value={allRepositories}>All authors</option>
+                  {authors.map((entry) => (
+                    <option key={entry} value={entry}>
+                      {entry}
+                    </option>
+                  ))}
+                </Select>
+              )}
+              {repositories.length > 1 && (
+                <Select
+                  aria-label="Repository"
+                  value={repository}
+                  onChange={(event) => setRepository(event.target.value)}
+                >
+                  <option value={allRepositories}>All repositories</option>
+                  {repositories.map((entry) => (
+                    <option key={entry} value={entry}>
+                      {entry}
+                    </option>
+                  ))}
+                </Select>
+              )}
+            </div>
           </div>
           {!groups.length ? (
             <div className="cloud-empty">
@@ -243,6 +231,6 @@ export function PullRequestList({
           )}
         </>
       )}
-    </section>
+    </>
   );
 }

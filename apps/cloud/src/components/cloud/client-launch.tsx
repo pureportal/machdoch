@@ -16,7 +16,7 @@ import type {
   WorkspaceGitOverview,
   WorkspaceGitRepositoryDiscovery,
 } from "@machdoch/fleet-protocol/workspace-contract";
-import { createFleetOperationTransport } from "@machdoch/product-ui";
+import { createFleetOperationTransport } from "@machdoch/product-ui/fleet-operation-transport";
 import { api, jsonBody } from "@machdoch/product-ui/fleet-api";
 import {
   canOpenSessions,

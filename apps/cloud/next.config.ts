@@ -3,7 +3,6 @@ import type { NextConfig } from "next";
 
 const pureportalWorkspaceRoot = path.resolve(import.meta.dirname, "../../..");
 const securityHeaders = [
-  { key: "Cache-Control", value: "no-cache, no-store, must-revalidate" },
   { key: "Referrer-Policy", value: "no-referrer" },
   { key: "X-Content-Type-Options", value: "nosniff" },
   { key: "X-Frame-Options", value: "DENY" },
@@ -13,6 +12,7 @@ const securityHeaders = [
 const nextConfig: NextConfig = {
   devIndicators: false,
   experimental: {
+    staleTimes: { static: 30 },
     workerThreads: true,
   },
   poweredByHeader: false,
@@ -44,6 +44,15 @@ const nextConfig: NextConfig = {
   async headers() {
     return [
       { source: "/:path*", headers: securityHeaders },
+      {
+        source: "/((?!_next/static/).*)",
+        headers: [
+          {
+            key: "Cache-Control",
+            value: "no-cache, no-store, must-revalidate",
+          },
+        ],
+      },
       {
         source: "/media-studio/:path*",
         headers: [{ key: "X-Frame-Options", value: "SAMEORIGIN" }],

@@ -12,7 +12,7 @@ import {
 import { useEffect, useState, type CSSProperties } from "react";
 import { brandPalette, brandShapeRadius } from "@/lib/brand-palette";
 import type { BrandTheme } from "@/lib/organization-brand";
-import { BrandSegmented } from "./brand-controls";
+import { Segmented } from "@/components/ui/segmented";
 import { BrandMark, type BrandIdentity } from "./brand-mark";
 
 type PreviewView = "workspace" | "sign-in";
@@ -49,7 +49,7 @@ export function BrandPreview({ identity }: { identity: BrandIdentity }) {
     <aside className="cloud-brand-preview" aria-labelledby="brand-preview">
       <header>
         <h2 id="brand-preview">Preview</h2>
-        <BrandSegmented
+        <Segmented
           label="Preview theme"
           value={theme}
           onChange={setTheme}
@@ -60,7 +60,7 @@ export function BrandPreview({ identity }: { identity: BrandIdentity }) {
         />
       </header>
       {identity.brand.signIn && (
-        <BrandSegmented
+        <Segmented
           label="Preview surface"
           value={view}
           onChange={setView}

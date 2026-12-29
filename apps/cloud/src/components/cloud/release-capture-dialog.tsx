@@ -52,7 +52,7 @@ export function ReleaseCaptureDialog({
         onClose();
       }}
     >
-      <DialogContent className="max-w-2xl" aria-describedby={undefined}>
+      <DialogContent size="lg" aria-describedby={undefined}>
         <DialogTitle>Capture in sandbox</DialogTitle>
         {!brief ? (
           <>

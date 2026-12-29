@@ -1,0 +1,312 @@
+.cloud-page-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  min-height: 32px;
+  min-width: 0;
+  margin-bottom: 16px;
+}
+.cloud-page-header h1 {
+  min-width: 0;
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: -0.3px;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+.cloud-page-back {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  margin-left: -6px;
+  margin-right: -6px;
+  border-radius: 6px;
+  color: var(--muted-foreground);
+}
+.cloud-page-back:hover {
+  background: var(--cloud-hover);
+  color: var(--foreground);
+}
+.cloud-page-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  color: var(--muted-foreground);
+  font-size: 12.5px;
+}
+.cloud-meta-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+a.cloud-meta-item:hover {
+  color: var(--foreground);
+}
+.cloud-page-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+}
+.cloud-page-actions > :is(button, a),
+.cloud-settings-actions > :is(button, a) {
+  height: 32px;
+  min-height: 0;
+  padding-block: 0;
+  font-size: 12.5px;
+}
+.cloud-page-actions .cloud-select {
+  width: 160px;
+  height: 32px;
+}
+.cloud-page-meta .cloud-team-key {
+  width: auto;
+  height: 22px;
+  min-height: 0;
+  padding: 0 7px;
+  border-radius: 6px;
+  font-size: 11px;
+}
+.cloud-section-tabs {
+  display: flex;
+  gap: 18px;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.cloud-section-tabs a {
+  flex-shrink: 0;
+  padding: 3px 0;
+  color: var(--muted-foreground);
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: -0.3px;
+  line-height: 1.35;
+  transition: color 120ms ease;
+}
+.cloud-section-tabs a:hover,
+.cloud-section-tabs a[aria-current="page"] {
+  color: var(--foreground);
+}
+.cloud-section-tabs a:focus-visible {
+  outline-offset: -2px;
+  border-radius: 5px;
+}
+.cloud-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+  margin-bottom: 14px;
+}
+.cloud-toolbar-end {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  margin-left: auto;
+}
+.cloud-toolbar .cloud-select {
+  flex: 0 0 auto;
+  width: auto;
+  min-width: 140px;
+  max-width: 220px;
+  height: 32px;
+}
+.cloud-toolbar .cloud-select-trigger {
+  font-size: 12.5px;
+}
+.cloud-view-tabs {
+  display: flex;
+  gap: 2px;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.cloud-view-tabs > :is(a, button) {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  min-height: 0;
+  padding: 0 11px;
+  border-radius: 7px;
+  color: var(--muted-foreground);
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background 120ms ease,
+    color 120ms ease;
+}
+.cloud-view-tabs > :is(a, button):hover {
+  background: var(--cloud-hover);
+  color: var(--foreground);
+}
+.cloud-view-tabs
+  > :is([aria-current="page"], [aria-pressed="true"], [aria-selected="true"]) {
+  background: var(--secondary);
+  color: var(--foreground);
+}
+.cloud-view-tabs > :is(a, button):focus-visible {
+  outline-offset: -2px;
+}
+.cloud-view-tabs > :is(a, button) > span {
+  color: var(--muted-foreground);
+  font-size: 12px;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+.cloud-health-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+.cloud-health-dot[data-health="on_track"] {
+  background: var(--cloud-success);
+}
+.cloud-health-dot[data-health="at_risk"] {
+  background: var(--cloud-warning);
+}
+.cloud-health-dot[data-health="off_track"] {
+  background: var(--cloud-danger);
+}
+.cloud-toolbar button[aria-pressed="true"] {
+  background: var(--secondary);
+  color: var(--foreground);
+}
+.cloud-search {
+  display: flex;
+  flex: 0 1 220px;
+  align-items: center;
+  gap: 8px;
+  width: 220px;
+  min-width: 140px;
+  height: 32px;
+  padding: 0 7px 0 10px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: var(--card);
+  color: var(--muted-foreground);
+  cursor: text;
+  transition: border-color 120ms ease;
+}
+.cloud-search:hover {
+  border-color: var(--input);
+}
+.cloud-search:focus-within {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--ring) 15%, transparent);
+}
+.cloud-search > svg {
+  flex-shrink: 0;
+}
+.cloud-search input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  min-height: 0;
+  background: transparent;
+  color: var(--foreground);
+  font-size: 13px;
+  outline: none;
+}
+body:has(.cloud-shell) .cloud-search input:focus-visible {
+  outline: none;
+}
+.cloud-search input::placeholder {
+  color: var(--muted-foreground);
+}
+.cloud-search input::-webkit-search-cancel-button {
+  display: none;
+}
+.cloud-search:focus-within .cloud-keys,
+.cloud-search:has(input:not(:placeholder-shown)) .cloud-keys {
+  visibility: hidden;
+}
+@media (max-width: 800px) {
+  .cloud-page-header {
+    margin-bottom: 18px;
+  }
+  .cloud-page-back + h1 {
+    flex: 1 1 60%;
+  }
+  .cloud-page-actions:has(> .cloud-search) {
+    display: contents;
+  }
+  .cloud-page-actions:has(> .cloud-search) > :is(button, a) {
+    margin-left: auto;
+  }
+  .cloud-page-actions > :is(.cloud-search, .cloud-select) {
+    order: 1;
+    flex: 1 1 35%;
+    width: auto;
+  }
+  .cloud-section-tabs {
+    gap: 14px;
+  }
+  .cloud-section-tabs a {
+    font-size: 15px;
+  }
+  .cloud-toolbar-end > .cloud-filter-button {
+    gap: 0;
+    width: 40px;
+    padding: 0;
+    font-size: 0;
+  }
+  .cloud-toolbar-end > .cloud-icon-button[data-create] {
+    display: none;
+  }
+  .cloud-toolbar > .cloud-view-tabs {
+    flex-basis: 100%;
+  }
+  .cloud-toolbar-end {
+    flex-wrap: wrap;
+    width: 100%;
+    margin-left: 0;
+  }
+  .cloud-search {
+    flex: 1 1 160px;
+    width: auto;
+  }
+  .cloud-page-actions > .cloud-search {
+    flex-basis: 55%;
+  }
+  .cloud-search .cloud-keys {
+    display: none;
+  }
+}
+@media (pointer: coarse) {
+  .cloud-page-header {
+    min-height: 44px;
+  }
+  :is(.cloud-shell, .cloud-palette) .cloud-keys {
+    display: none;
+  }
+  .cloud-search,
+  .cloud-toolbar .cloud-select {
+    height: 44px;
+  }
+  .cloud-view-tabs > :is(a, button) {
+    height: 40px;
+  }
+  .cloud-page-actions > :is(button, a),
+  .cloud-settings-actions > :is(button, a),
+  .cloud-page-actions .cloud-select {
+    height: 44px;
+  }
+  .cloud-page-back {
+    width: 44px;
+    height: 44px;
+    margin-left: -14px;
+  }
+}

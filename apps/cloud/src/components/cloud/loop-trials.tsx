@@ -1,13 +1,13 @@
 "use client";
 
 import { pollWhileVisible } from "@machdoch/product-ui/view-visibility";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { ConfirmButton } from "@/components/confirm-button";
 import { Button } from "@/components/ui/button";
 import type { LoopTrial, LoopTrialOutcome } from "@/lib/cloud-loop-contract";
 import { api, call } from "@/api/client";
+import { IntentLink } from "./intent-link";
 import { Timestamp } from "./timestamp";
 import { useToast } from "./toast";
 
@@ -132,9 +132,11 @@ export function LoopTrials({
                     <tr key={run.runId}>
                       <td>
                         {run.issueIdentifier ? (
-                          <Link href={`/cloud/issues/${run.issueIdentifier}`}>
+                          <IntentLink
+                            href={`/cloud/issues/${run.issueIdentifier}`}
+                          >
                             {run.issueIdentifier}
-                          </Link>
+                          </IntentLink>
                         ) : (
                           "—"
                         )}

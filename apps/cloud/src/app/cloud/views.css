@@ -6,9 +6,6 @@
   gap: 4px;
   margin-bottom: 4px;
 }
-.cloud-display-segments .cloud-display-layout {
-  margin-bottom: 0;
-}
 
 .cloud-issue-rows[data-density="compact"] .cloud-issue-row {
   height: 30px;
@@ -22,6 +19,26 @@
 .cloud-issue-rows[data-density="compact"] .cloud-issue-label,
 .cloud-issue-rows[data-density="compact"] .cloud-issue-chip {
   font-size: 11px;
+}
+@media (max-width: 800px) {
+  .cloud-issue-rows[data-density="compact"] .cloud-issue-row {
+    height: auto;
+    contain-intrinsic-size: auto 39px;
+  }
+  .cloud-issue-rows[data-density="compact"]
+    .cloud-issue-row
+    > :is(
+      .cloud-issue-cell-meta,
+      .cloud-issue-cell-estimate,
+      .cloud-pull-request-indicator
+    ) {
+    display: none;
+  }
+}
+@media (max-width: 800px) and (pointer: coarse) {
+  .cloud-issue-rows[data-density="compact"] .cloud-issue-row {
+    contain-intrinsic-size: auto 44px;
+  }
 }
 .cloud-board[data-density="compact"] .cloud-board-cards {
   gap: 4px;
@@ -61,14 +78,6 @@
   font-weight: 600;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-.cloud-view-bar-reset {
-  color: var(--muted-foreground);
-  font-size: 12.5px;
-}
-.cloud-view-bar-reset:hover {
-  color: var(--foreground);
-  text-decoration: underline;
 }
 .cloud-view-bar-spacer {
   flex: 1;
@@ -151,27 +160,6 @@
   gap: 10px;
   padding: 14px 16px;
 }
-.cloud-breakdown-tabs {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 3px;
-  padding: 3px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  background: var(--cloud-subtle);
-}
-.cloud-breakdown-tabs button {
-  min-height: 26px;
-  border-radius: 6px;
-  color: var(--muted-foreground);
-  font-size: 12px;
-  cursor: pointer;
-}
-.cloud-breakdown-tabs button[aria-pressed="true"] {
-  background: var(--card);
-  box-shadow: 0 0 0 1px var(--border);
-  color: var(--foreground);
-}
 .cloud-breakdown ul {
   display: grid;
   gap: 2px;
@@ -235,22 +223,6 @@
 .cloud-automation-describe textarea {
   min-height: 56px;
   resize: vertical;
-}
-
-.cloud-view-toolbar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-  max-width: 960px;
-  margin-bottom: 12px;
-}
-.cloud-view-toolbar .cloud-scope-tabs {
-  margin: 0;
-}
-.cloud-view-toolbar .cloud-issue-search {
-  flex: 0 1 280px;
-  margin: 0 0 0 auto;
 }
 
 @media (max-width: 1100px) {

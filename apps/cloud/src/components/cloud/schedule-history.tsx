@@ -1,8 +1,8 @@
 "use client";
-import Link from "next/link";
 import { useEffect, useId, useRef, useState } from "react";
 import { api, call, type ScheduleOccurrence } from "@/api/client";
 import { Button } from "@/components/ui/button";
+import { IntentLink } from "./intent-link";
 import { Timestamp } from "./timestamp";
 
 export function ScheduleHistory({ id }: { id: string }) {
@@ -80,19 +80,19 @@ export function ScheduleHistory({ id }: { id: string }) {
               <div className="flex flex-wrap justify-between gap-2">
                 <Timestamp value={item.at} />
                 {item.runId ? (
-                  <Link
+                  <IntentLink
                     className="underline"
                     href={`/cloud/tasks/${item.runId}`}
                   >
                     {item.runState?.replaceAll("_", " ") ?? "AI task"}
-                  </Link>
+                  </IntentLink>
                 ) : item.issueId ? (
-                  <Link
+                  <IntentLink
                     className="underline"
                     href={`/cloud/issues/${item.issueId}`}
                   >
                     {item.identifier}
-                  </Link>
+                  </IntentLink>
                 ) : (
                   <span>{item.reason ?? "Missed dates skipped"}</span>
                 )}

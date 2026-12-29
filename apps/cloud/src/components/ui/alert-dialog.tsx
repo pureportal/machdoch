@@ -4,27 +4,30 @@ import { AlertDialog as AlertDialogPrimitive } from "radix-ui";
 import type * as React from "react";
 import { cn } from "@/lib/utils";
 import { buttonVariants } from "./button";
+import { DialogFooter } from "./dialog";
 
 export const AlertDialog = AlertDialogPrimitive.Root;
 export const AlertDialogTrigger = AlertDialogPrimitive.Trigger;
 export const AlertDialogCancel = AlertDialogPrimitive.Cancel;
+export const AlertDialogFooter = DialogFooter;
 
 export function AlertDialogContent({
   className,
+  children,
   ...props
 }: React.ComponentProps<
   typeof AlertDialogPrimitive.Content
 >): React.ReactElement {
   return (
     <AlertDialogPrimitive.Portal>
-      <AlertDialogPrimitive.Overlay className="fleet-overlay fixed inset-0 z-50 bg-slate-950/50 backdrop-blur-sm" />
+      <AlertDialogPrimitive.Overlay className="fleet-overlay" />
       <AlertDialogPrimitive.Content
-        className={cn(
-          "fleet-dialog fixed left-1/2 top-[calc(var(--m-viewport-offset-top,0px)+var(--m-viewport-height,100dvh)/2)] z-50 grid min-w-0 max-h-[calc(var(--m-viewport-height,100dvh)-2rem)] w-[calc(100%-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 gap-5 overflow-y-auto overscroll-contain rounded-2xl border border-border bg-card p-5 shadow-2xl outline-none sm:p-7",
-          className,
-        )}
+        className={cn("fleet-dialog", className)}
+        data-size="sm"
         {...props}
-      />
+      >
+        <div className="fleet-dialog-body">{children}</div>
+      </AlertDialogPrimitive.Content>
     </AlertDialogPrimitive.Portal>
   );
 }
@@ -37,10 +40,7 @@ export function AlertDialogTitle({
 >): React.ReactElement {
   return (
     <AlertDialogPrimitive.Title
-      className={cn(
-        "[overflow-wrap:anywhere] text-lg font-semibold",
-        className,
-      )}
+      className={cn("fleet-dialog-title", className)}
       {...props}
     />
   );
@@ -54,22 +54,7 @@ export function AlertDialogDescription({
 >): React.ReactElement {
   return (
     <AlertDialogPrimitive.Description
-      className={cn("text-sm leading-6 text-muted-foreground", className)}
-      {...props}
-    />
-  );
-}
-
-export function AlertDialogFooter({
-  className,
-  ...props
-}: React.ComponentProps<"div">): React.ReactElement {
-  return (
-    <div
-      className={cn(
-        "fleet-dialog-footer flex flex-wrap justify-end gap-2 border-t pt-5",
-        className,
-      )}
+      className={cn("text-[13px] leading-6 text-muted-foreground", className)}
       {...props}
     />
   );

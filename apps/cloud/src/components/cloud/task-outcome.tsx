@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useState } from "react";
 import {
   ArrowUpRight,
@@ -16,6 +15,7 @@ import { taskOutcome, type OutcomeTone } from "@/lib/task-progress";
 import { FormDialog } from "@/components/form-dialog";
 import { Button } from "@/components/ui/button";
 import { api, call } from "@/api/client";
+import { IntentLink } from "./intent-link";
 
 const icons: Record<OutcomeTone, LucideIcon> = {
   success: CircleCheck,
@@ -59,9 +59,9 @@ export function TaskOutcome({
       <div className="cloud-task-outcome-actions">
         {delivery?.pullRequestId && (
           <Button variant="outline" asChild>
-            <Link href={`/cloud/pull-requests/${delivery.pullRequestId}`}>
+            <IntentLink href={`/cloud/pull-requests/${delivery.pullRequestId}`}>
               Pull request #{delivery.pullRequestNumber}
-            </Link>
+            </IntentLink>
           </Button>
         )}
         {delivery?.pullRequestUrl && (

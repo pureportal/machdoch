@@ -14,6 +14,7 @@ import {
   type SocialApp,
 } from "@/lib/cloud-release-contract";
 import { allPages, api, call } from "@/api/client";
+import { PageHeader } from "./page-header";
 import { ChannelMark } from "./release-display";
 import { RelativeTime } from "./relative-time";
 import { useToast } from "./toast";
@@ -227,9 +228,7 @@ export function SocialConnections({
   }
   return (
     <>
-      <header className="cloud-page-header">
-        <h1>Connections</h1>
-      </header>
+      <PageHeader title="Connections" />
       <div className="cloud-social-grid">
         {apps.map((app) => (
           <AppCard

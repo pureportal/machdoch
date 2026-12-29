@@ -1,7 +1,6 @@
 "use client";
 
-import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { ExternalLink } from "lucide-react";
 import type { GitAccount, GitAccounts } from "@/lib/cloud-git-contract";
@@ -19,6 +18,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { api, call, ifMatch } from "@/api/client";
 import { formText } from "./api-client";
+import { IntentLink } from "./intent-link";
 import { useToast } from "./toast";
 import { RelativeTime } from "./relative-time";
 import { CliSignInDialog, useCliLogin } from "./provider-sign-in";
@@ -106,6 +106,23 @@ function AccountSection({
                 ? "Replace token"
                 : `Connect ${label}`}
           </Button>
+          {account && (
+            <ConfirmButton
+              trigger={<Button variant="ghost">Disconnect</Button>}
+              title={`Disconnect ${label}`}
+              description={`Pull request actions, agent tasks and automations you own stop acting on ${label} until you connect again.`}
+              actionLabel="Disconnect"
+              onConfirm={async () => {
+                await call(
+                  api.DELETE("/git-accounts/{provider}", {
+                    params: { path: { provider } },
+                    headers: ifMatch(account.revision),
+                  }),
+                );
+                await onChanged();
+              }}
+            />
+          )}
         </div>
       </header>
       {deviceSigningIn && (
@@ -120,7 +137,7 @@ function AccountSection({
       )}
       {account && (
         <>
-          <dl className="cloud-mimorii-status">
+          <dl className="cloud-properties">
             <div>
               <dt>Account</dt>
               <dd>{account.login}</dd>
@@ -153,23 +170,6 @@ function AccountSection({
               {account.lastError}
             </p>
           )}
-          <div className="flex flex-wrap gap-2">
-            <ConfirmButton
-              trigger={<Button variant="ghost">Disconnect</Button>}
-              title={`Disconnect ${label}`}
-              description={`Pull request actions, agent tasks and automations you own stop acting on ${label} until you connect again.`}
-              actionLabel="Disconnect"
-              onConfirm={async () => {
-                await call(
-                  api.DELETE("/git-accounts/{provider}", {
-                    params: { path: { provider } },
-                    headers: ifMatch(account.revision),
-                  }),
-                );
-                await onChanged();
-              }}
-            />
-          </div>
         </>
       )}
       <FormDialog
@@ -243,28 +243,15 @@ const signInErrors: Record<string, string> = {
   failed: "Sign-in failed. Try again.",
 };
 
-export function GitAccountSettings({ canManage }: { canManage: boolean }) {
+export function GitAccountSettings({
+  initial,
+  canManage,
+}: {
+  initial: GitAccounts;
+  canManage: boolean;
+}) {
   const signInError = signInErrors[useSearchParams().get("gitError") ?? ""];
-  const [data, setData] = useState<GitAccounts | null>(null);
-  const [error, setError] = useState("");
-  const load = useCallback(async (signal?: AbortSignal) => {
-    const value = await call(api.GET("/git-accounts", { signal }));
-    if (!signal?.aborted) setData(value);
-  }, []);
-  useEffect(() => {
-    const controller = new AbortController();
-    load(controller.signal).catch((reason: Error) => {
-      if (!controller.signal.aborted) setError(reason.message);
-    });
-    return () => controller.abort();
-  }, [load]);
-  if (error)
-    return (
-      <p role="alert" className="cloud-error">
-        {error}
-      </p>
-    );
-  if (!data) return null;
+  const [data, setData] = useState(initial);
   const providers = gitProviders.filter(
     (provider) => data.connections[provider] || data.accounts[provider],
   );
@@ -275,9 +262,9 @@ export function GitAccountSettings({ canManage }: { canManage: boolean }) {
           <h2>Git</h2>
           {canManage && (
             <Button asChild>
-              <Link href="/cloud/settings/git?connect=github">
+              <IntentLink href="/cloud/settings/git?connect=github">
                 Connect GitHub
-              </Link>
+              </IntentLink>
             </Button>
           )}
         </header>
@@ -299,7 +286,7 @@ export function GitAccountSettings({ canManage }: { canManage: boolean }) {
           apiUrl={data.connections[provider]?.apiUrl}
           oauth={data.connections[provider]?.oauth ?? false}
           available={data.credentialStorageAvailable}
-          onChanged={() => load()}
+          onChanged={async () => setData(await call(api.GET("/git-accounts")))}
         />
       ))}
     </>

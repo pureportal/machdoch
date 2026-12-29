@@ -201,7 +201,7 @@ export function UnchangedFields({
   if (!shown.length) return null;
   return (
     <details className="min-w-0 text-sm">
-      <summary className="cursor-pointer break-words text-xs text-muted-foreground">
+      <summary className="break-words">
         Unchanged: {shown.map(fieldLabel).join(", ")}
       </summary>
       <div className="mt-2 max-h-60 min-w-0 overflow-auto rounded-md bg-muted/40 p-2">

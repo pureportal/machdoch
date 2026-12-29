@@ -1,7 +1,7 @@
 "use client";
 
 import { gitProviderLabels, type GitProvider } from "@/lib/git-providers";
-import { LoadingState } from "@machdoch/product-ui";
+import { LoadingState } from "@machdoch/product-ui/loading-state";
 import { useEffect, useState } from "react";
 import { ArrowUpRight } from "lucide-react";
 import type { GitPullRequestFile } from "@/lib/cloud-git-contract";

@@ -1,7 +1,6 @@
 "use client";
 
 import { pollWhileVisible } from "@machdoch/product-ui/view-visibility";
-import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { GitPullRequest } from "lucide-react";
 import type { CloudReviewInbox } from "@/lib/cloud-git-contract";
@@ -11,6 +10,8 @@ import {
   reviewGroups,
 } from "@/lib/pull-request-reviews";
 import { api, call } from "@/api/client";
+import { IntentLink } from "./intent-link";
+import { PageHeader } from "./page-header";
 import { PullRequestRow } from "./pull-request-row";
 
 const pollMs = 30_000;
@@ -45,17 +46,15 @@ export function ReviewList({ initial }: { initial: CloudReviewInbox }) {
     }))
     .filter((group) => group.entries.length);
   return (
-    <section aria-labelledby="reviews-heading">
-      <header className="cloud-page-header">
-        <h1 id="reviews-heading">Reviews</h1>
-      </header>
+    <>
+      <PageHeader title="Reviews" />
       {!data.accounts.length ? (
         <div className="cloud-empty">
           <GitPullRequest aria-hidden="true" />
           <p>
-            <Link href="/cloud/settings/connected-accounts">
+            <IntentLink href="/cloud/settings/connected-accounts">
               Link your GitHub or GitLab account
-            </Link>{" "}
+            </IntentLink>{" "}
             to see your reviews.
           </p>
         </div>
@@ -84,6 +83,6 @@ export function ReviewList({ initial }: { initial: CloudReviewInbox }) {
           </section>
         ))
       )}
-    </section>
+    </>
   );
 }

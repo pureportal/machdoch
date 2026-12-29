@@ -1,14 +1,6 @@
 "use client";
 
-import Link from "next/link";
-import {
-  ArrowLeft,
-  CalendarRange,
-  Columns3,
-  LayoutList,
-  LockKeyhole,
-  Users,
-} from "lucide-react";
+import { CalendarRange, Columns3, LayoutList, LockKeyhole } from "lucide-react";
 import { holderCan } from "@/lib/cloud-permissions";
 import type {
   CloudCycle,
@@ -24,9 +16,11 @@ import { projectStatusStates } from "@/lib/project-status";
 import { Button } from "@/components/ui/button";
 import { CycleBurnupChart } from "./cycle-burnup-chart";
 import { CycleDates } from "./cycle-dates";
+import { IntentLink } from "./intent-link";
 import { IssueBreakdownCard } from "./issue-breakdown-card";
-import { CreateIssue } from "./issue-form";
+import { CreateIssue } from "./create-issue";
 import { StateIcon } from "./issue-properties";
+import { PageHeader } from "./page-header";
 import { PersonAvatar } from "./person-avatar";
 import { ProgressRing, ProjectHealth } from "./project-table";
 import { RelativeTime } from "./relative-time";
@@ -85,50 +79,40 @@ export function TeamHome({
     .sort((left, right) => right.createdAt.localeCompare(left.createdAt));
   return (
     <>
-      <header className="cloud-page-header">
-        <div>
-          <Link className="cloud-back-link" href="/cloud/teams">
-            <ArrowLeft size={14} aria-hidden="true" /> Teams
-          </Link>
-          <h1 className="cloud-team-home-title">
+      <PageHeader
+        title={team.name}
+        back={{ href: "/cloud/teams", label: "Teams" }}
+        meta={
+          <>
             <span className="cloud-team-key" aria-hidden="true">
               {team.key}
             </span>
-            {team.name}
-          </h1>
-          <span className="cloud-directory-team">
-            {team.visibility === "private" ? (
-              <>
+            {team.visibility === "private" && (
+              <span className="cloud-directory-team">
                 <LockKeyhole size={12} aria-hidden="true" />
                 Private
-              </>
-            ) : (
-              <>
-                <Users size={12} aria-hidden="true" />
-                Organization
-              </>
+              </span>
             )}
-            <span>· {open.length} open issues</span>
-          </span>
-        </div>
-        <div className="cloud-editor-actions">
-          <Button asChild variant="ghost" size="sm">
-            <Link href={`/cloud/issues?teamId=${team.id}`}>
-              <LayoutList />
-              Issues
-            </Link>
-          </Button>
-          <Button asChild variant="ghost" size="sm">
-            <Link href={`/cloud/issues?teamId=${team.id}&view=board`}>
-              <Columns3 />
-              Board
-            </Link>
-          </Button>
-          {holderCan(workspace.actor, "issues.edit") && (
-            <CreateIssue workspace={workspace} teamId={team.id} />
-          )}
-        </div>
-      </header>
+          </>
+        }
+      >
+        <Button asChild variant="ghost" size="sm">
+          <IntentLink href={`/cloud/issues?teamId=${team.id}`}>
+            <LayoutList />
+            Issues
+            <span className="cloud-count">{open.length}</span>
+          </IntentLink>
+        </Button>
+        <Button asChild variant="ghost" size="sm">
+          <IntentLink href={`/cloud/issues?teamId=${team.id}&view=board`}>
+            <Columns3 />
+            Board
+          </IntentLink>
+        </Button>
+        {holderCan(workspace.actor, "issues.edit") && (
+          <CreateIssue teamId={team.id} shortcut />
+        )}
+      </PageHeader>
       <div className="cloud-team-home">
         <div className="cloud-team-home-main">
           {cycle && (
@@ -138,7 +122,9 @@ export function TeamHome({
             >
               <header>
                 <h2 id="team-cycle">
-                  <Link href={`/cloud/cycles/${cycle.id}`}>{cycle.name}</Link>
+                  <IntentLink href={`/cloud/cycles/${cycle.id}`}>
+                    {cycle.name}
+                  </IntentLink>
                 </h2>
                 <span className="cloud-team-meta">
                   <CalendarRange size={13} aria-hidden="true" />
@@ -158,12 +144,12 @@ export function TeamHome({
           >
             <header>
               <h2 id="team-projects">Projects</h2>
-              <Link
+              <IntentLink
                 className="cloud-team-more"
                 href={`/cloud/projects?teamId=${team.id}`}
               >
                 All projects
-              </Link>
+              </IntentLink>
             </header>
             {!projects.length ? (
               <p className="cloud-empty-inline">No active projects.</p>
@@ -180,9 +166,9 @@ export function TeamHome({
                   return (
                     <li key={project.id}>
                       <ProgressRing percent={done} />
-                      <Link href={`/cloud/projects/${project.id}`}>
+                      <IntentLink href={`/cloud/projects/${project.id}`}>
                         {project.name}
-                      </Link>
+                      </IntentLink>
                       <span
                         className="cloud-state"
                         data-state={projectStatusStates[project.status]}
@@ -204,12 +190,12 @@ export function TeamHome({
           <section className="cloud-team-section" aria-labelledby="team-recent">
             <header>
               <h2 id="team-recent">Recently updated</h2>
-              <Link
+              <IntentLink
                 className="cloud-team-more"
                 href={`/cloud/issues?teamId=${team.id}&sort=updated`}
               >
                 All issues
-              </Link>
+              </IntentLink>
             </header>
             {!recent.length ? (
               <p className="cloud-empty-inline">No open issues.</p>
@@ -225,9 +211,9 @@ export function TeamHome({
                       <span className="cloud-issue-key">
                         {issue.identifier}
                       </span>
-                      <Link href={`/cloud/issues/${issue.id}`}>
+                      <IntentLink href={`/cloud/issues/${issue.id}`}>
                         {issue.title}
-                      </Link>
+                      </IntentLink>
                       {assignee && (
                         <PersonAvatar
                           name={assignee.name}
@@ -248,9 +234,9 @@ export function TeamHome({
             >
               <header>
                 <h2 id="team-updates">Latest updates</h2>
-                <Link className="cloud-team-more" href="/cloud/pulse">
+                <IntentLink className="cloud-team-more" href="/cloud/pulse">
                   Pulse
-                </Link>
+                </IntentLink>
               </header>
               <ul className="cloud-team-updates">
                 {teamUpdates.map((update) => (
@@ -262,13 +248,13 @@ export function TeamHome({
                       >
                         <span aria-hidden="true" />
                       </span>
-                      <Link href={`/cloud/projects/${update.projectId}`}>
+                      <IntentLink href={`/cloud/projects/${update.projectId}`}>
                         {
                           projects.find(
                             (project) => project.id === update.projectId,
                           )?.name
                         }
-                      </Link>
+                      </IntentLink>
                       <UpdateAuthor update={update} />
                       <RelativeTime value={update.createdAt} />
                     </header>

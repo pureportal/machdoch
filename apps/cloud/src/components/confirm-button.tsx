@@ -53,12 +53,12 @@ export function ConfirmButton({
       <AlertDialogContent onCloseAutoFocus={onCloseAutoFocus}>
         <AlertDialogTitle>{title}</AlertDialogTitle>
         <AlertDialogDescription>{description}</AlertDialogDescription>
-        {error ? (
-          <p role="alert" className="text-sm text-destructive">
-            {error}
-          </p>
-        ) : null}
         <AlertDialogFooter>
+          {error ? (
+            <p role="alert" className="fleet-dialog-error">
+              {error}
+            </p>
+          ) : null}
           <AlertDialogCancel asChild>
             <Button variant="outline" disabled={pending}>
               Cancel

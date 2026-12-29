@@ -246,7 +246,7 @@ function ProposalRow({
         ) : null}
       </div>
       <details className="min-w-0 rounded border border-border p-3">
-        <summary className="cursor-pointer text-sm">Preview</summary>
+        <summary>Preview</summary>
         <div className="mt-2 max-h-72 overflow-auto text-sm">
           <SettingsValuePreview value={item} />
         </div>

@@ -3,10 +3,10 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { CloudMarkdown } from "./cloud-markdown";
+import { HealthPicker } from "./health-picker";
 import { MarkdownTextarea } from "./markdown-textarea";
 import {
   projectHealthLabels,
-  projectHealths,
   type CloudProjectUpdate,
   type ProjectHealth,
 } from "@/lib/cloud-project-update-contract";
@@ -84,25 +84,7 @@ export function ProjectUpdates({
               .finally(() => setPending(false));
           }}
         >
-          <div
-            className="cloud-health-picker"
-            role="radiogroup"
-            aria-label="Health"
-          >
-            {projectHealths.map((entry) => (
-              <button
-                key={entry}
-                type="button"
-                role="radio"
-                aria-checked={health === entry}
-                data-health={entry}
-                onClick={() => setHealth(entry)}
-              >
-                <span aria-hidden="true" />
-                {projectHealthLabels[entry]}
-              </button>
-            ))}
-          </div>
+          <HealthPicker value={health} onChange={setHealth} />
           <MarkdownTextarea
             aria-label="Update"
             placeholder="What changed since the last update?"

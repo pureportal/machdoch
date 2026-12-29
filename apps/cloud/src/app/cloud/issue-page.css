@@ -234,34 +234,7 @@
   border-top: 1px solid var(--border);
 }
 .cloud-issue-disclosure > summary {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  width: fit-content;
   padding: 10px 0;
-  color: var(--muted-foreground);
-  font-size: 12.5px;
-  font-weight: 500;
-  cursor: pointer;
-  list-style: none;
-}
-.cloud-issue-disclosure > summary::-webkit-details-marker {
-  display: none;
-}
-.cloud-issue-disclosure > summary::before {
-  content: "";
-  width: 6px;
-  height: 6px;
-  border-right: 1.5px solid currentColor;
-  border-bottom: 1.5px solid currentColor;
-  transform: rotate(-45deg);
-  transition: transform 120ms ease;
-}
-.cloud-issue-disclosure[open] > summary::before {
-  transform: rotate(45deg);
-}
-.cloud-issue-disclosure > summary:hover {
-  color: var(--foreground);
 }
 .cloud-issue-disclosure :where(.cloud-poker, .cloud-issue-tasks) {
   margin: 0 0 16px;
@@ -278,6 +251,7 @@
   display: flex;
   align-items: center;
   gap: 8px;
+  min-height: 32px;
 }
 .cloud-activity-header h2 {
   flex: 1;
@@ -506,14 +480,6 @@
 .cloud-aside-section .cloud-property-value {
   font-weight: 500;
 }
-.cloud-aside-link {
-  padding: 2px 7px;
-  color: var(--muted-foreground);
-  font-size: 12px;
-}
-.cloud-aside-link:hover {
-  color: var(--foreground);
-}
 .cloud-aside-relations {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -593,7 +559,8 @@
     display: contents;
   }
   .cloud-issue-page .cloud-issue-title-input,
-  .cloud-issue-page .cloud-issue-description {
+  .cloud-issue-page .cloud-issue-description,
+  .cloud-issue-page .cloud-issue-criteria {
     order: -2;
   }
   .cloud-issue-page .cloud-issue-aside {
@@ -638,6 +605,10 @@
     min-width: 0;
     max-width: 100%;
   }
+  .cloud-issue-navigation {
+    order: 1;
+    margin-left: auto;
+  }
 }
 .cloud-activity .cloud-activity-change time {
   margin-left: 0;
@@ -655,11 +626,6 @@
   margin: 14px 0 4px;
   font-weight: 600;
   letter-spacing: -0.2px;
-}
-.cloud-issue-inline-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
 }
 .cloud-markdown-view .app-markdown li.task-list-item::marker {
   content: "";

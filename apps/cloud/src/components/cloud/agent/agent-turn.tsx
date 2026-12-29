@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useEffect, useState } from "react";
 import {
   CalendarRange,
@@ -30,6 +29,7 @@ import {
   type CloudChatTurn,
 } from "@/lib/cloud-chat-contract";
 import { Button } from "@/components/ui/button";
+import { IntentLink } from "../intent-link";
 import { AgentHandoffButton, AgentHandoffRun } from "./agent-handoff";
 import { relayLabel } from "@/lib/agent-relay";
 
@@ -81,16 +81,16 @@ const answerComponents = {
     if (href && kind) {
       const Icon = contextIcons[kind];
       return (
-        <Link className="cloud-entity-chip" data-kind={kind} href={href}>
+        <IntentLink className="cloud-entity-chip" data-kind={kind} href={href}>
           <Icon size={12} aria-hidden="true" />
           <span>{children}</span>
-        </Link>
+        </IntentLink>
       );
     }
     return href?.startsWith("/cloud/") ? (
-      <Link className="app-markdown-link" href={href}>
+      <IntentLink className="app-markdown-link" href={href}>
         {children}
-      </Link>
+      </IntentLink>
     ) : (
       <a
         className="app-markdown-link"
@@ -134,25 +134,25 @@ function StepLabel({ step }: { step: AgentStep }) {
           typeof segment === "string" ? (
             segment
           ) : (
-            <Link
+            <IntentLink
               key={`${segment.kind}:${segment.id}`}
               className="cloud-step-entity"
               href={agentEntityHref(segment)}
             >
               {segment.label}
-            </Link>
+            </IntentLink>
           ),
         )}
       </span>
       {trailing.map((entity) => (
-        <Link
+        <IntentLink
           key={`${entity.kind}:${entity.id}`}
           className="cloud-entity-chip"
           data-kind={entity.kind}
           href={agentEntityHref(entity)}
         >
           {entity.label}
-        </Link>
+        </IntentLink>
       ))}
     </>
   );
@@ -298,7 +298,7 @@ function ActionResult({ action }: { action: AgentAction }) {
       </span>
     );
   return (
-    <Link
+    <IntentLink
       className="cloud-entity-chip"
       data-kind={result.kind}
       href={
@@ -309,7 +309,7 @@ function ActionResult({ action }: { action: AgentAction }) {
       }
     >
       {content}
-    </Link>
+    </IntentLink>
   );
 }
 

@@ -1,7 +1,6 @@
 "use client";
 
 import { holderCan } from "@/lib/cloud-permissions";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { MessageSquare, SquarePen } from "lucide-react";
@@ -9,6 +8,7 @@ import type { ChatDetail, CloudChat } from "@/lib/cloud-chat-contract";
 import type { CloudWorkspace } from "@/lib/cloud-contract";
 import { Button } from "@/components/ui/button";
 import { api, call } from "@/api/client";
+import { IntentLink } from "../intent-link";
 import { AgentChatTitle } from "./agent-chat-title";
 import { AgentConversation } from "./agent-conversation";
 import { useAgentShell } from "./agent-shell";
@@ -35,21 +35,21 @@ export function AgentPage({
     <div className="cloud-agent-page">
       <aside className="cloud-agent-history" aria-label="Conversations">
         <Button asChild variant="outline" size="sm">
-          <Link href="/cloud/chat">
+          <IntentLink href="/cloud/chat">
             <SquarePen />
             New chat
-          </Link>
+          </IntentLink>
         </Button>
         <nav>
           {chats.map((chat) => (
-            <Link
+            <IntentLink
               key={chat.id}
               href={`/cloud/chat/${chat.id}`}
               aria-current={chat.id === chatId ? "page" : undefined}
             >
               <MessageSquare size={13} aria-hidden="true" />
               <span>{chat.title}</span>
-            </Link>
+            </IntentLink>
           ))}
         </nav>
         {cursor && (

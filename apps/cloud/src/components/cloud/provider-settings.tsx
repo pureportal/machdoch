@@ -17,8 +17,9 @@ import {
   useCliLogin,
 } from "./provider-sign-in";
 import { ProviderUsage } from "./provider-usage";
+import { SettingsActions } from "./settings-page";
 
-function ProviderCard({
+function ProviderRow({
   provider,
   editable,
   signInNow,
@@ -49,28 +50,27 @@ function ProviderCard({
     providerLabels[provider.provider] !== provider.name &&
       providerLabels[provider.provider],
     provider.region?.toUpperCase(),
+    provider.models.join(", "),
   ]
     .filter(Boolean)
     .join(" · ");
   return (
-    <section className="cloud-card">
-      <span className="cloud-icon-tile">
-        <Icon size={20} />
-      </span>
-      <div className="flex items-center justify-between gap-3">
-        <h2>{provider.name}</h2>
-        {!provider.enabled && <span>Disabled</span>}
+    <li aria-label={provider.name}>
+      <Icon size={16} aria-hidden="true" />
+      <div>
+        <strong>
+          {provider.name}
+          {!provider.enabled && (
+            <span className="cloud-row-state">Disabled</span>
+          )}
+        </strong>
+        <span>{description}</span>
+        {cli && <CliLoginStatus login={login.login} />}
       </div>
-      {description && <p>{description}</p>}
-      {cli && <CliLoginStatus login={login.login} />}
-      <ul className="cloud-provider-models">
-        {provider.models.map((model) => (
-          <li key={model}>{model}</li>
-        ))}
-      </ul>
-      <div className="cloud-card-actions">
+      <div className="cloud-row-actions">
         {cli && (
           <Button
+            size="sm"
             variant={signedIn ? "outline" : "default"}
             disabled={!editable || !login.login}
             onClick={openSignIn}
@@ -78,10 +78,16 @@ function ProviderCard({
             {signedIn ? "Switch account" : "Sign in"}
           </Button>
         )}
-        <Button variant="outline" disabled={!editable} onClick={onEdit}>
-          Edit provider
-        </Button>
         <ProviderUsage providerId={provider.id} />
+        <Button
+          size="sm"
+          variant="outline"
+          disabled={!editable}
+          aria-label={`Edit ${provider.name}`}
+          onClick={onEdit}
+        >
+          Edit
+        </Button>
       </div>
       {signingIn && (
         <CliSignInDialog
@@ -93,7 +99,7 @@ function ProviderCard({
           }}
         />
       )}
-    </section>
+    </li>
   );
 }
 
@@ -107,38 +113,37 @@ export function AiProviderSettings({
   const [signInId, setSignInId] = useState<string | null>(null);
   const editable = settings.credentialStorageAvailable;
   return (
-    <>
-      <header className="cloud-page-header">
-        <h1>AI providers</h1>
-        <Button disabled={!editable} onClick={() => setEditing("new")}>
+    <section className="cloud-settings-section" aria-label="Providers">
+      <SettingsActions>
+        <Button
+          data-create=""
+          disabled={!editable}
+          onClick={() => setEditing("new")}
+        >
           <Plus />
           Add provider
         </Button>
-      </header>
+      </SettingsActions>
       {!editable && (
         <p role="status" className="cloud-error">
           Credential storage is not configured. Contact your administrator.
         </p>
       )}
-      {!settings.providers.length ? (
-        <div className="cloud-empty">
-          <Cpu aria-hidden="true" />
-          <p>No AI providers configured.</p>
-        </div>
-      ) : (
-        <div className="cloud-grid">
-          {settings.providers.map((provider) => (
-            <ProviderCard
-              key={provider.id}
-              provider={provider}
-              editable={editable}
-              signInNow={provider.id === signInId}
-              onEdit={() => setEditing(provider)}
-              onSignInStarted={() => setSignInId(null)}
-            />
-          ))}
-        </div>
+      {!settings.providers.length && (
+        <p className="cloud-settings-empty">No AI providers yet.</p>
       )}
+      <ul className="cloud-member-list">
+        {settings.providers.map((provider) => (
+          <ProviderRow
+            key={provider.id}
+            provider={provider}
+            editable={editable}
+            signInNow={provider.id === signInId}
+            onEdit={() => setEditing(provider)}
+            onSignInStarted={() => setSignInId(null)}
+          />
+        ))}
+      </ul>
       {editing && (
         <ProviderDialog
           provider={editing === "new" ? null : editing}
@@ -151,6 +156,6 @@ export function AiProviderSettings({
           }}
         />
       )}
-    </>
+    </section>
   );
 }

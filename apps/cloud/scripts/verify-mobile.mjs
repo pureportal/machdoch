@@ -114,7 +114,7 @@ try {
     );
     const surface = await page.locator(".m-composer-surface").boundingBox();
     const conversation = await page
-      .locator(".m-product-conversation")
+      .locator(".app-conversation-viewport")
       .boundingBox();
     assert.ok(
       conversation.height > 60,
@@ -157,18 +157,17 @@ try {
     await modelPicker.waitFor();
     await insideViewport(page, modelPicker);
     await page.keyboard.press("Escape");
-    await page.getByRole("button", { name: "Sessions", exact: true }).click();
+    await page
+      .getByRole("button", { name: "Open sessions", exact: true })
+      .click();
     await page.getByRole("dialog", { name: "Sessions", exact: true }).waitFor();
     await page
       .getByRole("button", { name: "Close sessions", exact: true })
       .click();
-    await page
-      .getByRole("button", { name: "Device actions", exact: true })
-      .click();
-    await page
-      .getByRole("menuitem", { name: "Refresh", exact: true })
-      .waitFor();
-    await page.keyboard.press("Escape");
+    await insideViewport(
+      page,
+      page.getByRole("button", { name: "Refresh", exact: true }),
+    );
     await page.screenshot({
       path: join(artifactRoot, `chat-${width}x${height}.png`),
     });

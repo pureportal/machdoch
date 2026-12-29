@@ -9,6 +9,9 @@ import {
 } from "lucide-react";
 import { Popover } from "radix-ui";
 import { Button } from "@/components/ui/button";
+import { Segmented } from "@/components/ui/segmented";
+import { Select } from "@/components/ui/select";
+import { Switch } from "@/components/ui/switch";
 import { issueDisplayProperties } from "@/lib/issue-display";
 import { parseIssueSort } from "@/lib/issue-scopes";
 import { issueSortLabels } from "@/lib/issue-sorting";
@@ -31,12 +34,7 @@ function Toggle({
   return (
     <label className="cloud-display-row">
       <span>{label}</span>
-      <input
-        type="checkbox"
-        role="switch"
-        checked={checked}
-        onChange={(event) => onChange(event.target.checked)}
-      />
+      <Switch checked={checked} onClick={() => onChange(!checked)} />
     </label>
   );
 }
@@ -74,55 +72,51 @@ export function IssueDisplayMenu({
         >
           <div className="cloud-display-segments">
             {layout && (
-              <div
-                className="cloud-display-layout"
-                role="group"
-                aria-label="Layout"
-              >
-                <button
-                  type="button"
-                  aria-pressed={!options.board}
-                  onClick={() => setFilter("view", "")}
-                >
-                  <LayoutList size={15} aria-hidden="true" />
-                  List
-                </button>
-                <button
-                  type="button"
-                  aria-pressed={options.board}
-                  onClick={() => setFilter("view", "board")}
-                >
-                  <Columns3 size={15} aria-hidden="true" />
-                  Board
-                </button>
-              </div>
+              <Segmented
+                label="Layout"
+                layout="fill"
+                value={options.board ? "board" : "list"}
+                onChange={(value) =>
+                  setFilter("view", value === "board" ? value : "")
+                }
+                options={[
+                  {
+                    value: "list",
+                    label: "List",
+                    icon: <LayoutList size={15} />,
+                  },
+                  {
+                    value: "board",
+                    label: "Board",
+                    icon: <Columns3 size={15} />,
+                  },
+                ]}
+              />
             )}
-            <div
-              className="cloud-display-layout"
-              role="group"
-              aria-label="Density"
-            >
-              <button
-                type="button"
-                aria-pressed={options.density === "comfortable"}
-                onClick={() => setFilter("density", "")}
-              >
-                <Rows3 size={15} aria-hidden="true" />
-                Comfortable
-              </button>
-              <button
-                type="button"
-                aria-pressed={options.density === "compact"}
-                onClick={() => setFilter("density", "compact")}
-              >
-                <Rows4 size={15} aria-hidden="true" />
-                Compact
-              </button>
-            </div>
+            <Segmented
+              label="Density"
+              layout="fill"
+              value={options.density}
+              onChange={(value) =>
+                setFilter("density", value === "compact" ? value : "")
+              }
+              options={[
+                {
+                  value: "comfortable",
+                  label: "Comfortable",
+                  icon: <Rows3 size={15} />,
+                },
+                {
+                  value: "compact",
+                  label: "Compact",
+                  icon: <Rows4 size={15} />,
+                },
+              ]}
+            />
           </div>
           <label className="cloud-display-row">
             <span>{options.board ? "Columns" : "Grouping"}</span>
-            <select
+            <Select
               value={grouping}
               onChange={(event) =>
                 setFilter(
@@ -138,11 +132,11 @@ export function IssueDisplayMenu({
                     {label}
                   </option>
                 ))}
-            </select>
+            </Select>
           </label>
           <label className="cloud-display-row">
             <span>Ordering</span>
-            <select
+            <Select
               value={ordering}
               onChange={(event) =>
                 setFilter(
@@ -156,11 +150,11 @@ export function IssueDisplayMenu({
                   {label}
                 </option>
               ))}
-            </select>
+            </Select>
           </label>
           <label className="cloud-display-row">
             <span>Completed issues</span>
-            <select
+            <Select
               value={options.completed}
               onChange={(event) =>
                 setFilter(
@@ -174,7 +168,7 @@ export function IssueDisplayMenu({
                   {label}
                 </option>
               ))}
-            </select>
+            </Select>
           </label>
           <Toggle
             label="Reverse order"

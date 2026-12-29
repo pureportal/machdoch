@@ -23,6 +23,7 @@ import { cloudUpload } from "./api-client";
 import { channelKindLabels } from "@/lib/cloud-release-contract";
 import { ChannelEditor } from "./channel-editor";
 import { ChannelMark, mediaUrl } from "./release-display";
+import { PageHeader } from "./page-header";
 import { PropertyMenu } from "./property-menu";
 import { useToast } from "./toast";
 
@@ -474,15 +475,14 @@ export function ProductList({
   }
   return (
     <>
-      <header className="cloud-page-header">
-        <h1>Products</h1>
+      <PageHeader title="Products">
         {admin && (
-          <Button onClick={() => setSelectedId("new")}>
+          <Button data-create="" onClick={() => setSelectedId("new")}>
             <Plus />
             New product
           </Button>
         )}
-      </header>
+      </PageHeader>
       <div className="cloud-automation-layout cloud-product-layout">
         <ul className="cloud-automation-list" aria-label="Products">
           {products.map((product) => (
@@ -493,6 +493,7 @@ export function ProductList({
               <button
                 type="button"
                 className="cloud-automation-row-button"
+                data-list-item=""
                 onClick={() => setSelectedId(product.id)}
               >
                 <span

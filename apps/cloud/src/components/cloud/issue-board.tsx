@@ -1,10 +1,9 @@
 "use client";
 
-import Link from "next/link";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { ChevronRight, FolderKanban } from "lucide-react";
-import { CreateIssue } from "./issue-form";
+import { CreateIssue } from "./create-issue";
 import type { CloudIssueSummary, CloudWorkspace } from "@/lib/cloud-contract";
 import type { IssueDensity } from "@/lib/issue-view-options";
 import type { IssueDisplayProperty } from "@/lib/issue-display";
@@ -22,6 +21,8 @@ import type { IssueGroup } from "./issue-grouping";
 import { IssuePriority } from "./issue-priority";
 import { PersonAvatar } from "./person-avatar";
 import { useIssueDisplay } from "./use-issue-display";
+import { IntentLink } from "./intent-link";
+import { useIssuePropertyShortcuts } from "./keyboard/use-property-shortcuts";
 
 const dragType = "application/x-machdoch-issue";
 const dateFormat = new Intl.DateTimeFormat("en", {
@@ -50,6 +51,7 @@ export function IssueBoard({
   const [target, setTarget] = useState<string | null>(null);
   const router = useRouter();
   const display = useIssueDisplay();
+  useIssuePropertyShortcuts(writable);
   const shows = (property: IssueDisplayProperty) =>
     display.shows(property) && !omit.includes(property);
   const teamForGroup = (group: IssueGroup) =>
@@ -126,7 +128,6 @@ export function IssueBoard({
               {writable && group.change && !group.change.statusCategory && (
                 <span className="cloud-board-column-add">
                   <CreateIssue
-                    workspace={workspace}
                     teamId={teamForGroup(group)}
                     defaults={group.change}
                     compactLabel={`New issue in ${group.name}`}
@@ -167,25 +168,24 @@ export function IssueBoard({
                     )}
                   </div>
                   {issue.parent && (
-                    <Link
+                    <IntentLink
                       className="cloud-board-card-parent"
                       href={`/cloud/issues/${issue.parent.id}`}
-                      prefetch={false}
                       draggable={false}
                     >
                       <span>{issue.parent.identifier}</span>
                       <ChevronRight size={11} aria-hidden="true" />
                       <span>{issue.parent.title}</span>
-                    </Link>
+                    </IntentLink>
                   )}
-                  <Link
+                  <IntentLink
                     className="cloud-issue-title"
+                    data-list-item=""
                     href={`/cloud/issues/${issue.id}`}
-                    prefetch={false}
                     draggable={false}
                   >
                     {issue.title}
-                  </Link>
+                  </IntentLink>
                   <div className="cloud-board-card-footer">
                     {shows("status") && (
                       <StatusCell

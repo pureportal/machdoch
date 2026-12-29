@@ -1,70 +1,11 @@
 "use client";
 
 import { Check, Pipette } from "lucide-react";
-import { useState, type KeyboardEvent, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { brandColorPresets } from "@/lib/organization-brand";
 import { cn } from "@/lib/utils";
-
-export function moveRadioSelection<T>(
-  event: KeyboardEvent<HTMLElement>,
-  options: readonly T[],
-  value: T,
-  onChange: (value: T) => void,
-) {
-  const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[
-    event.key
-  ];
-  if (!step) return;
-  event.preventDefault();
-  const index =
-    (options.indexOf(value) + step + options.length) % options.length;
-  onChange(options[index]!);
-  const radios =
-    event.currentTarget.querySelectorAll<HTMLElement>('[role="radio"]');
-  radios[index]?.focus();
-}
-
-export function BrandSegmented<T extends string>({
-  label,
-  options,
-  value,
-  onChange,
-}: {
-  label: string;
-  options: readonly { value: T; label: string; icon?: ReactNode }[];
-  value: T;
-  onChange: (value: T) => void;
-}) {
-  return (
-    <div
-      role="radiogroup"
-      aria-label={label}
-      className="cloud-brand-segmented"
-      onKeyDown={(event) =>
-        moveRadioSelection(
-          event,
-          options.map((option) => option.value),
-          value,
-          onChange,
-        )
-      }
-    >
-      {options.map((option) => (
-        <button
-          key={option.value}
-          type="button"
-          role="radio"
-          aria-checked={option.value === value}
-          tabIndex={option.value === value ? 0 : -1}
-          onClick={() => onChange(option.value)}
-        >
-          {option.icon}
-          {option.label}
-        </button>
-      ))}
-    </div>
-  );
-}
+import { moveRadioSelection } from "@/components/ui/segmented";
+import { Switch } from "@/components/ui/switch";
 
 export function BrandSwitch({
   id,
@@ -85,16 +26,7 @@ export function BrandSwitch({
         <span>{label}</span>
         {children}
       </label>
-      <button
-        id={id}
-        type="button"
-        role="switch"
-        aria-checked={checked}
-        className="cloud-brand-switch"
-        onClick={() => onChange(!checked)}
-      >
-        <span />
-      </button>
+      <Switch id={id} checked={checked} onClick={() => onChange(!checked)} />
     </div>
   );
 }

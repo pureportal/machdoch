@@ -38,6 +38,7 @@ export default async function ProjectPage({
       clients,
       updates,
       drafts,
+      profiles,
       favorites,
       labels,
     ] = await Promise.all([
@@ -59,6 +60,7 @@ export default async function ProjectPage({
       holderCan(workspace.actor, "planning.edit")
         ? runtime.projectUpdates.drafts(actor, id.data)
         : [],
+      runtime.execution.profiles.list(actor, id.data),
       runtime.favorites.list(actor),
       runtime.labels.listVisible(actor),
     ]);
@@ -76,6 +78,7 @@ export default async function ProjectPage({
         clients={clients}
         updates={updates}
         drafts={drafts}
+        profiles={profiles}
         favorite={favorites.some(
           (entry) => entry.kind === "project" && entry.id === id.data,
         )}

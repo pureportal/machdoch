@@ -67,6 +67,8 @@ export function WorkflowEditor({ teamId }: { teamId: string }) {
     <>
       <Button
         variant="outline"
+        size="sm"
+        aria-label="Edit statuses"
         aria-busy={opening}
         aria-disabled={opening}
         onClick={() => {
@@ -95,7 +97,7 @@ export function WorkflowEditor({ teamId }: { teamId: string }) {
             });
         }}
       >
-        {opening ? "Opening…" : "Workflow"}
+        Edit
       </Button>
       {error && (
         <p role="alert" className="cloud-error">

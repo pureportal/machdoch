@@ -11,6 +11,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { moveRadioSelection } from "@/components/ui/segmented";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import {
@@ -229,13 +230,27 @@ export function ReleaseVisualDialog({
                     className="cloud-release-picker"
                     role="radiogroup"
                     aria-label="Screenshot"
+                    onKeyDown={(event) =>
+                      moveRadioSelection(
+                        event,
+                        screenshots.map((entry) => entry.id),
+                        input.mediaId,
+                        (mediaId) => update({ mediaId }),
+                      )
+                    }
                   >
-                    {screenshots.map((entry) => (
+                    {screenshots.map((entry, index) => (
                       <button
                         key={entry.id}
                         type="button"
                         role="radio"
                         aria-checked={input.mediaId === entry.id}
+                        tabIndex={
+                          input.mediaId === entry.id ||
+                          (!input.mediaId && !index)
+                            ? 0
+                            : -1
+                        }
                         aria-label={entry.caption || entry.name}
                         onClick={() => update({ mediaId: entry.id })}
                       >

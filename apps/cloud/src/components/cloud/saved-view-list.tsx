@@ -1,9 +1,8 @@
 "use client";
 
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { Layers, Pencil, Search, Trash2 } from "lucide-react";
+import { Layers, Pencil, Plus, Trash2 } from "lucide-react";
 import { holderCan } from "@/lib/cloud-permissions";
 import type { CloudWorkspace } from "@/lib/cloud-contract";
 import { savedViewHref, type SavedView } from "@/lib/cloud-view-contract";
@@ -18,26 +17,29 @@ import {
 } from "@/lib/issue-view-options";
 import { ConfirmButton } from "@/components/confirm-button";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { api, call } from "@/api/client";
 import { favoritesChangedEvent } from "./events";
 import { FavoriteButton } from "./favorite-button";
+import { IntentLink } from "./intent-link";
 import {
   describeCondition,
   filterFieldDefinitions,
   type FilterFieldDefinition,
 } from "./issue-filter-fields";
 import { issueGroupings, parseGrouping } from "./issue-grouping";
+import { PageHeader } from "./page-header";
 import { SaveViewDialog } from "./save-view-dialog";
 import { SavedViewIcon } from "./saved-view-icon";
+import { SearchField } from "./search-field";
+import { ViewTabs, type ViewTab } from "./view-tabs";
 
-const scopes = {
-  all: "All",
-  mine: "Created by me",
-  team: "Team",
-  workspace: "Workspace",
-} as const;
-type Scope = keyof typeof scopes;
+type Scope = "all" | "mine" | "team" | "workspace";
+const scopeTabs: ViewTab<Scope>[] = [
+  { id: "all", label: "All" },
+  { id: "mine", label: "Created by me" },
+  { id: "team", label: "Team" },
+  { id: "workspace", label: "Workspace" },
+];
 
 function filterDescriptions(
   tree: IssueFilterTree,
@@ -106,12 +108,14 @@ export function SavedViewList({
   );
   return (
     <>
-      <header className="cloud-page-header">
-        <h1>Views</h1>
+      <PageHeader title="Views">
         <Button asChild>
-          <Link href="/cloud/issues">New view</Link>
+          <IntentLink href="/cloud/issues" data-create="">
+            <Plus />
+            New view
+          </IntentLink>
         </Button>
-      </header>
+      </PageHeader>
       {!views.length ? (
         <div className="cloud-empty">
           <Layers aria-hidden="true" />
@@ -119,29 +123,20 @@ export function SavedViewList({
         </div>
       ) : (
         <>
-          <div className="cloud-view-toolbar">
-            <nav className="cloud-scope-tabs" aria-label="View scope">
-              {(Object.keys(scopes) as Scope[]).map((entry) => (
-                <button
-                  key={entry}
-                  type="button"
-                  aria-current={entry === scope ? "page" : undefined}
-                  onClick={() => setScope(entry)}
-                >
-                  {scopes[entry]}
-                </button>
-              ))}
-            </nav>
-            <label className="cloud-issue-search">
-              <Search size={14} aria-hidden="true" />
-              <Input
-                aria-label="Search views"
-                placeholder="Search…"
+          <div className="cloud-toolbar">
+            <ViewTabs
+              label="View scope"
+              tabs={scopeTabs}
+              current={scope}
+              onSelect={setScope}
+            />
+            <div className="cloud-toolbar-end">
+              <SearchField
+                label="Search views"
                 value={query}
-                maxLength={80}
-                onChange={(event) => setQuery(event.target.value)}
+                onChange={setQuery}
               />
-            </label>
+            </div>
           </div>
           {!shown.length ? (
             <p className="cloud-empty-inline">No matching views.</p>
@@ -158,7 +153,7 @@ export function SavedViewList({
                 return (
                   <li key={view.id}>
                     <SavedViewIcon icon={view.icon} size={15} />
-                    <Link href={savedViewHref(view)}>
+                    <IntentLink href={savedViewHref(view)} data-list-item="">
                       <span>{view.name}</span>
                       <span className="cloud-view-filters">
                         {[
@@ -168,7 +163,7 @@ export function SavedViewList({
                           .filter(Boolean)
                           .join(" · ")}
                       </span>
-                    </Link>
+                    </IntentLink>
                     {scopeLabel && (
                       <span className="cloud-view-shared">{scopeLabel}</span>
                     )}

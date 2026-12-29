@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useEffect, useState } from "react";
 import { ArrowUpRight, Send } from "lucide-react";
 import { pollWhileVisible } from "@machdoch/product-ui/view-visibility";
@@ -32,6 +31,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { api, call } from "@/api/client";
 import { formText } from "../api-client";
 import { readRun } from "../execution-client";
+import { IntentLink } from "../intent-link";
 import { TaskState } from "../task-state";
 import { TaskTimeline } from "../task-timeline";
 
@@ -288,9 +288,12 @@ export function AgentHandoffRun({ handoff }: { handoff: AgentHandoff }) {
           ].join(" · ")}
         </span>
         {run && <TaskState state={run.state} />}
-        <Link href={`/cloud/tasks/${handoff.runId}`} aria-label="Open task">
+        <IntentLink
+          href={`/cloud/tasks/${handoff.runId}`}
+          aria-label="Open task"
+        >
           <ArrowUpRight size={14} aria-hidden="true" />
-        </Link>
+        </IntentLink>
       </header>
       {run && run.timeline.length > 0 && (
         <TaskTimeline entries={run.timeline.slice(-6)} live={live} />

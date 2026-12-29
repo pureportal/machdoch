@@ -2,7 +2,6 @@
 
 import { pollWhileVisible } from "@machdoch/product-ui/view-visibility";
 import { holderCan } from "@/lib/cloud-permissions";
-import { LoadingState } from "@machdoch/product-ui";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ArrowUp, ChevronsUpDown, Zap } from "lucide-react";
 import { CloudMarkdown } from "./cloud-markdown";
@@ -31,25 +30,27 @@ export function IssueComments({
   workspace,
   history,
   relations,
+  initialComments,
+  initialSubscription,
 }: {
   issue: CloudIssue;
   workspace: CloudWorkspace;
   history: IssueHistoryEntry[];
   relations: CloudIssueRelation[];
+  initialComments: CloudComment[];
+  initialSubscription: IssueSubscription;
 }) {
-  const [comments, setComments] = useState<CloudComment[]>([]);
+  const [comments, setComments] = useState(initialComments);
   const [cursor, setCursor] = useState<string | null>(null);
   const [older, setOlder] = useState<string | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
   const [connectionError, setConnectionError] = useState("");
   const [editing, setEditing] = useState<CloudComment | null>(null);
   const [deleting, setDeleting] = useState<CloudComment | null>(null);
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set());
-  const [subscription, setSubscription] = useState<IssueSubscription | null>(
-    null,
-  );
+  const [subscription, setSubscription] = useState(initialSubscription);
   const sequence = useRef(0);
   const draft = useRef<HTMLTextAreaElement>(null);
   const writable =
@@ -137,7 +138,7 @@ export function IssueComments({
     <section className="cloud-activity" aria-labelledby="activity-heading">
       <header className="cloud-activity-header">
         <h2 id="activity-heading">Activity</h2>
-        {subscription && holderCan(workspace.actor, "comments.write") && (
+        {holderCan(workspace.actor, "comments.write") && (
           <Button
             variant="ghost"
             size="sm"
@@ -155,7 +156,7 @@ export function IssueComments({
             {subscription.subscribed ? "Unsubscribe" : "Subscribe"}
           </Button>
         )}
-        {subscription && subscription.subscribers.length > 0 && (
+        {subscription.subscribers.length > 0 && (
           <span
             className="cloud-activity-subscribers"
             title={subscription.subscribers
@@ -240,9 +241,6 @@ export function IssueComments({
           ),
         )}
       </ol>
-      {loading && !comments.length && (
-        <LoadingState label="Loading activity…" compact />
-      )}
       {error && (
         <p role="alert" className="cloud-error">
           {error}

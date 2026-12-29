@@ -2,9 +2,8 @@
 
 import { pollWhileVisible } from "@machdoch/product-ui/view-visibility";
 import { holderCan } from "@/lib/cloud-permissions";
-import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
-import { ArrowLeft, ArrowUpRight } from "lucide-react";
+import { ArrowUpRight } from "lucide-react";
 import type { CloudWorkspace } from "@/lib/cloud-contract";
 import {
   terminalRunStates,
@@ -13,6 +12,8 @@ import {
 import { FormDialog } from "@/components/form-dialog";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { IntentLink } from "./intent-link";
+import { PageHeader } from "./page-header";
 import { TaskFiles } from "./task-files";
 import { TaskState } from "./task-state";
 import { TaskExecution } from "./task-execution";
@@ -99,13 +100,10 @@ export function TaskDetail({
       : [];
   return (
     <>
-      <header className="cloud-page-header">
-        <div>
-          <Link className="cloud-back-link" href="/cloud/tasks">
-            <ArrowLeft size={14} aria-hidden="true" /> AI tasks
-          </Link>
-          <h1>{run.title}</h1>
-        </div>
+      <PageHeader
+        title={run.title}
+        back={{ href: "/cloud/tasks", label: "AI tasks" }}
+      >
         {holderCan(workspace.actor, "ai.tasks") &&
           !terminal &&
           !run.cancelRequested && (
@@ -113,23 +111,23 @@ export function TaskDetail({
               Cancel task
             </Button>
           )}
-      </header>
+      </PageHeader>
       <div className="cloud-task-context">
         <div role="status">
           <TaskState state={run.state} />
         </div>
         {run.issueId ? (
-          <Link href={`/cloud/issues/${run.issueId}`}>
+          <IntentLink href={`/cloud/issues/${run.issueId}`}>
             Open issue <ArrowUpRight size={14} aria-hidden="true" />
-          </Link>
+          </IntentLink>
         ) : (
-          <Link href={`/cloud/projects/${run.projectId}`}>
+          <IntentLink href={`/cloud/projects/${run.projectId}`}>
             Open project <ArrowUpRight size={14} aria-hidden="true" />
-          </Link>
+          </IntentLink>
         )}
-        <Link href={`/cloud/activity?run=${run.id}`}>
+        <IntentLink href={`/cloud/activity?run=${run.id}`}>
           AI activity <ArrowUpRight size={14} aria-hidden="true" />
-        </Link>
+        </IntentLink>
       </div>
       <TaskOutcome
         run={run}

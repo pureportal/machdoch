@@ -47,18 +47,15 @@ describe("settings navigation", () => {
           "Issue labels",
           "Issue statuses",
           "SLAs",
-          "Issue templates",
-          "Project labels",
           "Project statuses",
           "Project updates",
-          "Initiatives",
         ],
       ],
       [
         "Agents & automation",
         ["Agents & models", "Execution", "Integrations", "Automations"],
       ],
-      ["Workspace", ["Customer feedback", "Releases", "Pulse", "Git"]],
+      ["Workspace", ["Customer feedback", "Pulse", "Git"]],
       [
         "Administration",
         [
@@ -107,7 +104,7 @@ describe("settings navigation", () => {
     expect(settingsSectionAccess(holder("member"), "issue-labels")).toBe(
       "edit",
     );
-    expect(settingsSectionAccess(holder("guest"), "releases")).toBe("hidden");
+    expect(settingsSectionAccess(holder("guest"), "ai")).toBe("hidden");
     for (const id of settingsSectionIds)
       expect(settingsSectionAccess(holder("owner"), id)).toBe("edit");
     const viewerIds = settingsNavigation(viewer).flatMap((group) =>
@@ -156,10 +153,10 @@ describe("settings navigation", () => {
     expect(settingsPageLabel("/cloud/settings/automations", teams)).toBe(
       "Automations",
     );
-    expect(settingsPageLabel("/cloud/settings/teams/t1/cycles", teams)).toBe(
+    expect(settingsPageLabel("/cloud/settings/teams/t1/estimates", teams)).toBe(
       "Platform",
     );
-    expect(settingsPageLabel("/cloud/settings/teams/t9/cycles", teams)).toBe(
+    expect(settingsPageLabel("/cloud/settings/teams/t9/estimates", teams)).toBe(
       null,
     );
     expect(settingsPageLabel("/cloud/settings/unknown", teams)).toBe(null);

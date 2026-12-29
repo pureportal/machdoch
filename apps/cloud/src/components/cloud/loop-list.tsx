@@ -1,13 +1,11 @@
 "use client";
 
-import { ChevronDown, Plus, Repeat, Search, Sparkles, Zap } from "lucide-react";
+import { ChevronDown, Plus, Repeat, Sparkles, Zap } from "lucide-react";
 import { DropdownMenu } from "radix-ui";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
 import type {
   AutomationInput,
   AutomationWebhook,
@@ -31,6 +29,7 @@ import { triggerLabel } from "./automation-display";
 import { AutomationEditor } from "./automation-editor";
 import { AutomationGallery } from "./automation-gallery";
 import { AutomationWebhookDialog } from "./automation-webhook-dialog";
+import { IntentLink } from "./intent-link";
 import {
   IssueFilterButton,
   IssueFilterChips,
@@ -38,11 +37,18 @@ import {
 } from "./issue-filters";
 import { filterFieldDefinitions } from "./issue-filter-fields";
 import { LoopTemplateDialog } from "./loop-template-dialog";
+import { PageHeader } from "./page-header";
 import { RelativeTime } from "./relative-time";
 import { ScheduleEditor } from "./schedule-editor";
+import { SearchField } from "./search-field";
 import { Timestamp } from "./timestamp";
 import { useAutomationOptions } from "./use-automation-options";
+import { ViewTabs } from "./view-tabs";
 
+const ownerTabs: { id: LoopScope; label: string }[] = [
+  { id: "all", label: "All" },
+  { id: "mine", label: "Mine" },
+];
 const loopFields: ReadonlySet<IssueFilterField> = new Set(loopFilterFields);
 
 function LoopRow({ loop }: { loop: CloudLoopSummary }) {
@@ -50,7 +56,9 @@ function LoopRow({ loop }: { loop: CloudLoopSummary }) {
   return (
     <tr>
       <th scope="row">
-        <Link href={`/cloud/automations/${loop.id}`}>{loop.name}</Link>
+        <IntentLink href={`/cloud/automations/${loop.id}`} data-list-item="">
+          {loop.name}
+        </IntentLink>
         {loop.description && <span>{loop.description}</span>}
       </th>
       <td>
@@ -143,12 +151,11 @@ export function LoopList({
 
   return (
     <>
-      <header className="cloud-page-header">
-        <h1>Automations</h1>
+      <PageHeader title="Automations">
         {canWrite && (
           <DropdownMenu.Root>
             <DropdownMenu.Trigger asChild>
-              <Button>
+              <Button data-create="">
                 <Plus />
                 New
                 <ChevronDown />
@@ -185,45 +192,32 @@ export function LoopList({
             </DropdownMenu.Portal>
           </DropdownMenu.Root>
         )}
-      </header>
+      </PageHeader>
       {options.error && <p role="alert">{options.error}</p>}
-      <div className="cloud-release-filter" role="group" aria-label="Filter">
-        <label className="cloud-pipeline-search">
-          <Search size={13} aria-hidden="true" />
-          <Input
-            type="search"
+      <div className="cloud-toolbar">
+        <ViewTabs
+          label="Owner"
+          tabs={ownerTabs}
+          current={scope}
+          onSelect={setScope}
+        />
+        <div className="cloud-toolbar-end">
+          <SearchField
+            label="Search automations"
             value={search}
-            placeholder="Filter by name"
-            aria-label="Name"
-            onChange={(event) => setSearch(event.target.value)}
+            onChange={setSearch}
           />
-        </label>
-        {conditions.length ? (
-          <IssueFilterChips
-            state={filterState}
-            definitions={definitions}
-            workspace={workspace}
-            onClear={() => setConditions([])}
-          >
-            {filterButton}
-          </IssueFilterChips>
-        ) : (
-          filterButton
-        )}
-        <span className="cloud-automation-spacer" />
-        <div className="cloud-segmented" role="group" aria-label="Owner">
-          {(["mine", "all"] as const).map((value) => (
-            <button
-              key={value}
-              type="button"
-              aria-pressed={scope === value}
-              onClick={() => setScope(value)}
-            >
-              {value === "mine" ? "Mine" : "All"}
-            </button>
-          ))}
+          {filterButton}
         </div>
       </div>
+      {conditions.length > 0 && (
+        <IssueFilterChips
+          state={filterState}
+          definitions={definitions}
+          workspace={workspace}
+          onClear={() => setConditions([])}
+        />
+      )}
       {!groups.length ? (
         <div className="cloud-empty">
           <Repeat aria-hidden="true" />
@@ -279,7 +273,7 @@ export function LoopList({
         open={galleryTeam !== null}
         onOpenChange={(open) => !open && setGalleryTeam(null)}
       >
-        <DialogContent className="max-w-3xl" aria-describedby={undefined}>
+        <DialogContent size="xl" aria-describedby={undefined}>
           <DialogTitle>New automation</DialogTitle>
           {galleryTeam !== null && (
             <AutomationGallery

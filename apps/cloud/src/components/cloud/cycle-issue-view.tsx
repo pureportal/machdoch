@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ArrowUpRight } from "lucide-react";
 import { holderCan } from "@/lib/cloud-permissions";
@@ -10,6 +9,7 @@ import type {
   CloudWorkspace,
 } from "@/lib/cloud-contract";
 import { Button } from "@/components/ui/button";
+import { IntentLink } from "./intent-link";
 import { IssueBoard } from "./issue-board";
 import { IssueBulkBar } from "./issue-bulk-bar";
 import { IssueDisplayMenu } from "./issue-display-menu";
@@ -63,10 +63,10 @@ export function CycleIssueView({
         />
         {cycle.status !== "closed" && (
           <Button asChild variant="ghost" size="sm">
-            <Link href={`/cloud/cycles/${cycle.id}/plan`}>
+            <IntentLink href={`/cloud/cycles/${cycle.id}/plan`}>
               Plan issues
               <ArrowUpRight />
-            </Link>
+            </IntentLink>
           </Button>
         )}
       </div>

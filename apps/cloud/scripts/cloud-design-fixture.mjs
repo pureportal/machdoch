@@ -304,6 +304,7 @@ export async function seedCloudCollaboration(fixture, seeded, { gitApiUrl }) {
     await api(`teams/${seeded.team.id}/resources`, "POST", { title, url });
   await api("views", "POST", {
     title: "Engineering board",
+    icon: "layers",
     scope: "workspace",
     filters: {
       teamId: seeded.team.id,
@@ -315,6 +316,8 @@ export async function seedCloudCollaboration(fixture, seeded, { gitApiUrl }) {
   });
   await api("views", "POST", {
     title: "Urgent and high",
+    icon: "flag",
+    scope: "personal",
     filters: { priority: "urgent,high", group: "assignee" },
   });
   const nightly = await api("automations", "POST", {
@@ -392,16 +395,17 @@ export async function seedCloudCollaboration(fixture, seeded, { gitApiUrl }) {
         },
       ],
     });
-  await api("git/github", "PUT", {
+  const connection = await api("git/github", "PUT", {
     revision: 0,
     apiUrl: gitApiUrl,
     token: "ghp_organization_fixture_token_0000",
     automate: false,
+    codeAccess: true,
   });
-  await api("git/github/repositories", "POST", {
+  await api(`git/connections/${connection.id}/repositories`, "POST", {
     fullName: "northstar/cloud-workspace",
   });
-  await api("git/github/sync", "POST", {});
+  await api(`git/connections/${connection.id}/sync`, "POST", {});
   await api("git/accounts/github", "PUT", {
     revision: 0,
     apiUrl: gitApiUrl,

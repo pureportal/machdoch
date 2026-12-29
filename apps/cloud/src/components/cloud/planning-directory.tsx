@@ -1,17 +1,13 @@
-import { holderCan } from "@/lib/cloud-permissions";
-import Link from "next/link";
-import { ArrowUpRight, CalendarRange, LockKeyhole, Users } from "lucide-react";
+import { CalendarRange, LockKeyhole, Settings2, Users } from "lucide-react";
 import type {
   CloudCycle,
   CloudTeam,
   CloudWorkspace,
 } from "@/lib/cloud-contract";
+import { teamSettingsHref } from "@/lib/settings-navigation";
 import { Button } from "@/components/ui/button";
-import { TeamEditor } from "./team-editor";
-import { EstimateScaleEditor } from "./scale-editor";
-import { LabelManager } from "./label-manager";
-import { WorkflowEditor } from "./workflow-editor";
 import { CycleDates } from "./cycle-dates";
+import { IntentLink } from "./intent-link";
 
 export function TeamDirectory({
   teams,
@@ -20,7 +16,6 @@ export function TeamDirectory({
   teams: CloudTeam[];
   workspace: CloudWorkspace;
 }) {
-  const admin = holderCan(workspace.actor, "teams.manage");
   return (
     <div className="cloud-team-directory">
       {teams.map((team) => (
@@ -33,27 +28,26 @@ export function TeamDirectory({
             <span className="cloud-team-key" aria-hidden="true">
               {team.key}
             </span>
-            <div>
-              <h2>
-                <Link href={`/cloud/teams/${team.id}`}>
-                  {team.name}
-                  <ArrowUpRight size={14} aria-hidden="true" />
-                </Link>
-              </h2>
+            <h2>
+              <IntentLink href={`/cloud/teams/${team.id}`} data-list-item="">
+                {team.name}
+              </IntentLink>
+            </h2>
+            {team.visibility === "private" && (
               <span className="cloud-directory-team">
-                {team.visibility === "private" ? (
-                  <>
-                    <LockKeyhole size={12} aria-hidden="true" />
-                    Private
-                  </>
-                ) : (
-                  <>
-                    <Users size={12} aria-hidden="true" />
-                    Organization
-                  </>
-                )}
+                <LockKeyhole size={12} aria-hidden="true" />
+                Private
               </span>
-            </div>
+            )}
+            <Button asChild variant="ghost" size="icon">
+              <IntentLink
+                href={teamSettingsHref(team.id, "workflow")}
+                aria-label={`${team.name} settings`}
+                title="Settings"
+              >
+                <Settings2 />
+              </IntentLink>
+            </Button>
           </header>
           <dl className="cloud-team-stats">
             <div>
@@ -89,16 +83,6 @@ export function TeamDirectory({
               </dd>
             </div>
           </dl>
-          <div className="cloud-card-actions">
-            {admin && <TeamEditor team={team} workspace={workspace} />}
-            {admin && <EstimateScaleEditor team={team} />}
-            <LabelManager
-              teamId={team.id}
-              teamName={team.name}
-              writable={holderCan(workspace.actor, "planning.edit")}
-            />
-            {admin && <WorkflowEditor teamId={team.id} />}
-          </div>
         </section>
       ))}
     </div>
@@ -152,9 +136,12 @@ export function CycleDirectory({
                     </div>
                     <div className="cloud-cycle-entry-body">
                       <h3>
-                        <Link href={`/cloud/cycles/${cycle.id}`}>
+                        <IntentLink
+                          href={`/cloud/cycles/${cycle.id}`}
+                          data-list-item=""
+                        >
                           {cycle.name}
-                        </Link>
+                        </IntentLink>
                       </h3>
                       <span className="cloud-directory-team">
                         <CalendarRange size={14} aria-hidden="true" />
@@ -174,12 +161,6 @@ export function CycleDirectory({
                         </dd>
                       </dl>
                     )}
-                    <Button asChild variant="ghost" size="sm">
-                      <Link href={`/cloud/cycles/${cycle.id}`}>
-                        Open cycle
-                        <ArrowUpRight />
-                      </Link>
-                    </Button>
                   </article>
                 ))}
               </div>

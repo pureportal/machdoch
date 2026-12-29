@@ -299,7 +299,9 @@ export async function verifyProductUi({
     .getByRole("textbox", { name: "Task composer", exact: true })
     .waitFor();
   await assertViewport(small);
-  await small.getByRole("button", { name: "Sessions", exact: true }).click();
+  await small
+    .getByRole("button", { name: "Open sessions", exact: true })
+    .click();
   const sessions = small.getByRole("dialog", { name: "Sessions", exact: true });
   await sessions.waitFor();
   await sessions.getByRole("button", { name: "New", exact: true }).click();

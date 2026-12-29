@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Link from "next/link";
 import type { ExecutionProfile } from "@machdoch/fleet-protocol/cloud-execution";
 import type { CloudIssue, CloudWorkspace } from "@/lib/cloud-contract";
 import type { ScheduleAction } from "@/lib/cloud-schedule-contract";
@@ -14,6 +13,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
+import { IntentLink } from "./intent-link";
 
 type TaskAction = Extract<ScheduleAction, { kind: "run-task" }>;
 export function ScheduleTaskFields({
@@ -247,9 +247,9 @@ export function ScheduleTaskFields({
       {!loading && !error && !profiles.length && (
         <p>
           AI is not set up for this team yet.{" "}
-          <Link className="underline" href="/cloud/settings/execution">
+          <IntentLink className="underline" href="/cloud/settings/execution">
             Set up AI
-          </Link>
+          </IntentLink>
         </p>
       )}
       {profile && (
@@ -308,14 +308,14 @@ export function ScheduleTaskFields({
             </Select>
           </Field>
           {selectedIssue && (
-            <Link
+            <IntentLink
               className="text-sm underline"
               href={`/cloud/issues/${selectedIssue.id}`}
               target="_blank"
               rel="noopener noreferrer"
             >
               Open {selectedIssue.identifier}
-            </Link>
+            </IntentLink>
           )}
         </>
       ) : (

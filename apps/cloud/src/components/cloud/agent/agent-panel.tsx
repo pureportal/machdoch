@@ -1,7 +1,7 @@
 "use client";
 
 import { holderCan } from "@/lib/cloud-permissions";
-import { usePathname, useRouter } from "next/navigation";
+import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { History, Maximize2, Minus, SquarePen, X } from "lucide-react";
 import type { CloudChat } from "@/lib/cloud-chat-contract";
@@ -17,30 +17,14 @@ const newChat = "new";
 export function AgentPanel({ workspace }: { workspace: CloudWorkspace }) {
   const shell = useAgentShell();
   const router = useRouter();
-  const pathname = usePathname();
   const [chats, setChats] = useState<CloudChat[]>([]);
-  const onAgentPage =
-    pathname === "/cloud/chat" || pathname.startsWith("/cloud/chat/");
   useEffect(() => {
-    const toggle = (event: KeyboardEvent) => {
-      if (!(event.metaKey || event.ctrlKey) || event.key.toLowerCase() !== "j")
-        return;
-      event.preventDefault();
-      if (shell.open) shell.minimizePanel();
-      else shell.openPanel();
-    };
-    document.addEventListener("keydown", toggle);
-    return () => document.removeEventListener("keydown", toggle);
-  }, [shell]);
-  useEffect(() => {
-    if (!shell.open) return;
     const abort = new AbortController();
     void call(api.GET("/chats", { signal: abort.signal }))
       .then((result) => setChats(result.items))
       .catch(() => undefined);
     return () => abort.abort();
-  }, [shell.open, shell.chatId]);
-  if (onAgentPage || !shell.open) return null;
+  }, [shell.chatId]);
   return (
     <section className="cloud-agent-panel" aria-label="Agent">
       <header className="cloud-agent-panel-header">

@@ -1,7 +1,6 @@
 "use client";
 
 import { holderCan } from "@/lib/cloud-permissions";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { startTransition, useEffect, useState } from "react";
 import { ArrowUpRight, CircleDotDashed } from "lucide-react";
@@ -11,6 +10,7 @@ import type { TriageIssue } from "@/lib/cloud-triage-contract";
 import { Button } from "@/components/ui/button";
 import { useAgentPageEntity } from "./agent/agent-shell";
 import { triageChangedEvent } from "./events";
+import { IntentLink } from "./intent-link";
 import { issueNavigationKey } from "./issue-header";
 import {
   AssigneeCell,
@@ -18,8 +18,12 @@ import {
   PriorityCell,
   type ApplyChange,
 } from "./issue-cells";
+import { useShortcuts } from "./keyboard/shortcut-provider";
+import { useIssuePropertyShortcuts } from "./keyboard/use-property-shortcuts";
+import { useSelectableList } from "./keyboard/use-selectable-list";
 import { PersonAvatar } from "./person-avatar";
 import { RelativeTime } from "./relative-time";
+import { SplitView } from "./split-view";
 import { useToast } from "./toast";
 import { TriageActions } from "./triage-actions";
 import { useIssueList } from "./use-issue-list";
@@ -81,147 +85,144 @@ export function Triage({
       }),
     );
   }, [order]);
-  useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
-      const target = event.target as HTMLElement | null;
-      if (
-        event.metaKey ||
-        event.ctrlKey ||
-        event.altKey ||
-        target?.closest("input,textarea,select,[role=dialog]")
-      )
-        return;
-      const index = visible.findIndex((issue) => issue.id === selected?.id);
-      const step =
-        event.key === "j" || event.key === "ArrowDown"
-          ? 1
-          : event.key === "k" || event.key === "ArrowUp"
-            ? -1
-            : 0;
-      const next = step ? visible[index + step] : undefined;
-      if (!next) return;
-      event.preventDefault();
-      setSelectedId(next.id);
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [visible, selected]);
+  const list = useSelectableList(visible, selected?.id ?? null, (issue) =>
+    setSelectedId(issue.id),
+  );
+  useShortcuts(
+    selected
+      ? [
+          {
+            keys: ["o"],
+            label: "Open issue",
+            group: "This page",
+            run: () => router.push(`/cloud/issues/${selected.id}`),
+          },
+        ]
+      : [],
+  );
+  useIssuePropertyShortcuts(writable);
   return (
-    <div className="cloud-inbox-layout">
-      <section className="cloud-inbox-pane" aria-label="Issues in triage">
-        <header className="cloud-inbox-header cloud-triage-header">
-          <h1>Triage</h1>
-          {team && <span>{team.name}</span>}
-          <span className="cloud-triage-count">{visible.length}</span>
-        </header>
-        {!visible.length ? (
-          <div className="cloud-inbox-empty">
-            <CircleDotDashed aria-hidden="true" />
-            <p>Nothing to triage.</p>
-          </div>
-        ) : (
-          <ul className="cloud-inbox-list">
-            {visible.map((issue) => (
-              <li
-                key={issue.id}
-                aria-current={issue.id === selected?.id || undefined}
-              >
-                <button
-                  type="button"
-                  className="cloud-inbox-entry"
-                  onClick={() => setSelectedId(issue.id)}
-                >
-                  <PersonAvatar name={issue.creator ?? "?"} />
-                  <span className="cloud-inbox-body">
-                    <span className="cloud-inbox-title">
-                      <span className="cloud-issue-key">
-                        {issue.identifier}
-                      </span>
-                      <span>{issue.title}</span>
-                    </span>
-                    <span className="cloud-inbox-detail">
-                      {issue.creator ?? "Unknown"}
-                    </span>
-                  </span>
-                  <span className="cloud-inbox-meta">
-                    <RelativeTime value={issue.createdAt} compact />
-                  </span>
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
-      <section className="cloud-inbox-detail-pane" aria-label="Issue">
-        {selected ? (
-          <article className="cloud-inbox-preview">
-            <header>
-              <span className="cloud-issue-key">{selected.identifier}</span>
-              <Button asChild variant="ghost" size="sm">
-                <Link href={`/cloud/issues/${selected.id}`} prefetch={false}>
-                  Open
-                  <ArrowUpRight />
-                </Link>
-              </Button>
-            </header>
-            <h2>{selected.title}</h2>
-            <p className="cloud-inbox-preview-event">
-              <PersonAvatar
-                name={selected.creator ?? "?"}
-                className="cloud-avatar-tiny"
-              />
-              {selected.creator ?? "Unknown"} reported this
-              <RelativeTime value={selected.createdAt} />
-            </p>
-            {writable && (
-              <TriageActions
-                key={selected.id}
-                issue={selected}
-                workspace={workspace}
-                onDecided={decided}
-              />
-            )}
-            <div className="cloud-triage-properties">
-              <PriorityCell
-                issue={selected}
-                writable={writable}
-                apply={applyChange}
-              />
-              <AssigneeCell
-                issue={selected}
-                workspace={workspace}
-                writable={writable}
-                apply={applyChange}
-              />
-              <EstimateCell
-                issue={selected}
-                workspace={workspace}
-                writable={writable}
-                apply={applyChange}
-              />
-              {selected.labels.map((label) => (
-                <span
-                  key={label.id}
-                  className="cloud-issue-label"
-                  data-label-color={label.color}
-                >
-                  {label.name}
-                </span>
-              ))}
+    <SplitView
+      listLabel="Triage"
+      detailLabel="Issue"
+      open={selected !== null && selectedId !== null}
+      onClose={() => setSelectedId(null)}
+      list={
+        <>
+          <header className="cloud-inbox-header cloud-triage-header">
+            <h1>Triage</h1>
+            {team && <span>{team.name}</span>}
+            <span className="cloud-triage-count">{visible.length}</span>
+          </header>
+          {!visible.length ? (
+            <div className="cloud-inbox-empty">
+              <CircleDotDashed aria-hidden="true" />
+              <p>Nothing to triage.</p>
             </div>
-            {selected.description && (
-              <MarkdownContent
-                className="cloud-inbox-preview-description"
-                content={selected.description}
-              />
-            )}
-          </article>
-        ) : (
-          <div className="cloud-inbox-placeholder">
-            <CircleDotDashed aria-hidden="true" />
+          ) : (
+            <ul ref={list} className="cloud-inbox-list">
+              {visible.map((issue) => (
+                <li
+                  key={issue.id}
+                  aria-current={issue.id === selected?.id || undefined}
+                >
+                  <button
+                    type="button"
+                    className="cloud-inbox-entry"
+                    data-item={issue.id}
+                    onClick={() => setSelectedId(issue.id)}
+                  >
+                    <PersonAvatar name={issue.creator ?? "?"} />
+                    <span className="cloud-inbox-body">
+                      <span className="cloud-inbox-title">
+                        <span className="cloud-issue-key">
+                          {issue.identifier}
+                        </span>
+                        <span>{issue.title}</span>
+                      </span>
+                      <span className="cloud-inbox-detail">
+                        {issue.creator ?? "Unknown"}
+                      </span>
+                    </span>
+                    <span className="cloud-inbox-meta">
+                      <RelativeTime value={issue.createdAt} compact />
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </>
+      }
+    >
+      {selected ? (
+        <article className="cloud-inbox-preview">
+          <header>
+            <span className="cloud-issue-key">{selected.identifier}</span>
+            <Button asChild variant="ghost" size="sm">
+              <IntentLink href={`/cloud/issues/${selected.id}`}>
+                Open
+                <ArrowUpRight />
+              </IntentLink>
+            </Button>
+          </header>
+          <h2>{selected.title}</h2>
+          <p className="cloud-inbox-preview-event">
+            <PersonAvatar
+              name={selected.creator ?? "?"}
+              className="cloud-avatar-tiny"
+            />
+            {selected.creator ?? "Unknown"} reported this
+            <RelativeTime value={selected.createdAt} />
+          </p>
+          {writable && (
+            <TriageActions
+              key={selected.id}
+              issue={selected}
+              workspace={workspace}
+              onDecided={decided}
+            />
+          )}
+          <div className="cloud-triage-properties" data-issue-properties="">
+            <PriorityCell
+              issue={selected}
+              writable={writable}
+              apply={applyChange}
+            />
+            <AssigneeCell
+              issue={selected}
+              workspace={workspace}
+              writable={writable}
+              apply={applyChange}
+            />
+            <EstimateCell
+              issue={selected}
+              workspace={workspace}
+              writable={writable}
+              apply={applyChange}
+            />
+            {selected.labels.map((label) => (
+              <span
+                key={label.id}
+                className="cloud-issue-label"
+                data-label-color={label.color}
+              >
+                {label.name}
+              </span>
+            ))}
           </div>
-        )}
-      </section>
-    </div>
+          {selected.description && (
+            <MarkdownContent
+              className="cloud-inbox-preview-description"
+              content={selected.description}
+            />
+          )}
+        </article>
+      ) : (
+        <div className="cloud-inbox-placeholder">
+          <CircleDotDashed aria-hidden="true" />
+        </div>
+      )}
+    </SplitView>
   );
 }

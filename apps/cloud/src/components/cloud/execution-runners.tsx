@@ -6,6 +6,7 @@ import type {
   ExecutionWorker,
   HostedRunnerStatus,
 } from "@machdoch/fleet-protocol/cloud-execution";
+import { CopyField } from "@/components/copy-field";
 import { Field } from "@/components/field";
 import { FormDialog } from "@/components/form-dialog";
 import { Button } from "@/components/ui/button";
@@ -73,7 +74,7 @@ export function ExecutionRunners({ profile }: { profile: ExecutionProfile }) {
   }, [watching, profile.id]);
 
   return (
-    <section className="cloud-settings-section mt-8">
+    <section className="cloud-settings-section">
       <header>
         <h2>Runners for {profile.name}</h2>
         <Button
@@ -98,7 +99,9 @@ export function ExecutionRunners({ profile }: { profile: ExecutionProfile }) {
           {error}
         </p>
       )}
-      {workers && !workers.length && <p>No runners yet.</p>}
+      {workers && !workers.length && (
+        <p className="cloud-settings-empty">No runners yet.</p>
+      )}
       {workers && workers.length > 0 && (
         <ul className="cloud-member-list">
           {workers.map((worker) => (
@@ -148,37 +151,13 @@ export function ExecutionRunners({ profile }: { profile: ExecutionProfile }) {
         </ul>
       )}
       {token && (
-        <section className="cloud-card mt-6 max-w-xl">
-          <Field label="Runner token" htmlFor="runner-token">
-            <Input
-              id="runner-token"
-              type="password"
-              readOnly
-              value={token}
-              autoComplete="off"
-            />
-          </Field>
+        <div className="cloud-runner-token">
+          <CopyField label="Runner token" value={token} monospace />
+          <Button variant="outline" onClick={() => setToken("")}>
+            Done
+          </Button>
           <p>Save this token now. It is shown only once.</p>
-          <div className="cloud-editor-actions">
-            <Button
-              variant="outline"
-              onClick={() =>
-                void navigator.clipboard
-                  .writeText(token)
-                  .catch(() =>
-                    setError(
-                      "Could not copy the token. Select and copy it from the field.",
-                    ),
-                  )
-              }
-            >
-              Copy token
-            </Button>
-            <Button variant="ghost" onClick={() => setToken("")}>
-              Dismiss
-            </Button>
-          </div>
-        </section>
+        </div>
       )}
       <FormDialog
         open={enrolling}

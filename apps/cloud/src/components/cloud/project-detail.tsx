@@ -1,19 +1,12 @@
 "use client";
 
 import { holderCan } from "@/lib/cloud-permissions";
-import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useMemo, useState } from "react";
-import {
-  ArrowLeft,
-  CalendarRange,
-  Check,
-  Plus,
-  Sparkles,
-  Trash2,
-} from "lucide-react";
+import { CalendarRange, Check, Plus, Sparkles, Trash2 } from "lucide-react";
 import type {
   CloudRun,
+  ExecutionProfile,
   ProjectClient,
 } from "@machdoch/fleet-protocol/cloud-execution";
 import type {
@@ -28,6 +21,7 @@ import { issueFilterKeys } from "@/lib/issue-filter-model";
 import type { CloudProjectUpdate } from "@/lib/cloud-project-update-contract";
 import { useAgentPageEntity, useAgentShell } from "./agent/agent-shell";
 import { FavoriteButton } from "./favorite-button";
+import { IntentLink } from "./intent-link";
 import { ProgressRing, ProjectHealth } from "./project-table";
 import { ProjectUpdates } from "./project-updates";
 import { Field } from "@/components/field";
@@ -46,10 +40,11 @@ import {
   IssueFilterChips,
   useIssueFilterState,
 } from "./issue-filters";
-import { CreateIssue } from "./issue-form";
+import { CreateIssue } from "./create-issue";
 import { IssueBoard } from "./issue-board";
 import { IssueRows } from "./issue-rows";
 import { useIssueGroups } from "./use-issue-groups";
+import { PageHeader } from "./page-header";
 import { PersonAvatar } from "./person-avatar";
 import { ProjectEditor } from "./project-editor";
 import { CloudMarkdown } from "./cloud-markdown";
@@ -213,9 +208,9 @@ function ConnectedClients({
       <header className="cloud-project-section-header">
         <h2>Connected clients</h2>
         {administrator && (
-          <Link href="/cloud/settings/execution" prefetch={false}>
+          <IntentLink href="/cloud/settings/execution">
             {clients.length ? "Manage" : "Connect"}
-          </Link>
+          </IntentLink>
         )}
       </header>
       {clients.length > 0 && (
@@ -253,6 +248,7 @@ export function ProjectDetail({
   clients,
   updates,
   drafts,
+  profiles,
   favorite,
   workspace,
 }: {
@@ -266,6 +262,7 @@ export function ProjectDetail({
   clients: ProjectClient[];
   updates: CloudProjectUpdate[];
   drafts: CloudProjectUpdate[];
+  profiles: ExecutionProfile[];
   favorite: boolean;
   workspace: CloudWorkspace;
 }) {
@@ -322,16 +319,12 @@ export function ProjectDetail({
   const team = workspace.teams.find((entry) => entry.id === project.teamId);
   return (
     <>
-      <header className="cloud-page-header">
-        <div>
-          <Link className="cloud-back-link" href="/cloud/projects">
-            <ArrowLeft size={14} aria-hidden="true" /> Projects
-          </Link>
-          <h1 className="cloud-project-title">
-            {project.name}
+      <PageHeader
+        title={project.name}
+        back={{ href: "/cloud/projects", label: "Projects" }}
+        meta={
+          <>
             <FavoriteButton kind="project" id={project.id} initial={favorite} />
-          </h1>
-          <div className="cloud-project-chips">
             <span
               className="cloud-state"
               data-state={projectStatusStates[project.status]}
@@ -339,34 +332,28 @@ export function ProjectDetail({
               {project.statusName}
             </span>
             <ProjectHealth update={updates[0]} />
-          </div>
-        </div>
-        <div className="cloud-editor-actions">
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => agent.openPanel(null)}
-          >
-            <Sparkles />
-            Agent
-          </Button>
-          {writable && (
-            <>
-              <ProjectEditor
-                id={project.id}
-                members={workspace.members}
-                statuses={workspace.projectStatuses}
-              />
-              <CreateIssue
-                workspace={workspace}
-                teamId={project.teamId}
-                projectId={project.id}
-                shortcut
-              />
-            </>
-          )}
-        </div>
-      </header>
+          </>
+        }
+      >
+        <Button variant="ghost" size="sm" onClick={() => agent.openPanel(null)}>
+          <Sparkles />
+          Agent
+        </Button>
+        {writable && (
+          <>
+            <ProjectEditor
+              id={project.id}
+              members={workspace.members}
+              statuses={workspace.projectStatuses}
+            />
+            <CreateIssue
+              teamId={project.teamId}
+              projectId={project.id}
+              shortcut
+            />
+          </>
+        )}
+      </PageHeader>
       <div className="cloud-project-page">
         <div className="cloud-project-main">
           {project.description && (
@@ -486,6 +473,7 @@ export function ProjectDetail({
           />
           <ProjectAi
             projectId={project.id}
+            profiles={profiles}
             administrator={holderCan(workspace.actor, "ai.manage")}
           />
           <ConnectedClients
@@ -498,9 +486,9 @@ export function ProjectDetail({
               <ul>
                 {runs.map((run) => (
                   <li key={run.id}>
-                    <Link href={`/cloud/tasks/${run.id}`} prefetch={false}>
+                    <IntentLink href={`/cloud/tasks/${run.id}`}>
                       {run.title}
-                    </Link>
+                    </IntentLink>
                     <TaskBadge run={run} />
                   </li>
                 ))}

@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
+import { Switch } from "@/components/ui/switch";
 import type { CloudWorkspace } from "@/lib/cloud-contract";
 import {
   codeAccessModes,
@@ -129,13 +130,10 @@ function LoopSettingsForm({
       }}
     >
       <fieldset disabled={pending} className="grid gap-5">
-        <div className="cloud-loop-switch-row">
+        <div className="cloud-setting-switch-row">
           <span id="loop-settings-enabled">Run automations</span>
-          <button
-            type="button"
-            role="switch"
-            className="cloud-automation-switch"
-            aria-checked={draft.enabled}
+          <Switch
+            checked={draft.enabled}
             aria-labelledby="loop-settings-enabled"
             onClick={() => setDraft({ ...draft, enabled: !draft.enabled })}
           />
@@ -373,11 +371,8 @@ function LoopSourceList({ sources }: { sources: LoopSourceState[] }) {
               <RefreshCw />
               {state.configured ? "Rotate secret" : "Create secret"}
             </Button>
-            <button
-              type="button"
-              role="switch"
-              className="cloud-automation-switch"
-              aria-checked={state.enabled}
+            <Switch
+              checked={state.enabled}
               aria-label={loopSourceLabels[state.source]}
               disabled={pending === state.source}
               onClick={() => {

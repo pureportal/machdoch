@@ -21,6 +21,7 @@ import {
 import type { RevisionRecord } from "@/lib/cloud-revision-contract";
 import { AutomationEditor } from "./automation-editor";
 import { ExecutionProfileForm } from "./execution-profile-form";
+import { ShortcutProvider } from "./keyboard/shortcut-provider";
 import { LoopConfigForm } from "./loop-config-form";
 import { LoopLessons } from "./loop-lessons";
 import { LoopTrials } from "./loop-trials";
@@ -142,6 +143,7 @@ it("sends the change reason when an existing automation is edited", async () => 
       onClose={() => {}}
       onSaved={async () => {}}
     />,
+    { wrapper: ShortcutProvider },
   );
   expect(changeFields().reason).toBeNull();
   fireEvent.change(screen.getByLabelText("Name"), {
@@ -181,6 +183,7 @@ it("does not ask for a change reason when creating an automation", () => {
       onClose={() => {}}
       onSaved={async () => {}}
     />,
+    { wrapper: ShortcutProvider },
   );
   fireEvent.change(screen.getByLabelText("Name"), {
     target: { value: "Renamed" },
@@ -407,6 +410,7 @@ it("starts a trial instead of saving when the owner tries the change first", asy
       onClose={() => {}}
       onSaved={onSaved}
     />,
+    { wrapper: ShortcutProvider },
   );
   expect(screen.queryByLabelText("Try on earlier runs first")).toBeNull();
   fireEvent.change(screen.getByLabelText("Name"), {
@@ -449,6 +453,7 @@ it("offers trials only to the automation owner", () => {
       onClose={() => {}}
       onSaved={async () => {}}
     />,
+    { wrapper: ShortcutProvider },
   );
   fireEvent.change(screen.getByLabelText("Name"), {
     target: { value: "Loop v2" },

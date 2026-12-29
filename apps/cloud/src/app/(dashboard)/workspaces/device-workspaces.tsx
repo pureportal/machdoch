@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import Link from "next/link";
 import {
   ChevronRight,
   ExternalLink,
@@ -12,6 +11,7 @@ import {
   Square,
   TriangleAlert,
 } from "lucide-react";
+import { IntentLink } from "@/components/cloud/intent-link";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { canOpenSessions } from "@/lib/fleet-session-routing";
@@ -129,10 +129,10 @@ export function DeviceWorkspaces({
         </div>
         {device.online ? (
           <Button asChild size="sm" variant="outline">
-            <Link href={deviceHref}>
+            <IntentLink href={deviceHref}>
               <ExternalLink aria-hidden="true" />
               Open
-            </Link>
+            </IntentLink>
           </Button>
         ) : null}
       </header>
@@ -263,12 +263,12 @@ export function DeviceWorkspaces({
                         title={session.status}
                       />
                       <div className="grid min-w-0 flex-1">
-                        <Link
+                        <IntentLink
                           href={`${deviceHref}?session=${encodeURIComponent(session.id)}`}
                           className="truncate text-sm font-medium hover:text-primary"
                         >
                           {session.title}
-                        </Link>
+                        </IntentLink>
                         <span className="truncate text-xs text-muted-foreground">
                           {[
                             workspace ? workspaceName(workspace) : null,

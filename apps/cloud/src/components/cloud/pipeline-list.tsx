@@ -1,11 +1,9 @@
 "use client";
 
-import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Plus, Search, Workflow } from "lucide-react";
+import { Plus, Workflow } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import type { CloudWorkspace } from "@/lib/cloud-contract";
 import type { GitRepositoryOption } from "@/lib/cloud-git-contract";
 import { holderCan } from "@/lib/cloud-permissions";
@@ -14,10 +12,19 @@ import {
   type PipelineSummary,
 } from "@/lib/cloud-release-pipeline-contract";
 import { allPages, api, call } from "@/api/client";
+import { IntentLink } from "./intent-link";
+import { PageHeader } from "./page-header";
 import { PipelineFormDialog } from "./pipeline-form-dialog";
 import { PipelineWebhookDialog } from "./pipeline-webhook-dialog";
 import { RelativeTime } from "./relative-time";
+import { SearchField } from "./search-field";
 import { useToast } from "./toast";
+import { ViewTabs } from "./view-tabs";
+
+const stateTabs = [
+  { id: "active", label: "Active" },
+  { id: "archived", label: "Archived" },
+];
 
 export function PipelineList({
   workspace,
@@ -72,42 +79,30 @@ export function PipelineList({
   }, [query, archived, initial, toast]);
   return (
     <>
-      <header className="cloud-page-header">
-        <h1>Pipelines</h1>
+      <PageHeader
+        title="Pipelines"
+        back={{ href: "/cloud/releases", label: "Releases" }}
+      >
         {canWrite && (
-          <Button onClick={() => setCreating(true)}>
+          <Button data-create="" onClick={() => setCreating(true)}>
             <Plus />
             New pipeline
           </Button>
         )}
-      </header>
-      <div className="cloud-release-filter" role="group" aria-label="Filter">
-        <label className="cloud-pipeline-search">
-          <Search size={13} aria-hidden="true" />
-          <Input
-            type="search"
+      </PageHeader>
+      <div className="cloud-toolbar">
+        <ViewTabs
+          label="State"
+          tabs={stateTabs}
+          current={archived ? "archived" : "active"}
+          onSelect={(id) => setArchived(id === "archived")}
+        />
+        <div className="cloud-toolbar-end">
+          <SearchField
+            label="Search pipelines"
             value={query}
-            placeholder="Filter by name"
-            aria-label="Name"
-            onChange={(event) => setQuery(event.target.value)}
+            onChange={setQuery}
           />
-        </label>
-        <span className="cloud-automation-spacer" />
-        <div className="cloud-segmented" role="group" aria-label="State">
-          <button
-            type="button"
-            aria-pressed={!archived}
-            onClick={() => setArchived(false)}
-          >
-            Active
-          </button>
-          <button
-            type="button"
-            aria-pressed={archived}
-            onClick={() => setArchived(true)}
-          >
-            Archived
-          </button>
         </div>
       </div>
       {!pipelines.length ? (
@@ -135,9 +130,12 @@ export function PipelineList({
               {pipelines.map((pipeline) => (
                 <tr key={pipeline.id}>
                   <th scope="row">
-                    <Link href={`/cloud/releases/pipelines/${pipeline.id}`}>
+                    <IntentLink
+                      href={`/cloud/releases/pipelines/${pipeline.id}`}
+                      data-list-item=""
+                    >
                       {pipeline.name}
-                    </Link>
+                    </IntentLink>
                     {pipeline.repository && <span>{pipeline.repository}</span>}
                   </th>
                   <td>{pipeline.teams.map((team) => team.key).join(", ")}</td>
@@ -151,7 +149,7 @@ export function PipelineList({
                   <td>{pipeline.releaseCount}</td>
                   <td>
                     {pipeline.latestRelease ? (
-                      <Link
+                      <IntentLink
                         href={`/cloud/releases/pipelines/${pipeline.id}/${pipeline.latestRelease.id}`}
                       >
                         {pipeline.latestRelease.version} ·{" "}
@@ -160,7 +158,7 @@ export function PipelineList({
                           value={pipeline.latestRelease.deployedAt}
                           compact
                         />
-                      </Link>
+                      </IntentLink>
                     ) : null}
                   </td>
                 </tr>

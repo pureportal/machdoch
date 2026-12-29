@@ -7,6 +7,9 @@ import { useEffect, useRef, useState } from "react";
 import type { AgentSession, AgentSessions } from "@/lib/cloud-chat-contract";
 import { api, call } from "@/api/client";
 import { PropertyMenu } from "../property-menu";
+import { Kbd } from "../keyboard/kbd";
+import { useShortcuts } from "../keyboard/shortcut-provider";
+import { isAgentPage } from "./agent-panel-host";
 import { useAgentShell } from "./agent-shell";
 
 const visibleTabs = 3;
@@ -20,8 +23,22 @@ export function AgentStatusBar() {
     recent: [],
   });
   const delay = useRef(10_000);
-  const onAgentPage =
-    pathname === "/cloud/chat" || pathname.startsWith("/cloud/chat/");
+  const onAgentPage = isAgentPage(pathname);
+  const toggle = () => (shell.open ? shell.minimizePanel() : shell.openPanel());
+  useShortcuts(
+    onAgentPage
+      ? []
+      : [
+          {
+            keys: ["mod+j"],
+            label: "Open Agent",
+            group: "General",
+            whileTyping: true,
+            run: toggle,
+          },
+        ],
+    "shell",
+  );
   useEffect(() => {
     const abort = new AbortController();
     const stop = pollWhileVisible(
@@ -94,15 +111,13 @@ export function AgentStatusBar() {
         <button
           type="button"
           className="cloud-agent-toggle"
-          aria-label="Agent"
           aria-expanded={shell.open}
           aria-keyshortcuts="Control+j Meta+j"
-          onClick={() =>
-            shell.open ? shell.minimizePanel() : shell.openPanel()
-          }
+          onClick={toggle}
         >
           <Sparkles size={13} aria-hidden="true" />
           <span>Agent</span>
+          <Kbd keys="mod+j" />
         </button>
       )}
       <PropertyMenu

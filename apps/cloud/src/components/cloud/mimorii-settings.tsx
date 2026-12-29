@@ -57,18 +57,14 @@ export function MimoriiSettings() {
       aria-labelledby="mimorii-heading"
     >
       <header>
-        <h2 id="mimorii-heading">Mimorii</h2>
+        <h2 id="mimorii-heading">Connection</h2>
         <Button
           variant="outline"
           disabled={!data?.credentialStorageAvailable}
           aria-busy={!data && !error}
           onClick={() => setEditing(settings ?? null)}
         >
-          {!data && !error
-            ? "Loading…"
-            : settings
-              ? "Edit connection"
-              : "Connect Mimorii"}
+          {!data && !error ? "Loading…" : settings ? "Edit" : "Connect"}
         </Button>
       </header>
       {data && !data.credentialStorageAvailable && (
@@ -76,7 +72,7 @@ export function MimoriiSettings() {
       )}
       {settings && (
         <>
-          <dl className="cloud-mimorii-status">
+          <dl className="cloud-properties">
             <div>
               <dt>Address</dt>
               <dd>{settings.url}</dd>

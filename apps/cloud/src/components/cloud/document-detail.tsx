@@ -3,6 +3,7 @@
 import type { CloudDocument } from "@/lib/cloud-loop-contract";
 import { useAgentPageEntity } from "./agent/agent-shell";
 import { CloudMarkdown } from "./cloud-markdown";
+import { PageHeader } from "./page-header";
 import { Timestamp } from "./timestamp";
 
 export function DocumentDetail({ document }: { document: CloudDocument }) {
@@ -14,9 +15,7 @@ export function DocumentDetail({ document }: { document: CloudDocument }) {
   });
   return (
     <div className="cloud-loop-detail">
-      <header className="cloud-page-header">
-        <h1>{document.title}</h1>
-      </header>
+      <PageHeader title={document.title} />
       {document.sections.map((section) => (
         <section key={section.id} className="cloud-loop-section">
           <header>

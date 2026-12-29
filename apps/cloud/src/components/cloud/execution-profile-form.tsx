@@ -1,8 +1,7 @@
 "use client";
 
-import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { LoadingState } from "@machdoch/product-ui";
+import { LoadingState } from "@machdoch/product-ui/loading-state";
 import type { CloudAiProvider } from "@machdoch/fleet-protocol/cloud-providers";
 import {
   clientAgents,
@@ -18,10 +17,12 @@ import { Field } from "@/components/field";
 import { FormDialog } from "@/components/form-dialog";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
+import { Switch } from "@/components/ui/switch";
 import { ExecutionChecks, type CheckDraft } from "./execution-checks";
 import { allPages, api, call, ifMatch } from "@/api/client";
 import { formText } from "./api-client";
 import { clientAgentLabels, executionTargetLabels } from "./execution-labels";
+import { IntentLink } from "./intent-link";
 import { RevisionChangeFields } from "./revision-change-fields";
 import { RevisionHistory } from "./revision-history";
 
@@ -246,8 +247,10 @@ export function ExecutionProfileForm({
           </Select>
         ) : (
           <p className="cloud-setup-empty">
-            <Link href="/cloud/settings/git">Connect GitHub or GitLab</Link> to
-            choose a repository.
+            <IntentLink href="/cloud/settings/git">
+              Connect GitHub or GitLab
+            </IntentLink>{" "}
+            to choose a repository.
           </p>
         )}
       </Field>
@@ -271,8 +274,10 @@ export function ExecutionProfileForm({
             </Select>
           ) : (
             <p className="cloud-setup-empty">
-              <Link href="/cloud/settings/ai">Add an AI provider</Link> to
-              choose a model.
+              <IntentLink href="/cloud/settings/ai">
+                Add an AI provider
+              </IntentLink>{" "}
+              to choose a model.
             </p>
           )}
         </Field>
@@ -282,11 +287,8 @@ export function ExecutionProfileForm({
           <span id="profile-autopilot-label">Autopilot</span>
           <p>Merges changes that pass the checks and the AI review.</p>
         </div>
-        <button
-          type="button"
-          role="switch"
-          className="cloud-automation-switch"
-          aria-checked={autopilot}
+        <Switch
+          checked={autopilot}
           aria-labelledby="profile-autopilot-label"
           onClick={() => setAutopilot((value) => !value)}
         />

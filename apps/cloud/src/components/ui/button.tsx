@@ -24,6 +24,13 @@ const buttonVariants = cva(
         icon: "size-9 px-0",
       },
     },
+    compoundVariants: [
+      {
+        variant: "ghost",
+        size: "icon",
+        class: "text-muted-foreground hover:text-foreground",
+      },
+    ],
     defaultVariants: { variant: "default", size: "default" },
   },
 );

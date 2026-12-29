@@ -2,11 +2,9 @@
 
 import { pollWhileVisible } from "@machdoch/product-ui/view-visibility";
 import { holderCan } from "@/lib/cloud-permissions";
-import Link from "next/link";
 import {
   Archive,
   ArchiveRestore,
-  ChevronRight,
   CircleCheck,
   CircleDashed,
   CircleX,
@@ -29,6 +27,8 @@ import type {
 import type { CloudWorkspace } from "@/lib/cloud-contract";
 import { useAgentPageEntity } from "./agent/agent-shell";
 import { allPages, api, call, ifMatch } from "@/api/client";
+import { IntentLink } from "./intent-link";
+import { PageHeader } from "./page-header";
 import { ReleaseStatusPill } from "./release-display";
 import { ReleaseMediaTab } from "./release-media-tab";
 import { ReleaseOverview } from "./release-overview";
@@ -36,6 +36,7 @@ import { ReleasePosts } from "./release-posts";
 import { ReleaseWriteDialog } from "./release-write-dialog";
 import { RelativeTime } from "./relative-time";
 import { useToast } from "./toast";
+import { ViewTabs } from "./view-tabs";
 
 type Tab = "overview" | "media" | "posts";
 const pollMs = 4_000;
@@ -207,102 +208,77 @@ export function ReleaseStudio({
   }
   return (
     <div className="cloud-release-studio">
-      <header className="cloud-release-header">
-        <nav className="cloud-issue-breadcrumb" aria-label="Release location">
-          <Link href="/cloud/releases">Releases</Link>
-          <ChevronRight size={13} aria-hidden="true" />
-          <span>{product.name}</span>
-        </nav>
-        <div className="cloud-release-heading">
-          <span
-            className="cloud-release-badge"
-            style={{
-              backgroundImage: `linear-gradient(135deg, ${product.brand.primary}, ${product.brand.accent})`,
-            }}
-          >
-            {product.name.slice(0, 1).toUpperCase()}
-          </span>
-          <div>
-            <h1>
-              {product.name} {release.version}
-            </h1>
-            {release.name && <p>{release.name}</p>}
-          </div>
-          <ReleaseStatusPill status={release.status} />
-          <span className="cloud-automation-spacer" />
-          {canWrite && (
-            <Button onClick={() => setWriting({})}>
-              <Sparkles />
-              Write with Agent
-            </Button>
-          )}
-          {holderCan(workspace.actor, "releases.edit") && (
-            <ConfirmButton
-              trigger={
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  aria-label={
-                    release.archived ? "Restore release" : "Archive release"
-                  }
-                >
-                  {release.archived ? <ArchiveRestore /> : <Archive />}
-                </Button>
-              }
-              title={release.archived ? "Restore release?" : "Archive release?"}
-              description={
-                release.archived
-                  ? "It returns to the release list."
-                  : "It leaves the release list. Published posts stay online."
-              }
-              actionLabel={release.archived ? "Restore" : "Archive"}
-              destructive={!release.archived}
-              onConfirm={() => archive(!release.archived)}
-            />
-          )}
-        </div>
-        <ol className="cloud-release-pipeline" aria-label="Progress">
-          {steps.map((step) => (
-            <li key={step.label} data-done={step.done || undefined}>
-              <button type="button" onClick={() => setTab(step.tab)}>
-                {step.done ? (
-                  <CircleCheck size={15} aria-hidden="true" />
-                ) : (
-                  <CircleDashed size={15} aria-hidden="true" />
-                )}
-                <span>
-                  <strong>{step.label}</strong>
-                  <small>{step.value}</small>
-                </span>
-              </button>
-            </li>
-          ))}
-        </ol>
-      </header>
+      <PageHeader
+        title={`${product.name} ${release.version}`}
+        back={{ href: "/cloud/releases", label: "Releases" }}
+        meta={
+          <>
+            {release.name && <span>{release.name}</span>}
+            <ReleaseStatusPill status={release.status} />
+          </>
+        }
+      >
+        {canWrite && (
+          <Button onClick={() => setWriting({})}>
+            <Sparkles />
+            Write with Agent
+          </Button>
+        )}
+        {holderCan(workspace.actor, "releases.edit") && (
+          <ConfirmButton
+            trigger={
+              <Button
+                variant="ghost"
+                size="icon"
+                aria-label={
+                  release.archived ? "Restore release" : "Archive release"
+                }
+              >
+                {release.archived ? <ArchiveRestore /> : <Archive />}
+              </Button>
+            }
+            title={release.archived ? "Restore release?" : "Archive release?"}
+            description={
+              release.archived
+                ? "It returns to the release list."
+                : "It leaves the release list. Published posts stay online."
+            }
+            actionLabel={release.archived ? "Restore" : "Archive"}
+            destructive={!release.archived}
+            onConfirm={() => archive(!release.archived)}
+          />
+        )}
+      </PageHeader>
+      <ol className="cloud-release-pipeline" aria-label="Progress">
+        {steps.map((step) => (
+          <li key={step.label} data-done={step.done || undefined}>
+            <button type="button" onClick={() => setTab(step.tab)}>
+              {step.done ? (
+                <CircleCheck size={15} aria-hidden="true" />
+              ) : (
+                <CircleDashed size={15} aria-hidden="true" />
+              )}
+              <span>
+                <strong>{step.label}</strong>
+                <small>{step.value}</small>
+              </span>
+            </button>
+          </li>
+        ))}
+      </ol>
       <div className="cloud-release-body">
         <div className="cloud-release-main">
-          <div
-            className="cloud-release-tabs"
-            role="tablist"
-            aria-label="Release"
-          >
-            {(
-              [
-                ["overview", "Overview"],
-                ["media", `Media · ${media.length}`],
-                ["posts", `Posts · ${release.posts.length}`],
-              ] as const
-            ).map(([value, label]) => (
-              <button
-                key={value}
-                type="button"
-                role="tab"
-                aria-selected={tab === value}
-                onClick={() => setTab(value)}
-              >
-                {label}
-              </button>
-            ))}
+          <div className="cloud-toolbar">
+            <ViewTabs
+              label="Release"
+              current={tab}
+              tabs={[
+                { id: "overview", label: "Overview" },
+                { id: "media", label: "Media", count: media.length },
+                { id: "posts", label: "Posts", count: release.posts.length },
+              ]}
+              onSelect={setTab}
+            />
           </div>
           {tab === "overview" && (
             <ReleaseOverview key={release.revision} context={context} />
@@ -328,9 +304,9 @@ export function ReleaseStudio({
                       {job.chatId && (
                         <>
                           {" · "}
-                          <Link href={`/cloud/chat/${job.chatId}`}>
+                          <IntentLink href={`/cloud/chat/${job.chatId}`}>
                             Conversation
-                          </Link>
+                          </IntentLink>
                         </>
                       )}
                     </span>

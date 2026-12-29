@@ -7,7 +7,6 @@ import {
   defaultSidebarPreferences,
   moveSidebarEntry,
   sidebarEntries,
-  sidebarPages,
   sidebarPreferencesFrom,
   type SidebarEntry,
   type SidebarGroup,
@@ -19,6 +18,7 @@ import {
 import { FormDialog } from "@/components/form-dialog";
 import { Button } from "@/components/ui/button";
 import { api, call } from "@/api/client";
+import { Segmented } from "@/components/ui/segmented";
 import { sidebarAccess, sidebarIcons } from "./navigation";
 
 const groups: { group: SidebarGroup; label: string }[] = [
@@ -42,9 +42,8 @@ export function SidebarCustomizeDialog({
   preferences: SidebarPreferences;
   onSaved: (preferences: SidebarPreferences) => void;
 }) {
-  const access = sidebarAccess(workspace);
   const [entries, setEntries] = useState<SidebarEntry[]>(() =>
-    sidebarEntries(preferences, access),
+    sidebarEntries(preferences, sidebarAccess(workspace)),
   );
   const [hiddenSections, setHiddenSections] = useState<SidebarSection[]>(
     preferences.hiddenSections,
@@ -149,40 +148,21 @@ export function SidebarCustomizeDialog({
                         <GripVertical size={14} />
                       </button>
                       <Icon size={15} strokeWidth={1.7} aria-hidden="true" />
-                      <span className="cloud-sidebar-customize-label">
-                        <span>{entry.item.label}</span>
-                        <small>
-                          {sidebarPages(entry.item, access)[0]!.description}
-                        </small>
-                      </span>
-                      <span
-                        className="cloud-sidebar-placement"
-                        role="radiogroup"
-                        aria-label={`${entry.item.label} placement`}
-                      >
-                        {placements.map((placement) => (
-                          <button
-                            key={placement.value}
-                            type="button"
-                            role="radio"
-                            aria-checked={entry.placement === placement.value}
-                            onClick={() =>
-                              setEntries((current) =>
-                                current.map((candidate) =>
-                                  candidate.item.id === entry.item.id
-                                    ? {
-                                        ...candidate,
-                                        placement: placement.value,
-                                      }
-                                    : candidate,
-                                ),
-                              )
-                            }
-                          >
-                            {placement.label}
-                          </button>
-                        ))}
-                      </span>
+                      <span>{entry.item.label}</span>
+                      <Segmented
+                        label={`${entry.item.label} placement`}
+                        value={entry.placement}
+                        options={placements}
+                        onChange={(placement) =>
+                          setEntries((current) =>
+                            current.map((candidate) =>
+                              candidate.item.id === entry.item.id
+                                ? { ...candidate, placement }
+                                : candidate,
+                            ),
+                          )
+                        }
+                      />
                     </li>
                   );
                 })}

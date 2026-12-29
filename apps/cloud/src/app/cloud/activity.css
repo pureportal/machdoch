@@ -1,28 +1,3 @@
-.cloud-ai-activity-toolbar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-  padding: 0 0 18px;
-}
-.cloud-ai-activity-toolbar .cloud-inbox-tabs {
-  padding: 0;
-  border-bottom: 0;
-}
-.cloud-ai-activity-toolbar > button[aria-pressed] {
-  min-height: 0;
-  padding: 3px 10px;
-  border: 1px solid transparent;
-  border-radius: 999px;
-  color: var(--muted-foreground);
-  font-size: 12.5px;
-  font-weight: 400;
-}
-.cloud-ai-activity-toolbar > button[aria-pressed="true"] {
-  border-color: var(--border);
-  background: var(--secondary);
-  color: var(--foreground);
-}
 .cloud-ai-activity-scope {
   display: inline-flex;
   align-items: center;
@@ -43,7 +18,6 @@
 .cloud-ai-activity {
   display: grid;
   gap: 24px;
-  max-width: 920px;
 }
 .cloud-ai-activity h2 {
   margin-bottom: 8px;
@@ -117,6 +91,7 @@
   font-weight: 400;
 }
 .cloud-ai-activity-title a span {
+  flex-shrink: 0;
   color: var(--muted-foreground);
   font-variant-numeric: tabular-nums;
 }
@@ -132,17 +107,4 @@
 .cloud-ai-activity-meta {
   color: var(--muted-foreground);
   font-size: 12px;
-}
-.cloud-mimorii-status {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-  gap: 12px;
-}
-.cloud-mimorii-status dt {
-  color: var(--muted-foreground);
-  font-size: 12px;
-}
-.cloud-mimorii-status dd {
-  font-size: 13px;
-  font-variant-numeric: tabular-nums;
 }

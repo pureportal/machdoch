@@ -5,12 +5,12 @@ import {
   createFleetOperationTransport,
   type RemoteComposerProps,
   type RemoteConversationProps,
-  type SessionHeaderAccessoryProps,
+  type RemoteSessionHeaderProps,
 } from "@machdoch/product-ui";
 import { SessionSidebarCommands } from "@machdoch/client-ui/sessions/sidebar-commands";
 import { RemoteComposerHost } from "@machdoch/client-ui/composer/remote-composer-host";
 import { RemoteConversationHost } from "@machdoch/client-ui/conversation/remote-conversation-host";
-import { RemoteSessionGitBranchControl } from "@machdoch/client-ui/git-branch/remote-session-git-branch-control";
+import { RemoteSessionHeader } from "@machdoch/client-ui/sessions/remote-session-header";
 import { createSessionDataSource } from "@machdoch/client-ui/conversation/session-data-source";
 import { createFleetMediaTransport } from "@machdoch/media-studio/fleet-transport.js";
 import {
@@ -113,13 +113,13 @@ export function InstanceProduct({
     [workspaceTransport, mediaTransport],
   );
 
-  const SessionHeaderAccessory = useMemo(
+  const SessionHeader = useMemo(
     () =>
-      function InstanceSessionHeaderAccessory(
-        props: SessionHeaderAccessoryProps,
-      ): React.ReactElement | null {
+      function InstanceSessionHeader(
+        props: RemoteSessionHeaderProps,
+      ): React.ReactElement {
         return (
-          <RemoteSessionGitBranchControl
+          <RemoteSessionHeader
             {...props}
             workspaceTransport={workspaceTransport}
           />
@@ -134,11 +134,12 @@ export function InstanceProduct({
         <RemoteProductApp
           Composer={Composer}
           Conversation={Conversation}
+          SessionHeader={SessionHeader}
           SidebarCommands={SessionSidebarCommands}
-          SessionHeaderAccessory={SessionHeaderAccessory}
           instanceName={instanceName}
           runtime={runtime}
           sessionData={sessionData}
+          sessionFilterStorageKey={`machdoch.session-filters.${instanceId}`}
           {...(initialSessionId ? { initialView: "chat" } : {})}
         />
       </CommandProvider>

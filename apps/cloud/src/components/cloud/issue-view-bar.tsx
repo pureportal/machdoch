@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Pencil, Pin, PinOff, X } from "lucide-react";
@@ -17,6 +16,7 @@ import {
 } from "@/lib/cloud-view-contract";
 import { Button } from "@/components/ui/button";
 import { api, call } from "@/api/client";
+import { IntentLink } from "./intent-link";
 import { SaveViewDialog } from "./save-view-dialog";
 import { SavedViewIcon } from "./saved-view-icon";
 import { useToast } from "./toast";
@@ -171,9 +171,9 @@ export function IssueViewBar({
         </Button>
       )}
       <Button size="icon" variant="ghost" aria-label="Close view" asChild>
-        <Link href="/cloud/issues">
+        <IntentLink href="/cloud/issues">
           <X />
-        </Link>
+        </IntentLink>
       </Button>
       <SaveViewDialog
         key={view.id}

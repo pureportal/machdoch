@@ -1,35 +1,3 @@
-.cloud-scope-tabs {
-  display: flex;
-  gap: 4px;
-  margin: -8px 0 16px;
-  overflow-x: auto;
-  scrollbar-width: none;
-}
-.cloud-scope-tabs a,
-.cloud-scope-tabs button {
-  flex-shrink: 0;
-  padding: 5px 12px;
-  border: 1px solid transparent;
-  border-radius: 8px;
-  color: var(--muted-foreground);
-  font-size: 13px;
-  font-weight: 500;
-  transition:
-    background 120ms ease,
-    color 120ms ease,
-    border-color 120ms ease;
-}
-.cloud-scope-tabs a:hover,
-.cloud-scope-tabs button:hover {
-  background: var(--cloud-hover);
-  color: var(--foreground);
-}
-.cloud-scope-tabs a[aria-current="page"],
-.cloud-scope-tabs button[aria-current="page"] {
-  border-color: var(--border);
-  background: var(--secondary);
-  color: var(--foreground);
-}
 .cloud-issue-header {
   display: flex;
   align-items: center;
@@ -73,10 +41,6 @@
   max-width: 1240px;
   align-items: start;
 }
-.cloud-issue-form,
-.cloud-issue-fieldset {
-  display: contents;
-}
 .cloud-issue-document {
   display: grid;
   grid-column: 1;
@@ -100,39 +64,10 @@
   letter-spacing: -0.6px;
   line-height: 1.25;
 }
-.cloud-issue-document .cloud-issue-description-input {
-  min-height: 120px;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  box-shadow: none;
-  color: color-mix(in oklab, var(--foreground) 88%, transparent);
-  font-size: 15px;
-  line-height: 1.65;
-}
 .cloud-issue-document
   :is(.cloud-issue-title-input, .cloud-issue-description-input):focus-visible {
   outline: none;
   box-shadow: none;
-}
-.cloud-issue-section {
-  display: grid;
-  gap: 8px;
-  margin-top: 8px;
-  padding-top: 20px;
-  border-top: 1px solid var(--border);
-}
-.cloud-issue-section label {
-  color: var(--muted-foreground);
-  font-size: 12px;
-  font-weight: 500;
-}
-.cloud-issue-section textarea {
-  min-height: 80px;
-  border-color: transparent;
-  background: var(--cloud-subtle);
-  font-size: 14px;
-  line-height: 1.6;
 }
 @media (max-width: 980px) {
   .cloud-issue-layout {
@@ -141,7 +76,6 @@
     gap: 20px;
   }
   .cloud-issue-document,
-  .cloud-issue-properties,
   .cloud-issue-aside {
     grid-column: 1;
     grid-row: auto;

@@ -48,6 +48,7 @@ export function AgentShellProvider({
   const [pageEntity, setPageEntity] = useState<AgentPageEntity | null>(null);
   const [draft, setDraft] = useState("");
   const [sendDraft, setSendDraft] = useState(false);
+  const returnFocus = useRef<HTMLElement | null>(null);
   useEffect(() => {
     const stored = sessionStorage.getItem(storageKey);
     if (!stored) return;
@@ -66,6 +67,11 @@ export function AgentShellProvider({
     },
     [],
   );
+  const restoreFocus = useCallback(() => {
+    if (returnFocus.current?.isConnected)
+      returnFocus.current.focus({ preventScroll: true });
+    returnFocus.current = null;
+  }, []);
   const value = useMemo<AgentShellState>(
     () => ({
       open,
@@ -80,6 +86,11 @@ export function AgentShellProvider({
           setDraft(nextDraft);
           setSendDraft(send);
         }
+        if (!open)
+          returnFocus.current =
+            document.activeElement instanceof HTMLElement
+              ? document.activeElement
+              : null;
         setOpen(true);
       },
       clearDraft: () => {
@@ -89,12 +100,16 @@ export function AgentShellProvider({
       closePanel: () => {
         setOpen(false);
         selectChat(null);
+        restoreFocus();
       },
-      minimizePanel: () => setOpen(false),
+      minimizePanel: () => {
+        setOpen(false);
+        restoreFocus();
+      },
       selectChat,
       setPageEntity,
     }),
-    [open, chat, pageEntity, draft, sendDraft, selectChat],
+    [open, chat, pageEntity, draft, sendDraft, selectChat, restoreFocus],
   );
   return (
     <AgentShellContext.Provider value={value}>

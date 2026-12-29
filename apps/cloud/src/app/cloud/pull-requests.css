@@ -1,3 +1,6 @@
+.cloud-pull-request-header > .cloud-page-header {
+  margin-bottom: 8px;
+}
 .cloud-aside-pull-request {
   display: grid;
 }
@@ -10,7 +13,7 @@
   align-items: center;
   gap: 6px;
   width: fit-content;
-  min-height: 22px;
+  min-height: 24px;
   margin-left: 21px;
   padding: 0 6px 0 2px;
   border-radius: 6px;
@@ -68,13 +71,6 @@
 }
 .cloud-aside-changes-note {
   margin: 2px 0 6px 29px;
-}
-
-.cloud-pull-request-page-header h1 {
-  overflow-wrap: anywhere;
-}
-.cloud-pull-request-page-header .cloud-pull-request-meta {
-  margin-top: 8px;
 }
 .cloud-pull-request-number {
   color: var(--muted-foreground);
@@ -179,10 +175,6 @@
 }
 .cloud-pull-request-aside .cloud-pull-request-merge .cloud-select {
   width: 100%;
-}
-.cloud-pull-request-page-header > div {
-  flex: 1 1 0;
-  min-width: 0;
 }
 .cloud-pull-request-header-signals {
   margin-top: 8px;
@@ -344,27 +336,6 @@
 .cloud-pull-request-commits a:hover code {
   color: var(--foreground);
   text-decoration: underline;
-}
-.cloud-pull-request-filters {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-  margin: -4px 0 16px;
-}
-.cloud-pull-request-filters .cloud-issue-search {
-  flex: 0 1 280px;
-  margin: 0;
-}
-.cloud-pull-request-filters .cloud-select {
-  flex: 0 0 auto;
-  width: auto;
-  min-width: 150px;
-  max-width: 220px;
-  height: 32px;
-}
-.cloud-pull-request-filters .cloud-select-trigger {
-  font-size: 12.5px;
 }
 @media (max-width: 1000px) {
   .cloud-pull-request-page {

@@ -15,4 +15,7 @@ export const initialThemeScript = `(() => {
   root.dataset.theme = theme;
   root.classList.toggle("dark", theme === "dark");
   root.style.colorScheme = theme;
+  root.dataset.platform = /Mac|iP(hone|ad|od)/.test(navigator.platform)
+    ? "mac"
+    : "other";
 })();`;

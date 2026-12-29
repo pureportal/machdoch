@@ -81,17 +81,8 @@
   color: var(--muted-foreground);
   font-variant-numeric: tabular-nums;
 }
-.cloud-aside-pull-request-stage {
-  flex-shrink: 0;
-  font-size: 11.5px;
-  font-weight: 500;
-}
-.cloud-aside-pull-request-stage[data-stage="attention"],
 .cloud-pull-request-reason {
   color: var(--cloud-danger);
-}
-.cloud-aside-pull-request-stage[data-stage="ready"] {
-  color: var(--cloud-success);
 }
 
 .cloud-aside-commits {
@@ -322,14 +313,11 @@
   border-radius: 10px;
 }
 .cloud-pull-request-files summary {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
+  width: auto;
   min-height: 38px;
   padding: 0 12px;
-  font-size: 12.5px;
-  cursor: pointer;
+  color: var(--foreground);
+  font-weight: 400;
 }
 .cloud-pull-request-files summary code {
   flex: 1;
@@ -518,6 +506,12 @@
   flex: none;
   width: 160px;
 }
+.cloud-git-review-group > legend {
+  margin-bottom: 4px;
+  color: var(--muted-foreground);
+  font-size: 12px;
+  font-weight: 500;
+}
 .cloud-git-review-settings {
   display: grid;
   gap: 2px;
@@ -564,17 +558,6 @@
 .cloud-git-oauth[open] {
   display: grid;
   gap: 12px;
-}
-.cloud-github-webhook summary,
-.cloud-git-oauth summary {
-  width: fit-content;
-  color: var(--muted-foreground);
-  cursor: pointer;
-  font-weight: 500;
-}
-.cloud-github-webhook summary:hover,
-.cloud-git-oauth summary:hover {
-  color: var(--foreground);
 }
 .cloud-git-token-link {
   display: inline-flex;
@@ -692,23 +675,23 @@
   border-color: var(--destructive);
   color: var(--destructive);
 }
-.cloud-menu-item {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 30px;
-  padding: 4px 8px;
-  border-radius: 6px;
-  outline: none;
-  cursor: pointer;
-}
-.cloud-menu-item[data-highlighted] {
-  background: var(--cloud-hover);
-}
-.cloud-menu-item[data-disabled] {
-  opacity: 0.5;
-  pointer-events: none;
-}
-.cloud-menu-item[data-destructive] {
-  color: var(--destructive);
+@media (max-width: 640px) {
+  .cloud-git-connection > header,
+  .cloud-github-repositories li {
+    flex-wrap: wrap;
+  }
+  .cloud-git-connection > header > div {
+    flex-basis: 100%;
+  }
+  .cloud-github-repositories li {
+    gap: 6px 8px;
+    padding: 6px 0;
+  }
+  .cloud-github-repositories li > span {
+    flex-basis: 60%;
+  }
+  .cloud-github-repositories .cloud-git-repository-team {
+    flex: 1 1 120px;
+    width: auto;
+  }
 }

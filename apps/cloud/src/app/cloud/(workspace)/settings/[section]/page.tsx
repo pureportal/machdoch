@@ -1,4 +1,5 @@
 import { notFound, redirect } from "next/navigation";
+import { SettingsPage } from "@/components/cloud/settings-page";
 import { SettingsSectionContent } from "@/components/cloud/settings-section-content";
 import {
   isSettingsSection,
@@ -22,10 +23,7 @@ export default async function SettingsSectionPage({
   const access = settingsSectionAccess(workspace.actor, section);
   if (access === "hidden") redirect(settingsHref("preferences"));
   return (
-    <div className="cloud-settings-page">
-      <header className="cloud-page-header">
-        <h1>{settingsSections[section].label}</h1>
-      </header>
+    <SettingsPage title={settingsSections[section].label}>
       <SettingsSectionContent
         section={section}
         access={access}
@@ -34,6 +32,6 @@ export default async function SettingsSectionPage({
         workspace={workspace}
         project={(await searchParams).project ?? null}
       />
-    </div>
+    </SettingsPage>
   );
 }

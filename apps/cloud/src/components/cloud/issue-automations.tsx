@@ -16,27 +16,18 @@ import { useToast } from "./toast";
 const pollMs = 2_000;
 const maximumPolls = 150;
 
-export function IssueAutomations({ issueId }: { issueId: string }) {
+export function IssueAutomations({
+  issueId,
+  automations,
+}: {
+  issueId: string;
+  automations: CloudAutomation[];
+}) {
   const router = useRouter();
   const toast = useToast();
-  const [automations, setAutomations] = useState<CloudAutomation[]>([]);
   const [running, setRunning] = useState(false);
   const tracking = useRef<AbortController | null>(null);
-  useEffect(() => {
-    const abort = new AbortController();
-    call(
-      api.GET("/manual-automations", {
-        params: { query: { issueId, limit: 100 } },
-        signal: abort.signal,
-      }),
-    )
-      .then((page) => setAutomations(page.items))
-      .catch(() => setAutomations([]));
-    return () => {
-      abort.abort();
-      tracking.current?.abort();
-    };
-  }, [issueId]);
+  useEffect(() => () => tracking.current?.abort(), []);
   if (!automations.length) return null;
   async function waitForRun(
     runId: string,

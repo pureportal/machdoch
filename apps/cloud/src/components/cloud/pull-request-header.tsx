@@ -1,8 +1,6 @@
 "use client";
 
-import Link from "next/link";
 import {
-  ArrowLeft,
   ArrowUpRight,
   Bot,
   CircleCheck,
@@ -22,7 +20,9 @@ import type {
   PullRequestReviewer,
   ReviewerState,
 } from "@/lib/pull-request-reviews";
+import { IntentLink } from "./intent-link";
 import { StateIcon } from "./issue-properties";
+import { PageHeader } from "./page-header";
 import { PersonAvatar } from "./person-avatar";
 import {
   PullRequestStageIcon,
@@ -104,15 +104,14 @@ function Signals({ summary }: { summary: PullRequestHeaderSummary }) {
         <span className="cloud-pull-request-resolves">
           Resolves
           {summary.resolves.map((issue) => (
-            <Link
+            <IntentLink
               key={issue.id}
               href={`/cloud/issues/${issue.id}`}
-              prefetch={false}
               title={issue.title}
             >
               <StateIcon state={issue.state} />
               {issue.identifier}
-            </Link>
+            </IntentLink>
           ))}
         </span>
       )}
@@ -136,68 +135,68 @@ export function PullRequestHeader({
   const toast = useToast();
   const checkout = `git fetch origin ${pullRequest.headRef} && git switch ${pullRequest.headRef}`;
   return (
-    <header className="cloud-page-header cloud-pull-request-page-header">
-      <div>
-        <Link className="cloud-back-link" href="/cloud/pull-requests">
-          <ArrowLeft size={14} aria-hidden="true" /> Pull requests
-        </Link>
-        <h1>
-          {pullRequest.title}{" "}
-          <span className="cloud-pull-request-number">
-            #{pullRequest.number}
-          </span>
-        </h1>
-        <div className="cloud-pull-request-meta">
-          <span
-            className="cloud-pull-request-state"
-            data-state={pullRequest.draft ? "draft" : pullRequest.state}
-          >
-            <PullRequestStageIcon stage={pullRequest.stage} label="" />
-            {pullRequestStateLabel(pullRequest)}
-          </span>
-          {pullRequest.state === "open" && !pullRequest.draft && (
-            <span
-              className="cloud-pull-request-stage"
-              data-stage={pullRequest.stage}
-            >
-              {pullRequestStageLabels[pullRequest.stage]}
+    <div className="cloud-pull-request-header">
+      <PageHeader
+        title={
+          <>
+            {pullRequest.title}{" "}
+            <span className="cloud-pull-request-number">
+              #{pullRequest.number}
             </span>
-          )}
-          {pullRequest.author && <strong>{pullRequest.author}</strong>}
-          <span className="cloud-pull-request-branch">
-            <code>{pullRequest.headRef}</code>→
-            <code>{pullRequest.baseRef}</code>
-            {pullRequest.state === "open" && (
-              <button
-                type="button"
-                className="cloud-pull-request-copy"
-                aria-label="Copy checkout command"
-                title={checkout}
-                onClick={() =>
-                  void navigator.clipboard
-                    .writeText(checkout)
-                    .then(() => toast("Checkout command copied"))
-                    .catch(() => toast("Copy failed", "error"))
-                }
-              >
-                <Terminal size={13} aria-hidden="true" />
-              </button>
-            )}
-          </span>
-          <span>{pullRequest.repository}</span>
-          <RelativeTime value={pullRequest.updatedAt} />
-        </div>
-        {summary && <Signals summary={summary} />}
-      </div>
-      <a
-        className="cloud-pull-request-external"
-        href={pullRequest.url}
-        target="_blank"
-        rel="noreferrer"
+          </>
+        }
+        back={{ href: "/cloud/pull-requests", label: "Pull requests" }}
       >
-        {gitProviderLabels[pullRequest.provider]}
-        <ArrowUpRight size={13} aria-hidden="true" />
-      </a>
-    </header>
+        <a
+          className="cloud-pull-request-external"
+          href={pullRequest.url}
+          target="_blank"
+          rel="noreferrer"
+        >
+          {gitProviderLabels[pullRequest.provider]}
+          <ArrowUpRight size={13} aria-hidden="true" />
+        </a>
+      </PageHeader>
+      <div className="cloud-pull-request-meta">
+        <span
+          className="cloud-pull-request-state"
+          data-state={pullRequest.draft ? "draft" : pullRequest.state}
+        >
+          <PullRequestStageIcon stage={pullRequest.stage} label="" />
+          {pullRequestStateLabel(pullRequest)}
+        </span>
+        {pullRequest.state === "open" && !pullRequest.draft && (
+          <span
+            className="cloud-pull-request-stage"
+            data-stage={pullRequest.stage}
+          >
+            {pullRequestStageLabels[pullRequest.stage]}
+          </span>
+        )}
+        {pullRequest.author && <strong>{pullRequest.author}</strong>}
+        <span className="cloud-pull-request-branch">
+          <code>{pullRequest.headRef}</code>→<code>{pullRequest.baseRef}</code>
+          {pullRequest.state === "open" && (
+            <button
+              type="button"
+              className="cloud-pull-request-copy"
+              aria-label="Copy checkout command"
+              title={checkout}
+              onClick={() =>
+                void navigator.clipboard
+                  .writeText(checkout)
+                  .then(() => toast("Checkout command copied"))
+                  .catch(() => toast("Copy failed", "error"))
+              }
+            >
+              <Terminal size={13} aria-hidden="true" />
+            </button>
+          )}
+        </span>
+        <span>{pullRequest.repository}</span>
+        <RelativeTime value={pullRequest.updatedAt} />
+      </div>
+      {summary && <Signals summary={summary} />}
+    </div>
   );
 }

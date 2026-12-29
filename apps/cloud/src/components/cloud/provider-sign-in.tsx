@@ -111,7 +111,7 @@ export function CliSignInDialog({
   }
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="max-w-lg" aria-describedby={undefined}>
+      <DialogContent aria-describedby={undefined}>
         <DialogTitle>Sign in to {providerName}</DialogTitle>
         <div className="cloud-sign-in">
           {login?.state === "signed_in" ? (

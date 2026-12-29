@@ -75,7 +75,9 @@ export function ProjectOverview({
             <dt>Target</dt>
             <dd>
               {formatProjectDate(project.targetOn)}
-              {!finished && days !== null && <small>{targetLabel(days)}</small>}
+              {!finished && (
+                <small>{days === null ? "\u00a0" : targetLabel(days)}</small>
+              )}
             </dd>
           </div>
         )}

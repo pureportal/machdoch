@@ -1,7 +1,7 @@
 "use client";
 
 import { pollWhileVisible } from "@machdoch/product-ui/view-visibility";
-import { LoadingState } from "@machdoch/product-ui";
+import { LoadingState } from "@machdoch/product-ui/loading-state";
 import { useCallback, useEffect, useState } from "react";
 import type {
   CloudPullRequest,

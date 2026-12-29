@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { ConfirmButton } from "@/components/confirm-button";
 import { Button } from "@/components/ui/button";
+import { Switch } from "@/components/ui/switch";
 import {
   actionNeedsManualIssue,
   type AutomationInput,
@@ -90,11 +91,8 @@ export function LoopAutomationControls({
   return (
     <>
       <div className="cloud-release-actions">
-        <button
-          type="button"
-          role="switch"
-          className="cloud-automation-switch"
-          aria-checked={automation.enabled}
+        <Switch
+          checked={automation.enabled}
           aria-label={automation.enabled ? "Pause" : "Enable"}
           disabled={!canToggle || pending}
           onClick={() =>

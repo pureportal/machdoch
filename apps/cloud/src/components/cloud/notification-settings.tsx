@@ -7,6 +7,7 @@ import { Field } from "@/components/field";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
+import { Switch } from "@/components/ui/switch";
 import {
   notificationChannelLabels,
   notificationChannels,
@@ -225,13 +226,10 @@ function ScheduleSettings({
           </Select>
         </Field>
       </div>
-      <div className="cloud-loop-switch-row">
+      <div className="cloud-setting-switch-row">
         <span id="notification-quiet-hours">Quiet hours</span>
-        <button
-          type="button"
-          role="switch"
-          className="cloud-automation-switch"
-          aria-checked={quietHours !== null}
+        <Switch
+          checked={quietHours !== null}
           aria-labelledby="notification-quiet-hours"
           disabled={pending === "schedule"}
           onClick={() =>
