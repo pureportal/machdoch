@@ -10,7 +10,13 @@ pub(crate) async fn media_install_workflow_model(
         }
         if !matches!(
             kind.as_str(),
-            "prompt" | "upscale" | "vision" | "upscale-span" | "lip-sync" | "upscale-swinir"
+            "prompt"
+                | "segment"
+                | "upscale"
+                | "vision"
+                | "upscale-span"
+                | "lip-sync"
+                | "upscale-swinir"
         ) {
             return Err("Choose a model to download".to_string());
         }

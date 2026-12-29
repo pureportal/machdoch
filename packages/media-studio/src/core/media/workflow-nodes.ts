@@ -330,7 +330,7 @@ export const WORKFLOW_NODE_DEFINITIONS: readonly MediaNodeDefinition[] = [
   {
     type: "operation.segment",
     version: 1,
-    displayName: "Select objects · SAM3",
+    displayName: "Select objects",
     summary: "",
     layer: "operation",
     category: "Transform",
@@ -345,22 +345,12 @@ export const WORKFLOW_NODE_DEFINITIONS: readonly MediaNodeDefinition[] = [
         maxLength: 256,
       }),
       field("selection", "Select", "select", "all", {
-        options: choices(
-          ["all", "All matches"],
-          ["largest", "Largest match"],
-          ["best", "Best match"],
-        ),
+        options: choices(["all", "All matches"], ["largest", "Largest match"]),
       }),
       field("invert", "Select surrounding area", "boolean", false),
-      field("modelPath", "SAM3 model folder", "directory", "", {
+      field("modelPath", "Molmo 3 model folder", "directory", "", {
         allowEmpty: true,
         maxLength: 2048,
-      }),
-      field("threshold", "Confidence", "number", 0.5, {
-        group: "Expert",
-        min: 0.05,
-        max: 0.95,
-        step: 0.05,
       }),
       field("grow", "Grow / shrink (px)", "number", 0, {
         group: "Creative",

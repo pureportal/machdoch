@@ -544,7 +544,7 @@ describe("connected workflows", () => {
       templates.find((item) => item.id === "replace-selected-object")!.flow,
     );
     flow.nodes.find((node) => node.id === "select")!.config.modelPath =
-      "C:/models/sam3";
+      "C:/models/molmo3";
     flow.nodes.find((node) => node.id === "edit")!.config.modelId = null;
     const unmasked: MediaModelDescriptor = {
       ...models.find((model) => model.id === "local:flux-2-klein-4b")!,
@@ -576,7 +576,7 @@ describe("connected workflows", () => {
         templates.find((item) => item.id === "replace-selected-object")!.flow,
       );
       flow.nodes.find((node) => node.id === "select")!.config.modelPath =
-        "C:/models/sam3";
+        "C:/models/molmo3";
       Object.assign(
         flow.nodes.find((node) => node.id === "edit")!.config,
         config,
@@ -653,7 +653,7 @@ describe("connected workflows", () => {
     ).toBe("workflow-input:select:image");
   });
 
-  it("requires a SAM3 model before running a targeted edit", () => {
+  it("requires a selection model before running a targeted edit", () => {
     const result = compileMediaFlow({
       flow: templates.find((item) => item.id === "replace-selected-object")!
         .flow,
@@ -669,12 +669,12 @@ describe("connected workflows", () => {
     ).toBe(true);
   });
 
-  it("compiles generation followed by SAM3 and an independently configured edit", () => {
+  it("compiles generation followed by object selection and an independently configured edit", () => {
     const flow = structuredClone(
       templates.find((item) => item.id === "replace-selected-object")!.flow,
     );
     flow.nodes.find((node) => node.id === "select")!.config.modelPath =
-      "C:/models/sam3";
+      "C:/models/molmo3";
     const plan = compileMediaFlow({ flow, models, compiledAt });
     expect(
       plan.diagnostics.filter((item) => item.severity === "error"),

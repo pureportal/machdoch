@@ -2,9 +2,18 @@ import { MEDIA_UPSCALERS } from "../../../../core/media/upscale.js";
 import { useEffect, useRef, useState } from "react";
 import { open } from "../media-platform";
 import { invoke } from "../media-platform";
-import { openUrl } from "../media-platform";
 import { Button } from "../../components/ui/button";
 import { Input } from "../../components/ui/input";
+
+type ModelKind = "prompt" | "upscale" | "segment" | "vision" | "lip-sync";
+
+const DOWNLOAD_LABELS: Record<ModelKind, string> = {
+  prompt: "Download Qwen3 · 1.5 GB",
+  segment: "Download Molmo 3 · 19.5 GB",
+  vision: "Download Qwen3-VL · 4.3 GB",
+  "lip-sync": "Download MuseTalk 1.5 · 3.9 GB",
+  upscale: "Download model",
+};
 
 export function MediaWorkflowModelField({
   id,
@@ -16,7 +25,7 @@ export function MediaWorkflowModelField({
   id: string;
   value: string;
   directory: boolean;
-  modelKind: "prompt" | "upscale" | "sam3" | "vision" | "lip-sync";
+  modelKind: ModelKind;
   onChange: (value: string) => void;
 }) {
   const [error, setError] = useState<string | null>(null);
@@ -89,7 +98,7 @@ export function MediaWorkflowModelField({
           Browse
         </Button>
       </div>
-      {!value && modelKind !== "sam3" ? (
+      {!value ? (
         <div className="flex flex-wrap gap-2">
           {modelKind === "upscale" ? (
             <select
@@ -112,32 +121,9 @@ export function MediaWorkflowModelField({
             disabled={installing}
             onClick={() => void install()}
           >
-            {installing
-              ? "Downloading model…"
-              : modelKind === "prompt"
-                ? "Download Qwen3 · 1.5 GB"
-                : modelKind === "vision"
-                  ? "Download Qwen3-VL · 4.3 GB"
-                  : modelKind === "lip-sync"
-                    ? "Download MuseTalk 1.5 · 3.9 GB"
-                  : "Download model"}
+            {installing ? "Downloading model…" : DOWNLOAD_LABELS[modelKind]}
           </Button>
         </div>
-      ) : null}
-      {!value && modelKind === "sam3" ? (
-        <Button
-          variant="link"
-          size="sm"
-          onClick={() =>
-            void openUrl("https://huggingface.co/facebook/sam3").catch(() =>
-              setError(
-                "Open huggingface.co/facebook/sam3 to request access and download the model.",
-              ),
-            )
-          }
-        >
-          Get SAM3 access
-        </Button>
       ) : null}
       {error ? (
         <p role="alert" className="text-xs text-rose-300">

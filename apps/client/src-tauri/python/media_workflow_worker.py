@@ -20,22 +20,18 @@ def load_image(path: str) -> Image.Image:
         return ImageOps.exif_transpose(source).convert("RGBA")
 
 
-def select_mask(masks, scores, selection: str, invert: bool, grow: int, feather: int):
+def select_mask(masks, selection: str, invert: bool, grow: int, feather: int):
     if len(masks) == 0:
-        raise ValueError("No objects matched. Change Object or lower Confidence.")
+        raise ValueError("No objects matched. Change Object.")
     masks = np.asarray(masks, dtype=bool)
-    if masks.ndim != 3 or not np.isfinite(scores).all():
-        raise ValueError("SAM3 returned invalid detections.")
     if selection == "largest":
         selected = masks[int(masks.sum(axis=(1, 2)).argmax())]
-    elif selection == "best":
-        selected = masks[int(np.asarray(scores).argmax())]
     elif selection == "all":
         selected = masks.any(axis=0)
     else:
         raise ValueError("Choose a valid object selection.")
     if not selected.any():
-        raise ValueError("SAM3 returned an empty mask. Change Object.")
+        raise ValueError("No objects matched. Change Object.")
     if invert:
         selected = ~selected
     if not selected.any():
@@ -130,21 +126,31 @@ def mask_composite(request):
 
 
 def segment(request, torch, device):
-    from transformers import Sam3Model, Sam3Processor
+    from transformers import AutoModelForImageTextToText, AutoProcessor
 
-    progress("Loading SAM3", 0.1)
+    progress("Loading Molmo 3", 0.1)
     source = load_image(request["imagePath"])
-    model = Sam3Model.from_pretrained(request["modelPath"], local_files_only=True).to(device).eval()
-    processor = Sam3Processor.from_pretrained(request["modelPath"], local_files_only=True)
-    inputs = processor(images=source.convert("RGB"), text=request["query"], return_tensors="pt").to(device)
+    processor = AutoProcessor.from_pretrained(request["modelPath"], local_files_only=True, trust_remote_code=False)
+    model = AutoModelForImageTextToText.from_pretrained(
+        request["modelPath"], local_files_only=True, trust_remote_code=False,
+        dtype=torch.float32 if device == "cpu" else torch.bfloat16, device_map={"": device},
+    ).eval()
+    messages = [{"role": "user", "content": [
+        {"type": "image", "image": source.convert("RGB")},
+        {"type": "text", "text": f"Segment {request['query'].strip().rstrip('.')}."},
+    ]}]
+    inputs = processor.apply_chat_template(
+        messages, add_generation_prompt=True, tokenize=True, return_dict=True, return_tensors="pt",
+    ).to(device)
     progress("Selecting objects", 0.5)
     with torch.inference_mode():
-        outputs = model(**inputs)
-    result = processor.post_process_instance_segmentation(outputs, threshold=request["threshold"], mask_threshold=0.5, target_sizes=inputs["original_sizes"].tolist())[0]
-    scores = result["scores"].float().cpu().numpy()
-    mask = select_mask(result["masks"].cpu().numpy(), scores, request["selection"], request["invert"], request["grow"], request["feather"])
+        answer = model.generate(**inputs, max_new_tokens=512, do_sample=False, return_dict_in_generate=True)
+    tokens = answer.sequences[:, inputs["input_ids"].shape[1]:]
+    elements = processor.post_process_grounding(tokens, answer.grounding, inputs, target_sizes=[[(source.height, source.width)]])[0]
+    masks = [mask.cpu().numpy() for element in elements if element["type"] == "segmentation" for mask in element["masks"]]
+    mask = select_mask(masks, request["selection"], request["invert"], request["grow"], request["feather"])
     mask.save(Path(request["outputDirectory"]) / "output.png")
-    return {"width": source.width, "height": source.height, "detections": [{"score": float(score), "box": box} for score, box in zip(scores, result["boxes"].float().cpu().tolist())], "selectedPixels": int((np.asarray(mask) > 0).sum())}
+    return {"width": source.width, "height": source.height, "matches": len(masks), "selectedPixels": int((np.asarray(mask) > 0).sum())}
 
 
 def generate_prompt(request, torch, device):

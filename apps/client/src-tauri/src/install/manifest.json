@@ -12732,6 +12732,125 @@
    ]
   },
   {
+   "id": "model-workflow-segment",
+   "group": "models",
+   "name": "Molmo 3 4B",
+   "license": {
+    "name": "Apache-2.0",
+    "file": "models/workflow/segment/README.md"
+   },
+   "files": [
+    {
+     "path": "models/workflow/segment/README.md",
+     "repo": "huggingface:allenai/Molmo3-4B",
+     "revision": "5df8da1a719944671ebdae201991efdde512662c",
+     "source": "README.md",
+     "url": "https://huggingface.co/allenai/Molmo3-4B/resolve/5df8da1a719944671ebdae201991efdde512662c/README.md",
+     "size": 42142,
+     "sha256": "ab839212f4d4b2d07201e29dfcf72e3fedec60c37af1cf8df4630b7a00077bf5"
+    },
+    {
+     "path": "models/workflow/segment/chat_template.jinja",
+     "repo": "huggingface:allenai/Molmo3-4B",
+     "revision": "5df8da1a719944671ebdae201991efdde512662c",
+     "source": "chat_template.jinja",
+     "url": "https://huggingface.co/allenai/Molmo3-4B/resolve/5df8da1a719944671ebdae201991efdde512662c/chat_template.jinja",
+     "size": 2919,
+     "sha256": "ca8881757179c6d72ee512b5fc445279320cdde6189e53b4952a52344e4430a2"
+    },
+    {
+     "path": "models/workflow/segment/config.json",
+     "repo": "huggingface:allenai/Molmo3-4B",
+     "revision": "5df8da1a719944671ebdae201991efdde512662c",
+     "source": "config.json",
+     "url": "https://huggingface.co/allenai/Molmo3-4B/resolve/5df8da1a719944671ebdae201991efdde512662c/config.json",
+     "size": 2529,
+     "sha256": "f246f225a18de9f1800acba2805e35520409ffd31493d1ed1dd8b9b4efd037d2"
+    },
+    {
+     "path": "models/workflow/segment/generation_config.json",
+     "repo": "huggingface:allenai/Molmo3-4B",
+     "revision": "5df8da1a719944671ebdae201991efdde512662c",
+     "source": "generation_config.json",
+     "url": "https://huggingface.co/allenai/Molmo3-4B/resolve/5df8da1a719944671ebdae201991efdde512662c/generation_config.json",
+     "size": 138,
+     "sha256": "f5438f45c9900301b92569f17a923688d86e5d6eaaaa1fed9c1097863a3677ac"
+    },
+    {
+     "path": "models/workflow/segment/model-00001-of-00004.safetensors",
+     "repo": "huggingface:allenai/Molmo3-4B",
+     "revision": "5df8da1a719944671ebdae201991efdde512662c",
+     "source": "model-00001-of-00004.safetensors",
+     "url": "https://huggingface.co/allenai/Molmo3-4B/resolve/5df8da1a719944671ebdae201991efdde512662c/model-00001-of-00004.safetensors",
+     "size": 4914077856,
+     "sha256": "ceef280c623a195159e773c247571e1744b513b7e7424769e264c7e9d19213d4"
+    },
+    {
+     "path": "models/workflow/segment/model-00002-of-00004.safetensors",
+     "repo": "huggingface:allenai/Molmo3-4B",
+     "revision": "5df8da1a719944671ebdae201991efdde512662c",
+     "source": "model-00002-of-00004.safetensors",
+     "url": "https://huggingface.co/allenai/Molmo3-4B/resolve/5df8da1a719944671ebdae201991efdde512662c/model-00002-of-00004.safetensors",
+     "size": 4844690440,
+     "sha256": "acccf88ee1d981cf4fc2e5d5318dbefc4e845fd095ccfb716c1f9b042337842a"
+    },
+    {
+     "path": "models/workflow/segment/model-00003-of-00004.safetensors",
+     "repo": "huggingface:allenai/Molmo3-4B",
+     "revision": "5df8da1a719944671ebdae201991efdde512662c",
+     "source": "model-00003-of-00004.safetensors",
+     "url": "https://huggingface.co/allenai/Molmo3-4B/resolve/5df8da1a719944671ebdae201991efdde512662c/model-00003-of-00004.safetensors",
+     "size": 4844690432,
+     "sha256": "e88eb8e5a58f74c8fd66d830d43d0f0f0e6d4c92cf08a20f0e0208f677e69b17"
+    },
+    {
+     "path": "models/workflow/segment/model-00004-of-00004.safetensors",
+     "repo": "huggingface:allenai/Molmo3-4B",
+     "revision": "5df8da1a719944671ebdae201991efdde512662c",
+     "source": "model-00004-of-00004.safetensors",
+     "url": "https://huggingface.co/allenai/Molmo3-4B/resolve/5df8da1a719944671ebdae201991efdde512662c/model-00004-of-00004.safetensors",
+     "size": 4901359104,
+     "sha256": "eac9da5ff22bc62cf2eecc4c037fc4d6d3ac1cc4a71f178364c3f3c71997e920"
+    },
+    {
+     "path": "models/workflow/segment/model.safetensors.index.json",
+     "repo": "huggingface:allenai/Molmo3-4B",
+     "revision": "5df8da1a719944671ebdae201991efdde512662c",
+     "source": "model.safetensors.index.json",
+     "url": "https://huggingface.co/allenai/Molmo3-4B/resolve/5df8da1a719944671ebdae201991efdde512662c/model.safetensors.index.json",
+     "size": 67006,
+     "sha256": "c42394de220002409d67f8fe70e4e4be89d92bb9d9a1fba1ce3b5fb8ee6e0cdf"
+    },
+    {
+     "path": "models/workflow/segment/processor_config.json",
+     "repo": "huggingface:allenai/Molmo3-4B",
+     "revision": "5df8da1a719944671ebdae201991efdde512662c",
+     "source": "processor_config.json",
+     "url": "https://huggingface.co/allenai/Molmo3-4B/resolve/5df8da1a719944671ebdae201991efdde512662c/processor_config.json",
+     "size": 1221,
+     "sha256": "7226c0661e58eaa4e9283edcd8c59c9ebebbc38338edfb7fd6d718fa671e459d"
+    },
+    {
+     "path": "models/workflow/segment/tokenizer.json",
+     "repo": "huggingface:allenai/Molmo3-4B",
+     "revision": "5df8da1a719944671ebdae201991efdde512662c",
+     "source": "tokenizer.json",
+     "url": "https://huggingface.co/allenai/Molmo3-4B/resolve/5df8da1a719944671ebdae201991efdde512662c/tokenizer.json",
+     "size": 11499339,
+     "sha256": "0f668f214176a05a05096f603fc944092ea11ebeeb65970550ff25dd01686b85"
+    },
+    {
+     "path": "models/workflow/segment/tokenizer_config.json",
+     "repo": "huggingface:allenai/Molmo3-4B",
+     "revision": "5df8da1a719944671ebdae201991efdde512662c",
+     "source": "tokenizer_config.json",
+     "url": "https://huggingface.co/allenai/Molmo3-4B/resolve/5df8da1a719944671ebdae201991efdde512662c/tokenizer_config.json",
+     "size": 11308,
+     "sha256": "a7e98f541a8983de872d329317f5d49ae075c3a3785f4aa34f2bc8f5ca99c617"
+    }
+   ]
+  },
+  {
    "id": "model-workflow-upscale",
    "group": "models",
    "name": "Real-ESRGAN 4×",

@@ -119,18 +119,17 @@ class WorkflowWorkerTests(unittest.TestCase):
         masks = np.zeros((2, 12, 16), dtype=bool)
         masks[0, 2:5, 2:6] = True
         masks[1, 7:11, 8:14] = True
-        scores = np.array([0.9, 0.6])
-        for choice, expected in [("all", masks.any(axis=0)), ("best", masks[0]), ("largest", masks[1])]:
-            selected = np.asarray(worker.select_mask(masks, scores, choice, False, 0, 0)) > 0
+        for choice, expected in [("all", masks.any(axis=0)), ("largest", masks[1])]:
+            selected = np.asarray(worker.select_mask(masks, choice, False, 0, 0)) > 0
             np.testing.assert_array_equal(selected, expected)
-            surrounding = np.asarray(worker.select_mask(masks, scores, choice, True, 0, 0)) > 0
+            surrounding = np.asarray(worker.select_mask(masks, choice, True, 0, 0)) > 0
             np.testing.assert_array_equal(surrounding, ~expected)
 
     def test_no_detections_and_empty_surroundings_fail_explicitly(self):
         with self.assertRaisesRegex(ValueError, "No objects matched"):
-            worker.select_mask([], [], "all", False, 0, 0)
+            worker.select_mask([], "all", False, 0, 0)
         with self.assertRaisesRegex(ValueError, "surrounding area is empty"):
-            worker.select_mask(np.ones((1, 8, 8)), [0.9], "all", True, 0, 0)
+            worker.select_mask(np.ones((1, 8, 8)), "all", True, 0, 0)
 
     def test_connected_masks_preserve_every_unselected_pixel_and_dimensions(self):
         rng = np.random.default_rng(8)
@@ -138,7 +137,7 @@ class WorkflowWorkerTests(unittest.TestCase):
         masks = np.zeros((1, 231, 413), dtype=bool)
         masks[0, 80:160, 140:240] = True
         for inverted in [False, True]:
-            mask = worker.select_mask(masks, [0.9], "all", inverted, 0, 0)
+            mask = worker.select_mask(masks, "all", inverted, 0, 0)
             context = generation._masked_generation_context(Image.fromarray(pixels), None, 256, 256, 16, mask)
             edited = generation._composite_masked_result(context, Image.new("RGB", (context["width"], context["height"]), "blue"))
             self.assertEqual(edited.size, (413, 231))

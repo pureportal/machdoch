@@ -33,7 +33,6 @@ pub(crate) fn validate_node(node: &MediaFlowNode) -> MediaResult<()> {
             "selection",
             "invert",
             "modelPath",
-            "threshold",
             "grow",
             "feather",
         ],
@@ -132,7 +131,7 @@ pub(crate) fn validate_node(node: &MediaFlowNode) -> MediaResult<()> {
             "query" | "startNodeId" => value.as_str().is_some_and(|v| v.len() <= 256),
             "selection" => value
                 .as_str()
-                .is_some_and(|v| ["all", "largest", "best"].contains(&v)),
+                .is_some_and(|v| ["all", "largest"].contains(&v)),
             "scale" => in_range(value, 1.0, 8.0, false),
             "sizeMode" => value
                 .as_str()
@@ -152,7 +151,6 @@ pub(crate) fn validate_node(node: &MediaFlowNode) -> MediaResult<()> {
             "invert" | "feedback" | "stopOnRepeatedImage" | "compareReference" => {
                 value.is_boolean()
             }
-            "threshold" => in_range(value, 0.05, 0.95, false),
             "grow" => in_range(value, -64.0, 64.0, true),
             "feather" => in_range(value, 0.0, 32.0, true),
             "boundaryWidth" => in_range(value, 1.0, 64.0, true),

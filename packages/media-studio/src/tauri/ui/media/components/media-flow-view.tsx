@@ -1214,7 +1214,7 @@ const NodeFieldEditor = ({
             node.type === "task.generate-prompt"
               ? "prompt"
               : node.type === "operation.segment"
-                ? "sam3"
+                ? "segment"
                 : node.type === "operation.visual-check"
                   ? "vision"
                   : node.type === "operation.lip-sync"
