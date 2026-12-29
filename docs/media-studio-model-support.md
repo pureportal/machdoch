@@ -16,6 +16,17 @@ MiniMax H3, Qwen-Image 2.1 / Turbo, Krea 2 RAW / Turbo, FLUX.2 klein 4B, LTX-Vid
 
 Basic and Advanced image generation expose compatible samplers, model-specific step and guidance ranges, and warnings outside those ranges. The shared settings profiles cover 31 image architecture identifiers. The [image-engine verification report](media-studio-image-engines-verification-2026-10-12.md) records actual outputs, downloaded checkpoints, source prompts, quality defects and unresolved coverage. Suggested settings are publisher recipes and working ranges, not a guarantee of image quality.
 
+## Local tools checked on the RX 9070
+
+| Task                                                | Model         | Measured result                                                                                                                                                                                                                        |
+| --------------------------------------------------- | ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Image to SVG, text to SVG through a generated image | Unlimited SVG | Clean logos and diagrams; a generated lighthouse scene kept its composition and colours; photos and small text lose detail; logos and diagrams take 4–11 seconds to draw, that scene about 1.5 minutes, plus about 25 seconds to start |
+| Remove a video background                           | BEN3          | Clean cutouts on seven real clips; about 0.8 seconds per 1280 × 704 frame                                                                                                                                                              |
+| Select objects by description                       | Molmo 3 4B    | 24 of 24 prompts gave sensible masks at 10.7 GB VRAM, 4–14 s each once loaded; weak on hollow and partly covered areas                                                                                                                 |
+| Edit a video by instruction                         | Kiwi-Edit 5B  | Removal, restyling and a reference object were clean and steady on 5-second 1248 × 704 clips; 11–14 minutes and 11.7 GB VRAM each at 30 steps; on-screen text can break up                                                             |
+
+BiRefNet stays the photo cutout model. On 58 photos BEN3 separated complex objects better (IoU 0.790 against 0.554) but lost hair and soft edges (mean absolute error 0.0200 against 0.0052).
+
 ## Generation and library changes
 
 - Native text-to-video no longer needs synthetic first and last image assets.
@@ -50,11 +61,11 @@ Audio generation coverage remains limited to AudioLDM 2. The [audio research](me
 
 The distilled LTX-2.5 adapter uses the explicit sigma schedule and unguided settings from the [official inference recipe](https://huggingface.co/Lightricks/LTX-2.5-Diffusers/blob/main/README.md). Pipeline call arguments were compared with the pinned Diffusers source for all 30 profiles.
 
-The figures above describe earlier profile implementation checks. The [2026-10-03 verification report](media-studio-verification-2026-10-03.md) records subsequent SDXL/LoRA, Krea, CogVideoX, IntroSVG, and AudioLDM 2 requests, Codex, Playwright, and remaining gaps. IntroSVG produced a document but failed visual quality; audio evidence is scoped to the tested recipe. Manual model verification is no longer required. Full interactive inference coverage remains incomplete.
+The figures above describe earlier profile implementation checks. The [2026-10-03 verification report](media-studio-verification-2026-10-03.md) records subsequent SDXL/LoRA, Krea, CogVideoX, and AudioLDM 2 requests, Codex, Playwright, and remaining gaps. Audio evidence is scoped to the tested recipe. Manual model verification is no longer required. Full interactive inference coverage remains incomplete.
 
 The [Basic assistant continuation](media-studio-basic-assistant-verification-2026-10-04.md) adds Codex field filling to all four Basic forms and records native SDXL generation and AudioLDM 2 folder import. That importer recognizes the native `audioldm2` projection/UNet components and requires vocoder weights; it continues to reject arbitrary repository classes.
 
-Of the 31 exact profiles in `open_media_models.json`, recorded real inference covers CogVideoX 2B through the worker and AudioLDM 2 through worker and desktop requests. The other 29 profiles lack real execution evidence in these reports. Krea 2 RAW is among those 29: the measured Krea checkpoint was the separate scaled-FP8 Turbo path. SDXL and IntroSVG also live outside that profile file. Their successful requests do not establish execution of other profiles or variants. IntroSVG's completed document failed visual quality, and SDXL's image composition and cold speed remain deficient.
+Of the 31 exact profiles in `open_media_models.json`, recorded real inference covers CogVideoX 2B through the worker and AudioLDM 2 through worker and desktop requests. The other 29 profiles lack real execution evidence in these reports. Krea 2 RAW is among those 29: the measured Krea checkpoint was the separate scaled-FP8 Turbo path. SDXL also lives outside that profile file. Its successful requests do not establish execution of other profiles or variants, and its image composition and cold speed remain deficient.
 
 The [October 5 scene continuation](media-studio-verification-2026-10-05.md) verifies native scene composition and soundtrack playback using actual earlier outputs and Codex 6.1 Sol. The subsequent [startup continuation](media-studio-startup-verification-2026-10-05.md) records fresh LTX inference after runtime and sampling fixes; motion quality and speed remain deficient. The [SVG and lip-sync continuation](media-studio-svg-lipsync-verification-2026-10-05.md) records a real Codex-created native MuseTalk graph, a generated human-face clip, original-byte export, and bundled desktop playback. Teeth softness, limited mouth variation, and cold latency remain; singing and perceptual synchronization are unverified.
 
