@@ -35,6 +35,7 @@ vi.mock("../runtime", () => ({
   QUICK_VOICE_WINDOW_LABEL: "quick-voice",
   TRAY_MENU_WINDOW_LABEL: "tray-menu",
 }));
+vi.mock("./usage-analytics", () => ({ UsageAnalytics: () => null }));
 vi.mock("../chat-session-shell", () => ({
   ChatSession: () => {
     if (!chat.isLoaded()) throw chat.loading;

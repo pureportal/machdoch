@@ -73,7 +73,12 @@ describe("speech transcription requests", () => {
       signal: controller.signal,
     });
     const rejection = expect(transcription).rejects.toThrow("cancelled");
-    await Promise.resolve();
+    await vi.waitFor(() =>
+      expect(native.invoke).toHaveBeenCalledWith(
+        "transcribe_user_speech_audio",
+        expect.anything(),
+      ),
+    );
     controller.abort();
     expect(native.invoke).toHaveBeenCalledWith(
       "cancel_user_speech_transcription",
