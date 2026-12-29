@@ -4523,7 +4523,7 @@ dependencies = [
 
 [[package]]
 name = "machdoch"
-version = "51.1.5"
+version = "52.0.0"
 dependencies = [
  "argon2",
  "aws-lc-rs",

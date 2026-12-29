@@ -1,6 +1,6 @@
 [package]
 name = "machdoch"
-version = "51.1.5"
+version = "52.0.0"
 description = "Local-first OS AI agent desktop shell"
 authors = ["Andreas Ehrhardt <ehrhardt@pureportal.io>"]
 edition = "2021"

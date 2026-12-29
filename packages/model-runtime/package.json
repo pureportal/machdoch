@@ -1,6 +1,6 @@
 {
   "name": "@machdoch/model-runtime",
-  "version": "51.1.5",
+  "version": "52.0.0",
   "license": "SEE LICENSE IN LICENSE.md",
   "private": true,
   "type": "module",
