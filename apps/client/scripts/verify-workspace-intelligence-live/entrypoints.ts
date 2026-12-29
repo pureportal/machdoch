@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
 import { join, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -15,6 +16,7 @@ await mkdir(artifactBase, { recursive: true });
 const artifacts = await mkdtemp(join(artifactBase, "fleet-entrypoints-"));
 const root = join(artifacts, "workspace");
 await mkdir(root);
+execFileSync("git", ["init", "--quiet", root], { windowsHide: true });
 await writeFile(
   join(root, "research.txt"),
   "Northern Lights research evidence.\r\nThe prototype uses local source references.\r\n",
@@ -40,14 +42,7 @@ try {
   page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
   page.setDefaultTimeout(15000);
   page.on("pageerror", (error) => errors.push(error.message));
-  const response = await page.request.post(
-    `${fleet.origin}/api/v1/auth/login`,
-    {
-      headers: { Origin: fleet.origin },
-      data: fleet.owner,
-    },
-  );
-  assert.equal(response.status(), 200);
+  await fleet.signIn(page.context());
   await page.route(`${fleet.origin}/media-studio/**`, async (route) => {
     const path = resolve(
       assets,
@@ -98,14 +93,18 @@ try {
     .getByRole("button", { name: "entrypoint-evidence", exact: true })
     .click();
   assert.equal(
-    await skills.getByLabel("Description", { exact: true }).inputValue(),
+    await skills
+      .getByRole("textbox", { name: "Description", exact: true })
+      .inputValue(),
     "Check saved research evidence.",
   );
   checks.push(
     "Built Instructions/Skills entrypoint loads through Fleet, protects a draft on tab navigation, and persists the skill after reload.",
   );
   await page.setViewportSize({ width: 390, height: 844 });
-  await skills.getByLabel("Content", { exact: true }).scrollIntoViewIfNeeded();
+  await skills
+    .getByRole("textbox", { name: "Content", exact: true })
+    .scrollIntoViewIfNeeded();
   await page.screenshot({
     path: join(artifacts, "skills-mobile.png"),
     fullPage: true,
@@ -195,7 +194,9 @@ try {
   await page.getByRole("tab", { name: "Research", exact: true }).click();
   await page.getByRole("button", { name: /Northern Lights/ }).click();
   assert.match(
-    await page.getByLabel("Excerpt", { exact: true }).inputValue(),
+    await page
+      .getByRole("textbox", { name: "Excerpt", exact: true })
+      .inputValue(),
     /Northern Lights research evidence/,
   );
   await page.mouse.move(300, 600);

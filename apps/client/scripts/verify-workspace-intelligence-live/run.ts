@@ -258,11 +258,7 @@ try {
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   fleet = await startVerificationFleet(root);
-  const authentication = await page.request.post(
-    `${fleet.origin}/api/v1/auth/login`,
-    { headers: { Origin: fleet.origin }, data: fleet.owner },
-  );
-  assert.equal(authentication.status(), 200);
+  await fleet.signIn(page.context());
   const endpoint = `${fleet.origin}/api/instances/${fleet.instanceId}/product/workspace`;
   assert.equal(
     (

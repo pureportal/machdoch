@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
-import { randomUUID } from "node:crypto";
+import { randomBytes } from "node:crypto";
 import { once } from "node:events";
+import type { BrowserContext } from "playwright-core";
 import { FleetCliProductRuntime } from "../../src/cli/_helpers/cli-fleet-product.ts";
 import { runFleetGatewayConnection } from "../../src/cli/_helpers/cli-fleet-gateway.ts";
 import { gatewayProtocolVersion } from "@machdoch/fleet-protocol";
@@ -13,7 +14,8 @@ import {
 } from "../../../cloud/src/server/database.ts";
 import {
   createTestCloudDatabase,
-  verifyTestSession,
+  createTestOwner,
+  createTestSession,
 } from "../../../cloud/src/server/cloud/test-database.ts";
 import { cloudSessionCookie } from "../../../cloud/src/server/cloud/identity.ts";
 import { initializeInstallation } from "../../../cloud/src/server/cloud/installation-storage.ts";
@@ -55,11 +57,6 @@ export async function startVerificationFleet(workspaceRoot: string) {
         if (name !== "set-cookie") outgoing.setHeader(name, value);
       });
       const cookies = response.headers.getSetCookie();
-      const session = cookies
-        .find((value) => value.startsWith(`${cloudSessionCookie}=`))
-        ?.split(";", 1)[0]
-        ?.slice(cloudSessionCookie.length + 1);
-      if (session) await verifyTestSession(cloudDatabase, session);
       if (cookies.length) outgoing.setHeader("set-cookie", cookies);
       outgoing.end(Buffer.from(await response.arrayBuffer()));
     })().catch(() => outgoing.writeHead(500).end());
@@ -75,6 +72,7 @@ export async function startVerificationFleet(workspaceRoot: string) {
   assert.ok(address && typeof address !== "string");
   const origin = `http://localhost:${address.port}`;
 
+  process.env.AUTH_SECRET = randomBytes(32).toString("base64url");
   const cloudDatabase = await createTestCloudDatabase();
   const database = new FleetDatabase(cloudDatabase);
   await database.initialize();
@@ -84,14 +82,19 @@ export async function startVerificationFleet(workspaceRoot: string) {
   const cloud = createCloudRuntime(cloudDatabase, origin, {
     credentialsCipher: settingsCipher,
   });
-  const owner = { email: "verification@example.test", password: randomUUID() };
-  await cloud.identity.bootstrap({
-    organization: "Verification",
-    name: "Verification",
-    email: owner.email,
-    password: owner.password,
-    origin,
-  });
+  const owner = await createTestOwner(cloudDatabase);
+  const signIn = async (context: BrowserContext): Promise<void> => {
+    const { token } = await createTestSession(cloudDatabase, owner.userId);
+    await context.addCookies([
+      {
+        name: cloudSessionCookie,
+        value: token,
+        domain: "localhost",
+        path: "/",
+        secure: true,
+      },
+    ]);
+  };
   setCloudRuntimeForTests(cloud);
   const config = runtimeConfig(origin);
   const fleetStore = new FleetStore(database);
@@ -169,7 +172,7 @@ export async function startVerificationFleet(workspaceRoot: string) {
         throw new Error(result.message);
       }),
     ]);
-    return { origin, instanceId: instance.instanceId, owner, requests, stop };
+    return { origin, instanceId: instance.instanceId, signIn, requests, stop };
   } catch (error) {
     await stop();
     throw error;
