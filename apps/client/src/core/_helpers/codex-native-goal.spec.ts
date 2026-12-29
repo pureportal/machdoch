@@ -254,7 +254,7 @@ describe("native Codex goals", () => {
     expect(decoder.live.snapshot()).toMatchObject({
       provider: "codex-cli",
       transport: "app-server",
-      capabilities: [],
+      capabilities: ["steer", "interrupt"],
       model: "gpt-5.5",
       limits: [
         { id: "codex-primary", label: "5-hour limit", usedPercent: 55 },
@@ -326,6 +326,105 @@ describe("native Codex goals", () => {
       expect(close).toHaveBeenCalledOnce();
     },
   );
+
+  describe("steering", () => {
+    const steering = () => decoder.live.snapshot().steering;
+    const completeTurn = (id: string) =>
+      send({
+        method: "turn/completed",
+        params: { threadId: "thread-1", turn: { id, status: "completed" } },
+      });
+    const beginTurn = (id: string) =>
+      send({
+        method: "turn/started",
+        params: { threadId: "thread-1", turn: { id } },
+      });
+
+    it("sends a message into the running turn", () => {
+      startGoal();
+      expect(decoder.live.snapshot().capabilities).toEqual([
+        "steer",
+        "interrupt",
+      ]);
+      decoder.controls.steer?.("Skip the docs.");
+      const request = messages.at(-1)!;
+      expect(request).toMatchObject({
+        method: "turn/steer",
+        params: {
+          threadId: "thread-1",
+          expectedTurnId: "turn-1",
+          input: [{ type: "text", text: "Skip the docs." }],
+        },
+      });
+      expect(steering()).toMatchObject([{ status: "pending" }]);
+      send({ id: request.id, result: { turnId: "turn-1" } });
+      expect(steering()).toMatchObject([
+        { text: "Skip the docs.", status: "delivered" },
+      ]);
+    });
+
+    it("holds a message between turns for the goal's next turn", () => {
+      startGoal();
+      completeTurn("turn-1");
+      const sent = messages.length;
+      decoder.controls.steer?.("Skip the docs.");
+      expect(messages).toHaveLength(sent);
+      beginTurn("turn-2");
+      expect(messages.at(-1)).toMatchObject({
+        method: "turn/steer",
+        params: { expectedTurnId: "turn-2" },
+      });
+    });
+
+    it("sends a message again when its turn ended before reading it", () => {
+      startGoal();
+      decoder.controls.steer?.("Skip the docs.");
+      const rejected = messages.at(-1)!;
+      completeTurn("turn-1");
+      send({ id: rejected.id, error: { message: "no active turn to steer" } });
+      expect(steering()).toMatchObject([{ status: "pending" }]);
+      beginTurn("turn-2");
+      expect(messages.at(-1)).toMatchObject({
+        method: "turn/steer",
+        params: { expectedTurnId: "turn-2" },
+      });
+    });
+
+    it("keeps the goal running when Codex refuses a message", () => {
+      startGoal();
+      decoder.controls.steer?.("Skip the docs.");
+      send({ id: messages.at(-1)!.id, error: { message: "cannot steer" } });
+      expect(steering()).toMatchObject([
+        { status: "failed", error: "cannot steer" },
+      ]);
+      expect(decoder.hasTerminalResult()).toBe(false);
+    });
+
+    it("reports a message the goal never read and takes no more", () => {
+      startGoal();
+      completeTurn("turn-1");
+      decoder.controls.steer?.("Skip the docs.");
+      send({
+        method: "thread/goal/updated",
+        params: { threadId: "thread-1", goal: { status: "complete" } },
+      });
+      expect(close).toHaveBeenCalledOnce();
+      expect(steering()).toMatchObject([{ status: "failed" }]);
+      expect(decoder.live.snapshot().capabilities).toEqual([]);
+      expect(() => decoder.controls.steer?.("late")).toThrow("finished");
+    });
+
+    it("offers no live controls without a host to use them", () => {
+      const session = new CodexNativeGoalSession(
+        { objective: "Go", prompt: "Go", imagePaths: [], cwd: process.cwd() },
+        { write: () => undefined, closeInput: close },
+        () => undefined,
+        { model: "gpt-5.5", captureEvidence: false, unattended: true },
+      );
+      expect(session.live.snapshot().capabilities).toEqual([]);
+      session.dispose();
+    });
+  });
 
   it("pauses the provider goal and interrupts its active turn on cancellation", () => {
     startGoal();

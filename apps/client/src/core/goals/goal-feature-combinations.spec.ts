@@ -33,6 +33,7 @@ const models: Record<ConfiguredModelProvider, string> = {
   "codex-cli": "gpt-6-sol",
   "claude-cli": "claude-opus-4-6",
   "copilot-cli": "gpt-6-sol",
+  local: "qwen4-35b-a3b",
 };
 const managedModes = ["disabled", "read-only", "machdoch"] as const;
 let workspaceRoot: string;
@@ -352,7 +353,9 @@ describe("goal and parallel agent combinations", () => {
         if (!cliProvider) {
           expect(tools).toContain("read_file");
           expect(tools).toContain("run_shell_command");
-          expect(tools).toContain("navigate_browser_page");
+          expect(tools.includes("navigate_browser_page")).toBe(
+            provider !== "local",
+          );
         }
       }
       const expectedDelegations =

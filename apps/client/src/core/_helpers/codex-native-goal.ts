@@ -1,5 +1,7 @@
+import { randomUUID } from "node:crypto";
 import type { AgentModelStreamUsage } from "@machdoch/model-runtime/types";
 import { AgentLiveTracker } from "./agent-live-tracker.js";
+import type { AgentTaskControlHandlers } from "./agent-task-control-server.js";
 import {
   CodexGoalProtocolError,
   CodexGoalProtocolReader,
@@ -11,6 +13,7 @@ import {
 } from "./external-agent-cli-output.js";
 import {
   UNATTENDED_ANSWER,
+  turnFinishedError,
   type InteractiveAgentSession,
   type InteractiveSessionIo,
 } from "./agent-interactive-session.js";
@@ -46,6 +49,15 @@ export interface CodexNativeGoalInput {
   resumeThreadId?: string;
 }
 
+interface GoalSteer {
+  id: string;
+  text: string;
+}
+
+interface SentGoalSteer extends GoalSteer {
+  turnId: string;
+}
+
 /** Replies to a Codex server request without stopping an unattended goal. */
 export const answerUnattendedGoalRequest = (
   method: string,
@@ -77,12 +89,17 @@ export const answerUnattendedGoalRequest = (
 };
 
 /**
- * Runs Codex's own goal loop on one thread. Codex continues the goal itself,
- * so the run is observed but not steered.
+ * Runs Codex's own goal loop on one thread. Codex continues the goal itself
+ * over several turns; the user can steer whichever turn is running.
  */
 export class CodexNativeGoalSession implements InteractiveAgentSession {
   readonly live: AgentLiveTracker;
-  readonly controls = {};
+  readonly controls: AgentTaskControlHandlers = {
+    steer: (text) => this.steer(text),
+    interrupt: () => {
+      this.interrupt();
+    },
+  };
   private readonly output: CodexCliOutputDecoder;
   private readonly events: CodexLiveEventReader;
   private readonly model: string;
@@ -90,8 +107,13 @@ export class CodexNativeGoalSession implements InteractiveAgentSession {
   private nextId = 1;
   private readonly requests = new Map<
     number,
-    { method: string; goalRevision: number }
+    {
+      method: string;
+      goalRevision: number;
+      steer?: SentGoalSteer;
+    }
   >();
+  private queuedSteers: GoalSteer[] = [];
   private readonly completedTurns = new Set<string>();
   private threadId: string | undefined;
   private activeTurnId: string | undefined;
@@ -111,6 +133,7 @@ export class CodexNativeGoalSession implements InteractiveAgentSession {
     options: {
       model: string;
       captureEvidence: boolean;
+      unattended?: boolean;
       onProviderSessionId?: ((sessionId: string) => void) | undefined;
     },
   ) {
@@ -121,7 +144,7 @@ export class CodexNativeGoalSession implements InteractiveAgentSession {
       {
         provider: "codex-cli",
         transport: "app-server",
-        capabilities: [],
+        capabilities: options.unattended ? [] : ["steer", "interrupt"],
         model: options.model,
       },
       publish,
@@ -166,10 +189,61 @@ export class CodexNativeGoalSession implements InteractiveAgentSession {
     this.live.close();
   }
 
-  private request(method: string, params: Record<string, unknown>): void {
+  private request(
+    method: string,
+    params: Record<string, unknown>,
+    steer?: SentGoalSteer,
+  ): void {
     const id = this.nextId++;
-    this.requests.set(id, { method, goalRevision: this.goalRevision });
+    this.requests.set(id, {
+      method,
+      goalRevision: this.goalRevision,
+      ...(steer ? { steer } : {}),
+    });
     this.io.write(`${JSON.stringify({ id, method, params })}\n`);
+  }
+
+  private steer(text: string): void {
+    if (this.terminal) throw turnFinishedError();
+    const steer = { id: randomUUID(), text };
+    this.live.recordSteer(steer.id, text, "pending");
+    this.queuedSteers.push(steer);
+    this.sendQueuedSteers();
+  }
+
+  /** Steering needs a running turn, so messages between turns wait for the next one. */
+  private sendQueuedSteers(): void {
+    if (!this.threadId || !this.activeTurnId) return;
+    for (const steer of this.queuedSteers.splice(0)) {
+      this.request(
+        "turn/steer",
+        {
+          threadId: this.threadId,
+          expectedTurnId: this.activeTurnId,
+          input: [{ type: "text", text: steer.text, text_elements: [] }],
+        },
+        { ...steer, turnId: this.activeTurnId },
+      );
+    }
+  }
+
+  /** A turn can end just before the message reaches it; the goal's next turn takes it. */
+  private retryOrFailSteer(
+    steer: SentGoalSteer,
+    error: string,
+  ): void {
+    if (steer.turnId === this.activeTurnId) {
+      this.live.recordSteer(steer.id, steer.text, "failed", error);
+      return;
+    }
+    this.queuedSteers.push(steer);
+    this.sendQueuedSteers();
+  }
+
+  private startTurn(turnId: string): void {
+    if (this.completedTurns.has(turnId)) return;
+    this.activeTurnId = turnId;
+    this.sendQueuedSteers();
   }
 
   private decode(event: Record<string, unknown>): ExternalAgentCliOutputUpdate {
@@ -186,11 +260,17 @@ export class CodexNativeGoalSession implements InteractiveAgentSession {
       return empty;
     }
     if (isRecord(event.error)) {
-      if (
-        typeof event.id === "number" &&
-        this.requests.get(event.id)?.method === "thread/resume"
-      )
-        this.resumeRejected = true;
+      const failed =
+        typeof event.id === "number" ? this.requests.get(event.id) : undefined;
+      if (failed?.steer) {
+        this.requests.delete(event.id as number);
+        this.retryOrFailSteer(
+          failed.steer,
+          String(event.error.message ?? "Codex did not take this message."),
+        );
+        return empty;
+      }
+      if (failed?.method === "thread/resume") this.resumeRejected = true;
       return this.fail(
         String(event.error.message ?? "Codex goal request failed."),
       );
@@ -199,6 +279,14 @@ export class CodexNativeGoalSession implements InteractiveAgentSession {
       const request = this.requests.get(event.id);
       this.requests.delete(event.id);
       if (!request) return empty;
+      if (request.steer) {
+        this.live.recordSteer(
+          request.steer.id,
+          request.steer.text,
+          "delivered",
+        );
+        return empty;
+      }
       const { method } = request;
       const result = isRecord(event.result) ? event.result : {};
       if (method === "initialize") {
@@ -248,8 +336,7 @@ export class CodexNativeGoalSession implements InteractiveAgentSession {
       } else if (method === "turn/start") {
         if (!isRecord(result.turn) || typeof result.turn.id !== "string")
           return this.fail("Codex did not start the goal turn.");
-        if (!this.completedTurns.has(result.turn.id))
-          this.activeTurnId = result.turn.id;
+        this.startTurn(result.turn.id);
         this.goalActivated = true;
         this.request("thread/goal/set", {
           threadId: this.threadId,
@@ -298,8 +385,7 @@ export class CodexNativeGoalSession implements InteractiveAgentSession {
     if (event.method === "turn/started" && isRecord(params.turn)) {
       if (typeof params.turn.id !== "string")
         return this.fail("Codex returned an invalid goal turn.");
-      if (!this.completedTurns.has(params.turn.id))
-        this.activeTurnId = params.turn.id;
+      this.startTurn(params.turn.id);
       return empty;
     }
     if (event.method === "turn/completed" && isRecord(params.turn)) {
@@ -352,23 +438,23 @@ export class CodexNativeGoalSession implements InteractiveAgentSession {
       this.goalStatus === "active"
     )
       return { displayText: [] };
-    this.terminal = true;
-    this.protocol.reset();
-    this.requests.clear();
-    const update = this.output.pushEvent({ type: "turn.completed" });
-    this.io.closeInput();
-    return update;
+    return this.end({ type: "turn.completed" });
   }
 
   private fail(message: string): ExternalAgentCliOutputUpdate {
     if (this.terminal) return { displayText: [] };
+    return this.end({ type: "turn.failed", error: { message } });
+  }
+
+  private end(event: Record<string, unknown>): ExternalAgentCliOutputUpdate {
     this.terminal = true;
     this.protocol.reset();
     this.requests.clear();
-    const update = this.output.pushEvent({
-      type: "turn.failed",
-      error: { message },
-    });
+    this.queuedSteers = [];
+    this.live.failPendingSteers("The goal ended before Codex read this message.");
+    this.live.setCapabilities([]);
+    this.live.flush();
+    const update = this.output.pushEvent(event);
     this.io.closeInput();
     return update;
   }

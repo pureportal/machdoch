@@ -29,6 +29,7 @@ import { createInstructionResolutionFixture } from "../__test__/instruction-test
 import { createInstructionDeliveryPlan } from "../instruction-system/index.ts";
 import { createCliInstructionCapabilityFromProbe } from "../provider-enrollment/instruction-delivery-preflight.ts";
 import { probeProviderCli } from "../provider-enrollment/capability-registry.ts";
+import type { AgentControlEndpoint } from "@machdoch/fleet-protocol/task-thinking";
 import { hasUnpairedUtf16Surrogate } from "@machdoch/fleet-protocol/unicode";
 import type { ModelDrivenExecutionParams } from "./agent-runtime-types.ts";
 import type { PreparedConversationPromptContext } from "./conversation-prompt-context.ts";
@@ -706,7 +707,7 @@ describe("maybeExecuteExternalAgentProviderTask", () => {
     },
   );
 
-  it("launches native Claude goals without bare mode and preserves conversation context", async () => {
+  it("launches native Claude goals without bare mode, preserves conversation context and takes steering", async () => {
     const workspaceRoot = await createWorkspace();
     process.env.MACHDOCH_CLAUDE_CLI_PATH = process.execPath;
     process.env.ANTHROPIC_API_KEY = "fixture-native-goal-key";
@@ -717,7 +718,7 @@ describe("maybeExecuteExternalAgentProviderTask", () => {
         ({
           status: 0,
           stdout: args.includes("--help")
-            ? `${String(help)}\n--bare`
+            ? `${String(help)}\n--bare\n--input-format`
             : "Claude Code 2.1.269",
           stderr: "",
         }) as ReturnType<typeof spawnSync>,
@@ -735,15 +736,16 @@ describe("maybeExecuteExternalAgentProviderTask", () => {
       agentFeatures: { liveControl: true },
     };
     const progress: AgentLiveState[] = [];
-    const controlEndpoints: unknown[] = [];
+    const controlEndpoints: (AgentControlEndpoint | null)[] = [];
     params.onStateChange = (event) => {
       if (event.agentLive) progress.push(event.agentLive);
-      if (event.agentControl) controlEndpoints.push(event.agentControl);
+      if (event.agentControl !== undefined)
+        controlEndpoints.push(event.agentControl);
     };
     params.instructionDeliveryPlan = createExternalInstructionPlan(
       params.taskContext.instructionResolution!,
       "Claude Code 2.1.269",
-      ["--bare"],
+      ["--bare", "--input-format"],
     );
     const pending = maybeExecuteExternalAgentProviderTask(params);
     await Promise.race([
@@ -753,7 +755,32 @@ describe("maybeExecuteExternalAgentProviderTask", () => {
       }),
     ]);
     const call = spawnCalls[0]!;
-    expect(call.child.stdinText).toBe("/goal All auth tests pass");
+    const userMessages = () =>
+      call.child.stdinText
+        .split("\n")
+        .filter(Boolean)
+        .map((line) => JSON.parse(line) as Record<string, unknown>)
+        .filter((message) => message.type === "user");
+    await waitForCondition(() => expect(controlEndpoints).toHaveLength(1));
+    expect(userMessages()).toMatchObject([
+      { message: { content: "/goal All auth tests pass" } },
+    ]);
+    expect(call.child.stdin.writableEnded).toBe(false);
+    const endpoint = controlEndpoints[0]!;
+    expect(endpoint.capabilities).toEqual(["steer", "interrupt", "stop-task"]);
+    const steered = await fetch(`${endpoint.url}/v1/steer`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${endpoint.token}` },
+      body: JSON.stringify({ text: "Skip the docs." }),
+    });
+    expect(steered.status).toBe(200);
+    expect(userMessages()[1]).toMatchObject({
+      message: { content: "Skip the docs." },
+      priority: "next",
+    });
+    call.child.stdout.write(
+      `${JSON.stringify({ type: "user", isReplay: true, message: { role: "user", content: "Skip the docs." } })}\n`,
+    );
     expect(call.args).not.toContain("--bare");
     // The whole goal loop runs in this invocation, so the task turn cap must not end it.
     expect(call.args).not.toContain("--max-turns");
@@ -778,8 +805,10 @@ describe("maybeExecuteExternalAgentProviderTask", () => {
       provider: "claude-cli",
       capabilities: [],
       limits: [{ id: "five_hour", usedPercent: 13 }],
+      steering: [{ text: "Skip the docs.", status: "delivered" }],
     });
-    expect(controlEndpoints).toEqual([]);
+    expect(controlEndpoints.at(-1)).toBeNull();
+    expect(call.child.stdin.writableEnded).toBe(true);
   });
 
   it.each([

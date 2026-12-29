@@ -539,9 +539,15 @@ describe("goal run cancellation", () => {
                   },
                 ],
                 plan: [{ text: "First", status: "in_progress" }],
+                steering: [
+                  { id: "first", text: "Skip the docs.", status: "delivered" },
+                ],
               }
             : {
                 ...opening,
+                steering: [
+                  { id: "second", text: "Use tabs.", status: "delivered" },
+                ],
                 usage: { inputTokens: 50, outputTokens: 5, costUsd: 0.25 },
                 limits: [{ id: "five_hour", label: "5-hour", usedPercent: 15 }],
                 fileChanges: [
@@ -590,6 +596,10 @@ describe("goal run cancellation", () => {
         },
       ],
       plan: [{ text: "First", status: "in_progress" }],
+      steering: [
+        { id: "first", text: "Skip the docs.", status: "delivered" },
+        { id: "second", text: "Use tabs.", status: "delivered" },
+      ],
     });
   });
 

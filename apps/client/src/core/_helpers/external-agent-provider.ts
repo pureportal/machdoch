@@ -2180,12 +2180,14 @@ const createClaudeCommand = ({
       "The selected Claude CLI cannot provide structured streaming results. Upgrade to a version that supports --output-format and --verbose.",
     );
   }
-  // Normal chat runs keep stdin open as a stream-json session so the user can
-  // steer, answer questions and stop background tasks while the turn runs.
+  // Chat runs and native goals keep stdin open as a stream-json session so the
+  // user can steer and stop background tasks while the turn runs.
   const interactive =
-    !nativeGoal && !scopedWorker && providerFeatures.includes("--input-format");
+    !scopedWorker && providerFeatures.includes("--input-format");
+  const openingPrompt = nativeGoal ? `/goal ${nativeGoal}` : prompt;
   const fastMode =
     interactive &&
+    !nativeGoal &&
     agentFeatures?.fastMode === true &&
     getDiscoveredModelCapabilities("claude-cli", config.model)?.fastMode ===
       true;
@@ -2264,22 +2266,18 @@ const createClaudeCommand = ({
 
   return {
     args,
-    input: nativeGoal ? `/goal ${nativeGoal}` : prompt,
+    input: openingPrompt,
     ...(interactive
       ? {
           interactive: {
             kind: "claude" as const,
-            prompt,
-            imageInputs: imageInputs ?? [],
+            prompt: openingPrompt,
+            // A goal's context already names its images by path.
+            imageInputs: nativeGoal ? [] : (imageInputs ?? []),
             fastMode,
             turnLimitContinuations,
+            declineQuestions: nativeGoal !== undefined,
           },
-        }
-      : nativeGoal
-        ? { interactive: { kind: "claude-goal" as const, objective: nativeGoal } }
-        : {}),
-    ...(interactive || nativeGoal
-      ? {
           // Lets Claude keep a visible task list on the models that hide it.
           env: {
             CLAUDE_CODE_ENABLE_TODO_TOOLS: "1",
@@ -2311,7 +2309,11 @@ const createClaudeCommand = ({
         : []),
       "structured output: stream-json",
       ...(interactive
-        ? ["live session: steering, questions, background tasks"]
+        ? [
+            nativeGoal
+              ? "live session: steering, background tasks"
+              : "live session: steering, questions, background tasks",
+          ]
         : []),
       ...(fastMode ? ["fast mode: on"] : []),
     ],
@@ -3166,7 +3168,7 @@ const executeExternalAgentCliTask = async (
               onProviderSessionId: saveProviderSession,
             },
           ),
-        ...(attended && !params.nativeGoal
+        ...(attended
           ? {
               onControlEndpoint: (agentControl: AgentControlEndpoint | null) =>
                 publishLiveProgress({ agentControl }),

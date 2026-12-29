@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import type { AgentModelStreamUsage } from "@machdoch/model-runtime/types";
 import type { AgentLiveQuestion } from "@machdoch/fleet-protocol/task-thinking";
 import type { ElicitRequestFormParams } from "@modelcontextprotocol/client";
@@ -79,7 +80,6 @@ export class CodexAppServerSession implements InteractiveAgentSession {
     | undefined;
   private terminal = false;
   private inputClosed = false;
-  private nextSteer = 1;
   private readonly queuedSteers: { steerId: string; text: string }[] = [];
   private readonly unattended: boolean;
   private readonly questionTimeout: QuestionTimeout;
@@ -181,7 +181,7 @@ export class CodexAppServerSession implements InteractiveAgentSession {
       throw new AgentControlRequestError("Codex reviews cannot be steered.");
     }
     if (this.terminal) throw turnFinishedError();
-    const steerId = `steer-${this.nextSteer++}`;
+    const steerId = randomUUID();
     this.live.recordSteer(steerId, text, "pending");
     // Steering needs the turn id; messages sent while Codex starts wait for it.
     if (!this.threadId || !this.activeTurnId)

@@ -1,10 +1,12 @@
 import { createHash } from "node:crypto";
 import { readdir, readFile } from "node:fs/promises";
-import { dirname, join, resolve } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
 import { getUserConfigPath } from "../env.js";
 import {
   CooperativeFileLockTimeoutError,
+  inspectCooperativeFileLocks,
   withCooperativeFileLock,
+  type CooperativeFileLockInspection,
 } from "../_helpers/with-cooperative-file-lock.helper.js";
 import { writeJsonAtomically } from "../_helpers/write-file-atomically.helper.js";
 import {
@@ -39,6 +41,8 @@ export interface GoalRecord {
   mode: GoalMode;
   goal: SessionGoal | null;
   nextStep?: string;
+  /** What the user told the agent while the goal ran, oldest first. */
+  guidance?: string[];
   verdicts?: GoalVerdict[];
 }
 
@@ -112,6 +116,11 @@ export const readGoalRecord = async (path: string): Promise<GoalRecord> => {
       ...("nextStep" in value && typeof value.nextStep === "string"
         ? { nextStep: value.nextStep }
         : {}),
+      ...("guidance" in value &&
+      Array.isArray(value.guidance) &&
+      value.guidance.every((entry) => typeof entry === "string")
+        ? { guidance: value.guidance }
+        : {}),
       ...("verdicts" in value &&
       Array.isArray(value.verdicts) &&
       value.verdicts.every(isGoalVerdict)
@@ -168,6 +177,9 @@ export const clearGoalRecord = async (
 export const INTERRUPTED_GOAL_REASON =
   "Execution interrupted. Resume to continue.";
 
+const isRunLockHeld = ({ state }: CooperativeFileLockInspection): boolean =>
+  state === "active" || state === "initializing";
+
 /**
  * Pauses the active goal unless a live run holds it. Returns the current record.
  */
@@ -196,10 +208,16 @@ export const pauseGoalIfInterrupted = async (
   } catch (error) {
     if (
       !(error instanceof CooperativeFileLockTimeoutError) ||
-      !["active", "initializing"].includes(error.inspection.state)
+      !isRunLockHeld(error.inspection)
     )
       throw error;
     return readGoalRecord(path);
+  }
+};
+
+const reportGoalCheckFailure = (name: string, error: unknown): void => {
+  if (!(error instanceof InvalidGoalRecordError)) {
+    console.error(`Could not check saved goal ${name}`, error);
   }
 };
 
@@ -210,17 +228,27 @@ export const pauseInterruptedGoals = async (): Promise<void> => {
     if ((error as NodeJS.ErrnoException).code === "ENOENT") return [];
     throw error;
   });
+  const activePaths: string[] = [];
   for (const name of names) {
     if (!/^[0-9a-f]{64}\.json$/u.test(name)) continue;
     const path = join(directory, name);
     try {
       if ((await readGoalRecord(path)).goal?.status === "active") {
-        await pauseGoalIfInterrupted(path);
+        activePaths.push(path);
       }
     } catch (error) {
-      if (!(error instanceof InvalidGoalRecordError)) {
-        console.error(`Could not check saved goal ${name}`, error);
-      }
+      reportGoalCheckFailure(name, error);
+    }
+  }
+  const runLocks = await inspectCooperativeFileLocks(
+    activePaths.map((path) => `${path}.run`),
+  );
+  for (const [index, path] of activePaths.entries()) {
+    if (isRunLockHeld(runLocks[index]!)) continue;
+    try {
+      await pauseGoalIfInterrupted(path);
+    } catch (error) {
+      reportGoalCheckFailure(basename(path), error);
     }
   }
 };

@@ -167,7 +167,11 @@ describe("CodexAppServerSession", () => {
     };
     expect(turn.input[0]?.text).toBe("Fix it.\n\nAlso add a test.");
     expect(harness.session.live.snapshot().steering).toEqual([
-      { id: "steer-1", text: "Also add a test.", status: "delivered" },
+      {
+        id: expect.any(String),
+        text: "Also add a test.",
+        status: "delivered",
+      },
     ]);
   });
 

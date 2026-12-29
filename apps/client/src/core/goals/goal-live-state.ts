@@ -3,6 +3,7 @@ import type { AgentLiveState } from "../types.js";
 const MAX_LIMITS = 8;
 const MAX_FILE_CHANGES = 200;
 const MAX_TASKS = 60;
+const MAX_STEERS = 20;
 
 const sumCounts = <Key extends string>(
   keys: readonly Key[],
@@ -76,6 +77,9 @@ export const combineGoalTurnLive = (
     (task) => task.id,
     (_previous, next) => next,
   ).slice(-MAX_TASKS);
+  const steering = [...(earlier.steering ?? []), ...(turn.steering ?? [])].slice(
+    -MAX_STEERS,
+  );
   const plan = turn.plan ?? earlier.plan;
   return {
     ...turn,
@@ -83,6 +87,7 @@ export const combineGoalTurnLive = (
     ...(limits.length > 0 ? { limits } : {}),
     ...(fileChanges.length > 0 ? { fileChanges } : {}),
     ...(tasks.length > 0 ? { tasks } : {}),
+    ...(steering.length > 0 ? { steering } : {}),
     ...(plan ? { plan } : {}),
   };
 };

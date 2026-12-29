@@ -13,6 +13,7 @@ const createHarness = (
   imageInputs: AgentModelImageInput[] = [],
   turnLimitContinuations?: number | null,
   questionTimeoutMs?: number,
+  declineQuestions = false,
 ) => {
   const sent: Message[] = [];
   let closed = false;
@@ -20,6 +21,7 @@ const createHarness = (
     {
       prompt: "Do the task.",
       imageInputs,
+      declineQuestions,
       ...(turnLimitContinuations !== undefined
         ? { turnLimitContinuations }
         : {}),
@@ -229,9 +231,9 @@ describe("ClaudeInteractiveSession", () => {
       usage: { input_tokens: 10, output_tokens: 2 },
     });
     expect(harness.session.live.snapshot().steering).toEqual([
-      { id: "steer-1", text: "Also add tests.", status: "delivered" },
+      { id: expect.any(String), text: "Also add tests.", status: "delivered" },
       {
-        id: "steer-2",
+        id: expect.any(String),
         text: "And update the docs.",
         status: "failed",
         error: "The turn ended before Claude read this message.",
@@ -264,6 +266,84 @@ describe("ClaudeInteractiveSession", () => {
       },
     });
     expect(harness.session.live.getQuestion()).toBeUndefined();
+  });
+
+  it("can be steered and stopped while Claude decides its own questions", () => {
+    const harness = createHarness(false, false, [], undefined, undefined, true);
+    sessions.push(harness.session);
+    expect(harness.session.live.snapshot().capabilities).toEqual([
+      "steer",
+      "interrupt",
+      "stop-task",
+    ]);
+    harness.receive({
+      type: "control_request",
+      request_id: "req-3",
+      request: {
+        subtype: "can_use_tool",
+        tool_name: "AskUserQuestion",
+        input: { questions: [{ question: "Which DB?" }] },
+      },
+    });
+    expect(harness.sent.at(-1)).toMatchObject({
+      response: { request_id: "req-3", response: { behavior: "deny" } },
+    });
+    expect(harness.session.live.getQuestion()).toBeUndefined();
+  });
+
+  it("reports plan limits, plan, files, background work and usage", () => {
+    const harness = createHarness();
+    sessions.push(harness.session);
+    harness.toolUse("plan", "TodoWrite", {
+      todos: [{ content: "Run auth tests", status: "in_progress" }],
+    });
+    harness.toolUse("edit", "Edit", { file_path: "src/auth.ts" });
+    harness.receive({
+      type: "system",
+      subtype: "task_started",
+      task_id: "cargo",
+      task_type: "local_bash",
+      description: "Run cargo test",
+    });
+    harness.receive({
+      type: "rate_limit_event",
+      rate_limit_info: {
+        status: "allowed",
+        unifiedWindows: {
+          five_hour: {
+            utilization: 0.13,
+            resetsAt: 1793362800,
+            status: "allowed",
+          },
+          seven_day: { utilization: 0.27, status: "allowed" },
+        },
+      },
+    });
+    harness.receive({
+      type: "result",
+      subtype: "success",
+      is_error: false,
+      num_turns: 3,
+      result: "All auth tests pass.",
+      total_cost_usd: 0.25,
+      usage: { input_tokens: 100, output_tokens: 20 },
+      modelUsage: { opus: { contextWindow: 1_000_000 } },
+    });
+    expect(harness.session.live.snapshot()).toMatchObject({
+      plan: [{ text: "Run auth tests", status: "in_progress" }],
+      fileChanges: [{ path: "src/auth.ts", kind: "update" }],
+      tasks: [{ id: "cargo", kind: "shell", status: "running" }],
+      limits: [
+        { id: "five_hour", label: "5-hour limit", resetsAt: 1793362800000 },
+        { id: "seven_day", label: "Weekly limit", usedPercent: 27 },
+      ],
+      usage: {
+        inputTokens: 100,
+        outputTokens: 20,
+        contextWindowTokens: 1_000_000,
+        costUsd: 0.25,
+      },
+    });
   });
 
   it("turns AskUserQuestion into a question card and answers with the question text keys", () => {

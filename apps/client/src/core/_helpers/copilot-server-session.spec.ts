@@ -218,7 +218,7 @@ describe("CopilotServerSession", () => {
     harness.reply("session.options.update", { success: true });
     expect(harness.last("session.send")?.params).toMatchObject({ prompt: "Do the task.\n\nAlso mention tests." });
     expect(harness.session.live.snapshot().steering).toEqual([
-      { id: "steer-1", text: "Also mention tests.", status: "delivered" },
+      { id: expect.any(String), text: "Also mention tests.", status: "delivered" },
     ]);
 
     harness.session.controls.steer?.("Keep it short.");

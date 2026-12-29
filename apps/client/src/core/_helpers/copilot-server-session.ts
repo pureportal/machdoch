@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import type { AgentModelStreamUsage } from "@machdoch/model-runtime/types";
 import type {
   AgentLiveFileChange,
@@ -111,7 +112,6 @@ export class CopilotServerSession implements InteractiveAgentSession {
   private readonly output: CopilotCliOutputDecoder;
   private readonly frames = new ContentLengthFrameReader();
   private readonly rpc: JsonRpcPeer<{ steerId?: string; steerText?: string; taskId?: string }>;
-  private nextSteer = 1;
   private sessionId: string | undefined;
   private setupPending = 0;
   private promptSent = false;
@@ -203,7 +203,7 @@ export class CopilotServerSession implements InteractiveAgentSession {
 
   private steer(text: string): void {
     if (this.terminal) throw turnFinishedError();
-    const steerId = `steer-${this.nextSteer++}`;
+    const steerId = randomUUID();
     this.live.recordSteer(steerId, text, "pending");
     // Copilot can take a while to start; early messages follow the prompt.
     if (!this.promptSent) this.queuedSteers.push({ steerId, text });

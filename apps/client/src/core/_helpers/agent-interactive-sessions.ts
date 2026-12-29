@@ -7,7 +7,6 @@ import {
   ClaudeInteractiveSession,
   type ClaudeInteractiveTurnInput,
 } from "./claude-interactive-session.js";
-import { ClaudeNativeGoalSession } from "./claude-native-goal.js";
 import {
   CodexAppServerSession,
   type CodexAppServerTurnInput,
@@ -26,7 +25,6 @@ export const CODEX_FAST_SERVICE_TIER = "priority";
 
 export type InteractiveCommandSpec =
   | ({ kind: "claude"; fastMode: boolean } & ClaudeInteractiveTurnInput)
-  | { kind: "claude-goal"; objective: string }
   | ({ kind: "codex"; fastMode: boolean } & CodexAppServerTurnInput)
   | ({ kind: "codex-goal" } & CodexNativeGoalInput)
   | ({ kind: "copilot" } & CopilotServerTurnInput);
@@ -52,8 +50,6 @@ export const createInteractiveAgentSession = (
         ...options,
         fastMode: spec.fastMode,
       });
-    case "claude-goal":
-      return new ClaudeNativeGoalSession(spec.objective, io, publish, options);
     case "codex":
       return new CodexAppServerSession(spec, io, publish, {
         ...options,

@@ -969,6 +969,71 @@ describe("native goals", () => {
     expect(nativeGoals[1]).toHaveLength(4_000);
     expect(nativeGoals[1]!.startsWith(objective)).toBe(true);
   });
+  it.each(["machdoch", "native"] as const)(
+    "carries steering in %s mode into the check, later passes and a resumed goal",
+    async (mode) => {
+      config.provider = "claude-cli";
+      config.agentLimits = {
+        executorTurns: 64,
+        autopilotExecutorIterations: 16,
+        goalPasses: 1,
+      };
+      options.conversationContext!.goalMode = mode;
+      const checks: string[] = [];
+      const passes: TaskExecutionOptions[] = [];
+      const steering = [
+        { id: "a", text: "Skip the docs.", status: "delivered" as const },
+        { id: "b", text: "Never read.", status: "failed" as const },
+      ];
+      const execute = vi.fn<GoalTurnExecutor>(
+        async (task, turnConfig, turnOptions) => {
+          if (turnOptions.resultProtocol) {
+            checks.push(task);
+            return evaluation(checks.length < 3 ? "continue" : "complete");
+          }
+          passes.push(turnOptions);
+          await turnOptions.onStateChange?.({
+            task,
+            mode: turnConfig.mode,
+            state: "executing",
+            message: "Working.",
+            cancellable: true,
+            executedTools: [],
+            outputSections: [],
+            agentLive: {
+              provider: "claude-cli",
+              transport: "stream-json",
+              capabilities: ["steer"],
+              model: "opus",
+              ...(passes.length === 1 ? { steering } : {}),
+            },
+          });
+          return result({ summary: `Pass ${passes.length}` });
+        },
+      );
+      await run("/goal Fix auth", execute);
+      while ((await read()).goal?.status === "paused")
+        await run("/goal resume", execute);
+
+      expect(checks).toHaveLength(3);
+      for (const check of checks) {
+        expect(check).toContain("Skip the docs.");
+        expect(check).not.toContain("Never read.");
+      }
+      const seenByWorker = passes.map((pass) =>
+        [...(pass.systemPromptSections ?? []), pass.nativeGoal ?? ""].join("\n"),
+      );
+      expect(seenByWorker[0]).not.toContain("Skip the docs.");
+      expect(seenByWorker[1]).toContain("Skip the docs.");
+      expect(seenByWorker[2]).toContain("Skip the docs.");
+      if (mode === "native")
+        expect(passes[2]!.nativeGoal).toContain("- Skip the docs.");
+      expect((await read()).guidance).toEqual(["Skip the docs."]);
+
+      await run("/goal Something else", execute);
+      expect((await read()).guidance).toBeUndefined();
+    },
+  );
   it("tells the evaluator how a native run ended and what it covered", async () => {
     config.provider = "claude-cli";
     options.conversationContext!.goalMode = "native";

@@ -1,10 +1,11 @@
 import { randomUUID } from "node:crypto";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { loadRuntimeConfig } from "../config.js";
 import { isAgentToolGranted } from "../_helpers/agent-tool-policy.js";
+import { readProcessStartTimes } from "../_helpers/read-process-start-time.helper.js";
 import type { AgentToolDefinition } from "../_helpers/agent-tools-shared.js";
 import { startTaskFileChangeCapture } from "../_helpers/task-file-change-capture.js";
 import { resolveGoalLimits } from "../_helpers/agent-runtime-types.js";
@@ -27,6 +28,10 @@ import type { GoalTurnExecutor } from "./run-goal.js";
 
 vi.mock("../_helpers/task-file-change-capture.js", () => ({
   startTaskFileChangeCapture: vi.fn(async () => undefined),
+}));
+
+vi.mock("../_helpers/read-process-start-time.helper.js", () => ({
+  readProcessStartTimes: vi.fn(async () => new Map()),
 }));
 
 let directory: string;
@@ -481,28 +486,87 @@ describe("plan usage limits", () => {
 });
 
 describe("interrupted goals", () => {
-  it("pauses an active goal no run holds and leaves others alone", async () => {
-    const path = goalPath();
-    const goal = {
-      id: "goal",
-      objective: "Ship it",
-      mode: "machdoch" as const,
-      turns: 1,
-      tokensUsed: 0,
-      elapsedMs: 0,
-      reason: "",
-      createdAt: 1,
-      updatedAt: 1,
-    };
+  const saveGoal = async (
+    path: string,
+    status: "active" | "complete",
+  ): Promise<string> => {
     await updateGoalRecord(path, (record) => ({
       ...record,
-      goal: { ...goal, status: "active" },
+      goal: {
+        id: "goal",
+        objective: "Ship it",
+        mode: "machdoch",
+        status,
+        turns: 1,
+        tokensUsed: 0,
+        elapsedMs: 0,
+        reason: "",
+        createdAt: 1,
+        updatedAt: 1,
+      },
     }));
-    const completePath = getGoalPath(directory, "finished");
-    await updateGoalRecord(completePath, (record) => ({
-      ...record,
-      goal: { ...goal, status: "complete" },
-    }));
+    return path;
+  };
+
+  it("checks the owners of all held goals once and pauses only the dead run", async () => {
+    const acquiredAt = Date.now() - 3_600_000;
+    const owners = [
+      { name: "first", pid: process.pid },
+      { name: "second", pid: process.pid },
+      { name: "reused", pid: process.ppid },
+    ];
+    const paths = await Promise.all(
+      owners.map(async ({ name, pid }) => {
+        const path = await saveGoal(getGoalPath(directory, name), "active");
+        const ownerDirectory = join(
+          `${path}.run.machdoch.lock`,
+          `owner.${name}`,
+        );
+        await mkdir(ownerDirectory, { recursive: true });
+        await writeFile(
+          join(ownerDirectory, "owner.json"),
+          JSON.stringify({
+            token: name,
+            pid,
+            acquiredAt: new Date(acquiredAt).toISOString(),
+          }),
+        );
+        return path;
+      }),
+    );
+    vi.mocked(readProcessStartTimes).mockImplementation(
+      async (pids) =>
+        new Map(
+          pids.map((pid) => [
+            pid,
+            pid === process.ppid ? Date.now() : acquiredAt - 1_000,
+          ]),
+        ),
+    );
+
+    await pauseInterruptedGoals();
+
+    const statuses = await Promise.all(
+      paths.map(async (path) => (await readGoalRecord(path)).goal?.status),
+    );
+    expect(statuses).toEqual(["active", "active", "paused"]);
+    const lookups = vi.mocked(readProcessStartTimes).mock.calls;
+    expect(lookups[0]?.[0]).toHaveLength(3);
+    expect(lookups.slice(1).every(([pids]) => !pids.includes(process.pid))).toBe(
+      true,
+    );
+    const lockEntries = (await readdir(dirname(paths[0]!))).filter((name) =>
+      name.includes(".machdoch.lock"),
+    );
+    expect(lockEntries).toHaveLength(2);
+  });
+
+  it("pauses an active goal no run holds and leaves others alone", async () => {
+    const path = await saveGoal(goalPath(), "active");
+    const completePath = await saveGoal(
+      getGoalPath(directory, "finished"),
+      "complete",
+    );
     await pauseInterruptedGoals();
     expect((await readGoalRecord(path)).goal).toMatchObject({
       status: "paused",

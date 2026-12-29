@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import type {
   AgentModelImageInput,
   AgentModelStreamUsage,
@@ -51,6 +52,8 @@ export interface ClaudeInteractiveTurnInput {
   imageInputs: readonly AgentModelImageInput[];
   /** Times to resume after `--max-turns` stops the turn; null means no cap. */
   turnLimitContinuations?: number | null;
+  /** Tells Claude to decide for itself instead of showing its questions. */
+  declineQuestions?: boolean;
 }
 
 const TURN_LIMIT_CONTINUE_PROMPT =
@@ -118,9 +121,8 @@ export class ClaudeInteractiveSession implements InteractiveAgentSession {
   private readonly jobsAskedToStop = new Set<string>();
   private carriedModelCalls = 0;
   private carriedUsage: AgentModelStreamUsage | undefined;
-  private nextSteer = 1;
   private readonly requestedFastMode: boolean;
-  private readonly unattended: boolean;
+  private readonly answersQuestions: boolean;
   private readonly questionTimeout: QuestionTimeout;
 
   constructor(
@@ -142,15 +144,20 @@ export class ClaudeInteractiveSession implements InteractiveAgentSession {
       options.backgroundWaitMs,
     );
     this.requestedFastMode = options.fastMode === true;
-    this.unattended = options.unattended === true;
+    this.answersQuestions = !options.unattended && !turn.declineQuestions;
     this.questionTimeout = new QuestionTimeout(options.questionTimeoutMs);
     this.live = new AgentLiveTracker(
       {
         provider: "claude-cli",
         transport: "stream-json",
-        capabilities: this.unattended
+        capabilities: options.unattended
           ? []
-          : ["steer", "interrupt", "answer", "stop-task"],
+          : [
+              "steer",
+              "interrupt",
+              ...(this.answersQuestions ? (["answer"] as const) : []),
+              "stop-task",
+            ],
         model: options.model,
         ...(options.fastMode !== undefined
           ? { fastMode: options.fastMode }
@@ -233,7 +240,7 @@ export class ClaudeInteractiveSession implements InteractiveAgentSession {
   private steer(text: string): void {
     if (this.turnFinished || this.inputClosed) throw turnFinishedError();
     this.cancelLoginRefreshRetry();
-    const id = `steer-${this.nextSteer++}`;
+    const id = randomUUID();
     // Claude echoes the message once the turn takes it in (--replay-user-messages).
     this.live.recordSteer(id, text, "pending");
     this.sendUser(text, "next");
@@ -445,7 +452,7 @@ export class ClaudeInteractiveSession implements InteractiveAgentSession {
       this.reply(requestId, { behavior: "allow", updatedInput: input });
       return;
     }
-    if (this.unattended) {
+    if (!this.answersQuestions) {
       this.reply(requestId, { behavior: "deny", message: UNATTENDED_ANSWER });
       return;
     }
@@ -501,7 +508,7 @@ export class ClaudeInteractiveSession implements InteractiveAgentSession {
     if (
       request.mode === "url" ||
       !isRecord(request.requested_schema) ||
-      this.unattended
+      !this.answersQuestions
     ) {
       this.reply(requestId, { action: "decline" });
       return;

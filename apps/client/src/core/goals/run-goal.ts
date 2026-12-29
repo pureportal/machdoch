@@ -38,20 +38,27 @@ export type GoalTurnExecutor = (
 const MAX_USAGE_LIMIT_WAITS_PER_RUN = 5;
 const USAGE_LIMIT_RESET_GRACE_MS = 30_000;
 const USAGE_LIMIT_ACTIVITY_INTERVAL_MS = 60_000;
+const MAX_SAVED_GUIDANCE = 20;
 
 const resultText = (result: TaskExecutionResult): string =>
   result.response?.markdown.trim() || result.summary;
 
 const nativeObjective = (
   objective: string,
+  guidance: readonly string[],
   nextStep: string | undefined,
 ): string =>
-  nextStep
-    ? `${objective}\n\nNext step from the last check: ${nextStep}`.slice(
-        0,
-        MAX_GOAL_OBJECTIVE_CHARS,
-      )
-    : objective;
+  [
+    objective,
+    ...(guidance.length > 0
+      ? [
+          `Messages from the user since, which override the goal where they change it:\n${guidance.map((entry) => `- ${entry}`).join("\n")}`,
+        ]
+      : []),
+    ...(nextStep ? [`Next step from the last check: ${nextStep}`] : []),
+  ]
+    .join("\n\n")
+    .slice(0, MAX_GOAL_OBJECTIVE_CHARS);
 
 /** Cached input costs a fraction of new tokens, so it does not count. */
 const liveUncachedTokens = (live: AgentLiveState | undefined): number => {
@@ -110,6 +117,14 @@ export const executeGoalRun = async (
   let turnLive: AgentLiveState | undefined;
   let turnInProgress = false;
   let verificationCostUsd = 0;
+  const guidanceBeforeRun = record.guidance ?? [];
+  const userGuidance = (): string[] =>
+    [
+      ...guidanceBeforeRun,
+      ...(latestLive?.steering ?? []).flatMap((steer) =>
+        steer.status === "delivered" ? [steer.text] : [],
+      ),
+    ].slice(-MAX_SAVED_GUIDANCE);
   const tokensSpent = (): number =>
     tokensBeforeRun +
     Math.max(
@@ -201,10 +216,12 @@ export const executeGoalRun = async (
     reason: string,
     nextStep?: string,
   ): Promise<void> => {
+    const guidance = userGuidance();
     record = await updateGoalRecord(path, (current) =>
       current.goal?.id === goalId
         ? {
             ...current,
+            ...(guidance.length > 0 ? { guidance } : {}),
             ...(nextStep ? { nextStep } : {}),
             goal: accountGoal({
               ...current.goal,
@@ -372,6 +389,7 @@ export const executeGoalRun = async (
         signal.throwIfAborted();
         turnLive = undefined;
         turnInProgress = true;
+        const guidance = userGuidance();
         const goalBackgroundWaitMs = goal.timeBudgetMs
           ? Math.max(
               0,
@@ -402,9 +420,20 @@ export const executeGoalRun = async (
             systemPromptSections: [
               ...(options.systemPromptSections ?? []),
               `The user has explicitly set a persistent goal: ${JSON.stringify(goal.objective)}. Keep its full scope. Gather evidence of every requirement before claiming completion. Investigate obstacles and finish independent requirements before declaring the goal blocked. Missing verification is a next action, not by itself an external blocker. Do not infer new goals. Tool and approval rules remain in effect.`,
+              ...(guidance.length > 0
+                ? [
+                    `The user sent these messages while the goal ran, oldest first. Where they change what is wanted, they override the goal: ${JSON.stringify(guidance)}.`,
+                  ]
+                : []),
             ],
             ...(goal.mode === "native"
-              ? { nativeGoal: nativeObjective(goal.objective, record.nextStep) }
+              ? {
+                  nativeGoal: nativeObjective(
+                    goal.objective,
+                    guidance,
+                    record.nextStep,
+                  ),
+                }
               : {}),
           });
         } finally {
@@ -467,6 +496,7 @@ export const executeGoalRun = async (
           execute,
           {
             timeoutMs: limits.verificationMs,
+            guidance: userGuidance(),
             ...(record.verdicts?.length
               ? {
                   previousRequirements:
