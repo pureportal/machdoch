@@ -15,7 +15,7 @@ import {
 
 const LIVE_MODELS = {
   openai: "gpt-live-transcribe",
-  google: "gemini-3.5-transcribe-live",
+  google: "gemini-transcribe-live-1",
 } as const;
 
 function authorizationFailure(error: unknown): Error {

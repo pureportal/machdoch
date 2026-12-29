@@ -10,7 +10,7 @@ pub(super) const GOOGLE_TRANSCRIBER: CloudTranscriber = CloudTranscriber {
     provider: "google",
     kit_provider: "gemini",
     label: "Google Gemini",
-    model: "gemini-3.5-transcribe",
+    model: "gemini-transcribe-1",
 };
 
 pub(super) async fn transcribe_google(

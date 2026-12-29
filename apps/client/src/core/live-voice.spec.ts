@@ -192,7 +192,7 @@ describe("runLiveVoiceRequest", () => {
     ]);
     const expiresAt = now + 30 * 60_000;
     const setup = {
-      model: "models/gemini-3.5-transcribe-live",
+      model: "models/gemini-transcribe-live-1",
       generationConfig: { responseModalities: ["TEXT"] },
       inputAudioTranscription: { customVocabulary: speech.keyTerms },
       realtimeInputConfig: { automaticActivityDetection: { disabled: true } },

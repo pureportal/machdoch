@@ -638,21 +638,6 @@ export const PROVIDER_MODEL_METADATA = [
   },
   {
     provider: "google",
-    id: "gemini-4-argon",
-    label: "Gemini 4 Argon",
-    lifecycle: "stable",
-    releaseDate: "2026-10-13",
-    recommendedFor: ["coding", "vision", "computer-use"],
-    capabilities: createGoogleCapabilities({
-      contextWindowTokens: 1_048_576,
-      maxOutputTokens: 32_768,
-      computerUse: true,
-    }),
-    warnings: [],
-    source: "curated-fallback",
-  },
-  {
-    provider: "google",
     id: "gemini-3.8-flash",
     label: "Gemini 3.8 Flash",
     lifecycle: "stable",

@@ -3,7 +3,7 @@
     "call": "transcribe",
     "provider": "gemini",
     "request": {
-      "model": "gemini-3.5-transcribe",
+      "model": "gemini-transcribe-1",
       "audio": {
         "name": "speech-input.wav",
         "mediaType": "audio/wav",
@@ -53,7 +53,7 @@
         ]
       },
       "body": {
-        "model": "gemini-3.5-transcribe",
+        "model": "gemini-transcribe-1",
         "input": [
           {
             "type": "audio",

@@ -166,12 +166,6 @@ describe("provider model reasoning modes", () => {
       "medium",
       "high",
     ]);
-    expect(getReasoningModesForProviderModel("google", "gemini-4-argon")).toEqual([
-      "default",
-      "low",
-      "medium",
-      "high",
-    ]);
     for (const model of ["gemini-3.6-flash", "gemini-3.5-flash-lite"]) {
       expect(getReasoningModesForProviderModel("google", model)).toEqual([
         "default",

@@ -55,3 +55,13 @@ fn default_reference_assets_and_permission_survive_profile_revision_snapshots_an
     let data:String=store.connection.query_row("SELECT data FROM revision_profiles WHERE revision_id=?1",[imported["revisionId"].as_str().unwrap()],|row|row.get(0)).unwrap();assert_eq!(parse_json(data).unwrap()["referenceAssetIds"],json!([asset["id"]]));
     let mut damaged=archive;damaged["references"].as_object_mut().unwrap().clear();assert!(store.commit_portable_snapshot(&damaged).unwrap_err().contains("profile default reference"));
 }
+
+#[test]
+fn saved_profiles_follow_the_current_model_of_their_provider(){
+    let directory=TestDirectory::new();let mut store=directory.open();
+    let mut profile=profile();profile["dictionaryIds"]=json!([]);profile["backend"]=json!("google");profile["model"]=json!("replaced-model");profile["voiceId"]=json!("Kore");profile["direction"]=json!("calm");
+    store.connection.execute("INSERT INTO profiles(id,data) VALUES(?1,?2)",params![profile["id"].as_str().unwrap(),encode(&profile).unwrap()]).unwrap();
+    store.keep_profile_models_current().unwrap();
+    profile["model"]=json!("gemini-3.1-flash-tts-preview");
+    assert_eq!(store.execute("listProfiles",&json!({})).unwrap(),json!([profile]));
+}

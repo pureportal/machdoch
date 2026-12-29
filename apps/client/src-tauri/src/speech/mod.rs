@@ -99,6 +99,7 @@ fn service(app: &tauri::AppHandle) -> Result<Arc<SpeechService>, String> {
     SERVICE.get_or_init(|| {
         let root = app.path().app_data_dir().map_err(|_| "Speech storage location is unavailable.".to_string())?.join("speech");
         let mut store = store::SpeechStore::open(root)?;
+        store.keep_profile_models_current()?;
         let profiles = store.execute("listProfiles", &json!({}))?;
         for (backend, name, model, voice, temperature, top_p) in [("drama3","Drama 3 · Local","drama-3","",0.7,0.7),("openai","OpenAI assistant","gpt-4o-mini-tts","cedar",0.7,0.7),("google","Google assistant","gemini-3.1-flash-tts-preview","Kore",0.7,0.7),(qwen3_tts::BACKEND,"Qwen3-TTS · Local",qwen3_tts::MODEL,qwen3_tts::DEFAULT_SPEAKER,0.9,1.0)] {
             let id = format!("default-{backend}");

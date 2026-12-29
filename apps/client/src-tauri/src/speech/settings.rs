@@ -52,6 +52,7 @@ pub fn settings(store: &SpeechStore) -> Result<Value, String> {
         let model = backend_model(backend)?;
         let configured = credential(backend)?.is_some() || (backend == "sglang" && saved.and_then(|value| value["url"].as_str()).is_some());
         let mut connection = saved.cloned().unwrap_or_else(|| default_connection(backend, model));
+        connection["model"] = json!(model);
         connection["configured"] = json!(configured);
         connection["nativeRevision"] = json!(false);
         if backend=="sglang"{connection["maxSpeakers"]=json!(1);}
@@ -64,8 +65,10 @@ pub fn settings(store: &SpeechStore) -> Result<Value, String> {
 pub fn connection_snapshot(store:&SpeechStore,backend:&str)->Result<Value,String>{
     if backend=="drama3"{return Ok(super::drama3_model::connection())}
     if backend==super::qwen3_tts::BACKEND{return Ok(super::qwen3_tts::connection())}
-    let settings=raw_settings(store)?;
-    Ok(settings["connections"].as_array().and_then(|connections|connections.iter().find(|connection|connection["backend"]==backend)).cloned().unwrap_or(default_connection(backend,backend_model(backend)?)))
+    let settings=raw_settings(store)?;let model=backend_model(backend)?;
+    let mut connection=settings["connections"].as_array().and_then(|connections|connections.iter().find(|connection|connection["backend"]==backend)).cloned().unwrap_or_else(||default_connection(backend,model));
+    connection["model"]=json!(model);
+    Ok(connection)
 }
 
 fn input_fields<'a>(input: &'a Value, allowed: &[&str]) -> Result<&'a Map<String, Value>, String> {

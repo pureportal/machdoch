@@ -722,6 +722,18 @@ impl SpeechStore {
         Ok(())
     }
 
+    pub fn keep_profile_models_current(&mut self) -> Result<(), String> {
+        let mut profiles = self.execute("listProfiles", &json!({}))?;
+        for profile in profiles.as_array_mut().ok_or("Invalid profile store")? {
+            let model = super::settings::backend_model(profile["backend"].as_str().ok_or("Choose a speech backend.")?)?;
+            if profile["model"] != model {
+                profile["model"] = json!(model);
+                self.connection.execute("UPDATE profiles SET data=?1 WHERE id=?2", params![encode(profile)?, identifier(profile, "id")?]).map_err(error)?;
+            }
+        }
+        Ok(())
+    }
+
     pub fn recover_interrupted(&mut self) -> Result<(), String> {
         let transaction = self.connection.transaction_with_behavior(TransactionBehavior::Immediate).map_err(error)?;
         let jobs: Vec<(String, String)> = {
