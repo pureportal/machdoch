@@ -1069,6 +1069,8 @@ export class FleetCliProductRuntime {
       case "retry-queued-message":
       case "remove-queued-attachment":
       case "clear-queued-attachments":
+      case "pause-queue":
+      case "resume-queue":
       case "set-running-message-action":
       case "remove-attachment":
       case "clear-attachments":
@@ -1077,6 +1079,7 @@ export class FleetCliProductRuntime {
       case "import-context-packs":
       case "save-message-context-pack":
       case "speak-message":
+      case "share-message":
       case "stop-speaking":
       case "set-auto-speak":
       case "set-speech-input-recording":

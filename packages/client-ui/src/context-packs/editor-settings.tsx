@@ -13,7 +13,7 @@ import {
   PROMPT_ENHANCEMENT_MODES,
   type PromptEnhancementMode,
 } from "../composer/prompt-enhancement-options";
-import { getProviderLabel } from "../common/provider-labels";
+import { getProviderLabel } from "@machdoch/product-ui/provider-labels";
 import { getContextPackModeLabel } from "./helpers";
 import type { SmartContextPackSettingOverrides } from "./model";
 import type { PackModelOption } from "./editor";

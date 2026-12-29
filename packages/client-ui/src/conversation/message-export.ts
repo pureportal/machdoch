@@ -24,6 +24,7 @@ const createMessageExportElement = (bubble: HTMLElement): HTMLElement => {
 
   const style = getComputedStyle(bubble);
   Object.assign(clone.style, {
+    display: "block",
     position: "fixed",
     left: "-100000px",
     top: "0",

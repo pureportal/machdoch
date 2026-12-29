@@ -105,7 +105,7 @@ import {
   getModelLabelForProvider,
   type RuntimeProvider,
 } from "../../model-catalog";
-import { getProviderLabel } from "@machdoch/client-ui/provider-labels";
+import { getProviderLabel } from "@machdoch/product-ui/provider-labels";
 import { getReasoningModesForProvider } from "../../reasoning-options";
 import {
   beginCrossWindowOperation,
@@ -116,6 +116,8 @@ import { createFleetComposerText } from "./fleet-composer-text";
 import { getRenderedMessageContent } from "./execution-message";
 import { getMessageWorkspaceRoot } from "./message-workspace";
 import { useFleetSessionData } from "./use-fleet-session-data";
+import { sessionNeedsInput } from "./session-needs-input";
+import type { MessageShareRequest } from "./use-message-sharing";
 import { selectFleetSessionWindow } from "./fleet-session-window";
 import { getRetryableAgentMessageIds } from "@machdoch/client-ui/conversation/retryable-messages";
 import {
@@ -409,6 +411,7 @@ const createSessionSnapshot = (
     canResetTime: !isQuickVoiceSession(session),
     canMoveToTop: !isQuickVoiceSession(session),
     unread: hasUnreadCompletedSessionResponse(session),
+    ...(sessionNeedsInput(session) ? { needsInput: true } : {}),
     canDelete: canDeleteSession(session),
     canArchive: canArchiveSession(session),
     canPin: canPinSession(session),
@@ -754,6 +757,8 @@ export const useFleetControl = (options: {
   onQueuedMessageReorder: (messageId: string, targetIndex: number) => void;
   onQueuedMessageRemove: (messageId: string) => void;
   onQueuedMessageRetry: (messageId: string) => void;
+  onQueuePausedChange: (sessionId: string, paused: boolean) => void;
+  onShareMessage: (request: MessageShareRequest) => boolean;
   onQueuedMessageRemoveContextAttachment: (
     messageId: string,
     attachmentId: string,
@@ -1247,6 +1252,7 @@ export const useFleetControl = (options: {
           : {}),
         runningTaskMessageAction: options.runningTaskMessageAction,
         canSteerRunningTask: options.canSteerRunningTask,
+        queuePaused: options.activeSession.queuePausedAt !== undefined,
       },
       runtime: {
         loading: options.runtimeLoading,
@@ -1764,6 +1770,19 @@ export const useFleetControl = (options: {
           break;
         }
 
+        case "pause-queue":
+        case "resume-queue": {
+          if (isQuickVoiceSession(sourceSession))
+            throw new NonRetryableFleetCommandError(
+              "Quick Chat has no message queue.",
+            );
+          options.onQueuePausedChange(
+            sourceSession.id,
+            command.kind === "pause-queue",
+          );
+          break;
+        }
+
         case "reset-session-time":
         case "move-session-to-top": {
           if (isQuickVoiceSession(sourceSession))
@@ -2173,6 +2192,23 @@ export const useFleetControl = (options: {
 
           if (targetMessage) {
             options.onSaveMessageAsContextPack(targetMessage);
+          }
+          break;
+        }
+
+        case "share-message": {
+          if (
+            !command.messageId ||
+            !command.targetSessionId ||
+            !options.onShareMessage({
+              sourceSessionId: sourceSession.id,
+              messageId: command.messageId,
+              targetSessionId: command.targetSessionId,
+            })
+          ) {
+            throw new NonRetryableFleetCommandError(
+              "The message could not be sent to that chat.",
+            );
           }
           break;
         }

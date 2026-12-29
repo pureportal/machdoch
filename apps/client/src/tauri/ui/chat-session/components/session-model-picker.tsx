@@ -16,7 +16,7 @@ import {
   getModelLabelForProvider,
   type RuntimeProvider,
 } from "../../model-catalog";
-import { getProviderLabel } from "@machdoch/client-ui/provider-labels";
+import { getProviderLabel } from "@machdoch/product-ui/provider-labels";
 import { loadProviderModelCatalog } from "../../runtime";
 import { useProviderModelCatalog } from "../../use-provider-model-catalog";
 

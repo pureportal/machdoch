@@ -15,7 +15,6 @@ const page = (start: number, end: number, total = 100) => ({
   sessionIds: Array.from({ length: total }, (_, index) => `${index}`),
   projects: [],
   tags: [],
-  statuses: [],
 });
 const query: SessionIndexQuery = {
   offset: 0,
@@ -23,7 +22,7 @@ const query: SessionIndexQuery = {
   query: "",
   scope: "all",
   statuses: [],
-  project: "__all_projects__",
+  projectFilter: { mode: "include", projectIds: [] },
   tags: [],
 };
 
@@ -33,7 +32,12 @@ it("keeps every loaded session page when the live snapshot refreshes", async () 
     .mockImplementation(async (args: SessionIndexQuery) =>
       args.offset === 0 ? page(0, 80) : page(80, 100),
     );
-  const source = { index, export: vi.fn(), import: vi.fn() };
+  const source = {
+    index,
+    messages: vi.fn(),
+    export: vi.fn(),
+    import: vi.fn(),
+  };
   const { result, rerender } = renderHook(
     (identity) => useSessionIndex(source, query, identity),
     { initialProps: "first" },
@@ -62,7 +66,12 @@ it("ignores an earlier query that resolves after a newer query", async () => {
         }),
     )
     .mockResolvedValueOnce(page(89, 90, 90));
-  const source = { index, export: vi.fn(), import: vi.fn() };
+  const source = {
+    index,
+    messages: vi.fn(),
+    export: vi.fn(),
+    import: vi.fn(),
+  };
   const { result, rerender } = renderHook(
     (value) => useSessionIndex(source, value, "snapshot"),
     { initialProps: query },

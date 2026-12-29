@@ -163,7 +163,7 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@machdoch/media-studio/tauri/ui/components/ui/popover.js";
-import { ScrollArea } from "../components/ui/scroll-area";
+import { ScrollArea } from "@machdoch/media-studio/tauri/ui/components/ui/scroll-area.js";
 import { SearchField } from "@machdoch/media-studio/tauri/ui/components/ui/search-field.js";
 import {
   SUBMIT_SHORTCUT_ACTION_PROPS,

@@ -8,7 +8,6 @@ export function SessionArchiveControls({
 }): React.ReactElement {
   const {
     fileInput,
-    error,
     disabled,
     canExport,
     requestImport,
@@ -48,11 +47,6 @@ export function SessionArchiveControls({
           if (file) void importFile(file);
         }}
       />
-      {error ? (
-        <p role="alert" className="m-product-inline-error">
-          {error}
-        </p>
-      ) : null}
     </>
   );
 }

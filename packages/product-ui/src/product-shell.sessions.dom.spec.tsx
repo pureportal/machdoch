@@ -20,7 +20,19 @@ vi.mock("./responsive-layout", () => ({
 
 afterEach(cleanup);
 
-function setup(settingsHref?: string, servicesHref?: string) {
+interface SetupOptions {
+  settingsHref?: string;
+  servicesHref?: string;
+  activeSessionId?: string;
+  commandError?: string;
+}
+
+function setup({
+  settingsHref,
+  servicesHref,
+  activeSessionId = "session-1",
+  commandError,
+}: SetupOptions = {}) {
   const snapshot = productSnapshotSchema.parse(fixture.response.snapshot);
   snapshot.shell!.sessions = [
     {
@@ -44,7 +56,7 @@ function setup(settingsHref?: string, servicesHref?: string) {
       canBranch: true,
     },
   ];
-  snapshot.shell!.activeSessionId = "session-1";
+  snapshot.shell!.activeSessionId = activeSessionId;
   const page: SessionIndexPage = {
     sessions: snapshot.shell!.sessions,
     sessionIds: snapshot.shell!.sessions.map(({ id }) => id),
@@ -52,7 +64,6 @@ function setup(settingsHref?: string, servicesHref?: string) {
     nextOffset: null,
     projects: [],
     tags: [],
-    statuses: [],
   };
   let resolve!: (value: SessionIndexPage) => void;
   let reject!: (error: Error) => void;
@@ -63,10 +74,16 @@ function setup(settingsHref?: string, servicesHref?: string) {
         reject = onReject;
       }),
   );
+  const onDismissCommandError = vi.fn();
   render(
     <ProductShell
+      SessionHeader={({ onOpenSessions }) => (
+        <button onClick={onOpenSessions}>Open sessions</button>
+      )}
       Composer={() => null}
       Conversation={() => null}
+      commandError={commandError ?? null}
+      onDismissCommandError={onDismissCommandError}
       instanceName="Device"
       initialView="chat"
       settingsHref={settingsHref}
@@ -77,12 +94,18 @@ function setup(settingsHref?: string, servicesHref?: string) {
       drafts={createComposerDraftStore()}
       onCommand={vi.fn().mockResolvedValue(true)}
       onRefresh={vi.fn()}
-      sessionData={{ index, export: vi.fn(), import: vi.fn() }}
+      sessionData={{
+        index,
+        messages: vi.fn(),
+        export: vi.fn(),
+        import: vi.fn(),
+      }}
     />,
   );
   return {
     index,
     page,
+    onDismissCommandError,
     resolve: () => resolve(page),
     reject: () => reject(new Error("Device is unavailable. Retry.")),
   };
@@ -93,31 +116,23 @@ it("preloads chats before the mobile drawer opens and retains them on reopen", a
   expect(screen.queryByRole("dialog", { name: "Sessions" })).toBeNull();
   expect(source.index).toHaveBeenCalledOnce();
   await act(async () => source.resolve());
-  fireEvent.click(
-    screen.getByRole("button", { name: "Sessions" }),
-  );
+  fireEvent.click(screen.getByRole("button", { name: "Open sessions" }));
   const rows = () => document.querySelectorAll(".m-product-session-item");
   expect(rows()).toHaveLength(source.page.sessions.length);
   expect(screen.queryByRole("status", { name: "Loading sessions" })).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "Close sessions" }));
-  fireEvent.click(
-    screen.getByRole("button", { name: "Sessions" }),
-  );
+  fireEvent.click(screen.getByRole("button", { name: "Open sessions" }));
   expect(rows()).toHaveLength(source.page.sessions.length);
   expect(source.index).toHaveBeenCalledOnce();
 });
 
 it("keeps a slow request across drawer closes and shows loading until it completes", async () => {
   const source = setup();
-  fireEvent.click(
-    screen.getByRole("button", { name: "Sessions" }),
-  );
+  fireEvent.click(screen.getByRole("button", { name: "Open sessions" }));
   expect(screen.getByRole("status", { name: "Loading sessions" })).toBeTruthy();
   expect(screen.queryByText("No sessions")).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "Close sessions" }));
-  fireEvent.click(
-    screen.getByRole("button", { name: "Sessions" }),
-  );
+  fireEvent.click(screen.getByRole("button", { name: "Open sessions" }));
   expect(source.index).toHaveBeenCalledOnce();
   await act(async () => source.resolve());
   expect(document.querySelectorAll(".m-product-session-item")).toHaveLength(
@@ -128,9 +143,7 @@ it("keeps a slow request across drawer closes and shows loading until it complet
 
 it("shows a recoverable load error and distinguishes an empty result from loading", async () => {
   const source = setup();
-  fireEvent.click(
-    screen.getByRole("button", { name: "Sessions" }),
-  );
+  fireEvent.click(screen.getByRole("button", { name: "Open sessions" }));
   await act(async () => source.reject());
   expect(screen.getByRole("alert").textContent).toContain(
     "Device is unavailable",
@@ -146,7 +159,7 @@ it("shows a recoverable load error and distinguishes an empty result from loadin
 });
 
 it("isolates the settings overlay and returns focus when it closes", () => {
-  setup("/settings.html");
+  setup({ settingsHref: "/settings.html" });
   const opener = screen.getAllByRole("button", { name: "Settings" }).at(-1)!;
   opener.focus();
   fireEvent.click(opener);
@@ -179,15 +192,15 @@ it("names the browser tab after the open chat and device", () => {
 });
 
 it("opens services inside the instance app instead of leaving it", () => {
-  setup(undefined, "/instances/device/runs");
+  setup({ servicesHref: "/instances/device/runs" });
   fireEvent.click(screen.getByRole("button", { name: "Services & previews" }));
-  const frame = document.querySelector("iframe[title=\"Services & previews\"]")!;
+  const frame = document.querySelector('iframe[title="Services & previews"]')!;
   expect(frame.getAttribute("src")).toBe("/instances/device/runs");
   expect(document.querySelector('a[href="/instances/device/runs"]')).toBeNull();
 });
 
 it("tells embedded views when they are hidden", () => {
-  setup(undefined, "/instances/device/runs");
+  setup({ servicesHref: "/instances/device/runs" });
   fireEvent.click(screen.getByRole("button", { name: "Services & previews" }));
   const frame = document.querySelector<HTMLIFrameElement>(
     'iframe[title="Services & previews"]',
@@ -203,4 +216,20 @@ it("tells embedded views when they are hidden", () => {
     { type: "machdoch:view-visibility", visible: true },
     window.location.origin,
   );
+});
+
+it("opens the chat list when no chat is selected", async () => {
+  const source = setup({ activeSessionId: "missing" });
+  await act(async () => source.resolve());
+  fireEvent.click(screen.getByRole("button", { name: "Open sessions" }));
+  expect(screen.getByRole("dialog", { name: "Sessions" })).toBeTruthy();
+});
+
+it("keeps a failed command visible until it is dismissed", () => {
+  const source = setup({ commandError: "The device rejected the change." });
+  expect(screen.getByRole("alert").textContent).toContain(
+    "The device rejected the change.",
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Dismiss" }));
+  expect(source.onDismissCommandError).toHaveBeenCalledOnce();
 });

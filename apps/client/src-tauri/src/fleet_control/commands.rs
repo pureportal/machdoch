@@ -82,6 +82,8 @@ pub struct FleetControlCommandEvent {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(super) message_id: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    pub(super) target_session_id: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub(super) run_id: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(super) flow_id: Option<String>,
@@ -154,6 +156,7 @@ struct NormalizedCommandFields {
     attachment_id: Option<String>,
     context_pack_id: Option<String>,
     message_id: Option<String>,
+    target_session_id: Option<String>,
     run_id: Option<String>,
     flow_id: Option<String>,
     scope: Option<String>,
@@ -220,6 +223,7 @@ pub(super) fn normalize_command(
         attachment_id: fields.attachment_id,
         context_pack_id: fields.context_pack_id,
         message_id: fields.message_id,
+        target_session_id: fields.target_session_id,
         run_id: fields.run_id,
         flow_id: fields.flow_id,
         scope: fields.scope,
@@ -422,6 +426,11 @@ fn normalize_command_fields(
         "This machdoch.cloud command requires a messageId.",
     )?;
 
+    let target_session_id = optional_trimmed_string(request.target_session_id.as_deref());
+    if kind == "share-message" && target_session_id.is_none() {
+        return Err("Sending to a chat requires a targetSessionId.".to_string());
+    }
+
     let run_id = optional_trimmed_string(request.run_id.as_deref());
     require_value(
         requirements.run_id,
@@ -516,6 +525,7 @@ fn normalize_command_fields(
         attachment_id,
         context_pack_id,
         message_id,
+        target_session_id,
         run_id,
         flow_id,
         scope,
@@ -582,6 +592,7 @@ pub(super) fn command_payloads_match(
         && left.attachment_id == right.attachment_id
         && left.context_pack_id == right.context_pack_id
         && left.message_id == right.message_id
+        && left.target_session_id == right.target_session_id
         && left.run_id == right.run_id
         && left.flow_id == right.flow_id
         && left.scope == right.scope
@@ -628,6 +639,7 @@ pub(super) fn command_payload_hash(event: &FleetControlCommandEvent) -> String {
         "attachmentId": event.attachment_id,
         "contextPackId": event.context_pack_id,
         "messageId": event.message_id,
+        "targetSessionId": event.target_session_id,
         "runId": event.run_id,
         "flowId": event.flow_id,
         "scope": event.scope,

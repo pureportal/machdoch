@@ -18,9 +18,11 @@ import {
   type JSX,
 } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { ScrollToNewestButton } from "../components/scroll-to-newest-button";
-import { ScrollToTopButton } from "../components/scroll-to-top-button";
-import { useNewestMessageScroll } from "./use-newest-message-scroll";
+import {
+  ScrollToNewestButton,
+  ScrollToTopButton,
+} from "@machdoch/client-ui/conversation/scroll-buttons";
+import { useNewestMessageScroll } from "@machdoch/client-ui/conversation/use-newest-message-scroll";
 
 interface ViewportMetrics {
   scrollHeight: number;
@@ -62,12 +64,14 @@ const ChatHarness = ({
   resetKey = "session-1",
   mounted = true,
   viewportKey = "viewport",
+  editing = false,
   metrics,
 }: {
   contentKey?: unknown;
   resetKey?: string;
   mounted?: boolean;
   viewportKey?: string;
+  editing?: boolean;
   metrics: ViewportMetrics;
 }): JSX.Element => {
   const [draft, setDraft] = useState("");
@@ -113,6 +117,12 @@ const ChatHarness = ({
           createElement(
             "div",
             { key: resetKey },
+            editing
+              ? createElement("textarea", {
+                  autoFocus: true,
+                  "aria-label": "Edit message",
+                })
+              : null,
             createElement("div", { ref: newestMessageScroll.bottomRef }),
           ),
         )
@@ -122,14 +132,16 @@ const ChatHarness = ({
       value: draft,
       onChange: handleDraftChange,
     }),
-    createElement(ScrollToTopButton, {
-      visible: newestMessageScroll.showScrollToTopButton,
-      onClick: newestMessageScroll.scrollToTop,
-    }),
-    createElement(ScrollToNewestButton, {
-      visible: newestMessageScroll.showScrollToNewestButton,
-      onClick: newestMessageScroll.scrollToNewest,
-    }),
+    newestMessageScroll.showScrollToTopButton
+      ? createElement(ScrollToTopButton, {
+          onClick: newestMessageScroll.scrollToTop,
+        })
+      : null,
+    newestMessageScroll.showScrollToNewestButton
+      ? createElement(ScrollToNewestButton, {
+          onClick: newestMessageScroll.scrollToNewest,
+        })
+      : null,
   );
 };
 
@@ -263,6 +275,26 @@ describe("useNewestMessageScroll", () => {
     );
 
     expect(viewport.scrollTop).toBe(920);
+  });
+
+  it("keeps the position while a message is edited and follows again afterwards", () => {
+    const metrics = { scrollHeight: 1_000, clientHeight: 200 };
+    const view = render(createElement(ChatHarness, { metrics }));
+    const viewport = screen.getByTestId("conversation-viewport");
+
+    view.rerender(createElement(ChatHarness, { metrics, editing: true }));
+    metrics.scrollHeight = 1_120;
+    act(() => resizeObservers[0]?.notify());
+
+    expect(viewport.scrollTop).toBe(800);
+
+    view.rerender(createElement(ChatHarness, { metrics }));
+    metrics.scrollHeight = 1_000;
+    act(() => resizeObservers[0]?.notify());
+    metrics.scrollHeight = 1_200;
+    act(() => resizeObservers[0]?.notify());
+
+    expect(viewport.scrollTop).toBe(1_000);
   });
 
   it("shows the button only outside the near-bottom threshold", () => {

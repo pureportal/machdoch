@@ -46,6 +46,10 @@ const scrollViewportToBottom = (scrollViewport: HTMLElement): void => {
   );
 };
 
+const isTypingInside = (scrollViewport: HTMLElement): boolean =>
+  document.activeElement instanceof HTMLTextAreaElement &&
+  scrollViewport.contains(document.activeElement);
+
 const findScrollViewport = (bottomElement: HTMLElement): HTMLElement | null => {
   return bottomElement.closest<HTMLElement>(
     '[data-slot="scroll-area-viewport"]',
@@ -173,7 +177,7 @@ export const useNewestMessageScroll = ({
                   previousScrollMetrics.clientHeight,
                 ));
 
-            if (wasPinnedToNewest) {
+            if (wasPinnedToNewest && !isTypingInside(scrollViewport)) {
               scrollViewportToBottom(scrollViewport);
             }
 
@@ -203,7 +207,7 @@ export const useNewestMessageScroll = ({
       return;
     }
 
-    if (isScrollPinnedToNewestRef.current) {
+    if (isScrollPinnedToNewestRef.current && !isTypingInside(scrollViewport)) {
       scrollViewportToBottom(scrollViewport);
       setShowScrollToNewestButton(false);
     } else {

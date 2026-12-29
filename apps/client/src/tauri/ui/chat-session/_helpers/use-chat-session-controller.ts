@@ -7300,6 +7300,22 @@ export const useChatSessionController = (
     refreshInstructions: refreshInstructionRegistry,
   });
 
+  const messageSharing = useMessageSharing({
+    sessions: state.shellState.sessions,
+    activeSessionId: state.activeSession.id,
+    onActivateSession: state.setActiveSessionId,
+    onSubmitMessage: ({ sessionId, prompt, reference }) =>
+      remoteSessionMessageSubmitRef.current({
+        sessionId,
+        prompt,
+        promptEnhancementMode: "off",
+        interviewEnabled: false,
+        contextAttachments: [],
+        preserveDraft: true,
+        reference,
+      }),
+  });
+
   useFleetControl({
     hasHydrated: state.hasHydrated,
     shellState: state.shellState,
@@ -7517,6 +7533,8 @@ export const useChatSessionController = (
     onQueuedMessageReorder: handleQueuedMessageReorder,
     onQueuedMessageRemove: handleQueuedMessageRemove,
     onQueuedMessageRetry: handleQueuedMessageRetry,
+    onQueuePausedChange: handleQueuePausedChange,
+    onShareMessage: messageSharing.sendMessage,
     onQueuedMessageRemoveContextAttachment:
       handleQueuedMessageRemoveContextAttachment,
     onQueuedMessageClearContextAttachments:
@@ -7532,22 +7550,6 @@ export const useChatSessionController = (
       }
       await speechInput.setRecording(recording);
     },
-  });
-
-  const messageSharing = useMessageSharing({
-    sessions: state.shellState.sessions,
-    activeSessionId: state.activeSession.id,
-    onActivateSession: state.setActiveSessionId,
-    onSubmitMessage: ({ sessionId, prompt, reference }) =>
-      remoteSessionMessageSubmitRef.current({
-        sessionId,
-        prompt,
-        promptEnhancementMode: "off",
-        interviewEnabled: false,
-        contextAttachments: [],
-        preserveDraft: true,
-        reference,
-      }),
   });
 
   useAgentSessionControl({
@@ -8498,9 +8500,10 @@ export const useChatSessionController = (
                   : {}),
                 contextAttachments: submission.contextAttachments,
               };
-              // Attachments and enhanced prompts need a turn of their own.
+              // Goal commands, attachments and enhanced prompts need a turn of their own.
               if (
                 !taskId ||
+                isGoalCommand(task) ||
                 getAgentControlEndpoint(taskId)?.capabilities.includes(
                   "steer",
                 ) !== true ||

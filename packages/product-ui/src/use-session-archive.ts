@@ -34,6 +34,7 @@ export function useSessionArchive({
   return {
     fileInput,
     error,
+    dismissError: () => setError(null),
     disabled: blocked,
     canExport: sessionIds.length > 0,
     requestImport: () => {

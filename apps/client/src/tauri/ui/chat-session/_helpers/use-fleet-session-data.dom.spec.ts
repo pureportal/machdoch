@@ -10,7 +10,6 @@ import {
   type ChatSessionMessage,
 } from "../../chat-session.model";
 import type { ProductSession } from "@machdoch/fleet-protocol";
-import { ALL_SESSION_PROJECTS_FILTER } from "@machdoch/product-ui";
 import type { ChatSessionContextAttachment } from "@machdoch/client-ui/composer/model";
 import { createInitialThinkingTrace } from "../../task-thinking.model";
 
@@ -152,7 +151,7 @@ it("does not read transcript content until a session search is entered", async (
     query: "  ",
     scope: "all",
     statuses: [],
-    project: ALL_SESSION_PROJECTS_FILTER,
+    projectFilter: { mode: "include", projectIds: [] },
     tags: [],
   };
   const listing = await send("get_session_index", query);
@@ -190,7 +189,7 @@ it("uses native content search across the full session index", async () => {
     query: "hidden transcript",
     scope: "all",
     statuses: [],
-    project: ALL_SESSION_PROJECTS_FILTER,
+    projectFilter: { mode: "include", projectIds: [] },
     tags: [],
   });
   expect(response.error).toBeNull();
@@ -203,7 +202,7 @@ it("uses native content search across the full session index", async () => {
 });
 
 it("keeps Quick Chat and its workspace out of the session index", async () => {
-  const { send } = setup([
+  const { send, options } = setup([
     createSession({
       id: "quick",
       specialSession: "quick-voice",
@@ -211,13 +210,14 @@ it("keeps Quick Chat and its workspace out of the session index", async () => {
     }),
     createSession({ id: "session", workspace: "C:/foxytail" }),
   ]);
+  options.state.recentWorkspaces = ["C:/foxytail"];
   const response = await send("get_session_index", {
     offset: 0,
     limit: 80,
     query: "",
     scope: "all",
     statuses: [],
-    project: ALL_SESSION_PROJECTS_FILTER,
+    projectFilter: { mode: "include", projectIds: [] },
     tags: [],
   });
   expect(response.error).toBeNull();

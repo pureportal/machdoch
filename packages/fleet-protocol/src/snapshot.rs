@@ -330,6 +330,7 @@ fn product_shell_shape() -> Shape {
             enumeration(&["steer", "queue", "stop-and-send"]),
         ),
         optional("canSteerRunningTask", Shape::Bool),
+        optional("queuePaused", Shape::Bool),
         optional("draftRevision", Shape::Integer),
         optional("textTruncated", Shape::Bool),
         optional("imageInputSupported", Shape::Bool),

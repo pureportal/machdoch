@@ -17,7 +17,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@machdoch/media-studio/tauri/ui/components/ui/dialog.js";
-import { ScrollArea } from "../../components/ui/scroll-area";
+import { ScrollArea } from "@machdoch/media-studio/tauri/ui/components/ui/scroll-area.js";
 import {
   SUBMIT_SHORTCUT_ACTION_PROPS,
   SubmitShortcut,

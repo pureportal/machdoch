@@ -4,10 +4,10 @@ import type { ProductCommand, ProductSnapshot } from "@machdoch/fleet-protocol";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ComponentType } from "react";
 import type { RemoteComposerProps } from "./remote-composer-props";
-import type { RemoteConversationProps } from "./conversation";
+import type { RemoteConversationProps } from "./remote-conversation-props";
+import type { RemoteSessionHeaderProps } from "./remote-session-header-props";
 import type { ProductRuntime } from "./product-runtime";
 import { ProductShell } from "./product-shell";
-import type { SessionHeaderAccessoryProps } from "./session-header";
 import type { ProductView } from "./product-rail";
 import { SnapshotRefreshCoordinator } from "./snapshot-refresh-coordinator";
 import { shareStructure } from "./share-structure";
@@ -24,6 +24,8 @@ import type { SessionSidebarCommandState } from "./session-sidebar-commands-stat
 const snapshotRefreshIntervalMs = 1_500;
 const activeSnapshotRefreshIntervalMs = 750;
 const cachedSessionLimit = 20;
+const snapshotRetryDelayMs = 500;
+const toleratedSnapshotFailures = 1;
 
 interface RuntimeLifecycle {
   binding: { runtime: ProductRuntime };
@@ -36,23 +38,23 @@ interface RuntimeLifecycle {
 export function RemoteProductApp({
   Composer,
   Conversation,
+  SessionHeader,
   SidebarCommands,
-  SessionHeaderAccessory,
   initialView,
   instanceName,
   runtime,
   sessionData,
+  sessionFilterStorageKey,
 }: {
   Composer: ComponentType<RemoteComposerProps>;
   Conversation: ComponentType<RemoteConversationProps>;
+  SessionHeader: ComponentType<RemoteSessionHeaderProps>;
   SidebarCommands?: ComponentType<SessionSidebarCommandState> | undefined;
-  SessionHeaderAccessory?:
-    | ComponentType<SessionHeaderAccessoryProps>
-    | undefined;
   initialView?: ProductView;
   instanceName: string;
   runtime: ProductRuntime;
   sessionData?: SessionDataSource | undefined;
+  sessionFilterStorageKey: string;
 }): React.ReactElement {
   const [snapshot, setSnapshot] = useState<ProductSnapshot | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -90,6 +92,8 @@ export function RemoteProductApp({
     const controller = new AbortController();
     let replying = false;
     let pollTimer: number | undefined;
+    let retryTimer: number | undefined;
+    let consecutiveFailures = 0;
     const refreshCoordinator = new SnapshotRefreshCoordinator({
       fetchSnapshot: (signal) => runtimeBinding.runtime.getSnapshot(signal),
       onSnapshot: (nextSnapshot) => {
@@ -124,12 +128,22 @@ export function RemoteProductApp({
               ? previous
               : shared;
           });
+          consecutiveFailures = 0;
           setError(null);
           lifecycle.disconnected = false;
         }
       },
       onError: (reason) => {
         if (!controller.signal.aborted) {
+          consecutiveFailures += 1;
+          if (consecutiveFailures <= toleratedSnapshotFailures) {
+            window.clearTimeout(retryTimer);
+            retryTimer = window.setTimeout(
+              () => void refreshCoordinator.poll(controller.signal),
+              snapshotRetryDelayMs,
+            );
+            return;
+          }
           lifecycle.disconnected = true;
           setError(
             reason instanceof Error
@@ -174,6 +188,7 @@ export function RemoteProductApp({
         lifecycleRef.current = null;
       }
       window.clearTimeout(pollTimer);
+      window.clearTimeout(retryTimer);
       document.removeEventListener("visibilitychange", refreshWhenVisible);
       window.removeEventListener("online", refreshWhenVisible);
     };
@@ -258,7 +273,7 @@ export function RemoteProductApp({
       Composer={Composer}
       Conversation={Conversation}
       SidebarCommands={SidebarCommands}
-      SessionHeaderAccessory={SessionHeaderAccessory}
+      SessionHeader={SessionHeader}
       {...(initialView ? { initialView } : {})}
       drafts={drafts}
       mediaHref={runtime.mediaHref}
@@ -279,6 +294,7 @@ export function RemoteProductApp({
       onCommand={execute}
       onRefresh={refresh}
       sessionData={sessionData}
+      sessionFilterStorageKey={sessionFilterStorageKey}
     />
   );
 }

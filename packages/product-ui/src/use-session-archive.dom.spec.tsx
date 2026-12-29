@@ -8,6 +8,7 @@ it("imports a selected file after a background refresh and prevents overlapping 
   let complete: () => void = () => {};
   const source = {
     index: vi.fn(),
+    messages: vi.fn(),
     export: vi.fn(),
     import: vi.fn(
       () =>
@@ -49,6 +50,7 @@ it("imports a selected file after a background refresh and prevents overlapping 
 it("reports failed imports and permits a later retry", async () => {
   const source = {
     index: vi.fn(),
+    messages: vi.fn(),
     export: vi.fn(),
     import: vi
       .fn()

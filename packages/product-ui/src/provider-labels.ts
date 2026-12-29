@@ -8,8 +8,10 @@ export const PROVIDER_LABELS: Record<RuntimeProvider, string> = {
   "codex-cli": "Codex CLI",
   "claude-cli": "Claude CLI",
   "copilot-cli": "Copilot CLI",
+  local: "Local",
 };
 
-export const getProviderLabel = (provider: RuntimeProvider): string => {
-  return PROVIDER_LABELS[provider];
-};
+export const getProviderLabel = (provider: string): string =>
+  Object.hasOwn(PROVIDER_LABELS, provider)
+    ? PROVIDER_LABELS[provider as RuntimeProvider]
+    : provider;

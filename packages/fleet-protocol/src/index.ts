@@ -605,6 +605,14 @@ const simpleSessionCommandSchema = z.discriminatedUnion("kind", [
     ...sessionCommandShape,
     kind: z.literal("clear-attachments"),
   }),
+  z.strictObject({
+    ...sessionCommandShape,
+    kind: z.literal("pause-queue"),
+  }),
+  z.strictObject({
+    ...sessionCommandShape,
+    kind: z.literal("resume-queue"),
+  }),
 ]);
 
 export const productMediaTargetSchema = z.enum(["image", "svg"]);
@@ -1327,6 +1335,12 @@ export const productCommandSchema = z
       messageId: identifier,
     }),
     z.strictObject({
+      ...sessionCommandShape,
+      kind: z.literal("share-message"),
+      messageId: identifier,
+      targetSessionId: identifier,
+    }),
+    z.strictObject({
       ...baseCommandShape,
       kind: z.literal("stop-speaking"),
     }),
@@ -1370,6 +1384,16 @@ export const productCommandSchema = z
     }),
   ])
   .superRefine((command, context) => {
+    if (
+      command.kind === "share-message" &&
+      command.targetSessionId === command.sessionId
+    ) {
+      context.addIssue({
+        code: "custom",
+        path: ["targetSessionId"],
+        message: "Choose a different chat.",
+      });
+    }
     if (
       command.kind === "generate-media" &&
       !(
@@ -1457,6 +1481,7 @@ export const productSessionSchema = z.strictObject({
   canResetTime: z.boolean().optional(),
   canMoveToTop: z.boolean().optional(),
   unread: z.boolean().optional(),
+  needsInput: z.boolean().optional(),
   canDelete: z.boolean(),
   canArchive: z.boolean(),
   canPin: z.boolean(),

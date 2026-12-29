@@ -1,6 +1,9 @@
 import {
+  DEFAULT_SESSION_PROJECT_FILTER,
   SESSION_PROJECT_FILTER_MODES,
   WorkspaceIcon,
+  rankWorkspaceOptions,
+  toggleSessionProjectFilterProject,
   type SessionProjectFilter,
 } from "@machdoch/product-ui";
 import { Check, ChevronDown, RotateCcw, Search, X } from "lucide-react";
@@ -19,11 +22,6 @@ import {
   ALL_SESSION_PROJECTS_FILTER,
   type SessionHistoryProjectFacet,
 } from "../_helpers/session-history-index";
-import {
-  DEFAULT_SESSION_PROJECT_FILTER,
-  toggleSessionProjectFilterProject,
-} from "../_helpers/session-project-filter";
-import { rankWorkspaceOptions } from "../_helpers/workspace-option-search";
 
 const OPTION_SELECTOR = "[data-project-filter-option]";
 

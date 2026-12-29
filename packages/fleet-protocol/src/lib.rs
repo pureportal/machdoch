@@ -1219,6 +1219,8 @@ pub struct ProductCommand {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub message_id: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub target_session_id: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub run_id: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub flow_id: Option<String>,
@@ -1270,6 +1272,8 @@ pub enum ProductCommandKind {
     ClearSessionHistory,
     ResetSessionTime,
     MoveSessionToTop,
+    PauseQueue,
+    ResumeQueue,
     ClearSessionMode,
     ClearSessionReasoning,
     UpdateDraft,
@@ -1314,6 +1318,7 @@ pub enum ProductCommandKind {
     DeleteContextPack,
     SaveMessageContextPack,
     SpeakMessage,
+    ShareMessage,
     StopSpeaking,
     SetAutoSpeak,
     SetSpeechInputRecording,
@@ -1403,6 +1408,8 @@ struct RawProductCommand {
     context_pack_id: Option<String>,
     #[serde(default)]
     message_id: Option<String>,
+    #[serde(default)]
+    target_session_id: Option<String>,
     #[serde(default)]
     run_id: Option<String>,
     #[serde(default)]
@@ -1500,6 +1507,7 @@ impl<'de> Deserialize<'de> for ProductCommand {
             attachment_id: raw.attachment_id,
             context_pack_id: raw.context_pack_id,
             message_id: raw.message_id,
+            target_session_id: raw.target_session_id,
             run_id: raw.run_id,
             flow_id: raw.flow_id,
             scope: raw.scope,
@@ -1560,6 +1568,7 @@ impl ProductCommand {
             &mut self.attachment_id,
             &mut self.context_pack_id,
             &mut self.message_id,
+            &mut self.target_session_id,
             &mut self.run_id,
             &mut self.flow_id,
         ] {
@@ -1646,6 +1655,8 @@ impl ProductCommand {
             | ProductCommandKind::ClearSessionHistory
             | ProductCommandKind::ResetSessionTime
             | ProductCommandKind::MoveSessionToTop
+            | ProductCommandKind::PauseQueue
+            | ProductCommandKind::ResumeQueue
             | ProductCommandKind::ClearSessionMode
             | ProductCommandKind::ClearSessionReasoning
             | ProductCommandKind::ClearAttachments
@@ -1796,6 +1807,11 @@ impl ProductCommand {
                     ("messageId", self.message_id.is_some()),
                 ])
             }
+            ProductCommandKind::ShareMessage => required.extend([
+                ("sessionId", self.session_id.is_some()),
+                ("messageId", self.message_id.is_some()),
+                ("targetSessionId", self.target_session_id.is_some()),
+            ]),
             ProductCommandKind::RalphRun => required.extend([
                 ("workspace", self.workspace.is_some()),
                 ("scope", self.scope.is_some()),
@@ -1909,6 +1925,8 @@ impl ProductCommand {
             | ProductCommandKind::ClearSessionHistory
             | ProductCommandKind::ResetSessionTime
             | ProductCommandKind::MoveSessionToTop
+            | ProductCommandKind::PauseQueue
+            | ProductCommandKind::ResumeQueue
             | ProductCommandKind::ClearSessionMode
             | ProductCommandKind::ClearSessionReasoning
             | ProductCommandKind::ClearAttachments
@@ -2101,6 +2119,12 @@ impl ProductCommand {
             ProductCommandKind::SaveMessageContextPack | ProductCommandKind::SpeakMessage => {
                 valid_identifier(self.session_id.as_deref())
                     && valid_identifier(self.message_id.as_deref())
+            }
+            ProductCommandKind::ShareMessage => {
+                valid_identifier(self.session_id.as_deref())
+                    && valid_identifier(self.message_id.as_deref())
+                    && valid_identifier(self.target_session_id.as_deref())
+                    && self.session_id != self.target_session_id
             }
             ProductCommandKind::OpenQuickChat
             | ProductCommandKind::StopSpeaking
@@ -2416,6 +2440,8 @@ impl ProductCommandKind {
             | Self::ClearSessionHistory
             | Self::ResetSessionTime
             | Self::MoveSessionToTop
+            | Self::PauseQueue
+            | Self::ResumeQueue
             | Self::ClearSessionMode
             | Self::ClearSessionReasoning
             | Self::ClearAttachments
@@ -2484,6 +2510,13 @@ impl ProductCommandKind {
             Self::SaveMessageContextPack | Self::SpeakMessage => {
                 &["kind", "commandId", "sessionId", "messageId"]
             }
+            Self::ShareMessage => &[
+                "kind",
+                "commandId",
+                "sessionId",
+                "messageId",
+                "targetSessionId",
+            ],
             Self::StopSpeaking => &["kind", "commandId"],
             Self::SetAutoSpeak => &["kind", "commandId", "enabled"],
             Self::RalphRun => &[
@@ -2552,6 +2585,8 @@ impl ProductCommandKind {
             Self::ClearSessionHistory => "clear-session-history",
             Self::ResetSessionTime => "reset-session-time",
             Self::MoveSessionToTop => "move-session-to-top",
+            Self::PauseQueue => "pause-queue",
+            Self::ResumeQueue => "resume-queue",
             Self::ClearSessionMode => "clear-session-mode",
             Self::ClearSessionReasoning => "clear-session-reasoning",
             Self::UpdateDraft => "update-draft",
@@ -2596,6 +2631,7 @@ impl ProductCommandKind {
             Self::DeleteContextPack => "delete-context-pack",
             Self::SaveMessageContextPack => "save-message-context-pack",
             Self::SpeakMessage => "speak-message",
+            Self::ShareMessage => "share-message",
             Self::StopSpeaking => "stop-speaking",
             Self::SetAutoSpeak => "set-auto-speak",
             Self::SetSpeechInputRecording => "set-speech-input-recording",
@@ -2770,6 +2806,7 @@ mod tests {
             attachment_id: None,
             context_pack_id: None,
             message_id: None,
+            target_session_id: None,
             run_id: None,
             flow_id: None,
             scope: None,
@@ -2823,6 +2860,7 @@ mod tests {
             "attachmentId": "attachment-1",
             "contextPackId": "pack-1",
             "messageId": "message-1",
+            "targetSessionId": "session-2",
             "runId": "run-1",
             "flowId": "flow-1",
             "scope": "workspace",
@@ -3121,6 +3159,8 @@ mod tests {
             ("delete-session", &["sessionId"][..]),
             ("clear-session-history", &["sessionId"][..]),
             ("clear-session-mode", &["sessionId"][..]),
+            ("pause-queue", &["sessionId"][..]),
+            ("resume-queue", &["sessionId"][..]),
             ("clear-session-reasoning", &["sessionId"][..]),
             ("clear-attachments", &["sessionId"][..]),
             ("rename-session", &["sessionId", "title"][..]),
@@ -3153,6 +3193,10 @@ mod tests {
             ("delete-context-pack", &["contextPackId"][..]),
             ("save-message-context-pack", &["sessionId", "messageId"][..]),
             ("speak-message", &["sessionId", "messageId"][..]),
+            (
+                "share-message",
+                &["sessionId", "messageId", "targetSessionId"][..],
+            ),
             (
                 "ralph-run",
                 &[
@@ -3213,6 +3257,8 @@ mod tests {
             "clear-session-history",
             "clear-session-mode",
             "clear-session-reasoning",
+            "pause-queue",
+            "resume-queue",
             "update-draft",
             "set-session-model",
             "set-session-mode",
@@ -3237,6 +3283,7 @@ mod tests {
             "delete-context-pack",
             "save-message-context-pack",
             "speak-message",
+            "share-message",
             "stop-speaking",
             "ralph-run",
             "ralph-resume-run",

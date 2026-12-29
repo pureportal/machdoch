@@ -1,4 +1,5 @@
 import { Check, X } from "lucide-react";
+import { useEffect, useRef } from "react";
 import { Button } from "@machdoch/media-studio/tauri/ui/components/ui/button.js";
 import { Textarea } from "@machdoch/media-studio/tauri/ui/components/ui/textarea.js";
 import {
@@ -19,10 +20,23 @@ export function MessageEditor({
   onCancel: () => void;
   onSubmit: () => void;
 }): React.ReactElement {
+  const formRef = useRef<HTMLFormElement>(null);
+
+  useEffect(() => {
+    const keepVisible = (): void =>
+      formRef.current?.scrollIntoView({ block: "nearest" });
+
+    keepVisible();
+    window.visualViewport?.addEventListener("resize", keepVisible);
+    return () =>
+      window.visualViewport?.removeEventListener("resize", keepVisible);
+  }, []);
+
   return (
     <SubmitShortcut asChild>
       <form
-        className="grid gap-3"
+        ref={formRef}
+        className="app-message-editor grid scroll-my-2 gap-3"
         onSubmit={(event) => {
           event.preventDefault();
           if (!pending && value.trim()) onSubmit();

@@ -1,7 +1,7 @@
 import { RefreshCw } from "lucide-react";
 import { useEffect, useState, type JSX } from "react";
 import { Button } from "@machdoch/media-studio/tauri/ui/components/ui/button.js";
-import { getProviderLabel } from "@machdoch/client-ui/provider-labels";
+import { getProviderLabel } from "@machdoch/product-ui/provider-labels";
 import {
   USER_SPEECH_TO_TEXT_PROVIDER_ORDER,
   USER_VOICE_AI_PROVIDER_ORDER,

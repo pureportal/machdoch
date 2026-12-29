@@ -1346,7 +1346,7 @@ describe("session composer drafts", () => {
     expect(screen.queryByRole("alert")).toBeNull();
     view.show("A");
     expect(input().value).toBe("  Original\n");
-    expect(screen.getByRole("alert").textContent).toBe("Submission failed.");
+    expect(screen.getByRole("alert").textContent).toContain("Submission failed.");
   });
 
   it.each([false, true])(
@@ -1452,7 +1452,7 @@ describe("session composer drafts", () => {
     view.show("B");
     view.show("A");
     expect(input().value).toBe("First");
-    expect(screen.getByRole("alert").textContent).toBe("Save failed.");
+    expect(screen.getByRole("alert").textContent).toContain("Save failed.");
     type("Second");
     await flush();
     expect(onCommand).toHaveBeenLastCalledWith({
@@ -1485,7 +1485,7 @@ describe("composer input placeholders", () => {
       within(dialog).getByRole("combobox", { name: "Value for target" }),
       { target: { value: "production" } },
     );
-    fireEvent.click(within(dialog).getByRole("button", { name: "Start" }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Send" }));
     await flush();
 
     expect(submissions(onCommand)).toEqual([

@@ -5,7 +5,7 @@ import {
   type InternalTaskModelSelection,
 } from "../../../internal-task-model";
 import { getModelLabelForProvider } from "../../../model-catalog";
-import { getProviderLabel } from "@machdoch/client-ui/provider-labels";
+import { getProviderLabel } from "@machdoch/product-ui/provider-labels";
 import {
   getReasoningModesForProvider,
   normalizeReasoningModeForProvider,

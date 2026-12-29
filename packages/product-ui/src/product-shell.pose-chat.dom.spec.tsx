@@ -16,8 +16,6 @@ vi.mock("./responsive-layout", () => ({
   useProductViewport: () => ({ current: null }),
 }));
 vi.mock("./session-sidebar", () => ({ SessionSidebar: () => null }));
-vi.mock("./session-header", () => ({ SessionHeader: () => null }));
-vi.mock("./conversation", () => ({ Conversation: () => null }));
 vi.mock("./inspector", () => ({ Inspector: () => null }));
 vi.mock("./product-panel", () => ({ ProductPanel: () => null }));
 
@@ -37,7 +35,14 @@ it("keeps the workspace frame mounted while navigating and changing workspace co
     onRefresh: vi.fn(),
   };
   const view = render(
-    <ProductShell Conversation={() => null} Composer={() => null} {...props} />,
+    <ProductShell
+      SessionHeader={() => null}
+      Conversation={() => null}
+      commandError={null}
+      onDismissCommandError={vi.fn()}
+      Composer={() => null}
+      {...props}
+    />,
   );
   fireEvent.click(
     screen.getAllByRole("button", { name: "Workspace Management" })[0]!,
@@ -54,7 +59,10 @@ it("keeps the workspace frame mounted while navigating and changing workspace co
   second.shell!.sessions[0]!.workspace = "C:\\second";
   view.rerender(
     <ProductShell
+      SessionHeader={() => null}
       Conversation={() => null}
+      commandError={null}
+      onDismissCommandError={vi.fn()}
       Composer={() => null}
       {...props}
       snapshot={second}
@@ -96,7 +104,10 @@ it("opens the native Quick Chat and switches to its conversation only after acce
   const onCommand = vi.fn().mockResolvedValue(false);
   const view = render(
     <ProductShell
+      SessionHeader={() => null}
       Conversation={() => null}
+      commandError={null}
+      onDismissCommandError={vi.fn()}
       Composer={() => null}
       initialView="instructions"
       instructionsHref="/instructions"
@@ -109,9 +120,7 @@ it("opens the native Quick Chat and switches to its conversation only after acce
       onRefresh={vi.fn()}
     />,
   );
-  fireEvent.click(
-    screen.getByRole("button", { name: "Quick Chat" }),
-  );
+  fireEvent.click(screen.getByRole("button", { name: "Quick Chat" }));
   await waitFor(() =>
     expect(onCommand).toHaveBeenCalledWith({ kind: "open-quick-chat" }),
   );
@@ -121,9 +130,7 @@ it("opens the native Quick Chat and switches to its conversation only after acce
       ?.getAttribute("data-view"),
   ).toBe("instructions");
   onCommand.mockResolvedValue(true);
-  fireEvent.click(
-    screen.getByRole("button", { name: "Quick Chat" }),
-  );
+  fireEvent.click(screen.getByRole("button", { name: "Quick Chat" }));
   await waitFor(() =>
     expect(
       view.container
@@ -136,7 +143,10 @@ it("opens the native Quick Chat and switches to its conversation only after acce
 it("hides Quick Chat when the host has no native Quick Chat", () => {
   render(
     <ProductShell
+      SessionHeader={() => null}
       Conversation={() => null}
+      commandError={null}
+      onDismissCommandError={vi.fn()}
       Composer={() => null}
       instanceName="Test"
       snapshot={snapshot("session")}
@@ -147,9 +157,7 @@ it("hides Quick Chat when the host has no native Quick Chat", () => {
       onRefresh={vi.fn()}
     />,
   );
-  expect(
-    screen.queryByRole("button", { name: "Quick Chat" }),
-  ).toBeNull();
+  expect(screen.queryByRole("button", { name: "Quick Chat" })).toBeNull();
 });
 
 it("hands composer requests to the owned Media frame after readiness and acknowledges delivery", async () => {
@@ -159,7 +167,10 @@ it("hands composer requests to the owned Media frame after readiness and acknowl
   >["composer"];
   const view = render(
     <ProductShell
+      SessionHeader={() => null}
       Conversation={() => null}
+      commandError={null}
+      onDismissCommandError={vi.fn()}
       Composer={({ onBrowseMediaAssets, onCreateMediaAsset }) => (
         <>
           <button onClick={onBrowseMediaAssets}>
@@ -251,7 +262,10 @@ describe("pose Chat handoff", () => {
       '<svg xmlns="http://www.w3.org/2000/svg"></svg>';
     render(
       <ProductShell
+        SessionHeader={() => null}
         Conversation={() => null}
+        commandError={null}
+        onDismissCommandError={vi.fn()}
         Composer={() => null}
         instanceName="Test"
         snapshot={state}
@@ -278,7 +292,10 @@ describe("pose Chat handoff", () => {
     };
     const view = render(
       <ProductShell
+        SessionHeader={() => null}
         Conversation={() => null}
+        commandError={null}
+        onDismissCommandError={vi.fn()}
         Composer={() => null}
         {...props}
       />,
@@ -306,7 +323,10 @@ describe("pose Chat handoff", () => {
     );
     view.rerender(
       <ProductShell
+        SessionHeader={() => null}
         Conversation={() => null}
+        commandError={null}
+        onDismissCommandError={vi.fn()}
         Composer={() => null}
         {...props}
         snapshot={snapshot("new")}
@@ -334,7 +354,10 @@ describe("pose Chat handoff", () => {
     };
     const view = render(
       <ProductShell
+        SessionHeader={() => null}
         Conversation={() => null}
+        commandError={null}
+        onDismissCommandError={vi.fn()}
         Composer={() => null}
         {...props}
       />,
@@ -381,7 +404,10 @@ describe("pose Chat handoff", () => {
     );
     view.rerender(
       <ProductShell
+        SessionHeader={() => null}
         Conversation={() => null}
+        commandError={null}
+        onDismissCommandError={vi.fn()}
         Composer={() => null}
         {...props}
         snapshot={snapshot("new")}

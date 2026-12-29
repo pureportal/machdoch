@@ -127,6 +127,12 @@ export function optimisticUpdate(
         ...composer,
         uiControlEnabled: command.enabled,
       }));
+    case "pause-queue":
+    case "resume-queue":
+      return sessionUpdate(command.sessionId, (composer) => ({
+        ...composer,
+        queuePaused: command.kind === "pause-queue",
+      }));
     case "submit-message":
       return (snapshot) => {
         const shell = snapshot.shell;

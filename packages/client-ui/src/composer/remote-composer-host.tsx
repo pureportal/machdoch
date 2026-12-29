@@ -10,6 +10,7 @@ import {
   RemoteAttachmentDialog,
   type AttachmentActivity,
 } from "./remote-attachment-dialog";
+import { ComposerFooter } from "./composer-footer";
 import { RemoteComposer } from "./remote-composer";
 import { LiveVoiceControl } from "../voice/live-voice-control";
 import { useRemoteComposerHistory } from "./use-remote-composer-history";
@@ -213,7 +214,7 @@ export function RemoteComposerHost(
   );
 
   return (
-    <>
+    <ComposerFooter>
       <RemoteComposer
         toolbarActions={
           session.workspace && session.specialKind !== "pose" ? (
@@ -252,6 +253,11 @@ export function RemoteComposerHost(
           ) : null
         }
         liveVoiceActive={liveVoiceActive}
+        attachmentError={selection ? null : (error ?? filePreview.error)}
+        onDismissAttachmentError={() => {
+          setError(null);
+          filePreview.dismissError();
+        }}
         {...props}
         onHistoryKeyDown={history.handleKeyDown}
         pending={props.pending || busy}
@@ -265,11 +271,6 @@ export function RemoteComposerHost(
           />
         )}
       />
-      {error && !selection ? (
-        <p role="alert" className="m-product-inline-error">
-          {error}
-        </p>
-      ) : null}
       {selection ? (
         <RemoteAttachmentDialog
           kind={selection.kind}
@@ -324,12 +325,7 @@ export function RemoteComposerHost(
           onClose={() => setOutsideFolder(null)}
         />
       ) : null}
-      {filePreview.error ? (
-        <p role="alert" className="m-product-inline-error">
-          {filePreview.error}
-        </p>
-      ) : null}
       {filePreview.dialog}
-    </>
+    </ComposerFooter>
   );
 }

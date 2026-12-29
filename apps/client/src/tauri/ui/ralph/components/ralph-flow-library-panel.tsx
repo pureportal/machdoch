@@ -14,7 +14,7 @@ import type {
   RalphFlowSummary,
 } from "../../../../core/ralph.js";
 import { Button } from "@machdoch/media-studio/tauri/ui/components/ui/button.js";
-import { ScrollArea } from "../../components/ui/scroll-area";
+import { ScrollArea } from "@machdoch/media-studio/tauri/ui/components/ui/scroll-area.js";
 import { ControlTooltip } from "@machdoch/media-studio/tauri/ui/components/ui/tooltip.js";
 import { cn } from "@machdoch/media-studio/tauri/ui/lib/utils.js";
 import { formatFlowSubtitle } from "../_helpers/format-ralph-flow-labels.helper";

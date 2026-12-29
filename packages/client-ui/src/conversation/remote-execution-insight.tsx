@@ -1,37 +1,34 @@
 import { useMemo } from "react";
-import type { ProductMessage } from "@machdoch/fleet-protocol";
 import type { TaskExecutionInsight } from "@machdoch/fleet-protocol/task-execution-insight";
 import {
   taskFileChangePageSchema,
   taskFileChangeHunkPageSchema,
   type TaskFileChangeReader,
 } from "@machdoch/fleet-protocol/task-file-changes";
-import type {
-  FleetOperationTransport,
-  ProductCommandHandler,
-} from "@machdoch/product-ui";
+import type { FleetOperationTransport } from "@machdoch/product-ui";
 import { ExecutionInsightRow } from "./execution-insight-row";
 
 export function RemoteExecutionInsight({
   sessionId,
-  message,
+  messageId,
   execution,
   transport,
-  onCommand,
-  enabled,
   showChangedFiles = true,
+  actionsDisabled = false,
+  onRetryTask,
+  onContinueTask,
   onOpenWorkspaceFile,
 }: {
   sessionId: string;
-  message: ProductMessage;
+  messageId: string;
   execution: TaskExecutionInsight;
   transport: FleetOperationTransport;
-  onCommand: ProductCommandHandler;
-  enabled: boolean;
   showChangedFiles?: boolean;
+  actionsDisabled?: boolean;
+  onRetryTask?: (() => void) | undefined;
+  onContinueTask?: (() => void) | undefined;
   onOpenWorkspaceFile: (path: string) => void;
 }): React.ReactElement {
-  const messageId = message.id;
   const reader = useMemo<TaskFileChangeReader>(
     () => ({
       getFiles: async (changeSetId, afterId) =>
@@ -64,20 +61,9 @@ export function RemoteExecutionInsight({
       execution={execution}
       fileChangeReader={reader}
       onOpenWorkspaceFile={onOpenWorkspaceFile}
-      onRetryTask={
-        enabled && message.actions.canRetry && message.taskId
-          ? () => {
-              void onCommand({ kind: "retry", taskId: message.taskId! });
-            }
-          : undefined
-      }
-      onContinueTask={
-        enabled && message.actions.canContinue && message.taskId
-          ? () => {
-              void onCommand({ kind: "continue", taskId: message.taskId! });
-            }
-          : undefined
-      }
+      actionsDisabled={actionsDisabled}
+      onRetryTask={onRetryTask}
+      onContinueTask={onContinueTask}
     />
   );
 }

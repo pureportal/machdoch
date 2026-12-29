@@ -574,7 +574,13 @@ pub fn valid_workspace_invocation(command: &str, args: &Value) -> bool {
         "get_session_index" => fields(
             args,
             &[
-                "offset", "limit", "query", "scope", "statuses", "project", "tags",
+                "offset",
+                "limit",
+                "query",
+                "scope",
+                "statuses",
+                "projectFilter",
+                "tags",
             ],
         )
         .is_some_and(|args| {
@@ -605,9 +611,15 @@ pub fn valid_workspace_invocation(command: &str, args: &Value) -> bool {
                             )
                         })
                 })
-                && args["project"]
-                    .as_str()
-                    .is_some_and(|value| value.encode_utf16().count() <= 2048)
+                && fields(&args["projectFilter"], &["mode", "projectIds"]).is_some_and(
+                    |filter| {
+                        matches!(filter["mode"].as_str(), Some("include" | "exclude"))
+                            && filter["projectIds"].as_array().is_some_and(|values| {
+                                values.len() <= 64
+                                    && values.iter().all(|value| text(value, 2048, false))
+                            })
+                    },
+                )
                 && args["tags"].as_array().is_some_and(|values| {
                     values.len() <= 24 && values.iter().all(|value| text(value, 240, true))
                 })

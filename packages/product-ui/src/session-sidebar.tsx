@@ -1,6 +1,7 @@
 import type { ProductCommand, ProductSession } from "@machdoch/fleet-protocol";
-import { LoaderCircle, Plus, Search } from "lucide-react";
+import { LoaderCircle, Plus, Search, X } from "lucide-react";
 import { useMemo, useState, type ComponentType } from "react";
+import { ProductNotice } from "./product-notices";
 import type { SessionDataSource } from "./session-data";
 import type { useSessionSidebarIndex } from "./use-session-sidebar-index";
 import { SessionArchiveControls } from "./session-archive-controls";
@@ -11,7 +12,6 @@ import type {
 } from "./session-sidebar-commands-state";
 import type { ProductCommandHandler } from "./product-runtime";
 import {
-  ALL_SESSION_PROJECTS_FILTER,
   calculateSessionSearchScore,
   compareSessionsBySidebarGroup,
   getSessionProjectId,
@@ -19,6 +19,12 @@ import {
   normalizeSessionSearchText,
   tokenizeSessionSearchQuery,
 } from "./session-sidebar-model";
+import {
+  matchesSessionProjectFilter,
+  toggleSessionProjectFilterProject,
+} from "./session-project-filter";
+import { DEFAULT_SESSION_FILTER_PREFERENCES } from "./session-filter-preferences";
+import { SessionProjectFilterMenu } from "./session-project-filter-menu";
 import {
   SessionFilterMenus,
   SessionTagFilters,
@@ -48,6 +54,8 @@ export function SessionSidebar({
   onCommand,
   dataSource,
   index,
+  onShareSession,
+  onClose,
 }: {
   Commands?: ComponentType<SessionSidebarCommandState> | undefined;
   activeSessionId: string | undefined;
@@ -57,6 +65,8 @@ export function SessionSidebar({
   onCommand: ProductCommandHandler;
   dataSource?: SessionDataSource | undefined;
   index: ReturnType<typeof useSessionSidebarIndex>;
+  onShareSession?: ((sessionId: string) => void) | undefined;
+  onClose?: (() => void) | undefined;
 }): React.ReactElement {
   const [error, setError] = useState<string | null>(null);
   const {
@@ -66,8 +76,8 @@ export function SessionSidebar({
     setScope,
     selectedStatuses,
     setSelectedStatuses,
-    project,
-    setProject,
+    projectFilter,
+    setProjectFilter,
     tags,
     setTags,
     remote,
@@ -80,27 +90,26 @@ export function SessionSidebar({
     if (!accepted) setError(commandFailureMessage(command));
     return accepted;
   };
-  const availableStatusFilters = useMemo(() => {
-    if (dataSource)
-      return sessionStatusFilters.filter((filter) =>
-        remote.page?.statuses.includes(filter.id),
-      );
-    const statuses = new Set(sessions.map((session) => session.status));
-    if (sessions.some((session) => session.unread !== undefined))
-      statuses.add("unread");
-    return sessionStatusFilters.filter((filter) => statuses.has(filter.id));
-  }, [sessions, dataSource, remote.page?.statuses]);
   const localProjects = useMemo(() => {
-    const workspaces = new Map(
-      sessions.map((session) => [
-        getSessionProjectId(session.workspace),
-        session.workspace,
-      ]),
-    );
-    return [...workspaces].map(([id, path]) => ({
-      id,
-      label: path?.split(/[\\/]/u).filter(Boolean).at(-1) ?? "No workspace",
-    }));
+    const workspaces = new Map<
+      string,
+      { id: string; label: string; path: string | null; count: number }
+    >();
+    for (const session of sessions) {
+      const id = getSessionProjectId(session.workspace);
+      const existing = workspaces.get(id);
+      if (existing) existing.count += 1;
+      else
+        workspaces.set(id, {
+          id,
+          label:
+            session.workspace?.split(/[\\/]/u).filter(Boolean).at(-1) ??
+            "No workspace",
+          path: session.workspace ?? null,
+          count: 1,
+        });
+    }
+    return [...workspaces.values()];
   }, [sessions]);
   const localTags = useMemo(
     () =>
@@ -126,8 +135,10 @@ export function SessionSidebar({
             return [];
           }
           if (
-            project !== ALL_SESSION_PROJECTS_FILTER &&
-            getSessionProjectId(session.workspace) !== project
+            !matchesSessionProjectFilter(
+              projectFilter,
+              getSessionProjectId(session.workspace),
+            )
           )
             return [];
           const keys = new Set(session.tags.map((tag) => tag.toLowerCase()));
@@ -156,7 +167,7 @@ export function SessionSidebar({
           );
         })
         .map(({ session }) => session),
-    [queryTokens, scope, selectedStatuses, sessions, project, tags],
+    [queryTokens, scope, selectedStatuses, sessions, projectFilter, tags],
   );
   const projects = dataSource ? (remote.page?.projects ?? []) : localProjects;
   const availableTags = dataSource
@@ -165,6 +176,25 @@ export function SessionSidebar({
   const filteredSessions = dataSource
     ? (remote.page?.sessions ?? [])
     : localFilteredSessions;
+  const totalSessions = dataSource
+    ? projects.reduce((total, { count }) => total + count, 0)
+    : sessions.length;
+  const filteredTotal = dataSource
+    ? (remote.page?.total ?? 0)
+    : filteredSessions.length;
+  const filtersChanged =
+    query.trim().length > 0 ||
+    scope !== DEFAULT_SESSION_FILTER_PREFERENCES.scope ||
+    selectedStatuses.length > 0 ||
+    tags.length > 0 ||
+    projectFilter.projectIds.length > 0;
+  const resetFilters = (): void => {
+    setQuery("");
+    setScope(DEFAULT_SESSION_FILTER_PREFERENCES.scope);
+    setSelectedStatuses([]);
+    setTags([]);
+    setProjectFilter(DEFAULT_SESSION_FILTER_PREFERENCES.projectFilter);
+  };
   const archive = useSessionArchive({
     source: dataSource,
     sessionIds: remote.page?.sessionIds ?? [],
@@ -207,10 +237,7 @@ export function SessionSidebar({
       { id: "any", label: "Any status" },
       ...sessionStatusFilters,
     ],
-    projectFilter: {
-      mode: "include",
-      projectIds: project === ALL_SESSION_PROJECTS_FILTER ? [] : [project],
-    },
+    projectFilter,
     projects,
     tags,
     availableTags,
@@ -225,9 +252,11 @@ export function SessionSidebar({
     onScopeChange: setScope,
     onStatusToggle: toggleStatus,
     onProjectToggle: (projectId) =>
-      setProject((current) =>
-        projectId === current ? ALL_SESSION_PROJECTS_FILTER : projectId,
+      setProjectFilter((current) =>
+        toggleSessionProjectFilterProject(current, projectId),
       ),
+    onProjectFilterModeChange: (mode) =>
+      setProjectFilter((current) => ({ ...current, mode })),
     onTagToggle: toggleTag,
     onSessionAction: async (action, sessionId) => {
       await execute({
@@ -252,8 +281,27 @@ export function SessionSidebar({
     <aside className="m-product-sidebar" aria-label="Sessions">
       {Commands ? <Commands {...commandState} /> : null}
       <div className="m-product-sidebar-header">
-        <p className="m-product-sidebar-title">Sessions</p>
+        <div className="m-product-sidebar-heading">
+          <p className="m-product-sidebar-title">Sessions</p>
+          {dataSource && !remote.page ? null : (
+            <p className="m-product-sidebar-count">
+              {filteredTotal === totalSessions
+                ? `${totalSessions} saved session${totalSessions === 1 ? "" : "s"}`
+                : `${filteredTotal} of ${totalSessions} saved sessions`}
+            </p>
+          )}
+        </div>
         <div className="m-product-sidebar-actions">
+          {onClose ? (
+            <button
+              type="button"
+              className="m-product-icon-button m-product-sidebar-tool"
+              aria-label="Close sessions"
+              onClick={onClose}
+            >
+              <X aria-hidden="true" />
+            </button>
+          ) : null}
           {dataSource ? <SessionArchiveControls controller={archive} /> : null}
           <button
             className="m-product-primary-button"
@@ -271,117 +319,106 @@ export function SessionSidebar({
           </button>
         </div>
       </div>
-      <label className="m-product-search">
-        <Search aria-hidden="true" />
-        <span className="m-product-visually-hidden">Search sessions</span>
-        <input
-          value={query}
-          placeholder="Search sessions"
-          onChange={(event) => setQuery(event.target.value)}
-        />
-      </label>
-      <div className="m-product-session-filters">
-        {error ? (
-          <p className="m-product-inline-error" role="alert">
-            {error}
-          </p>
-        ) : null}
-        {remote.error ? (
-          <div className="m-product-inline-error" role="alert">
-            {remote.error}
+      <div className="m-product-sidebar-scroll">
+        <div className="m-product-session-filters">
+          <label className="m-product-search">
+            <Search aria-hidden="true" />
+            <span className="m-product-visually-hidden">Search sessions</span>
+            <input
+              value={query}
+              placeholder="Search sessions"
+              onChange={(event) => setQuery(event.target.value)}
+            />
+          </label>
+          {projects.length > 1 || projectFilter.projectIds.length > 0 ? (
+            <SessionProjectFilterMenu
+              filter={projectFilter}
+              projects={projects}
+              onFilterChange={setProjectFilter}
+            />
+          ) : null}
+          {availableTags.length > 0 ? (
+            <SessionTagFilters
+              tags={availableTags}
+              selected={tags}
+              onToggle={toggleTag}
+            />
+          ) : null}
+          <SessionFilterMenus
+            scope={scope}
+            statuses={selectedStatuses}
+            availableStatuses={sessionStatusFilters}
+            onScopeChange={setScope}
+            onStatusToggle={toggleStatus}
+          />
+        </div>
+        <div className="m-product-session-list">
+          {filteredSessions.map((session, index) => (
+            <SessionSidebarRow
+              key={session.id}
+              session={session}
+              active={session.id === activeSessionId}
+              firstUnpinned={index === dividerIndex}
+              pending={pending}
+              onCommand={(command) => void execute(command)}
+              onShare={
+                onShareSession && session.messageCount > 0
+                  ? () => onShareSession(session.id)
+                  : undefined
+              }
+            />
+          ))}
+          {remote.loading && !remote.page ? (
+            <div role="status" aria-label="Loading sessions">
+              <LoaderCircle className="m-product-spin" aria-hidden="true" />
+            </div>
+          ) : null}
+          {dataSource && remote.page?.nextOffset !== null && remote.page ? (
             <button
               type="button"
               className="m-product-secondary-button"
-              onClick={() => void remote.reload()}
+              disabled={remote.loading}
+              onClick={() => void remote.loadEarlier()}
             >
-              Retry
+              Load more sessions
             </button>
-          </div>
-        ) : null}
-        {projects.length > 1 ? (
-          <label>
-            <span className="m-product-visually-hidden">Workspace filter</span>
-            <select
-              className="m-product-session-filter-select"
-              data-active={project !== ALL_SESSION_PROJECTS_FILTER}
-              value={project}
-              onChange={(event) => setProject(event.target.value)}
-            >
-              <option value={ALL_SESSION_PROJECTS_FILTER}>All workspaces</option>
-              {projects.map(({ id, label }) => (
-                <option key={id} value={id}>
-                  {label}
-                </option>
-              ))}
-            </select>
-          </label>
-        ) : null}
-        {availableTags.length > 0 ? (
-          <SessionTagFilters
-            tags={availableTags}
-            selected={tags}
-            onToggle={toggleTag}
-          />
-        ) : null}
-        <SessionFilterMenus
-          scope={scope}
-          statuses={selectedStatuses}
-          availableStatuses={availableStatusFilters}
-          onScopeChange={setScope}
-          onStatusToggle={toggleStatus}
-        />
+          ) : null}
+          {filteredSessions.length === 0 && !remote.loading && !remote.error ? (
+            <div className="m-product-empty-small">
+              <p role="status">
+                {sessions.length ? "No matching sessions" : "No sessions"}
+              </p>
+              {filtersChanged ? (
+                <button
+                  type="button"
+                  className="m-product-secondary-button"
+                  onClick={resetFilters}
+                >
+                  Clear filters
+                </button>
+              ) : null}
+            </div>
+          ) : null}
+        </div>
       </div>
-      <div className="m-product-session-list">
-        {filteredSessions.map((session, index) => (
-          <SessionSidebarRow
-            key={session.id}
-            session={session}
-            active={session.id === activeSessionId}
-            firstUnpinned={index === dividerIndex}
-            pending={pending}
-            onCommand={(command) => void execute(command)}
+      <div className="m-product-sidebar-alerts">
+        {remote.error ? (
+          <ProductNotice
+            message={remote.error}
+            action={{ label: "Retry", onSelect: () => void remote.reload() }}
           />
-        ))}
-        {remote.loading && !remote.page ? (
-          <div role="status" aria-label="Loading sessions">
-            <LoaderCircle className="m-product-spin" aria-hidden="true" />
-          </div>
         ) : null}
-        {dataSource && remote.page?.nextOffset !== null && remote.page ? (
-          <button
-            type="button"
-            className="m-product-secondary-button"
-            disabled={remote.loading}
-            onClick={() => void remote.loadEarlier()}
-          >
-            Load more sessions
-          </button>
+        {error ? (
+          <ProductNotice
+            message={error}
+            action={{ label: "Dismiss", onSelect: () => setError(null) }}
+          />
         ) : null}
-        {filteredSessions.length === 0 && !remote.loading && !remote.error ? (
-          <div className="m-product-empty-small">
-            <p role="status">
-              {sessions.length ? "No matching sessions" : "No sessions"}
-            </p>
-            {query ||
-            scope !== "all" ||
-            selectedStatuses.length ||
-            tags.length ||
-            project !== ALL_SESSION_PROJECTS_FILTER ? (
-              <button
-                type="button"
-                className="m-product-secondary-button"
-                onClick={() => {
-                  setQuery("");
-                  setScope("all");
-                  setSelectedStatuses([]);
-                  setTags([]);
-                  setProject(ALL_SESSION_PROJECTS_FILTER);
-                }}
-              >
-                Clear filters
-              </button>
-            ) : null}
-          </div>
+        {archive.error ? (
+          <ProductNotice
+            message={archive.error}
+            action={{ label: "Dismiss", onSelect: archive.dismissError }}
+          />
         ) : null}
       </div>
     </aside>

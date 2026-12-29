@@ -20,11 +20,12 @@ export interface ContextMenuAction {
   onSelect: () => void | Promise<void>;
 }
 
-export const openContextMenuFromButton = (
-  event: ReactMouseEvent<HTMLElement>,
+export const openContextMenuAt = (
+  target: Element,
+  anchor: HTMLElement,
 ): void => {
-  const bounds = event.currentTarget.getBoundingClientRect();
-  event.currentTarget.closest("[data-app-context-menu-trigger]")?.dispatchEvent(
+  const bounds = anchor.getBoundingClientRect();
+  target.dispatchEvent(
     new MouseEvent("contextmenu", {
       bubbles: true,
       cancelable: true,
@@ -33,6 +34,15 @@ export const openContextMenuFromButton = (
       clientY: bounds.bottom,
     }),
   );
+};
+
+export const openContextMenuFromButton = (
+  event: ReactMouseEvent<HTMLElement>,
+): void => {
+  const trigger = event.currentTarget.closest(
+    "[data-app-context-menu-trigger]",
+  );
+  if (trigger) openContextMenuAt(trigger, event.currentTarget);
 };
 
 export const ContextActionMenu = ({

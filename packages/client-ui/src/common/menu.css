@@ -97,3 +97,9 @@
   outline: 2px solid var(--app-sky-500);
   outline-offset: 2px;
 }
+
+@media (pointer: coarse) {
+  .app-menu-item {
+    min-height: 2.75rem;
+  }
+}

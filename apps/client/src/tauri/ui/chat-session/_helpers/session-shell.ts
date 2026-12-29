@@ -31,7 +31,7 @@ import {
   type ChatSessionRecord,
   type SessionOverviewStatus,
 } from "../../chat-session.model";
-import { getProviderLabel } from "@machdoch/client-ui/provider-labels";
+import { getProviderLabel } from "@machdoch/product-ui/provider-labels";
 import { createWorkspaceRootKey } from "../../workspace-management/workspace-management-model";
 import {
   USER_WEB_SEARCH_PROVIDER_ORDER,

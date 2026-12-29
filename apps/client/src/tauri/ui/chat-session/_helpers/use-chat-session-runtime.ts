@@ -8,7 +8,7 @@ import {
   type SetStateAction,
 } from "react";
 import { type RuntimeProvider } from "../../model-catalog";
-import { getProviderLabel } from "@machdoch/client-ui/provider-labels";
+import { getProviderLabel } from "@machdoch/product-ui/provider-labels";
 import {
   DEFAULT_USER_AGENT_LIMITS_SETTINGS,
   DEFAULT_USER_DESKTOP_SETTINGS,

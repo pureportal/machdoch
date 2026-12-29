@@ -1,7 +1,7 @@
 import {
   ALL_SESSION_PROJECTS_FILTER,
   type SessionProjectFilter,
-} from "@machdoch/product-ui";
+} from "./session-sidebar-model";
 
 export const DEFAULT_SESSION_PROJECT_FILTER: SessionProjectFilter = {
   mode: "include",

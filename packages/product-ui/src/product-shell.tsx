@@ -1,30 +1,26 @@
 import { ApplicationShell } from "./application-shell";
 import type { ApplicationActivity } from "./application-navigation";
-import { MachdochLogo } from "./machdoch-logo";
 import {
   productCommandSchema,
   type ProductSnapshot,
 } from "@machdoch/fleet-protocol";
-import {
-  ArrowLeft,
-  LoaderCircle,
-  MoreHorizontal,
-  PanelLeft,
-  RefreshCw,
-  Sparkles,
-  WifiOff,
-} from "lucide-react";
+import { LoaderCircle, WifiOff } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { DropdownMenu } from "radix-ui";
 import type { ComponentType } from "react";
 import type { RemoteComposerProps } from "./remote-composer-props";
-import type { RemoteConversationProps } from "./conversation";
+import type { RemoteConversationProps } from "./remote-conversation-props";
+import type { RemoteSessionHeaderProps } from "./remote-session-header-props";
+import {
+  ShareMessageDialog,
+  type MessageShareRequest,
+} from "./share-message-dialog";
 import { EmbeddedFrame } from "./embedded-frame";
 import { Inspector } from "./inspector";
 import type { ProductCommandHandler } from "./product-runtime";
 import { ProductRail, type ProductView } from "./product-rail";
 import { Ralph } from "./ralph";
-import { SessionHeader, type SessionHeaderAccessoryProps } from "./session-header";
+import { ProductNotices } from "./product-notices";
+import { ProductTopbar } from "./product-topbar";
 import { SessionSidebar } from "./session-sidebar";
 import { useSessionSidebarIndex } from "./use-session-sidebar-index";
 import { ProductPanel } from "./product-panel";
@@ -37,8 +33,8 @@ import type { SessionSidebarCommandState } from "./session-sidebar-commands-stat
 export function ProductShell({
   Composer,
   Conversation,
+  SessionHeader,
   SidebarCommands,
-  SessionHeaderAccessory,
   initialView = "projects",
   instanceName,
   mediaHref,
@@ -59,13 +55,12 @@ export function ProductShell({
   onCommand,
   onRefresh,
   sessionData,
+  sessionFilterStorageKey,
 }: {
   Composer: ComponentType<RemoteComposerProps>;
   Conversation: ComponentType<RemoteConversationProps>;
+  SessionHeader: ComponentType<RemoteSessionHeaderProps>;
   SidebarCommands?: ComponentType<SessionSidebarCommandState> | undefined;
-  SessionHeaderAccessory?:
-    | ComponentType<SessionHeaderAccessoryProps>
-    | undefined;
   initialView?: ProductView;
   instanceName: string;
   mediaHref?: string | undefined;
@@ -79,13 +74,14 @@ export function ProductShell({
   settingsHref?: string | undefined;
   snapshot: ProductSnapshot | null;
   error: string | null;
-  commandError?: string | null;
-  onDismissCommandError?: () => void;
+  commandError: string | null;
+  onDismissCommandError: () => void;
   pendingCommands: number;
   drafts: ComposerDraftStore;
   onCommand: ProductCommandHandler;
   onRefresh: () => Promise<void>;
   sessionData?: SessionDataSource | undefined;
+  sessionFilterStorageKey?: string | undefined;
 }): React.ReactElement {
   const [inspectorOpen, setInspectorOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -97,6 +93,9 @@ export function ProductShell({
     initialView === "scheduler",
   );
   const [sessionsOpen, setSessionsOpen] = useState(false);
+  const [shareRequest, setShareRequest] = useState<MessageShareRequest | null>(
+    null,
+  );
   const [instructionsOpened, setInstructionsOpened] = useState(
     initialView === "instructions",
   );
@@ -219,6 +218,7 @@ export function ProductShell({
   const sessionIndex = useSessionSidebarIndex(
     shell ? sessionData : undefined,
     listedSessions,
+    sessionFilterStorageKey,
   );
   const commandsBlocked = error !== null || pendingCommands > 0;
   const activeSession = shell?.sessions.find(
@@ -254,21 +254,21 @@ export function ProductShell({
       ? "chat"
       : requestedView === "tts" && !speechHref
         ? "chat"
-      : requestedView === "media" && !mediaHref
-        ? "chat"
-        : requestedView === "scheduler" && !schedulerHref
+        : requestedView === "media" && !mediaHref
           ? "chat"
-          : requestedView === "workspaces" && !workspaceHref
+          : requestedView === "scheduler" && !schedulerHref
             ? "chat"
-            : requestedView === "services" && !servicesHref
+            : requestedView === "workspaces" && !workspaceHref
               ? "chat"
-            : requestedView === "instructions" && !instructionsHref
-              ? "chat"
-              : requestedView === "mcp" && !mcpHref
+              : requestedView === "services" && !servicesHref
                 ? "chat"
-                : requestedView === "ralph" && !shell?.ralph
+                : requestedView === "instructions" && !instructionsHref
                   ? "chat"
-                  : requestedView;
+                  : requestedView === "mcp" && !mcpHref
+                    ? "chat"
+                    : requestedView === "ralph" && !shell?.ralph
+                      ? "chat"
+                      : requestedView;
   const chatRunning = listedSessions.some(
     (session) => session.runningTaskId !== undefined,
   );
@@ -309,6 +309,9 @@ export function ProductShell({
     quickChatSession.id === shell?.activeSessionId;
   const quickChatRunning = shell?.quickTask?.isExecuting === true;
   const quickChatUnread = !quickChatActive && quickChatSession?.unread === true;
+  const openQuickChat = async (): Promise<void> => {
+    if (await onCommand({ kind: "open-quick-chat" })) selectView("chat");
+  };
 
   useEffect(() => {
     const receivePoseChat = (event: MessageEvent): void => {
@@ -389,6 +392,31 @@ export function ProductShell({
       onToggleInspector={() => setInspectorOpen((current) => !current)}
     />
   ) : null;
+  const sessionSidebar = shell ? (
+    <SessionSidebar
+      index={sessionIndex}
+      Commands={SidebarCommands}
+      activeSessionId={shell.activeSessionId}
+      dataSource={sessionData}
+      sessions={listedSessions}
+      workspace={workspace}
+      pending={commandsBlocked}
+      onClose={compact ? () => setSessionsOpen(false) : undefined}
+      onShareSession={
+        sessionData
+          ? (sessionId) => {
+              setSessionsOpen(false);
+              setShareRequest({ sourceSessionId: sessionId, messageId: null });
+            }
+          : undefined
+      }
+      onCommand={async (command) => {
+        const accepted = await onCommand(command);
+        if (accepted) setSessionsOpen(false);
+        return accepted;
+      }}
+    />
+  ) : null;
 
   return (
     <ApplicationShell
@@ -407,133 +435,35 @@ export function ProductShell({
         ) : null
       }
       topbar={
-        <header className="m-product-topbar">
-          <a
-            href="/instances"
-            className="m-product-back"
-            aria-label="Instances"
-          >
-            <ArrowLeft aria-hidden="true" />
-          </a>
-          {shell && compact && activeView === "chat" ? (
-            <button
-              type="button"
-              className="m-product-icon-button"
-              data-active={sessionsOpen}
-              aria-label="Sessions"
-              aria-expanded={sessionsOpen}
-              aria-haspopup="dialog"
-              onClick={() => setSessionsOpen((current) => !current)}
-            >
-              <PanelLeft aria-hidden="true" />
-            </button>
-          ) : null}
-          {navigationInTopbar ? navigation : null}
-          <div className="m-product-brand" aria-label="Machdoch">
-            <MachdochLogo />
-            <span>Machdoch</span>
-          </div>
-          <div className="m-product-topbar-divider" />
-          <div className="m-product-instance">
-            <strong title={instanceName}>{instanceName}</strong>
-            <span
-              data-connected={snapshot !== null && error === null}
-              role="status"
-            >
-              {error ? "Disconnected" : snapshot ? "Connected" : "Connecting"}
-            </span>
-          </div>
-          <div className="m-product-topbar-actions">
-            {shell?.quickTask ? (
-              <button
-                type="button"
-                className="m-product-icon-button m-product-quick-chat-button"
-                data-active={quickChatActive}
-                data-unread={quickChatUnread || undefined}
-                aria-label={
-                  quickChatRunning
-                    ? "Quick Chat, working"
-                    : quickChatUnread
-                      ? "Quick Chat, new reply"
-                      : "Quick Chat"
+        <ProductTopbar
+          navigation={navigationInTopbar ? navigation : null}
+          instanceName={instanceName}
+          connection={
+            error ? "disconnected" : snapshot ? "connected" : "connecting"
+          }
+          quickChat={
+            shell?.quickTask
+              ? {
+                  active: quickChatActive,
+                  running: quickChatRunning,
+                  unread: quickChatUnread,
+                  disabled: commandsBlocked,
+                  onOpen: () => void openQuickChat(),
                 }
-                aria-pressed={quickChatActive}
-                disabled={commandsBlocked}
-                onClick={async () => {
-                  if (await onCommand({ kind: "open-quick-chat" }))
-                    selectView("chat");
-                }}
-              >
-                {quickChatRunning ? (
-                  <LoaderCircle className="m-product-spin" aria-hidden="true" />
-                ) : (
-                  <Sparkles aria-hidden="true" />
-                )}
-                <span>Quick Chat</span>
-              </button>
-            ) : null}
-            {pendingCommands > 0 ? (
-              <LoaderCircle className="m-product-spin" aria-label="Updating" />
-            ) : null}
-            {!compact ? (
-              <button
-                type="button"
-                className="m-product-icon-button"
-                aria-label="Refresh"
-                onClick={() => void onRefresh()}
-              >
-                <RefreshCw aria-hidden="true" />
-              </button>
-            ) : null}
-            {compact ? (
-              <DropdownMenu.Root>
-                <DropdownMenu.Trigger asChild>
-                  <button
-                    type="button"
-                    className="m-product-icon-button"
-                    aria-label="Device actions"
-                  >
-                    <MoreHorizontal aria-hidden="true" />
-                  </button>
-                </DropdownMenu.Trigger>
-                <DropdownMenu.Portal>
-                  <DropdownMenu.Content
-                    className="m-navigation-menu"
-                    align="end"
-                    sideOffset={4}
-                  >
-                    <DropdownMenu.Item onSelect={() => void onRefresh()}>
-                      <RefreshCw aria-hidden="true" />
-                      Refresh
-                    </DropdownMenu.Item>
-                  </DropdownMenu.Content>
-                </DropdownMenu.Portal>
-              </DropdownMenu.Root>
-            ) : null}
-          </div>
-        </header>
+              : null
+          }
+          updating={pendingCommands > 0}
+          onRefresh={() => void onRefresh()}
+        />
       }
       navigation={navigationInTopbar ? null : navigation}
       notices={
-        <>
-          {error && snapshot ? (
-            <div className="m-product-connection-error" role="alert">
-              <WifiOff aria-hidden="true" />
-              <span>{error}</span>
-              <button type="button" onClick={() => void onRefresh()}>
-                Retry
-              </button>
-            </div>
-          ) : null}
-          {commandError ? (
-            <div className="m-product-connection-error" role="alert">
-              <span>{commandError}</span>
-              <button type="button" onClick={onDismissCommandError}>
-                Dismiss
-              </button>
-            </div>
-          ) : null}
-        </>
+        <ProductNotices
+          connectionError={snapshot ? error : null}
+          commandError={commandError}
+          onRetryConnection={() => void onRefresh()}
+          onDismissCommandError={onDismissCommandError}
+        />
       }
     >
       {!snapshot ? (
@@ -564,45 +494,14 @@ export function ProductShell({
                   onOpenChange={setSessionsOpen}
                   title="Sessions"
                   side="left"
+                  headingHidden
                 >
-                  <SessionSidebar
-                    index={sessionIndex}
-                    Commands={SidebarCommands}
-                    activeSessionId={shell.activeSessionId}
-                    dataSource={sessionData}
-                    sessions={listedSessions}
-                    workspace={workspace}
-                    pending={commandsBlocked}
-                    onCommand={async (command) => {
-                      const accepted = await onCommand(command);
-                      if (accepted) setSessionsOpen(false);
-                      return accepted;
-                    }}
-                  />
+                  {sessionSidebar}
                 </ProductPanel>
               ) : (
-                <SessionSidebar
-                  index={sessionIndex}
-                  Commands={SidebarCommands}
-                  activeSessionId={shell.activeSessionId}
-                  dataSource={sessionData}
-                  sessions={listedSessions}
-                  workspace={workspace}
-                  pending={commandsBlocked}
-                  onCommand={async (command) => {
-                    const accepted = await onCommand(command);
-                    if (accepted) setSessionsOpen(false);
-                    return accepted;
-                  }}
-                />
+                sessionSidebar
               )}
-              <main
-                className="m-product-main"
-                data-pose-scene={
-                  activeSession?.specialKind === "pose" &&
-                  Boolean(shell.poseSceneSvg)
-                }
-              >
+              <main className="m-product-main">
                 {activeSession ? (
                   <>
                     <SessionHeader
@@ -610,7 +509,9 @@ export function ProductShell({
                       session={activeSession}
                       pending={commandsBlocked}
                       onCommand={onCommand}
-                      Accessory={SessionHeaderAccessory}
+                      onOpenSessions={
+                        compact ? () => setSessionsOpen(true) : undefined
+                      }
                     />
                     {activeSession.specialKind === "pose" &&
                     shell.poseSceneSvg ? (
@@ -627,6 +528,15 @@ export function ProductShell({
                       session={activeSession}
                       pending={commandsBlocked}
                       onCommand={onCommand}
+                      onShareMessage={
+                        sessionData
+                          ? (messageId) =>
+                              setShareRequest({
+                                sourceSessionId: activeSession.id,
+                                messageId,
+                              })
+                          : undefined
+                      }
                     />
                     {shell.composer?.sessionId === activeSession.id ? (
                       <Composer
@@ -677,9 +587,33 @@ export function ProductShell({
                     ) : null}
                   </>
                 ) : (
-                  <div className="m-product-empty">Select a session</div>
+                  <div className="m-product-empty">
+                    {compact ? (
+                      <button
+                        type="button"
+                        className="m-product-secondary-button"
+                        onClick={() => setSessionsOpen(true)}
+                      >
+                        Open sessions
+                      </button>
+                    ) : (
+                      "Select a session"
+                    )}
+                  </div>
                 )}
               </main>
+              {shareRequest && sessionData ? (
+                <ShareMessageDialog
+                  key={`${shareRequest.sourceSessionId}:${shareRequest.messageId ?? ""}`}
+                  request={shareRequest}
+                  sessions={listedSessions}
+                  activeSessionId={shell.activeSessionId}
+                  dataSource={sessionData}
+                  pending={commandsBlocked}
+                  onCommand={onCommand}
+                  onClose={() => setShareRequest(null)}
+                />
+              ) : null}
             </>
           ) : null}
           {activeView === "projects" && shell.projectLibrary ? (
@@ -696,7 +630,7 @@ export function ProductShell({
                 library={shell.projectLibrary}
                 sessions={listedSessions}
                 pending={commandsBlocked}
-                error={commandError ?? null}
+                error={commandError}
                 onCommand={onCommand}
                 onOpenChat={() => selectView("chat")}
               />

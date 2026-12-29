@@ -84,6 +84,7 @@ fn product_session() -> Shape {
         optional("canResetTime", Shape::Bool),
         optional("canMoveToTop", Shape::Bool),
         optional("unread", Shape::Bool),
+        optional("needsInput", Shape::Bool),
         required("canDelete", Shape::Bool),
         required("canArchive", Shape::Bool),
         required("canPin", Shape::Bool),

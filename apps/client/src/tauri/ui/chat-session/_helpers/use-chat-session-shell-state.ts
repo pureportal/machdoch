@@ -59,13 +59,14 @@ import {
   type SessionHistoryProjectFacet,
   type SessionHistoryTagFacet,
 } from "./session-history-index";
-import { retainAvailableSessionProjects } from "./session-project-filter";
 import {
+  SESSION_FILTER_STORAGE_KEY,
   readSessionFilterPreferences,
+  retainAvailableSessionProjects,
   writeSessionFilterPreferences,
-} from "./session-filter-preferences";
-import type { SessionProjectFilter } from "@machdoch/product-ui";
-import { useNewestMessageScroll } from "./use-newest-message-scroll";
+  type SessionProjectFilter,
+} from "@machdoch/product-ui";
+import { useNewestMessageScroll } from "@machdoch/client-ui/conversation/use-newest-message-scroll";
 import { canUseTauriStore } from "@machdoch/media-studio/tauri/ui/lib/_helpers/shell-store-storage.helper.js";
 
 const serializeShellFragment = (value: unknown): string => {
@@ -2498,7 +2499,9 @@ export const useChatSessionShellState = (
   const [hasHydrated, setHasHydrated] = useState(false);
   const [hydrationRetrySequence, setHydrationRetrySequence] = useState(0);
   const [persistenceSignal, setPersistenceSignal] = useState(0);
-  const initialSessionFiltersRef = useRef(readSessionFilterPreferences());
+  const initialSessionFiltersRef = useRef(
+    readSessionFilterPreferences(SESSION_FILTER_STORAGE_KEY),
+  );
   const [sessionScopeFilter, setSessionScopeFilter] =
     useState<SessionScopeFilter>(initialSessionFiltersRef.current.scope);
   const [sessionStatusFilters, setSessionStatusFilters] =
@@ -2949,7 +2952,7 @@ export const useChatSessionShellState = (
   }, [activeSession, activeSessionId, resolvedActiveSessionId]);
 
   useEffect(() => {
-    writeSessionFilterPreferences({
+    writeSessionFilterPreferences(SESSION_FILTER_STORAGE_KEY, {
       scope: sessionScopeFilter,
       status: sessionStatusFilters,
       projectFilter: sessionProjectFilter,

@@ -1,7 +1,7 @@
 import { ScrollArea as ScrollAreaPrimitive } from "radix-ui";
 import * as React from "react";
 
-import { cn } from "@machdoch/media-studio/tauri/ui/lib/utils.js";
+import { cn } from "../../lib/utils";
 
 function ScrollArea({
   className,

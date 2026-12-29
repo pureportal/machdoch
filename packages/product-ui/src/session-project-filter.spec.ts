@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   ALL_SESSION_PROJECTS_FILTER,
   type SessionProjectFilter,
-} from "@machdoch/product-ui";
+} from "./session-sidebar-model";
 import {
   DEFAULT_SESSION_PROJECT_FILTER,
   matchesSessionProjectFilter,

@@ -1,18 +1,15 @@
-import {
-  GitBranch,
-  MoreHorizontal,
-  PanelLeft,
-  PencilLine,
-  Pin,
-  Trash2,
-} from "lucide-react";
+import { GitBranch, PencilLine, Pin, Trash2 } from "lucide-react";
 import { useEffect, useRef, useState, type JSX } from "react";
-import { Button } from "@machdoch/media-studio/tauri/ui/components/ui/button.js";
-import { Input } from "@machdoch/media-studio/tauri/ui/components/ui/input.js";
 import { SubmitShortcut } from "@machdoch/media-studio/tauri/ui/components/ui/submit-shortcut.js";
 import type { ChatSessionRecord } from "../../chat-session.model";
-import { cn } from "@machdoch/media-studio/tauri/ui/lib/utils.js";
 import { SessionGitBranchControl } from "@machdoch/client-ui/git-branch/session-git-branch-control";
+import {
+  SessionHeaderLayout,
+  SessionTagsInput,
+  SessionTitleHeading,
+  SessionTitleInput,
+  type SessionHeaderAction,
+} from "@machdoch/client-ui/sessions/session-header-layout";
 import { switchWorkspaceGitBranches } from "../../runtime";
 import { workspaceGitBranchStatusStore } from "../../workspace-management/workspace-git-branch-status-store";
 import { workspaceGitChangeMonitor } from "../../workspace-management/workspace-git-change-monitor";
@@ -21,11 +18,6 @@ import { WorkspaceDockToggles } from "./workspace-dock-toggles";
 import { WorkspaceQuickAccessControl } from "./workspace-quick-access-control";
 import { WorkspaceRunDialogControl } from "./workspace-run-dialog-control";
 import { SessionVariablesControl } from "./session-variables-control";
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@machdoch/media-studio/tauri/ui/components/ui/popover.js";
 
 export interface SessionHeaderProps {
   onOpenSessions?: () => void;
@@ -116,151 +108,60 @@ export const SessionHeader = ({
     );
   };
 
-  const controls = (
-    <div className="app-session-header-controls flex min-w-0 shrink items-center justify-end gap-1.5">
-      {canEditSessionMetadata ? (
-        <SessionGitBranchControl
-          sessionId={activeSession.id}
-          workspaceRoot={activeSession.workspace}
-          branchName={activeSession.gitBranch}
-          workspaceTaskRunning={workspaceTaskRunning}
-          store={workspaceGitBranchStatusStore}
-          switchBranches={switchWorkspaceGitBranches}
-          onBranchChange={onGitBranchCommit}
-          onSwitched={(root) => {
-            workspaceGitSummaryStore.request(root, { force: true });
-            workspaceGitChangeMonitor.sync(root);
-          }}
-        />
-      ) : null}
-      <WorkspaceQuickAccessControl
-        workspaceRoot={activeSession.workspace}
-        primaryTaskRunning={primaryTaskRunning}
-        onOpenWorkspaces={onOpenWorkspaces}
-      />
-      <WorkspaceDockToggles workspaceRoot={activeSession.workspace} />
-      <WorkspaceRunDialogControl
-        workspaceRoot={activeSession.workspace}
-        primaryTaskRunning={primaryTaskRunning}
-      />
-      {canEditSessionMetadata ? (
-        <SessionVariablesControl
-          promptVariables={activeSession.promptVariables}
-          onCommit={onPromptVariablesCommit}
-        />
-      ) : null}
-      {canEditSessionMetadata ? (
-        <SubmitShortcut asChild onSubmitShortcut={commitTags}>
-          <Input
-            value={tagDraft}
-            aria-label="Session tags"
-            placeholder="Tags"
-            onChange={(event) => setTagDraft(event.target.value)}
-            onBlur={commitTags}
-            onKeyDown={(event) => {
-              if (event.key === "Enter" && !event.ctrlKey && !event.metaKey) {
-                event.preventDefault();
-                commitTags();
-              }
-
-              if (event.key === "Escape") {
-                event.preventDefault();
-                setTagDraft(activeSession.tags.join(", "));
-              }
-            }}
-            className="app-session-tags-input h-7 w-28 min-w-14 shrink rounded-lg border-slate-800 bg-slate-950 px-2 text-[11px] text-slate-100 placeholder:text-slate-600 md:text-[11px]"
-          />
-        </SubmitShortcut>
-      ) : null}
-      {canPinSession ? (
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon"
-          aria-label={isPinned ? "Unpin session" : "Pin session"}
-          aria-pressed={isPinned}
-          tooltip={isPinned ? "Unpin session" : "Pin session"}
-          onClick={onTogglePinnedSession}
-          className={cn(
-            "h-7 w-7 rounded-lg text-slate-400 hover:bg-slate-900 hover:text-slate-100",
-            isPinned && "text-amber-200 hover:text-amber-100",
-          )}
-        >
-          <Pin className="h-4 w-4" />
-        </Button>
-      ) : null}
-      {canBranchSession ? (
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon"
-          aria-label="Branch session"
-          tooltip="Branch session"
-          onClick={onBranchSession}
-          className="h-7 w-7 rounded-lg text-slate-400 hover:bg-slate-900 hover:text-slate-100"
-        >
-          <GitBranch className="h-4 w-4" />
-        </Button>
-      ) : null}
-      {showClearSessionHistory ? (
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          aria-label="Clear Quick Chat history"
-          disabled={!canClearSessionHistory}
-          onClick={onClearSessionHistory}
-          className="h-7 rounded-lg px-2 text-[11px] text-slate-400 hover:bg-slate-900 hover:text-slate-100 disabled:text-slate-700 disabled:opacity-100"
-        >
-          Clear
-          <Trash2 className="h-4 w-4" />
-        </Button>
-      ) : null}
-      {canRenameSession ? (
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon"
-          aria-label="Rename session"
-          onClick={onStartRename}
-          className="h-7 w-7 rounded-lg text-slate-400 hover:bg-slate-900 hover:text-slate-100"
-        >
-          <PencilLine className="h-4 w-4" />
-        </Button>
-      ) : null}
-      {canDeleteSession ? (
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon"
-          aria-label="Delete session"
-          onClick={onDeleteSession}
-          className="h-7 w-7 rounded-lg text-slate-400 hover:bg-rose-500/10 hover:text-rose-200"
-        >
-          <Trash2 className="h-4 w-4" />
-        </Button>
-      ) : null}
-    </div>
-  );
+  const actions: SessionHeaderAction[] = [
+    ...(canPinSession
+      ? [
+          {
+            label: isPinned ? "Unpin session" : "Pin session",
+            icon: Pin,
+            pressed: isPinned,
+            onSelect: onTogglePinnedSession,
+          },
+        ]
+      : []),
+    ...(canBranchSession
+      ? [
+          {
+            label: "Branch session",
+            icon: GitBranch,
+            onSelect: onBranchSession,
+          },
+        ]
+      : []),
+    ...(showClearSessionHistory
+      ? [
+          {
+            label: "Clear Quick Chat history",
+            icon: Trash2,
+            buttonText: "Clear",
+            disabled: !canClearSessionHistory,
+            onSelect: onClearSessionHistory,
+          },
+        ]
+      : []),
+    ...(canRenameSession
+      ? [{ label: "Rename session", icon: PencilLine, onSelect: onStartRename }]
+      : []),
+    ...(canDeleteSession
+      ? [
+          {
+            label: "Delete session",
+            icon: Trash2,
+            destructive: true,
+            onSelect: onDeleteSession,
+          },
+        ]
+      : []),
+  ];
 
   return (
-    <header className="app-session-header flex min-h-12 shrink-0 items-center justify-between gap-4 border-b border-slate-900 bg-slate-950/60 px-5 py-1.5 backdrop-blur-md">
-      <div className="flex min-w-0 flex-1 items-center gap-2">
-        {onOpenSessions ? (
-          <Button
-            type="button"
-            size="icon"
-            variant="ghost"
-            aria-label="Open sessions"
-            onClick={onOpenSessions}
-          >
-            <PanelLeft className="size-4" />
-          </Button>
-        ) : null}
-        {isRenamingSession ? (
+    <SessionHeaderLayout
+      onOpenSessions={onOpenSessions}
+      actions={actions}
+      heading={
+        isRenamingSession ? (
           <SubmitShortcut asChild onSubmitShortcut={onRenameCommit}>
-            <Input
-              autoFocus
+            <SessionTitleInput
               value={renameValue}
               onChange={(event) => onRenameValueChange(event.target.value)}
               onBlur={onRenameCommit}
@@ -275,39 +176,69 @@ export const SessionHeader = ({
                   onRenameCancel();
                 }
               }}
-              className="app-session-rename-input h-8 w-full max-w-md rounded-lg border-slate-800 bg-slate-950 px-2.5 text-sm text-slate-100 md:text-sm"
             />
           </SubmitShortcut>
         ) : (
-          <h1 className="app-session-title-heading truncate text-[15px] font-semibold text-white">
-            {currentSessionTitle}
-          </h1>
-        )}
-      </div>
+          <SessionTitleHeading>{currentSessionTitle}</SessionTitleHeading>
+        )
+      }
+      tools={
+        <>
+          {canEditSessionMetadata ? (
+            <SessionGitBranchControl
+              sessionId={activeSession.id}
+              workspaceRoot={activeSession.workspace}
+              branchName={activeSession.gitBranch}
+              workspaceTaskRunning={workspaceTaskRunning}
+              store={workspaceGitBranchStatusStore}
+              switchBranches={switchWorkspaceGitBranches}
+              onBranchChange={onGitBranchCommit}
+              onSwitched={(root) => {
+                workspaceGitSummaryStore.request(root, { force: true });
+                workspaceGitChangeMonitor.sync(root);
+              }}
+            />
+          ) : null}
+          <WorkspaceQuickAccessControl
+            workspaceRoot={activeSession.workspace}
+            primaryTaskRunning={primaryTaskRunning}
+            onOpenWorkspaces={onOpenWorkspaces}
+          />
+          <WorkspaceDockToggles workspaceRoot={activeSession.workspace} />
+          <WorkspaceRunDialogControl
+            workspaceRoot={activeSession.workspace}
+            primaryTaskRunning={primaryTaskRunning}
+          />
+          {canEditSessionMetadata ? (
+            <SessionVariablesControl
+              promptVariables={activeSession.promptVariables}
+              onCommit={onPromptVariablesCommit}
+            />
+          ) : null}
+        </>
+      }
+      tagsInput={
+        canEditSessionMetadata ? (
+          <SubmitShortcut asChild onSubmitShortcut={commitTags}>
+            <SessionTagsInput
+              value={tagDraft}
+              onChange={(event) => setTagDraft(event.target.value)}
+              onBlur={commitTags}
+              onKeyDown={(event) => {
+                if (event.key === "Enter" && !event.ctrlKey && !event.metaKey) {
+                  event.preventDefault();
+                  commitTags();
+                }
 
-      {onOpenSessions ? (
-        <Popover>
-          <PopoverTrigger asChild>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              aria-label="Session actions"
-            >
-              <MoreHorizontal className="size-4" />
-            </Button>
-          </PopoverTrigger>
-          <PopoverContent
-            align="end"
-            aria-label="Session actions"
-            className="app-session-actions-popover w-[min(24rem,calc(100vw-1rem))]"
-          >
-            {controls}
-          </PopoverContent>
-        </Popover>
-      ) : (
-        controls
-      )}
-    </header>
+                if (event.key === "Escape") {
+                  event.preventDefault();
+                  setTagDraft(activeSession.tags.join(", "));
+                }
+              }}
+            />
+          </SubmitShortcut>
+        ) : undefined
+      }
+    />
   );
 };

@@ -679,6 +679,7 @@ export interface FleetControlCommandEvent {
   attachmentId?: string;
   contextPackId?: string;
   messageId?: string;
+  targetSessionId?: string;
   runId?: string;
   flowId?: string;
   scope?: "workspace" | "user" | "global";
@@ -1025,6 +1026,8 @@ const FLEET_CONTROL_COMMAND_KINDS = [
   "retry-queued-message",
   "remove-queued-attachment",
   "clear-queued-attachments",
+  "pause-queue",
+  "resume-queue",
   "create-session",
   "open-quick-chat",
   "activate-session",
@@ -1072,6 +1075,7 @@ const FLEET_CONTROL_COMMAND_KINDS = [
   "delete-context-pack",
   "save-message-context-pack",
   "speak-message",
+  "share-message",
   "stop-speaking",
   "set-auto-speak",
   "set-speech-input-recording",

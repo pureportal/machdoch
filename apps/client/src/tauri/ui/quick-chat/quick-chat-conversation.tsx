@@ -11,9 +11,9 @@ import {
   createExecutionThinkingTrace,
   getRenderedMessageContent,
 } from "../chat-session/_helpers/execution-message.tsx";
-import { useNewestMessageScroll } from "../chat-session/_helpers/use-newest-message-scroll";
-import { ScrollArea } from "../components/ui/scroll-area";
-import { ScrollToNewestButton } from "../chat-session/components/scroll-to-newest-button";
+import { useNewestMessageScroll } from "@machdoch/client-ui/conversation/use-newest-message-scroll";
+import { ScrollArea } from "@machdoch/media-studio/tauri/ui/components/ui/scroll-area.js";
+import { ScrollToNewestButton } from "@machdoch/client-ui/conversation/scroll-buttons";
 
 const NO_SUGGESTIONS: readonly string[] = [];
 
@@ -157,11 +157,12 @@ export const QuickChatConversation = ({
         </ol>
         <div ref={scroll.bottomRef} className="h-px" />
       </ScrollArea>
-      <ScrollToNewestButton
-        visible={scroll.showScrollToNewestButton}
-        onClick={scroll.scrollToNewest}
-        className="right-3 bottom-3 h-8 w-8"
-      />
+      {scroll.showScrollToNewestButton ? (
+        <ScrollToNewestButton
+          onClick={scroll.scrollToNewest}
+          className="right-3 bottom-3 h-8 w-8"
+        />
+      ) : null}
     </div>
   );
 };

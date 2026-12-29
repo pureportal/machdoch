@@ -1,6 +1,6 @@
 import type { JSX } from "react";
 import type { AgentLiveQuestion, AgentLiveState } from "@machdoch/fleet-protocol/task-thinking";
-import { getProviderLabel } from "../common/provider-labels";
+import { getProviderLabel } from "@machdoch/product-ui/provider-labels";
 import { AgentQuestionCard } from "./agent-question-card";
 
 /** Writes answers as one chat message, for views that answer by sending a message. */

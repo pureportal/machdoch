@@ -149,7 +149,9 @@ describe("Fleet session memory", () => {
     render(
       createElement(RemoteProductApp, {
         instanceName: "Desktop",
+        sessionFilterStorageKey: "machdoch.session-filters.test",
         runtime,
+        SessionHeader: () => null,
         Conversation: () => null,
         Composer: (props: RemoteComposerProps) =>
           createElement(RemoteComposer, {

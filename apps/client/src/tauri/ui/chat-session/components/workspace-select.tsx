@@ -16,7 +16,7 @@ import {
   TooltipTrigger,
 } from "@machdoch/media-studio/tauri/ui/components/ui/tooltip.js";
 import { cn } from "@machdoch/media-studio/tauri/ui/lib/utils.js";
-import { rankWorkspaceOptions } from "../_helpers/workspace-option-search";
+import { rankWorkspaceOptions } from "@machdoch/product-ui";
 
 export interface WorkspaceSelectOption {
   id: string;

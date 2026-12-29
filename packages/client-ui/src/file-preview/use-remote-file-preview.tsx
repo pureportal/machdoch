@@ -158,6 +158,7 @@ export function useRemoteFilePreview({
     },
     [workspaceTransport, mediaTransport],
   );
+  const dismissError = useCallback(() => setError(null), []);
   const sourcePath = preview?.path;
   const markdownContext = useMemo<MarkdownFileContext>(() => {
     const openPath = (path: string, line?: number, external?: boolean) =>
@@ -203,6 +204,7 @@ export function useRemoteFilePreview({
   return {
     open,
     error,
+    dismissError,
     dialog: (
       <FilePreviewDialog
         preview={preview}

@@ -5,7 +5,7 @@ import { createSession, normalizeShellState, type ChatSessionMessagePromptEnhanc
 import { type SmartContextPack } from "@machdoch/client-ui/context-packs/model";
 import { isPathContextAttachment, type ChatSessionContextAttachment, type ChatSessionPathContextAttachment } from "@machdoch/client-ui/composer/model";
 import type { RuntimeProvider } from "../../model-catalog";
-import { getProviderLabel } from "@machdoch/client-ui/provider-labels";
+import { getProviderLabel } from "@machdoch/product-ui/provider-labels";
 import { mergeContextAttachments } from "./session-context-attachments";
 import { normalizeSessionReasoningOverride } from "./session-reasoning";
 import { applyContextPackDraft, createContextPackTextSections } from "../../../../shared/context-pack-draft.js";

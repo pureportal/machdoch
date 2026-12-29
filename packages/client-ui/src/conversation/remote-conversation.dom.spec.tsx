@@ -69,6 +69,7 @@ const session = {
 const invoke = vi.fn();
 const onCommand = vi.fn().mockResolvedValue(true);
 const writeText = vi.fn().mockResolvedValue(undefined);
+const scrollIntoView = vi.fn();
 const createObjectURL = vi.fn().mockReturnValue("blob:preview");
 const transport = {
   invoke,
@@ -128,7 +129,6 @@ it("answers the agent's question from machdoch.cloud with an ordinary message", 
       interviewEnabled: false,
     }),
   );
-  expect(screen.getByRole("region", { name: "Codex live run details" })).toBeTruthy();
   // The cloud cannot reach the run's background work, so it offers no stop buttons.
   expect(screen.queryByRole("button", { name: /^Stop / })).toBeNull();
 });
@@ -227,9 +227,19 @@ beforeEach(() => {
   invoke.mockReset();
   onCommand.mockReset().mockResolvedValue(true);
   writeText.mockReset().mockResolvedValue(undefined);
+  scrollIntoView.mockReset();
+  HTMLElement.prototype.scrollIntoView = scrollIntoView;
   createObjectURL.mockReset().mockReturnValue("blob:preview");
   vi.stubGlobal("navigator", { clipboard: { writeText } });
   vi.stubGlobal("URL", { createObjectURL, revokeObjectURL: vi.fn() });
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    },
+  );
 });
 afterEach(() => {
   cleanup();
@@ -340,9 +350,7 @@ describe("shared remote message interactions", () => {
       );
     });
     await waitFor(() =>
-      expect(screen.getByRole("alert").textContent).toContain(
-        "could not be submitted",
-      ),
+      expect((editor as HTMLTextAreaElement).disabled).toBe(false),
     );
     expect(onCommand).toHaveBeenLastCalledWith({
       kind: "edit-message",
@@ -361,9 +369,6 @@ describe("shared remote message interactions", () => {
   });
 
   it("uses canonical navigation and original-prompt commands without submitting a task", async () => {
-    const scroll = vi.fn();
-    vi.stubGlobal("HTMLElement", HTMLElement);
-    HTMLElement.prototype.scrollIntoView = scroll;
     render(
       <RemoteConversationHost
         {...props}
@@ -385,11 +390,15 @@ describe("shared remote message interactions", () => {
         commandSignal,
       );
     });
-    expect(scroll).toHaveBeenCalledWith({ behavior: "smooth", block: "start" });
+    expect(scrollIntoView).toHaveBeenCalledWith({
+      behavior: "smooth",
+      block: "start",
+      inline: "nearest",
+    });
     expect(
       document
         .querySelector('[data-message-id="message"]')
-        ?.getAttribute("data-navigation-target"),
+        ?.getAttribute("aria-current"),
     ).toBe("true");
     const page = await command(
       "chat.message.original-prompt.toggle",
@@ -462,16 +471,15 @@ describe("shared remote message interactions", () => {
         ]}
       />,
     );
-    fireEvent.click(screen.getByRole("button", { name: "Edit message" }));
+    fireEvent.click(screen.getByRole("button", { name: "Edit" }));
     const editor = screen.getByRole("textbox", { name: "Edit message" });
     expect((editor as HTMLTextAreaElement).value).toBe(message.content);
+    expect(scrollIntoView).toHaveBeenLastCalledWith({ block: "nearest" });
     fireEvent.change(editor, { target: { value: "Edited request 🌿" } });
     onCommand.mockResolvedValueOnce(false);
     fireEvent.click(screen.getByRole("button", { name: "Save and submit" }));
     await waitFor(() =>
-      expect(screen.getByRole("alert").textContent).toContain(
-        "could not be submitted",
-      ),
+      expect((editor as HTMLTextAreaElement).disabled).toBe(false),
     );
     expect((editor as HTMLTextAreaElement).value).toBe("Edited request 🌿");
     expect(onCommand).toHaveBeenLastCalledWith({
@@ -573,7 +581,7 @@ describe("shared remote message interactions", () => {
       view.container.querySelector(".app-original-prompt-panel"),
     ).toBeNull();
     fireEvent.contextMenu(
-      view.container.querySelector(".m-product-message-bubble")!,
+      view.container.querySelector(".app-message-bubble")!,
     );
     fireEvent.click(screen.getByRole("menuitem", { name: "Copy as raw text" }));
     await waitFor(() =>
@@ -593,7 +601,7 @@ describe("shared remote message interactions", () => {
     const view = render(<RemoteConversationHost {...props} />);
     const open = () =>
       fireEvent.contextMenu(
-        view.container.querySelector(".m-product-message-bubble")!,
+        view.container.querySelector(".app-message-bubble")!,
         { clientX: 100, clientY: 100 },
       );
     open();
@@ -617,6 +625,24 @@ describe("shared remote message interactions", () => {
     await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
   });
 
+  it("sends a message to another chat only when sharing is available", async () => {
+    const onShareMessage = vi.fn();
+    const view = render(<RemoteConversationHost {...props} />);
+    const open = () =>
+      fireEvent.contextMenu(
+        view.container.querySelector(".app-message-bubble")!,
+      );
+    open();
+    expect(screen.queryByRole("menuitem", { name: "Send to chat…" })).toBeNull();
+    view.rerender(
+      <RemoteConversationHost {...props} onShareMessage={onShareMessage} />,
+    );
+    open();
+    fireEvent.click(screen.getByRole("menuitem", { name: "Send to chat…" }));
+    await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
+    expect(onShareMessage).toHaveBeenCalledExactlyOnceWith(message.id);
+  });
+
   it("downloads the displayed Markdown from the canonical export action", async () => {
     let downloaded: { name: string; content: Blob } | undefined;
     vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(
@@ -629,7 +655,7 @@ describe("shared remote message interactions", () => {
     );
     const view = render(<RemoteConversationHost {...props} />);
     fireEvent.contextMenu(
-      view.container.querySelector(".m-product-message-bubble")!,
+      view.container.querySelector(".app-message-bubble")!,
     );
     const save = screen.getByRole("menuitem", { name: "Save Markdown" });
     const documentPointer = new Event("pointerdown");

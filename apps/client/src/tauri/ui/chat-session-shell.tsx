@@ -33,6 +33,7 @@ import { AttachmentImagePreviewDialog } from "./chat-session/components/attachme
 import { ShareMessageDialog } from "./chat-session/components/share-message-dialog";
 import { ChatInterviewDialog } from "./chat-session/components/chat-interview-dialog";
 import { ChatInputNeededDialog } from "@machdoch/client-ui/composer/chat-input-needed-dialog";
+import { ComposerFooter } from "@machdoch/client-ui/composer/composer-footer";
 import { FileDropOverlay } from "./chat-session/components/file-drop-overlay";
 import { FilePreviewDialogFallback } from "./chat-session/components/file-preview-dialog-fallback";
 import { CloudPanel } from "./cloud/cloud-panel";
@@ -41,8 +42,6 @@ import { UpgradeGate } from "./plan/upgrade-gate";
 import { ProviderEmptyState } from "./chat-session/components/provider-empty-state";
 import { PoseScenePreview } from "./chat-session/components/pose-scene-preview";
 import { SchedulerPanel } from "./chat-session/components/scheduler-panel";
-import { ScrollToNewestButton } from "./chat-session/components/scroll-to-newest-button";
-import { ScrollToTopButton } from "./chat-session/components/scroll-to-top-button";
 import { SessionComposer } from "./chat-session/components/session-composer";
 import { SessionHeader } from "./chat-session/components/session-header";
 import { SessionsSidebar } from "./chat-session/components/sessions-sidebar";
@@ -50,7 +49,7 @@ import { ShellTitlebar } from "./chat-session/components/shell-titlebar";
 import { MediaDownloadCenter } from "@machdoch/media-studio/tauri/ui/media/components/media-download-center.js";
 import { Dialog } from "@machdoch/media-studio/tauri/ui/components/ui/dialog.js";
 import { Button } from "@machdoch/media-studio/tauri/ui/components/ui/button.js";
-import { ScrollArea } from "./components/ui/scroll-area";
+import { ConversationViewport } from "@machdoch/client-ui/conversation/conversation-viewport";
 import { VoiceInputOverlay } from "./components/voice-input-overlay";
 import {
   DEFAULT_APP_SHELL_STATE,
@@ -1382,79 +1381,69 @@ export const ChatSession = (): JSX.Element => {
                       onOpenWorkspaces={() => selectApp("workspaces")}
                     />
 
-                    <div
-                      data-find-scope="conversation"
-                      className="relative min-h-0 min-w-0 flex-1 overflow-hidden"
+                    <ConversationViewport
+                      showScrollToTopButton={
+                        controller.conversation.showScrollToTopButton
+                      }
+                      onScrollToTop={controller.conversation.onScrollToTop}
+                      showScrollToNewestButton={
+                        controller.conversation.showScrollToNewestButton
+                      }
+                      onScrollToNewest={
+                        controller.conversation.onScrollToNewest
+                      }
                     >
-                      <ScrollArea className="h-full min-w-0" type="always">
-                        <ZoomableChatContent
-                          zoomPercent={chatZoom.zoomPercent}
-                          onZoomPercentChange={chatZoom.onZoomPercentChange}
-                        >
-                          <ConversationFeed
-                            key={controller.composer.activeSession.id}
-                            {...controller.conversation}
-                            showChangedFiles={
-                              appearance.settings.showChangedFiles
-                            }
-                            hideEmptyState={
-                              controller.composer.activeSession
-                                .specialSession === "pose"
-                            }
-                            poseScenePreview={
-                              controller.composer.activeSession
-                                .specialSession === "pose" ? (
-                                <PoseScenePreview
-                                  key={controller.composer.activeSession.id}
-                                  sessionId={
-                                    controller.composer.activeSession.id
-                                  }
-                                  initialScene={
-                                    controller.composer.activeSession.poseScene
-                                  }
-                                  onSceneChange={(scene) =>
-                                    controller.updatePoseScene(
-                                      controller.composer.activeSession.id,
-                                      scene,
-                                    )
-                                  }
-                                />
-                              ) : undefined
-                            }
-                          />
-                        </ZoomableChatContent>
-                      </ScrollArea>
-                      <ScrollToTopButton
-                        visible={controller.conversation.showScrollToTopButton}
-                        onClick={controller.conversation.onScrollToTop}
-                        className="top-4 right-4"
-                      />
-                      <ScrollToNewestButton
-                        visible={
-                          controller.conversation.showScrollToNewestButton
-                        }
-                        onClick={controller.conversation.onScrollToNewest}
-                        className="bottom-4 right-4"
-                      />
-                    </div>
-
-                    <footer className="app-session-footer min-w-0 border-t border-slate-900/80 bg-slate-950/40 px-5 pb-3 pt-2.5 backdrop-blur-xl">
-                      <div className="mx-auto w-full max-w-5xl min-w-0">
-                        <SessionComposer
+                      <ZoomableChatContent
+                        zoomPercent={chatZoom.zoomPercent}
+                        onZoomPercentChange={chatZoom.onZoomPercentChange}
+                      >
+                        <ConversationFeed
                           key={controller.composer.activeSession.id}
-                          {...controller.composer}
-                          onBrowseMediaAssets={() => {
-                            setPendingMediaSection("library");
-                            selectApp("media");
-                          }}
-                          onCreateMediaAsset={(prompt) => {
-                            setPendingMediaDraftPrompt(prompt);
-                            setPendingMediaSection("generate");
-                            selectApp("media");
-                          }}
+                          {...controller.conversation}
+                          showChangedFiles={
+                            appearance.settings.showChangedFiles
+                          }
+                          hideEmptyState={
+                            controller.composer.activeSession.specialSession ===
+                            "pose"
+                          }
+                          poseScenePreview={
+                            controller.composer.activeSession.specialSession ===
+                            "pose" ? (
+                              <PoseScenePreview
+                                key={controller.composer.activeSession.id}
+                                sessionId={controller.composer.activeSession.id}
+                                initialScene={
+                                  controller.composer.activeSession.poseScene
+                                }
+                                onSceneChange={(scene) =>
+                                  controller.updatePoseScene(
+                                    controller.composer.activeSession.id,
+                                    scene,
+                                  )
+                                }
+                              />
+                            ) : undefined
+                          }
                         />
-                      </div>
-                    </footer>
+                      </ZoomableChatContent>
+                    </ConversationViewport>
+
+                    <ComposerFooter>
+                      <SessionComposer
+                        key={controller.composer.activeSession.id}
+                        {...controller.composer}
+                        onBrowseMediaAssets={() => {
+                          setPendingMediaSection("library");
+                          selectApp("media");
+                        }}
+                        onCreateMediaAsset={(prompt) => {
+                          setPendingMediaDraftPrompt(prompt);
+                          setPendingMediaSection("generate");
+                          selectApp("media");
+                        }}
+                      />
+                    </ComposerFooter>
                   </main>
                 </WorkspaceChatDock>
               )}

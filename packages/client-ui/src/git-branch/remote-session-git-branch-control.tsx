@@ -1,7 +1,7 @@
 import { useCallback, type JSX } from "react";
 import type {
   FleetOperationTransport,
-  SessionHeaderAccessoryProps,
+  RemoteSessionHeaderProps,
 } from "@machdoch/product-ui";
 import type {
   WorkspaceGitBranchStatus,
@@ -47,7 +47,10 @@ const branchStatusStoreFor = (
   return store;
 };
 
-export interface RemoteSessionGitBranchControlProps extends SessionHeaderAccessoryProps {
+export interface RemoteSessionGitBranchControlProps extends Pick<
+  RemoteSessionHeaderProps,
+  "session" | "onCommand"
+> {
   workspaceTransport: FleetOperationTransport;
 }
 

@@ -214,6 +214,7 @@ mod tests {
                 attachment_id: None,
                 context_pack_id: None,
                 message_id: None,
+                target_session_id: None,
                 run_id: None,
                 flow_id: None,
                 scope: None,

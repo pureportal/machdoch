@@ -19,8 +19,9 @@ export interface ExecutionInsightRowProps {
   execution: TaskExecutionInsight;
   fileChangeReader: TaskFileChangeReader;
   onOpenWorkspaceFile: (relativePath: string) => void;
-  onRetryTask?: () => void;
-  onContinueTask?: () => void;
+  onRetryTask?: (() => void) | undefined;
+  onContinueTask?: (() => void) | undefined;
+  actionsDisabled?: boolean;
   showChangedFiles?: boolean;
 }
 
@@ -30,6 +31,7 @@ export const ExecutionInsightRow = ({
   onOpenWorkspaceFile,
   onRetryTask,
   onContinueTask,
+  actionsDisabled = false,
   showChangedFiles = true,
 }: ExecutionInsightRowProps): JSX.Element | null => {
   const fileChanges = useMemo(
@@ -106,6 +108,7 @@ export const ExecutionInsightRow = ({
           type="button"
           variant="outline"
           size="sm"
+          disabled={actionsDisabled}
           onClick={onRetryTask}
           className={`${actionButtonClassName} border-amber-400/40 bg-amber-500/15 text-amber-50 hover:border-amber-300/55 hover:bg-amber-500/25 hover:text-white`}
         >
@@ -119,6 +122,7 @@ export const ExecutionInsightRow = ({
           type="button"
           variant="outline"
           size="sm"
+          disabled={actionsDisabled}
           onClick={onContinueTask}
           className={`${actionButtonClassName} border-emerald-400/40 bg-emerald-500/15 text-emerald-50 hover:border-emerald-300/55 hover:bg-emerald-500/25 hover:text-white`}
         >

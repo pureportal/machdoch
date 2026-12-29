@@ -31,7 +31,9 @@ import {
   useState,
   type KeyboardEvent,
 } from "react";
+import { Button } from "@machdoch/media-studio/tauri/ui/components/ui/button.js";
 import { AgentComposer } from "./agent-composer";
+import { ComposerNotification } from "./composer-notification";
 import { ChatInputNeededDialog } from "./chat-input-needed-dialog";
 import {
   extractChatInputNeededPlaceholders,
@@ -162,8 +164,12 @@ export function RemoteComposer({
   onHistoryKeyDown,
   liveVoiceActive = false,
   toolbarActions,
+  attachmentError,
+  onDismissAttachmentError,
 }: RemoteComposerProps & {
   liveVoiceActive?: boolean;
+  attachmentError?: string | null;
+  onDismissAttachmentError?: () => void;
   toolbarActions?: React.ReactNode;
   attachments: RemoteAttachmentControls;
   renderContextPackPicker: (draft: string) => React.ReactNode;
@@ -180,6 +186,7 @@ export function RemoteComposer({
     submitDraft,
     submitting,
     error,
+    dismissError,
     failedSubmission,
     restoreFailedSubmission,
     discardFailedSubmission,
@@ -261,34 +268,48 @@ export function RemoteComposer({
       : composer.runningTaskMessageAction;
 
   return (
-    <div className="m-product-composer-wrap">
+    <div className="relative grid min-w-0 grid-cols-[minmax(0,1fr)] gap-3">
       {failedSubmission !== null ? (
-        <div className="m-product-unsent-message" role="alert">
-          <details>
-            <summary>Message not sent</summary>
-            <pre tabIndex={0}>{failedSubmission}</pre>
-          </details>
-          <div className="m-product-card-actions">
-            <button
+        <ComposerNotification title="Message not sent">
+          <p
+            tabIndex={0}
+            className="max-h-24 overflow-y-auto whitespace-pre-wrap"
+          >
+            {failedSubmission}
+          </p>
+          <div className="mt-2 flex flex-wrap gap-2">
+            <Button
               type="button"
+              size="sm"
+              variant="outline"
               onClick={() => {
                 restoreFailedSubmission();
                 textareaRef.current?.focus();
               }}
             >
               Add to draft
-            </button>
-            <button
+            </Button>
+            <Button
               type="button"
+              size="sm"
+              variant="ghost"
               onClick={() => {
                 discardFailedSubmission();
                 textareaRef.current?.focus();
               }}
             >
               Discard
-            </button>
+            </Button>
           </div>
-        </div>
+        </ComposerNotification>
+      ) : error ? (
+        <ComposerNotification onDismiss={dismissError}>
+          {error}
+        </ComposerNotification>
+      ) : attachmentError ? (
+        <ComposerNotification onDismiss={onDismissAttachmentError}>
+          {attachmentError}
+        </ComposerNotification>
       ) : null}
       <AgentComposer
         variant="session"
@@ -343,7 +364,7 @@ export function RemoteComposer({
           />
         }
         toolbarControls={
-          <fieldset className="m-product-composer-toolbar" disabled={pending}>
+          <fieldset disabled={pending}>
             <OptionMenu
               disabled={pending}
               label="Execution mode"
@@ -627,6 +648,13 @@ export function RemoteComposer({
           ...message,
           attachments: message.attachments.map(toContextAttachment),
         }))}
+        queuePaused={composer.queuePaused === true}
+        onQueuePausedChange={(paused) => {
+          void onCommand({
+            kind: paused ? "pause-queue" : "resume-queue",
+            sessionId: session.id,
+          });
+        }}
         onDraftChange={updateDraft}
         onAdditionalTextareaKeyDown={onHistoryKeyDown}
         onSend={(currentDraft, iterationCount, iterationMode) => {
@@ -791,16 +819,6 @@ export function RemoteComposer({
           });
         }}
       />
-      {error && failedSubmission === null ? (
-        <p className="m-product-composer-error" role="alert">
-          {error}
-        </p>
-      ) : null}
-      {!composer.canSend && draft.trim() && composer.sendDisabledReason ? (
-        <p className="m-product-composer-error">
-          {composer.sendDisabledReason}
-        </p>
-      ) : null}
       {inputNeeded ? (
         <ChatInputNeededDialog
           placeholders={inputNeeded.placeholders}

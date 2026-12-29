@@ -187,6 +187,7 @@ fn command_request(kind: ProductCommandKind) -> ProductCommand {
         attachment_id: None,
         context_pack_id: None,
         message_id: None,
+        target_session_id: None,
         run_id: None,
         flow_id: None,
         scope: None,
@@ -244,6 +245,26 @@ fn grouped_commands_require_their_target_fields() {
             kind.as_str()
         );
     }
+}
+
+#[test]
+fn share_message_requires_and_preserves_its_target_chat() {
+    let missing = normalize_command(ProductCommand {
+        session_id: Some("session-1".to_string()),
+        message_id: Some("message-1".to_string()),
+        ..command_request(ProductCommandKind::ShareMessage)
+    })
+    .expect_err("a missing target chat should reject");
+    assert!(missing.contains("targetSessionId"));
+
+    let event = normalize_command(ProductCommand {
+        session_id: Some("session-1".to_string()),
+        message_id: Some("message-1".to_string()),
+        target_session_id: Some(" session-2 ".to_string()),
+        ..command_request(ProductCommandKind::ShareMessage)
+    })
+    .expect("a complete share should normalize");
+    assert_eq!(event.target_session_id.as_deref(), Some("session-2"));
 }
 
 #[test]

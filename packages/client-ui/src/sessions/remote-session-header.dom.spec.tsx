@@ -5,9 +5,10 @@ import {
   fireEvent,
   render,
   screen,
+  within,
 } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { SessionHeader } from "./session-header";
+import { RemoteSessionHeader } from "./remote-session-header";
 
 const session: ProductSession = {
   id: "session",
@@ -30,12 +31,18 @@ const session: ProductSession = {
   canBranch: true,
 };
 
-function harness() {
+const workspaceTransport = { invoke: vi.fn(), listen: vi.fn() };
+
+function harness(onOpenSessions?: () => void) {
   const onCommand = vi.fn().mockResolvedValue(true);
   const element = (value: ProductSession, pending = false) => (
-    <div className="machdoch-product">
-      <SessionHeader session={value} pending={pending} onCommand={onCommand} />
-    </div>
+    <RemoteSessionHeader
+      session={value}
+      pending={pending}
+      onCommand={onCommand}
+      onOpenSessions={onOpenSessions}
+      workspaceTransport={workspaceTransport}
+    />
   );
   const view = render(element(session));
   return {
@@ -85,22 +92,6 @@ describe("session header editing", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
-  it.each([
-    ["Reset time", "reset-session-time"],
-    ["Move to top", "move-session-to-top"],
-  ])("offers %s when the native session exposes it", async (label, kind) => {
-    const view = harness();
-    view.show({ ...session, canResetTime: true, canMoveToTop: true });
-    fireEvent.keyDown(screen.getByRole("button", { name: "Session actions" }), {
-      key: "Enter",
-    });
-    await act(async () => {});
-    fireEvent.click(screen.getByRole("menuitem", { name: label }));
-    expect(view.onCommand).toHaveBeenCalledWith({
-      kind,
-      sessionId: session.id,
-    });
-  });
   it("preserves an in-progress title when a snapshot refreshes tags", () => {
     const view = harness();
     const input = rename();
@@ -196,25 +187,53 @@ describe("session header editing", () => {
     expect(view.onCommand).toHaveBeenCalledTimes(2);
   });
 
-  it("blocks lifecycle actions while pending and offers restoration for archived sessions", () => {
+  it("blocks session actions while a command is pending", () => {
     const view = harness();
-    view.show({ ...session, archivedAt: 2 }, true);
-    const restore = screen.getByRole<HTMLButtonElement>("button", {
-      name: "Restore session",
-    });
-    expect(restore.disabled).toBe(true);
-    fireEvent.click(restore);
-    fireEvent.click(screen.getByRole("button", { name: "Duplicate session" }));
-    expect(view.onCommand).not.toHaveBeenCalled();
+    view.show(session, true);
+    for (const name of [
+      "Pin session",
+      "Branch session",
+      "Rename session",
+      "Delete session",
+    ])
+      expect(
+        screen.getByRole<HTMLButtonElement>("button", { name }).disabled,
+      ).toBe(true);
     expect(
       screen.getByRole<HTMLInputElement>("textbox", { name: "Session tags" })
         .readOnly,
     ).toBe(true);
-    view.show({ ...session, archivedAt: 2 });
-    fireEvent.click(restore);
+  });
+
+  it("deletes a session only after confirmation", async () => {
+    const view = harness();
+    fireEvent.click(screen.getByRole("button", { name: "Delete session" }));
+    const dialog = screen.getByRole("dialog", {
+      name: "Delete Original title?",
+    });
+    expect(view.onCommand).not.toHaveBeenCalled();
+    await act(async () => {
+      fireEvent.click(
+        within(dialog).getByRole("button", { name: "Delete session" }),
+      );
+    });
     expect(view.onCommand).toHaveBeenCalledWith({
-      kind: "archive-session",
+      kind: "delete-session",
       sessionId: session.id,
     });
+  });
+
+  it("collects the actions in one menu when the session list is closed", () => {
+    const onOpenSessions = vi.fn();
+    harness(onOpenSessions);
+    fireEvent.click(screen.getByRole("button", { name: "Open sessions" }));
+    expect(onOpenSessions).toHaveBeenCalledOnce();
+    expect(screen.queryByRole("textbox", { name: "Session tags" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Session actions" }));
+    expect(screen.getByRole("textbox", { name: "Session tags" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Rename session" }));
+    expect(document.activeElement).toBe(
+      screen.getByRole("textbox", { name: "Session title" }),
+    );
   });
 });

@@ -2422,6 +2422,50 @@
       }
     },
     {
+      "id": "command/share-message/accepted",
+      "target": "command",
+      "accepted": true,
+      "payload": {
+        "kind": "share-message",
+        "sessionId": "session-1",
+        "messageId": "message-1",
+        "targetSessionId": "session-2"
+      }
+    },
+    {
+      "id": "command/share-message/missing-targetSessionId",
+      "target": "command",
+      "accepted": false,
+      "payload": {
+        "kind": "share-message",
+        "sessionId": "session-1",
+        "messageId": "message-1"
+      }
+    },
+    {
+      "id": "command/share-message/same-session",
+      "target": "command",
+      "accepted": false,
+      "payload": {
+        "kind": "share-message",
+        "sessionId": "session-1",
+        "messageId": "message-1",
+        "targetSessionId": "session-1"
+      }
+    },
+    {
+      "id": "command/share-message/unknown-field",
+      "target": "command",
+      "accepted": false,
+      "payload": {
+        "kind": "share-message",
+        "sessionId": "session-1",
+        "messageId": "message-1",
+        "targetSessionId": "session-2",
+        "unexpected": true
+      }
+    },
+    {
       "id": "command/ralph-run/accepted",
       "target": "command",
       "accepted": true,
@@ -3041,6 +3085,60 @@
       "accepted": false,
       "payload": {
         "kind": "clear-session-mode",
+        "sessionId": "session-1",
+        "unexpected": true
+      }
+    },
+    {
+      "id": "command/pause-queue/accepted",
+      "target": "command",
+      "accepted": true,
+      "payload": {
+        "kind": "pause-queue",
+        "sessionId": "session-1"
+      }
+    },
+    {
+      "id": "command/pause-queue/missing-sessionId",
+      "target": "command",
+      "accepted": false,
+      "payload": {
+        "kind": "pause-queue"
+      }
+    },
+    {
+      "id": "command/pause-queue/unknown-field",
+      "target": "command",
+      "accepted": false,
+      "payload": {
+        "kind": "pause-queue",
+        "sessionId": "session-1",
+        "unexpected": true
+      }
+    },
+    {
+      "id": "command/resume-queue/accepted",
+      "target": "command",
+      "accepted": true,
+      "payload": {
+        "kind": "resume-queue",
+        "sessionId": "session-1"
+      }
+    },
+    {
+      "id": "command/resume-queue/missing-sessionId",
+      "target": "command",
+      "accepted": false,
+      "payload": {
+        "kind": "resume-queue"
+      }
+    },
+    {
+      "id": "command/resume-queue/unknown-field",
+      "target": "command",
+      "accepted": false,
+      "payload": {
+        "kind": "resume-queue",
         "sessionId": "session-1",
         "unexpected": true
       }
@@ -6119,7 +6217,6 @@
         ]
       }
     },
-
     {
       "id": "settings/missing-document",
       "target": "managed-settings",
@@ -8504,7 +8601,8 @@
                   "canBranch": true,
                   "canResetTime": true,
                   "canMoveToTop": true,
-                  "unread": true
+                  "unread": true,
+                  "needsInput": true
                 }
               ],
               "workspaces": [],

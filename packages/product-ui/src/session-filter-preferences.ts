@@ -1,20 +1,17 @@
+import {
+  sessionDataCommands,
+  type SessionIndexQuery,
+} from "@machdoch/fleet-protocol/session-data";
+import type { SessionSidebarStatus } from "./session-sidebar-commands-state";
 import type {
   SessionProjectFilter,
   SessionProjectFilterMode,
-} from "@machdoch/product-ui";
-import {
-  normalizeSessionStatusFilterSelection,
-  SESSION_SCOPE_FILTERS,
-  SESSION_STATUS_FILTERS,
-  type SessionScopeFilter,
-  type SessionStatusFilter,
-  type SessionStatusFilterSelection,
-} from "./session-shell";
+} from "./session-sidebar-model";
 import { DEFAULT_SESSION_PROJECT_FILTER } from "./session-project-filter";
 
 export interface SessionFilterPreferences {
-  scope: SessionScopeFilter;
-  status: SessionStatusFilterSelection;
+  scope: SessionIndexQuery["scope"];
+  status: readonly SessionSidebarStatus[];
   projectFilter: SessionProjectFilter;
   tags: readonly string[];
 }
@@ -28,12 +25,10 @@ export const DEFAULT_SESSION_FILTER_PREFERENCES: SessionFilterPreferences = {
   tags: [],
 };
 
-const SCOPE_IDS: readonly SessionScopeFilter[] = SESSION_SCOPE_FILTERS.map(
-  (filter) => filter.id,
-);
-const STATUS_IDS: readonly SessionStatusFilter[] = SESSION_STATUS_FILTERS.map(
-  (filter) => filter.id,
-);
+const SCOPE_IDS: readonly SessionIndexQuery["scope"][] =
+  sessionDataCommands.get_session_index.shape.scope.options;
+const CONCRETE_STATUS_IDS: readonly SessionIndexQuery["statuses"][number][] =
+  sessionDataCommands.get_session_index.shape.statuses.element.options;
 const PROJECT_FILTER_MODES: readonly SessionProjectFilterMode[] = [
   "include",
   "exclude",
@@ -65,6 +60,14 @@ const projectFilterFrom = (value: unknown): SessionProjectFilter => {
   };
 };
 
+const statusFrom = (value: unknown): SessionSidebarStatus[] => {
+  const statuses = uniqueTexts(value).filter(
+    (status): status is SessionIndexQuery["statuses"][number] =>
+      (CONCRETE_STATUS_IDS as readonly string[]).includes(status),
+  );
+  return statuses.length > 0 ? statuses : ["any"];
+};
+
 export const parseSessionFilterPreferences = (
   raw: string | null,
 ): SessionFilterPreferences => {
@@ -80,7 +83,7 @@ export const parseSessionFilterPreferences = (
     return DEFAULT_SESSION_FILTER_PREFERENCES;
   }
 
-  if (!value || typeof value !== "object") {
+  if (!value || typeof value !== "object" || Array.isArray(value)) {
     return DEFAULT_SESSION_FILTER_PREFERENCES;
   }
 
@@ -90,20 +93,18 @@ export const parseSessionFilterPreferences = (
     scope:
       SCOPE_IDS.find((scope) => scope === record.scope) ??
       DEFAULT_SESSION_FILTER_PREFERENCES.scope,
-    status: normalizeSessionStatusFilterSelection(
-      uniqueTexts(record.status).filter((status): status is SessionStatusFilter =>
-        STATUS_IDS.includes(status as SessionStatusFilter),
-      ),
-    ),
+    status: statusFrom(record.status),
     projectFilter: projectFilterFrom(record.projectFilter),
     tags: uniqueTexts(record.tags),
   };
 };
 
-export const readSessionFilterPreferences = (): SessionFilterPreferences => {
+export const readSessionFilterPreferences = (
+  storageKey: string,
+): SessionFilterPreferences => {
   try {
     return parseSessionFilterPreferences(
-      window.localStorage.getItem(SESSION_FILTER_STORAGE_KEY),
+      window.localStorage.getItem(storageKey),
     );
   } catch (error) {
     console.warn("Failed to read session filter preferences", error);
@@ -112,13 +113,11 @@ export const readSessionFilterPreferences = (): SessionFilterPreferences => {
 };
 
 export const writeSessionFilterPreferences = (
+  storageKey: string,
   preferences: SessionFilterPreferences,
 ): void => {
   try {
-    window.localStorage.setItem(
-      SESSION_FILTER_STORAGE_KEY,
-      JSON.stringify(preferences),
-    );
+    window.localStorage.setItem(storageKey, JSON.stringify(preferences));
   } catch (error) {
     console.warn("Failed to save session filter preferences", error);
   }

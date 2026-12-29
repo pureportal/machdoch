@@ -3,7 +3,7 @@ import type {
   RalphFlowBlock,
   RalphUtilityConfig,
 } from "../../../../core/ralph.js";
-import { getProviderLabel } from "@machdoch/client-ui/provider-labels";
+import { getProviderLabel } from "@machdoch/product-ui/provider-labels";
 import { REASONING_LABELS } from "../../reasoning-options";
 import {
   compactPreviewText,

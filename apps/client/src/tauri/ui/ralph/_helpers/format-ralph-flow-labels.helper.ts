@@ -7,7 +7,7 @@ import type {
   RalphValidationScope,
 } from "../../../../core/ralph.js";
 import { type CatalogModel, type RuntimeProvider } from "../../model-catalog";
-import { getProviderLabel } from "@machdoch/client-ui/provider-labels";
+import { getProviderLabel } from "@machdoch/product-ui/provider-labels";
 
 export type RalphProviderOption = RuntimeProvider | "default";
 

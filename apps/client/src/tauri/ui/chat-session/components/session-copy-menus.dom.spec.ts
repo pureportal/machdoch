@@ -10,7 +10,7 @@ import {
 import { createElement } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createSession } from "../../chat-session.model";
-import { DEFAULT_SESSION_PROJECT_FILTER } from "../_helpers/session-project-filter";
+import { DEFAULT_SESSION_PROJECT_FILTER } from "@machdoch/product-ui";
 import { type ChatSessionContextAttachment } from "@machdoch/client-ui/composer/model";
 import { TooltipProvider } from "@machdoch/media-studio/tauri/ui/components/ui/tooltip.js";
 import { SessionsSidebar, type SessionsSidebarProps } from "./sessions-sidebar";

@@ -6,6 +6,8 @@ import {
   CircleDashed,
   Copy,
   Ellipsis,
+  Forward,
+  MessageCircleQuestion,
   Pin,
   RotateCcw,
   Trash2,
@@ -14,6 +16,7 @@ import {
 import { useRef } from "react";
 import { DropdownMenu } from "radix-ui";
 import { formatTimestamp } from "./format";
+import { getProviderLabel } from "./provider-labels";
 import { sessionStatusFilters } from "./session-sidebar-filters";
 import {
   getSessionRowActions,
@@ -49,17 +52,20 @@ export function SessionSidebarRow({
   firstUnpinned,
   pending,
   onCommand,
+  onShare,
 }: {
   session: ProductSession;
   active: boolean;
   firstUnpinned: boolean;
   pending: boolean;
   onCommand: (command: ProductCommand) => void;
+  onShare: (() => void) | undefined;
 }): React.ReactElement {
   const menuTrigger = useRef<HTMLButtonElement>(null);
   const StatusIcon = statusIconById.get(session.status) ?? CircleDashed;
   const archived = session.archivedAt !== undefined;
   const unread = session.unread === true && !active && !archived;
+  const needsInput = session.needsInput === true;
   const actions = getSessionRowActions(session);
   const [primaryTag, ...extraTags] = session.tags;
   return (
@@ -72,8 +78,8 @@ export function SessionSidebarRow({
         data-unpinned-divider={firstUnpinned || undefined}
         data-active={active}
         data-unread={unread || undefined}
+        data-needs-input={needsInput || undefined}
         data-archived={archived || undefined}
-        data-has-actions={actions.length > 0 || undefined}
       >
         <button
           type="button"
@@ -102,7 +108,12 @@ export function SessionSidebarRow({
               />
             ) : null}
             <span className="m-product-session-title">{session.title}</span>
-            {unread ? (
+            {needsInput ? (
+              <span className="m-product-session-needs-input">
+                <MessageCircleQuestion aria-hidden="true" />
+                Needs input
+              </span>
+            ) : unread ? (
               <span className="m-product-visually-hidden">New reply ready</span>
             ) : null}
           </span>
@@ -116,55 +127,73 @@ export function SessionSidebarRow({
                 </span>
               ) : null}
               <span>
-                {session.provider || "Provider"} ·{" "}
+                {getProviderLabel(session.provider)} ·{" "}
                 {getWorkspaceLabel(session.workspace)}
               </span>
             </span>
             <span>{formatTimestamp(session.updatedAt)}</span>
           </span>
         </button>
-        {actions.length > 0 ? (
-          <DropdownMenu.Root>
-            <DropdownMenu.Trigger asChild>
-              <button
-                ref={menuTrigger}
-                type="button"
-                className="m-product-session-row-menu"
-                aria-label={`Session actions for ${session.title}`}
-                disabled={pending}
-              >
-                <Ellipsis aria-hidden="true" />
-              </button>
-            </DropdownMenu.Trigger>
-            <DropdownMenu.Portal
-              container={menuTrigger.current?.closest<HTMLElement>(
-                ".machdoch-product",
-              )}
+        <DropdownMenu.Root>
+          <DropdownMenu.Trigger asChild>
+            <button
+              ref={menuTrigger}
+              type="button"
+              className="m-product-session-row-menu"
+              aria-label={`Session actions for ${session.title}`}
+              disabled={pending}
             >
-              <DropdownMenu.Content
-                className="m-product-session-menu"
-                align="end"
-                sideOffset={6}
-                collisionPadding={8}
+              <Ellipsis aria-hidden="true" />
+            </button>
+          </DropdownMenu.Trigger>
+          <DropdownMenu.Portal
+            container={menuTrigger.current?.closest<HTMLElement>(
+              ".machdoch-product",
+            )}
+          >
+            <DropdownMenu.Content
+              className="m-product-session-menu"
+              align="end"
+              sideOffset={6}
+              collisionPadding={8}
+            >
+              <DropdownMenu.Item
+                onSelect={() =>
+                  void navigator.clipboard.writeText(session.title)
+                }
               >
-                {actions.map((action) => {
-                  const { label, icon: Icon } = rowActionPresentation[action.id];
-                  return (
-                    <DropdownMenu.Item
-                      key={action.id}
-                      disabled={pending}
-                      data-destructive={action.id === "delete" || undefined}
-                      onSelect={() => onCommand(action.command)}
-                    >
-                      <Icon aria-hidden="true" />
-                      {label}
-                    </DropdownMenu.Item>
-                  );
-                })}
-              </DropdownMenu.Content>
-            </DropdownMenu.Portal>
-          </DropdownMenu.Root>
-        ) : null}
+                <Copy aria-hidden="true" />
+                Copy title
+              </DropdownMenu.Item>
+              <DropdownMenu.Item
+                onSelect={() => void navigator.clipboard.writeText(session.id)}
+              >
+                <Copy aria-hidden="true" />
+                Copy session ID
+              </DropdownMenu.Item>
+              {onShare ? (
+                <DropdownMenu.Item disabled={pending} onSelect={onShare}>
+                  <Forward aria-hidden="true" />
+                  Send to chat…
+                </DropdownMenu.Item>
+              ) : null}
+              {actions.map((action) => {
+                const { label, icon: Icon } = rowActionPresentation[action.id];
+                return (
+                  <DropdownMenu.Item
+                    key={action.id}
+                    disabled={pending}
+                    data-destructive={action.id === "delete" || undefined}
+                    onSelect={() => onCommand(action.command)}
+                  >
+                    <Icon aria-hidden="true" />
+                    {label}
+                  </DropdownMenu.Item>
+                );
+              })}
+            </DropdownMenu.Content>
+          </DropdownMenu.Portal>
+        </DropdownMenu.Root>
       </div>
     </>
   );

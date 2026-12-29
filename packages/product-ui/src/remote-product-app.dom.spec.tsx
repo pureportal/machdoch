@@ -101,17 +101,21 @@ function harness(strict = false) {
     strict ? (
       <StrictMode>
         <RemoteProductApp
+          SessionHeader={() => null}
           Conversation={() => null}
           Composer={() => null}
           instanceName="Instance"
+          sessionFilterStorageKey="machdoch.session-filters.test"
           runtime={runtime}
         />
       </StrictMode>
     ) : (
       <RemoteProductApp
+        SessionHeader={() => null}
         Conversation={() => null}
         Composer={() => null}
         instanceName="Instance"
+        sessionFilterStorageKey="machdoch.session-filters.test"
         runtime={runtime}
       />
     );
@@ -138,9 +142,11 @@ describe("remote runtime refresh lifecycle", () => {
     const remote = transport();
     render(
       <RemoteProductApp
+        SessionHeader={() => null}
         Conversation={() => null}
         Composer={() => null}
         instanceName="Instance"
+        sessionFilterStorageKey="machdoch.session-filters.test"
         runtime={remote.runtime}
         initialView="chat"
       />,
@@ -171,6 +177,13 @@ describe("remote runtime refresh lifecycle", () => {
     const view = harness();
     view.snapshots[0]!.reject(new Error("Offline"));
     await flush();
+    expect(state().error).toBeNull();
+    act(() => {
+      void shell.onRefresh();
+    });
+    view.snapshots[1]!.reject(new Error("Offline"));
+    await flush();
+    expect(state().error).toBe("Offline");
     let accepted: boolean | undefined;
     await act(async () => {
       accepted = await shell.onCommand(command);
@@ -180,7 +193,7 @@ describe("remote runtime refresh lifecycle", () => {
     act(() => {
       void shell.onRefresh();
     });
-    view.snapshots[1]!.resolve(snapshot(2));
+    view.snapshots[2]!.resolve(snapshot(2));
     await flush();
     startCommand();
     expect(view.commands).toHaveLength(1);
@@ -490,9 +503,15 @@ describe("remote runtime refresh lifecycle", () => {
     await flush();
     expect(state().error).toBeNull();
     expect([first(), second()]).toEqual([undefined, undefined]);
-    view.snapshots[1]!.reject(new Error("refresh failed"));
+    view.snapshots[1]!.reject(new Error("transient failure"));
     await flush();
     expect([first(), second()]).toEqual([true, true]);
+    expect(state()).toMatchObject({ error: null, pending: 0 });
+    act(() => {
+      void shell.onRefresh();
+    });
+    view.snapshots[2]!.reject(new Error("refresh failed"));
+    await flush();
     expect(state()).toMatchObject({
       error: "refresh failed",
       commandError: null,
@@ -504,7 +523,7 @@ describe("remote runtime refresh lifecycle", () => {
         refreshed = true;
       });
     });
-    view.snapshots[2]!.resolve(snapshot(3));
+    view.snapshots[3]!.resolve(snapshot(3));
     await flush();
     expect(refreshed).toBe(true);
     expect(state()).toMatchObject({ eventId: 3, error: null });

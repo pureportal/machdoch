@@ -29,10 +29,8 @@ export { ComposerSurface, type ComposerSurfaceProps } from "./composer-surface";
 export { ComposerInput, type ComposerInputProps } from "./composer-input";
 export { ReasoningIcons } from "./reasoning-icons";
 export { RemoteProductApp } from "./remote-product-app";
-export {
-  Conversation as ProductConversation,
-  type RemoteConversationProps,
-} from "./conversation";
+export type { RemoteConversationProps } from "./remote-conversation-props";
+export type { RemoteSessionHeaderProps } from "./remote-session-header-props";
 export { ApplicationShell } from "./application-shell";
 export {
   applyAppearanceSettings,
@@ -97,14 +95,24 @@ export {
   type SessionSearchEntry,
 } from "./session-sidebar-model";
 export {
-  useConversationControls,
-  type ConversationControls,
-} from "./conversation-controls";
+  DEFAULT_SESSION_PROJECT_FILTER,
+  matchesSessionProjectFilter,
+  retainAvailableSessionProjects,
+  toggleSessionProjectFilterProject,
+} from "./session-project-filter";
 export {
-  getOriginalPromptContent,
-  OriginalPromptPanel,
-  OriginalPromptToggle,
-} from "./original-prompt";
+  DEFAULT_SESSION_FILTER_PREFERENCES,
+  SESSION_FILTER_STORAGE_KEY,
+  parseSessionFilterPreferences,
+  readSessionFilterPreferences,
+  writeSessionFilterPreferences,
+  type SessionFilterPreferences,
+} from "./session-filter-preferences";
+export {
+  rankWorkspaceOptions,
+  type SearchableWorkspaceOption,
+} from "./workspace-option-search";
+export { getOriginalPromptContent } from "./original-prompt";
 export {
   MemoryApplicabilityDetails,
   MemoryManagementTable,
@@ -138,4 +146,3 @@ export type {
   SessionSidebarAction,
   SessionSidebarStatus,
 } from "./session-sidebar-commands-state";
-export type { SessionHeaderAccessoryProps } from "./session-header";

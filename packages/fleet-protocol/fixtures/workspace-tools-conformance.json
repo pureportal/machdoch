@@ -4036,11 +4036,65 @@
         "query": "Grüße 🌿",
         "scope": "all",
         "statuses": ["done", "unread"],
-        "project": "__all_projects__",
+        "projectFilter": { "mode": "include", "projectIds": [] },
         "tags": ["UI"]
       }
     },
     "accepted": true
+  },
+  {
+    "name": "read sessions outside excluded workspaces",
+    "request": {
+      "kind": "invoke",
+      "id": "bc856a02-3b42-4c1e-8aa3-b28a97873092",
+      "command": "get_session_index",
+      "args": {
+        "offset": 0,
+        "limit": 80,
+        "query": "",
+        "scope": "open",
+        "statuses": [],
+        "projectFilter": { "mode": "exclude", "projectIds": ["c:/development/alpha", "__no_workspace__"] },
+        "tags": []
+      }
+    },
+    "accepted": true
+  },
+  {
+    "name": "reject unknown workspace filter mode",
+    "request": {
+      "kind": "invoke",
+      "id": "bc856a02-3b42-4c1e-8aa3-b28a97873092",
+      "command": "get_session_index",
+      "args": {
+        "offset": 0,
+        "limit": 80,
+        "query": "",
+        "scope": "open",
+        "statuses": [],
+        "projectFilter": { "mode": "only", "projectIds": [] },
+        "tags": []
+      }
+    },
+    "accepted": false
+  },
+  {
+    "name": "reject empty workspace filter id",
+    "request": {
+      "kind": "invoke",
+      "id": "bc856a02-3b42-4c1e-8aa3-b28a97873092",
+      "command": "get_session_index",
+      "args": {
+        "offset": 0,
+        "limit": 80,
+        "query": "",
+        "scope": "open",
+        "statuses": [],
+        "projectFilter": { "mode": "include", "projectIds": [""] },
+        "tags": []
+      }
+    },
+    "accepted": false
   },
   {
     "name": "reject unknown session status",
@@ -4054,7 +4108,7 @@
         "query": "Grüße 🌿",
         "scope": "all",
         "statuses": ["invented"],
-        "project": "__all_projects__",
+        "projectFilter": { "mode": "include", "projectIds": [] },
         "tags": ["UI"]
       }
     },
@@ -4072,7 +4126,7 @@
         "query": "Grüße 🌿",
         "scope": "all",
         "statuses": ["done", "unread"],
-        "project": "__all_projects__",
+        "projectFilter": { "mode": "include", "projectIds": [] },
         "tags": ["UI"]
       }
     },
@@ -4090,7 +4144,7 @@
         "query": "Grüße 🌿",
         "scope": "all",
         "statuses": ["done", "unread"],
-        "project": "__all_projects__",
+        "projectFilter": { "mode": "include", "projectIds": [] },
         "tags": ["UI"]
       }
     },

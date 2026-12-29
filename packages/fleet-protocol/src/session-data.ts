@@ -74,9 +74,6 @@ export const sessionIndexPageSchema = z.strictObject({
       count: z.number().int().nonnegative(),
     }),
   ),
-  statuses: z
-    .array(sessionDataCommands.get_session_index.shape.statuses.element)
-    .max(10),
 });
 
 export type SessionMessagePage = z.infer<typeof sessionMessagePageSchema>;

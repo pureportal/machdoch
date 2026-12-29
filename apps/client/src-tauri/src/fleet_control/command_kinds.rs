@@ -13,6 +13,8 @@ const SESSION_ID_COMMANDS: &[&str] = &[
     "retry-queued-message",
     "remove-queued-attachment",
     "clear-queued-attachments",
+    "pause-queue",
+    "resume-queue",
     "activate-session",
     "archive-session",
     "pin-session",
@@ -53,6 +55,7 @@ const SESSION_ID_COMMANDS: &[&str] = &[
     "import-context-packs",
     "save-message-context-pack",
     "speak-message",
+    "share-message",
     "set-speech-input-recording",
 ];
 
@@ -83,6 +86,7 @@ const MEMORY_ID_COMMANDS: &[&str] = &["forget-session-memory"];
 const MESSAGE_ID_COMMANDS: &[&str] = &[
     "save-message-context-pack",
     "speak-message",
+    "share-message",
     "edit-message",
     "replay-message",
     "update-queued-message",

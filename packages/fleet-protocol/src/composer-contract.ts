@@ -153,6 +153,7 @@ export type ProductQueuedMessage = z.infer<typeof productQueuedMessageSchema>;
 
 export const composerSnapshotShape = {
   queuedMessages: z.array(productQueuedMessageSchema).max(512).optional(),
+  queuePaused: z.boolean().optional(),
   runningTaskMessageAction: productRunningMessageActionSchema.optional(),
   canSteerRunningTask: z.boolean().optional(),
   draftRevision: z.number().int().nonnegative().optional(),

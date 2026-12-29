@@ -7,12 +7,14 @@ export function ProductPanel({
   onOpenChange,
   title,
   side,
+  headingHidden = false,
   children,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   title: string;
   side: "left" | "right";
+  headingHidden?: boolean;
   children: ReactNode;
 }): React.ReactElement {
   const returnFocus = useRef<HTMLElement | null>(null);
@@ -34,15 +36,21 @@ export function ProductPanel({
           if (returnFocus.current?.isConnected) returnFocus.current.focus();
         }}
       >
-        <div className="m-product-panel-heading">
-          <Dialog.Title>{title}</Dialog.Title>
-          <Dialog.Close
-            className="m-product-icon-button"
-            aria-label={`Close ${title.toLowerCase()}`}
-          >
-            <X aria-hidden="true" />
-          </Dialog.Close>
-        </div>
+        {headingHidden ? (
+          <Dialog.Title className="m-product-visually-hidden">
+            {title}
+          </Dialog.Title>
+        ) : (
+          <div className="m-product-panel-heading">
+            <Dialog.Title>{title}</Dialog.Title>
+            <Dialog.Close
+              className="m-product-icon-button"
+              aria-label={`Close ${title.toLowerCase()}`}
+            >
+              <X aria-hidden="true" />
+            </Dialog.Close>
+          </div>
+        )}
         {children}
       </Dialog.Content>
     </Dialog.Root>

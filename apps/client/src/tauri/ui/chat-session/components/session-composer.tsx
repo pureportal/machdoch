@@ -47,7 +47,7 @@ import {
   getAvailableParallelAgentModes,
   resolveParallelAgentMode,
 } from "../../../../core/parallel-agent-capabilities.js";
-import { AppNotification } from "@machdoch/media-studio/tauri/ui/components/ui/notification.js";
+import { ComposerNotification } from "@machdoch/client-ui/composer/composer-notification";
 import {
   createMemoryManagementEntries,
   type MemorySourceSession,
@@ -830,22 +830,17 @@ export const SessionComposer = ({
   return (
     <div className="relative grid min-w-0 grid-cols-[minmax(0,1fr)] gap-3">
       {notification ? (
-        <div className="pointer-events-none absolute bottom-[calc(100%+0.75rem)] right-0 z-30 flex w-full justify-end">
-          <AppNotification
-            tone={notificationTone}
-            title={
-              statusMessage && notificationTone === "error"
-                ? "Request not sent"
-                : undefined
-            }
-            presentation="floating"
-            dismissAfterMs={null}
-            onDismiss={onNotificationDismiss}
-            className="app-session-notification pointer-events-auto max-w-md animate-in fade-in-0 slide-in-from-bottom-2"
-          >
-            {notification.text}
-          </AppNotification>
-        </div>
+        <ComposerNotification
+          tone={notificationTone}
+          title={
+            statusMessage && notificationTone === "error"
+              ? "Request not sent"
+              : undefined
+          }
+          onDismiss={onNotificationDismiss}
+        >
+          {notification.text}
+        </ComposerNotification>
       ) : null}
 
       <AgentComposer

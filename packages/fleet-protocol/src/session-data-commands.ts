@@ -52,7 +52,10 @@ export const sessionDataCommands = {
         ]),
       )
       .max(10),
-    project: z.string().max(2048),
+    projectFilter: z.strictObject({
+      mode: z.enum(["include", "exclude"]),
+      projectIds: z.array(z.string().min(1).max(2048)).max(64),
+    }),
     tags: z.array(identifier).max(24),
   }),
   get_session_message_page: z.strictObject({

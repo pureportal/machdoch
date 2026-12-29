@@ -5,6 +5,7 @@ import type {
 import type { FleetMediaTransport } from "@machdoch/media-studio/fleet-transport.js";
 import {
   sessionIndexPageSchema,
+  sessionMessagePageSchema,
   sessionComposerTextSchema,
   type SessionComposerText,
 } from "@machdoch/fleet-protocol/session-data";
@@ -25,6 +26,17 @@ export function createSessionDataSource(
       return sessionIndexPageSchema.parse(
         await workspace.invoke("get_session_index", query),
       );
+    },
+    async messages(sessionId) {
+      const page = sessionMessagePageSchema.parse(
+        await workspace.invoke("get_session_message_page", {
+          sessionId,
+          limit: 80,
+        }),
+      );
+      if (page.sessionId !== sessionId)
+        throw new Error("Could not load the chat. Try again.");
+      return page.messages;
     },
     export(sessionIds) {
       return workspace.invoke("get_session_export", { sessionIds });

@@ -9,8 +9,15 @@ import {
   canReceiveSharedMessage,
   createSharedMessagePrompt,
   getDefaultSharedMessageId,
+  getShareableMessages,
   type MessageShareDraft,
 } from "./message-sharing";
+
+export interface MessageShareRequest {
+  sourceSessionId: string;
+  messageId: string;
+  targetSessionId: string;
+}
 
 interface MessageSharingOptions {
   sessions: readonly ChatSessionRecord[];
@@ -60,17 +67,37 @@ export function useMessageSharing({
     });
   };
 
-  const sendDraft = (current: MessageShareDraft): void => {
-    const source = findSession(current.sourceSessionId);
-    const message = source?.messages.find(
-      (entry) => entry.id === current.messageId,
-    );
-    if (!source || !message || !current.targetSessionId) return;
+  const sendMessage = (request: MessageShareRequest): boolean => {
+    const source = findSession(request.sourceSessionId);
+    const target = findSession(request.targetSessionId);
+    const message = source
+      ? getShareableMessages(source).find(
+          (entry) => entry.id === request.messageId,
+        )
+      : undefined;
     if (
-      onSubmitMessage({
-        sessionId: current.targetSessionId,
-        prompt: createSharedMessagePrompt(getSessionTitle(source), message),
-        reference: { sessionId: source.id, messageId: message.id },
+      !source ||
+      !message ||
+      !target ||
+      target.id === source.id ||
+      !canReceiveSharedMessage(target)
+    )
+      return false;
+    return onSubmitMessage({
+      sessionId: target.id,
+      prompt: createSharedMessagePrompt(getSessionTitle(source), message),
+      reference: { sessionId: source.id, messageId: message.id },
+    });
+  };
+
+  const sendDraft = (current: MessageShareDraft): void => {
+    if (
+      current.messageId &&
+      current.targetSessionId &&
+      sendMessage({
+        sourceSessionId: current.sourceSessionId,
+        messageId: current.messageId,
+        targetSessionId: current.targetSessionId,
       })
     )
       setDraft(null);
@@ -100,6 +127,7 @@ export function useMessageSharing({
   return {
     shareMessage,
     shareSessionMessage,
+    sendMessage,
     getReferenceTitle,
     openReference,
     navigationRequestMessageId:

@@ -32,7 +32,7 @@ import {
   type SessionProjectFilter,
 } from "@machdoch/product-ui";
 import { getSessionSidebarGroup } from "./session-sidebar-group";
-import { matchesSessionProjectFilter } from "./session-project-filter";
+import { matchesSessionProjectFilter } from "@machdoch/product-ui";
 
 export { ALL_SESSION_PROJECTS_FILTER } from "@machdoch/product-ui";
 const SESSION_EXPORT_KIND = "machdoch.sessions";

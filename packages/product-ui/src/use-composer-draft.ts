@@ -167,6 +167,10 @@ export function useComposerDraft(
     submitDraft,
     submitting: drafts.submitting,
     error: drafts.sessions.get(sessionId)?.error,
+    dismissError() {
+      getDraft().error = null;
+      drafts.changed();
+    },
     failedSubmission: drafts.sessions.get(sessionId)?.failedSubmission ?? null,
     restoreFailedSubmission() {
       const entry = getDraft();

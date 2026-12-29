@@ -2,7 +2,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { createSession } from "../../chat-session.model";
 import { TooltipProvider } from "@machdoch/media-studio/tauri/ui/components/ui/tooltip.js";
-import { DEFAULT_SESSION_PROJECT_FILTER } from "../_helpers/session-project-filter";
+import { DEFAULT_SESSION_PROJECT_FILTER } from "@machdoch/product-ui";
 import {
   createSessionActionItems,
   SessionsSidebar,

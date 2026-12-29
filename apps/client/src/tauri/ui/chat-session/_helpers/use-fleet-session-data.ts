@@ -17,7 +17,6 @@ import {
   type ShellPersistedState,
 } from "../../chat-session.model";
 import {
-  ALL_SESSION_PROJECTS_FILTER,
   createSessionExportPayload,
   createSessionHistoryIndex,
   filterSessionHistoryIndex,
@@ -149,20 +148,17 @@ export function useFleetSessionData(options: Options): void {
           const index = createSessionHistoryIndex(
             sidebarSessions,
             indexCache,
-            { includeContent: args.query.trim().length > 0 },
+            {
+              includeContent: args.query.trim().length > 0,
+              workspaceRoots: current.state.recentWorkspaces,
+            },
           );
           const filtered = filterSessionHistoryIndex(index, {
             scope: args.scope,
             status: args.statuses,
             queuedSessionMessages: current.state.queuedSessionMessages,
             searchQuery: args.query,
-            projectFilter: {
-              mode: "include",
-              projectIds:
-                args.project === ALL_SESSION_PROJECTS_FILTER
-                  ? []
-                  : [args.project],
-            },
+            projectFilter: args.projectFilter,
             tagFilters: args.tags,
           }).sessions;
           const end = Math.min(filtered.length, args.offset + args.limit);
@@ -175,16 +171,6 @@ export function useFleetSessionData(options: Options): void {
             sessionIds: filtered.map(({ id }) => id),
             projects: index.projects,
             tags: index.tags,
-            statuses: [
-              ...new Set(
-                sidebarSessions.flatMap((session) => {
-                  const projected = current.projectSession(session);
-                  return projected.unread === undefined
-                    ? [projected.status]
-                    : [projected.status, "unread"];
-                }),
-              ),
-            ],
           });
         } else if (
           command === "get_session_file_change_files" ||

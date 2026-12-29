@@ -58,7 +58,7 @@ import {
 } from "@machdoch/media-studio/tauri/ui/components/ui/context-action-menu.js";
 import { copyText } from "@machdoch/media-studio/tauri/ui/lib/clipboard.js";
 import { EmptyState } from "@machdoch/media-studio/tauri/ui/components/ui/empty-state.js";
-import { ScrollArea } from "../../components/ui/scroll-area";
+import { ScrollArea } from "@machdoch/media-studio/tauri/ui/components/ui/scroll-area.js";
 import { SearchField } from "@machdoch/media-studio/tauri/ui/components/ui/search-field.js";
 import { SessionSidebarCommands } from "@machdoch/client-ui/sessions/sidebar-commands";
 import type {
@@ -77,10 +77,10 @@ import {
   type SessionHistoryProjectFacet,
   type SessionHistoryTagFacet,
 } from "../_helpers/session-history-index";
-import { toggleSessionProjectFilterProject } from "../_helpers/session-project-filter";
 import {
   getUnpinnedSessionDividerIndex,
   isSessionPinnedInSidebar,
+  toggleSessionProjectFilterProject,
 } from "@machdoch/product-ui";
 import { getSessionSidebarGroup } from "../_helpers/session-sidebar-group";
 import {
