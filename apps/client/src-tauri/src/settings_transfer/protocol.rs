@@ -1,5 +1,6 @@
 use std::{io, time::Duration};
 
+use aws_lc_rs::kem::{DecapsulationKey, EncapsulationKey, ML_KEM_768};
 use base64::{
     engine::general_purpose::{STANDARD as BASE64, URL_SAFE_NO_PAD},
     Engine as _,
@@ -21,8 +22,9 @@ use super::contract::{
 
 const PREFACE_MAGIC: &[u8; 13] = b"MACHDOCH-XFER";
 const PREFACE_LENGTH: usize = 50;
-const NOISE_SUITE_ID: u8 = 1;
-const NOISE_PATTERN: &str = "Noise_XX_25519_ChaChaPoly_BLAKE2s";
+const NOISE_SUITE_ID: u8 = 2;
+const NOISE_PATTERN: &str = "Noise_XXpsk3_25519_ChaChaPoly_BLAKE2s";
+const POST_QUANTUM_SECRET_SLOT: usize = 3;
 const MAX_FRAME_BYTES: usize = 65_535;
 const MAX_RECORD_PLAINTEXT_BYTES: usize = 48 * 1024;
 pub(crate) const MAX_PAYLOAD_CHUNK_BYTES: usize = 32 * 1024;
@@ -541,10 +543,11 @@ fn build_noise_state(prologue: &[u8], initiator: bool) -> Result<snow::Handshake
 async fn write_handshake_message(
     stream: &mut TcpStream,
     state: &mut snow::HandshakeState,
+    payload: &[u8],
 ) -> Result<(), String> {
     let mut message = vec![0_u8; MAX_FRAME_BYTES];
     let length = state
-        .write_message(&[], &mut message)
+        .write_message(payload, &mut message)
         .map_err(|_| "NOISE_HANDSHAKE_FAILED".to_string())?;
     message.truncate(length);
     write_frame(stream, &message, HANDSHAKE_TIMEOUT).await
@@ -553,16 +556,20 @@ async fn write_handshake_message(
 async fn read_handshake_message(
     stream: &mut TcpStream,
     state: &mut snow::HandshakeState,
-) -> Result<(), String> {
+) -> Result<Vec<u8>, String> {
     let message = read_frame(stream, HANDSHAKE_TIMEOUT).await?;
     let mut payload = vec![0_u8; MAX_FRAME_BYTES];
     let length = state
         .read_message(&message, &mut payload)
         .map_err(|_| "NOISE_HANDSHAKE_FAILED".to_string())?;
-    if length != 0 {
-        return Err("UNEXPECTED_HANDSHAKE_PAYLOAD".to_string());
-    }
-    Ok(())
+    payload.truncate(length);
+    Ok(payload)
+}
+
+fn mix_post_quantum_secret(state: &mut snow::HandshakeState, secret: &[u8]) -> Result<(), String> {
+    state
+        .set_psk(POST_QUANTUM_SECRET_SLOT, secret)
+        .map_err(|_| "NOISE_HANDSHAKE_SETUP_FAILED".to_string())
 }
 
 fn finish_handshake(
@@ -590,9 +597,19 @@ pub(crate) async fn connect_noise_initiator(
     let preface_bytes = preface.encode();
     write_frame(&mut stream, &preface_bytes, HANDSHAKE_TIMEOUT).await?;
     let mut state = build_noise_state(&preface_bytes, true)?;
-    write_handshake_message(&mut stream, &mut state).await?;
-    read_handshake_message(&mut stream, &mut state).await?;
-    write_handshake_message(&mut stream, &mut state).await?;
+    let decapsulation_key = DecapsulationKey::generate(&ML_KEM_768)
+        .map_err(|_| "POST_QUANTUM_KEY_GENERATION_FAILED".to_string())?;
+    let encapsulation_key = decapsulation_key
+        .encapsulation_key()
+        .and_then(|key| key.key_bytes())
+        .map_err(|_| "POST_QUANTUM_KEY_GENERATION_FAILED".to_string())?;
+    write_handshake_message(&mut stream, &mut state, encapsulation_key.as_ref()).await?;
+    let ciphertext = read_handshake_message(&mut stream, &mut state).await?;
+    let secret = decapsulation_key
+        .decapsulate(ciphertext.as_slice().into())
+        .map_err(|_| "POST_QUANTUM_KEY_EXCHANGE_FAILED".to_string())?;
+    mix_post_quantum_secret(&mut state, secret.as_ref())?;
+    write_handshake_message(&mut stream, &mut state, &[]).await?;
     finish_handshake(stream, state)
 }
 
@@ -612,9 +629,19 @@ pub(crate) async fn accept_noise_responder(
         return Err("SESSION_ID_MISMATCH".to_string());
     }
     let mut state = build_noise_state(&preface_bytes, false)?;
-    read_handshake_message(&mut stream, &mut state).await?;
-    write_handshake_message(&mut stream, &mut state).await?;
-    read_handshake_message(&mut stream, &mut state).await?;
+    let encapsulation_key = read_handshake_message(&mut stream, &mut state).await?;
+    let (ciphertext, secret) = EncapsulationKey::new(&ML_KEM_768, &encapsulation_key)
+        .map_err(|_| "POST_QUANTUM_KEY_EXCHANGE_FAILED".to_string())?
+        .encapsulate()
+        .map_err(|_| "POST_QUANTUM_KEY_EXCHANGE_FAILED".to_string())?;
+    write_handshake_message(&mut stream, &mut state, ciphertext.as_ref()).await?;
+    mix_post_quantum_secret(&mut state, secret.as_ref())?;
+    if !read_handshake_message(&mut stream, &mut state)
+        .await?
+        .is_empty()
+    {
+        return Err("UNEXPECTED_HANDSHAKE_PAYLOAD".to_string());
+    }
     Ok((finish_handshake(stream, state)?, preface))
 }
 
@@ -882,7 +909,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn noise_xx_round_trip_encrypts_and_sequences_records() {
+    async fn hybrid_noise_round_trip_encrypts_and_sequences_records() {
         let listener = TcpListener::bind("127.0.0.1:0")
             .await
             .expect("listener should bind");
@@ -931,6 +958,53 @@ mod tests {
             WireMessage::Approval
         );
         responder.await.expect("responder task should finish");
+    }
+
+    async fn respond_to_initiator(
+        mix_secret: impl Fn(&[u8]) -> Vec<u8> + Send + 'static,
+    ) -> (Result<Vec<u8>, String>, Result<NoiseChannel, String>) {
+        let listener = TcpListener::bind("127.0.0.1:0")
+            .await
+            .expect("listener should bind");
+        let address = listener.local_addr().expect("listener address");
+        let responder = tokio::spawn(async move {
+            let (mut stream, _) = listener.accept().await.expect("peer should connect");
+            let preface = read_frame(&mut stream, PREFACE_TIMEOUT)
+                .await
+                .expect("preface should arrive");
+            let mut state = build_noise_state(&preface, false).expect("noise state");
+            let offered = read_handshake_message(&mut stream, &mut state)
+                .await
+                .expect("first message should decode");
+            let (ciphertext, secret) = EncapsulationKey::new(&ML_KEM_768, &offered)
+                .expect("the initiator must offer an ML-KEM-768 key")
+                .encapsulate()
+                .expect("encapsulation should work");
+            write_handshake_message(&mut stream, &mut state, ciphertext.as_ref())
+                .await
+                .expect("second message should send");
+            mix_post_quantum_secret(&mut state, &mix_secret(secret.as_ref()))
+                .expect("the secret should fit");
+            read_handshake_message(&mut stream, &mut state).await
+        });
+        let stream = TcpStream::connect(address)
+            .await
+            .expect("connect should work");
+        let preface = ConnectionPreface::new([9; 16]).expect("preface");
+        let initiator = connect_noise_initiator(stream, &preface).await;
+        (responder.await.expect("responder task"), initiator)
+    }
+
+    #[tokio::test]
+    async fn the_channel_needs_the_ml_kem_secret_from_both_peers() {
+        let (confirmed, initiator) = respond_to_initiator(<[u8]>::to_vec).await;
+        assert!(confirmed
+            .expect("matching secrets should authenticate")
+            .is_empty());
+        assert!(initiator.is_ok());
+
+        let (rejected, _) = respond_to_initiator(|_| vec![0; 32]).await;
+        assert_eq!(rejected, Err("NOISE_HANDSHAKE_FAILED".to_string()));
     }
 
     #[tokio::test]

@@ -4,7 +4,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 pub(crate) const PROTOCOL_MAJOR: u16 = 2;
-pub(crate) const PROTOCOL_MINOR: u16 = 0;
+pub(crate) const PROTOCOL_MINOR: u16 = 1;
 pub(crate) const CATEGORY_SCHEMA_VERSION: u16 = 1;
 pub(crate) const SETTINGS_TRANSFER_EVENT: &str = "machdoch://settings-transfer-state";
 

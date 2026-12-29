@@ -39,6 +39,7 @@ mod speech;
 mod speech_error;
 mod speech_remote;
 mod storage_space;
+mod tls;
 mod ui_control;
 mod ui_operation;
 mod user_activity;
@@ -73,6 +74,7 @@ fn app_title(is_development: bool) -> &'static str {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    tls::prefer_post_quantum_key_exchange();
     if std::env::args().nth(1).as_deref()
         == Some(desktop_task::ralph_host_recovery::watcher::WATCHER_ARGUMENT)
     {
