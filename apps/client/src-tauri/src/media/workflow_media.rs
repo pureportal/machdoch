@@ -41,6 +41,76 @@ pub(super) fn upscale(
     )
 }
 
+pub(super) fn remove_background(
+    paths: &MediaRuntimePaths,
+    request: &ExecuteMediaWorkflowRequest,
+    flow: &MediaFlowDocument,
+    values: &Values,
+    node: &MediaFlowNode,
+    iteration: u32,
+) -> MediaResult<String> {
+    let WorkflowValue::Video(source) = input(flow, values, node, "video")? else {
+        return Err("Connect a video to remove its background".into());
+    };
+    let (details, asset) = video_cutout::remove_background(paths, &request.run_id, source)?;
+    database::workflow::publish(
+        paths,
+        &request.run_id,
+        &node.id,
+        iteration,
+        &asset,
+        "video",
+        &[source.clone()],
+        details,
+    )
+}
+
+pub(super) fn edit_video(
+    app: &AppHandle,
+    paths: &MediaRuntimePaths,
+    request: &ExecuteMediaWorkflowRequest,
+    flow: &MediaFlowDocument,
+    values: &Values,
+    node: &MediaFlowNode,
+    iteration: u32,
+) -> MediaResult<String> {
+    let WorkflowValue::Video(source) = input(flow, values, node, "video")? else {
+        return Err("Connect a video to edit".into());
+    };
+    let WorkflowValue::Text(prompt) = input(flow, values, node, "prompt")? else {
+        return Err("Connect a prompt".into());
+    };
+    let reference = match optional_input(flow, values, node, "reference")? {
+        Some(WorkflowValue::Image(id)) => Some(id.as_str()),
+        None => None,
+        _ => return Err("Connect an image to Reference".into()),
+    };
+    let settings = provider_local_diffusers::VideoEditRequest {
+        video_asset_id: source,
+        reference_asset_id: reference,
+        prompt,
+        num_inference_steps: config_number(node, "numInferenceSteps", 30.0) as u32,
+        seed: config_number(node, "seed", 0.0) as u64,
+    };
+    let (details, asset) =
+        provider_local_diffusers::edit_video(app, paths, &request.run_id, &settings)?;
+    let inputs = [Some(source.as_str()), reference]
+        .into_iter()
+        .flatten()
+        .map(str::to_string)
+        .collect::<Vec<_>>();
+    database::workflow::publish(
+        paths,
+        &request.run_id,
+        &node.id,
+        iteration,
+        &asset,
+        "video",
+        &inputs,
+        details,
+    )
+}
+
 pub(super) fn compose(
     app: &AppHandle,
     paths: &MediaRuntimePaths,

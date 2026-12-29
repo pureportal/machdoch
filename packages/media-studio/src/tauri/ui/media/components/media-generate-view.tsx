@@ -39,6 +39,11 @@ import {
   reconcileMediaModelAddonSelections,
 } from "../../../../core/media/model-addons.js";
 import { listSelectableMediaModels } from "../../../../core/media/model-library.js";
+import {
+  listMediaSvgImageModels,
+  mediaSvgNeedsImageModel,
+  resolveMediaSvgImageModel,
+} from "../../../../core/media/svg-generation.js";
 import { isMediaModelReady } from "../../../../core/media/model-readiness.js";
 import { hasMediaImageMaskContent } from "../../../../core/media/image-mask.js";
 import {
@@ -158,6 +163,7 @@ interface MediaGenerateViewProps {
   onAnimateResult: (asset: MediaAssetRecord) => void;
   onCreateSplatResult: (asset: MediaAssetRecord) => void;
   onUpscaleResult: (asset: MediaAssetRecord) => void;
+  onEditVideoResult: (asset: MediaAssetRecord) => void;
   onOpenResult: (asset: MediaAssetRecord) => void;
   generationPending: boolean;
 }
@@ -233,6 +239,7 @@ export const MediaGenerateView = ({
   onAnimateResult,
   onCreateSplatResult,
   onUpscaleResult,
+  onEditVideoResult,
   onOpenResult,
   generationPending,
 }: MediaGenerateViewProps): JSX.Element => {
@@ -305,7 +312,13 @@ export const MediaGenerateView = ({
   }
   const requiredModelCapabilities: readonly MediaCapability[] | undefined =
     target === "svg"
-      ? [settings.referenceImages.length > 0 ? "image-to-svg" : "text-to-svg"]
+      ? [
+          settings.svgMode === "vectorize"
+            ? "image-to-svg"
+            : settings.referenceImages.length > 0
+              ? "guided-svg-generation"
+              : "text-to-svg",
+        ]
       : target === "image"
         ? [
             ...(settings.baseImageAssetId
@@ -364,6 +377,14 @@ export const MediaGenerateView = ({
         models.find((model) => model.id === plan.model?.id) ??
         models[0] ??
         null);
+  const svgImageModels =
+    target === "svg" && mediaSvgNeedsImageModel(selectedModel?.id, settings)
+      ? listMediaSvgImageModels(catalog.models, directGenerationModelIds)
+      : null;
+  const svgImageModel = resolveMediaSvgImageModel(
+    svgImageModels ?? [],
+    settings.svgImageModelId,
+  );
   const poseModelReady =
     selectedModel !== null &&
     (directPoseModelIds?.includes(selectedModel.id) ?? false);
@@ -525,6 +546,7 @@ export const MediaGenerateView = ({
         null) &&
     promptReady &&
     svgReferenceReady &&
+    (svgImageModels === null || svgImageModel !== null) &&
     baseMaskReady &&
     (target !== "image" || !settings.editMask || maskHasPixels) &&
     modelReady &&
@@ -566,7 +588,11 @@ export const MediaGenerateView = ({
                             )?.message ?? "Resolve the generation settings")
                           : target !== "video" && settings.qualityGateEnabled
                             ? "Run quality gates in Advanced"
-                            : null);
+                            : svgImageModels !== null && svgImageModel === null
+                              ? svgImageModels.length > 0
+                                ? "Choose an image model"
+                                : "Creating an SVG from text needs a local image model."
+                              : null);
   const otherTargetSupported =
     target === "audio" ? audioGenerationSupported : objectGenerationSupported;
   const generationReady =
@@ -805,6 +831,40 @@ export const MediaGenerateView = ({
             ? `${setupModel.installed ? "Set up" : "Install"} ${setupModel.displayName}`
             : "Manage models"}
         </Button>
+      ) : null}
+      {svgImageModels ? (
+        <>
+          <label
+            htmlFor="media-svg-image-model"
+            className="block pt-1 text-sm font-medium text-slate-200"
+          >
+            Image model
+          </label>
+          {svgImageModels.length > 0 ? (
+            <MediaModelPicker
+              id="media-svg-image-model"
+              models={svgImageModels}
+              value={svgImageModel?.id ?? null}
+              placeholder="Choose model"
+              assets={referenceAssets}
+              metadata={assetMetadata}
+              categories={categories}
+              onChange={(svgImageModelId) =>
+                onChange({ ...settings, svgImageModelId })
+              }
+              className="w-full"
+            />
+          ) : (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => onOpenAssets()}
+            >
+              Manage models
+            </Button>
+          )}
+        </>
       ) : null}
     </div>
   );
@@ -1873,6 +1933,14 @@ export const MediaGenerateView = ({
                                 label: "Upscale",
                                 onSelect: () => onUpscaleResult(asset),
                               },
+                              ...(asset.kind === "video"
+                                ? [
+                                    {
+                                      label: "Edit video",
+                                      onSelect: () => onEditVideoResult(asset),
+                                    },
+                                  ]
+                                : []),
                             ]
                           : []
                       }
@@ -1904,6 +1972,15 @@ export const MediaGenerateView = ({
                               onClick={() => onUpscaleResult(asset)}
                             >
                               Upscale
+                            </Button>
+                          ) : null}
+                          {asset.kind === "video" ? (
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => onEditVideoResult(asset)}
+                            >
+                              Edit video
                             </Button>
                           ) : null}
                           {asset.kind === "image" ? (

@@ -247,24 +247,20 @@ fn execute(
                 next_cancellation_check = Instant::now() + Duration::from_millis(500);
             }
             if let Some(event) = event {
-                if !database::workflow::progress(paths, run, &event.stage, event.progress)? {
-                    let node_types: &[&str] = match work.command.as_str() {
-                        "generate-video" => &["task.generate-video"],
-                        "generate-audio" => &["task.generate-audio"],
-                        "generate-splat" => &["task.generate-splat"],
-                        "generate-mesh" => &["task.generate-mesh"],
-                        _ => &["task.generate-image", "task.edit-image"],
-                    };
-                    database::transition_nodes_by_type(
-                        paths,
-                        run,
-                        node_types,
-                        "running",
-                        Some("generating"),
-                        Some(&event.stage),
-                        Some(event.progress),
-                    )?;
-                }
+                let node_types: &[&str] = match work.command.as_str() {
+                    "generate-video" => &["task.generate-video"],
+                    "generate-audio" => &["task.generate-audio"],
+                    "generate-splat" => &["task.generate-splat"],
+                    "generate-mesh" => &["task.generate-mesh"],
+                    _ => &["task.generate-image", "task.edit-image"],
+                };
+                database::workflow::node_progress(
+                    paths,
+                    run,
+                    node_types,
+                    &event.stage,
+                    event.progress,
+                )?;
             }
         }
         Ok(())

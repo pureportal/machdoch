@@ -199,6 +199,8 @@ pub(super) fn preflight(
                 | "operation.visual-check"
                 | "operation.upscale"
                 | "operation.upscale-video"
+                | "operation.video-cutout"
+                | "operation.edit-video"
                 | "operation.crop"
                 | "operation.resize"
                 | "operation.color-adjust"
@@ -257,6 +259,11 @@ pub(super) fn preflight(
             native_upscale::require(&node.config)?;
         } else if upscales && !std::path::Path::new(config_text(node, "modelPath")).is_file() {
             return Err("The upscaler model is not installed. Choose an existing model file or download a model.".into());
+        }
+        match node.r#type.as_str() {
+            "operation.video-cutout" => video_cutout::require()?,
+            "operation.edit-video" => provider_local_diffusers::require_video_editor()?,
+            _ => {}
         }
         if matches!(
             node.r#type.as_str(),

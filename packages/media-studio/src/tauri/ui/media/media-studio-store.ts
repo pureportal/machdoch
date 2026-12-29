@@ -978,7 +978,7 @@ export const normalizeMediaStudioState = (value: unknown): MediaStudioState => {
     version: 5,
     activeSection: normalizeOneOf<MediaStudioSection>(
       value.activeSection,
-      ["generate", "flow", "upscale", "train", "library", "runs"],
+      ["generate", "flow", "upscale", "edit-video", "train", "library", "runs"],
       DEFAULT_MEDIA_STUDIO_STATE.activeSection,
     ),
     target: normalizeOneOf<MediaGenerationTarget>(

@@ -1,6 +1,7 @@
 import {
   Expand,
   Boxes,
+  Clapperboard,
   FileClock,
   FolderGit2,
   ImagePlus,
@@ -9,6 +10,7 @@ import {
 
 export type MediaStudioSection =
   | "upscale"
+  | "edit-video"
   | "generate"
   | "flow"
   | "train"
@@ -24,6 +26,7 @@ const sections: readonly {
   { id: "generate", label: "Basic", icon: ImagePlus },
   { id: "flow", label: "Advanced", icon: FolderGit2 },
   { id: "upscale", label: "Upscale", icon: Expand },
+  { id: "edit-video", label: "Edit video", icon: Clapperboard },
   { id: "train", label: "Train", icon: Sparkles },
   { id: "library", label: "Assets", icon: Boxes, separated: true },
   { id: "runs", label: "Activity", icon: FileClock },

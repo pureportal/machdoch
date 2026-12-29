@@ -1,6 +1,7 @@
 mod analysis;
 pub(crate) mod asset_search;
 pub(crate) mod audio;
+mod cancellation_watch;
 mod canonical_json;
 mod catalog;
 mod civitai_addon;
@@ -35,6 +36,7 @@ mod model_discovery;
 pub(crate) mod model_downloads;
 mod model_import;
 mod managed_models;
+mod matting;
 mod model_removal;
 mod model_library;
 mod model_library_source;
@@ -64,6 +66,7 @@ mod subject_cutout;
 mod svg;
 mod training;
 mod transform;
+mod video_cutout;
 mod video_loop;
 mod worker_deadline;
 mod worker_output;
@@ -2761,6 +2764,8 @@ impl MediaRunPlanSnapshot {
                     | "operation.segment"
                     | "operation.upscale"
                     | "operation.upscale-video"
+                    | "operation.video-cutout"
+                    | "operation.edit-video"
                     | "control.repeat"
                     | "operation.visual-check"
                     | "operation.prepare-mask"
@@ -2831,6 +2836,8 @@ impl MediaRunPlanSnapshot {
                     | "segment-image"
                     | "upscale-image"
                     | "upscale-video"
+                    | "remove-video-background"
+                    | "edit-video"
                     | "prepare-control-image"
                     | "apply-controlnet"
                     | "repeat-flow"

@@ -36,6 +36,9 @@ pub(crate) use video_composition::{
 #[path = "provider_lip_sync.rs"]
 mod lip_sync;
 pub(crate) use lip_sync::{lip_sync_video, LipSyncRequest};
+#[path = "provider_video_edit.rs"]
+mod video_edit;
+pub(crate) use video_edit::{edit_video, require_video_editor, VideoEditRequest};
 
 use super::{
     database, model_addon, model_components, model_import,

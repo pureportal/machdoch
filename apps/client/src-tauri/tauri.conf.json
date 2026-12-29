@@ -158,6 +158,8 @@
       "python/media_upscale_settings.py": "python/media_upscale_settings.py",
       "python/media_video_composition.py": "python/media_video_composition.py",
       "python/media_lip_sync.py": "python/media_lip_sync.py",
+      "python/media_kiwi_edit.py": "python/media_kiwi_edit.py",
+      "python/LICENSE-Kiwi-Edit.txt": "python/LICENSE-Kiwi-Edit.txt",
       "python/media_musetalk.py": "python/media_musetalk.py",
       "python/media_face_parsing.py": "python/media_face_parsing.py",
       "python/LICENSE-MuseTalk.txt": "python/LICENSE-MuseTalk.txt",

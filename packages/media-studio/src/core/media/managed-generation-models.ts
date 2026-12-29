@@ -1,6 +1,7 @@
 import type { MediaModelDescriptor } from "./contracts.js";
 import { getMediaModelAddonCapabilities } from "./model-addons.js";
 import { createOpenMediaModels } from "./open-model-profiles.js";
+import { VIDEO_CUTOUT_MODEL_ID, VIDEO_EDIT_MODEL_ID } from "./video-tool-models.js";
 
 export const createManagedGenerationModels = (
   catalogRevision: string,
@@ -183,6 +184,86 @@ export const createManagedGenerationModels = (
       },
       recommended: true,
       privacySummary: "Images and generated objects remain on this device.",
+      userImported: false,
+    }),
+  ),
+  ...(
+    [
+      {
+        id: VIDEO_CUTOUT_MODEL_ID,
+        providerId: "local-onnx",
+        displayName: "BEN3",
+        family: "BEN",
+        architecture: null,
+        packageType: "onnx",
+        capabilities: ["video-background-remove"],
+        expectedDownloadGb: 0.43,
+        speedScore: 60,
+        qualityScore: 82,
+        lifecycleSourceUrl: "https://huggingface.co/PramaLLC/BEN3",
+        licenseName: "MIT License and DINOv3 License",
+        licenseUrl:
+          "https://ai.meta.com/resources/models-and-libraries/dinov3-license",
+      },
+      {
+        id: VIDEO_EDIT_MODEL_ID,
+        providerId: "local-diffusers",
+        displayName: "Kiwi-Edit 5B",
+        family: "Kiwi-Edit",
+        architecture: "kiwi-edit",
+        packageType: "diffusers",
+        capabilities: ["video-edit"],
+        minVramGb: 16,
+        expectedDownloadGb: 20.42,
+        speedScore: 30,
+        qualityScore: 75,
+        lifecycleSourceUrl:
+          "https://huggingface.co/linyq/kiwi-edit-5b-instruct-reference-diffusers",
+        licenseName: "MIT License and Qwen Research License",
+        licenseUrl:
+          "https://huggingface.co/Qwen/Qwen2.5-VL-3B-Instruct/blob/main/LICENSE",
+      },
+    ] satisfies Array<
+      Pick<
+        MediaModelDescriptor,
+        | "id"
+        | "providerId"
+        | "displayName"
+        | "family"
+        | "architecture"
+        | "packageType"
+        | "capabilities"
+        | "minVramGb"
+        | "expectedDownloadGb"
+        | "speedScore"
+        | "qualityScore"
+        | "lifecycleSourceUrl"
+      > & { licenseName: string; licenseUrl: string }
+    >
+  ).map(
+    ({ licenseName, licenseUrl, ...model }): MediaModelDescriptor => ({
+      ...model,
+      target: "local",
+      lifecycle: "active",
+      lifecycleCheckedAt: "2026-12-26T00:00:00.000Z",
+      lifecycleStaleAfterSeconds: 10 * 365 * 24 * 60 * 60,
+      catalogRevision,
+      configured: true,
+      installed: false,
+      bundled: false,
+      installationStatus: "not-installed",
+      addonCapabilities: [],
+      management: { acquisition: "managed-install" },
+      runtimeReadiness: "unverified",
+      license: {
+        name: licenseName,
+        spdxId: null,
+        sourceUrl: licenseUrl,
+        commercialUse: "review-required",
+        requiresAcceptance: true,
+      },
+      recommended: true,
+      privacySummary: "Videos remain on this device.",
       userImported: false,
     }),
   ),

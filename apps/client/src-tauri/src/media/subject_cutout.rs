@@ -5,10 +5,10 @@ use std::{
     time::{Duration, Instant},
 };
 
-use image::{imageops, DynamicImage, GrayImage, Luma, Rgba, RgbaImage};
+use image::{DynamicImage, GrayImage, Luma, Rgba, RgbaImage};
 use ort::{session::Session, value::Tensor};
 
-use super::{managed_models, transform, MediaImageTransformOperation, MediaImageTransformRequest};
+use super::{managed_models, matting, transform, MediaImageTransformOperation, MediaImageTransformRequest};
 use super::MediaResult;
 
 pub(crate) const BIREFNET_MODEL_ID: &str = "local:birefnet-matting";
@@ -16,6 +16,8 @@ pub(crate) const BIREFNET_MODEL_REVISION: &str = "a0cf9925880620000aa2d1948d61bf
 pub(crate) const BORDER_MATTE_MODEL_ID: &str = "local:border-matte-v1";
 pub(crate) const BORDER_MATTE_MODEL_REVISION: &str = "builtin-2026-07-15.6-cutout-policy";
 const MODEL_FILE: &str = "BiRefNet-matting-epoch_100.onnx";
+const INPUT_MEAN: [f32; 3] = [0.485, 0.456, 0.406];
+const INPUT_DEVIATION: [f32; 3] = [0.229, 0.224, 0.225];
 const BIREFNET_ENGINE: &str = "birefnet-matting-onnx-v1";
 const BORDER_MATTE_ENGINE: &str = "border-matte-v1";
 const INPUT_SIZE: u32 = 1_024;
@@ -181,26 +183,6 @@ fn infer_logits(model_path: &Path, input: Vec<f32>) -> MediaResult<Vec<f32>> {
     result
 }
 
-fn normalized_input(source: &DynamicImage) -> Vec<f32> {
-    const MEAN: [f32; 3] = [0.485, 0.456, 0.406];
-    const STD: [f32; 3] = [0.229, 0.224, 0.225];
-    let resized = imageops::resize(
-        &source.to_rgb8(),
-        INPUT_SIZE,
-        INPUT_SIZE,
-        imageops::FilterType::Triangle,
-    );
-    let plane = (INPUT_SIZE * INPUT_SIZE) as usize;
-    let mut input = vec![0.0_f32; plane * 3];
-    for (index, pixel) in resized.pixels().enumerate() {
-        for channel in 0..3 {
-            input[channel * plane + index] =
-                (f32::from(pixel[channel]) / 255.0 - MEAN[channel]) / STD[channel];
-        }
-    }
-    input
-}
-
 fn probability_to_alpha(logit: f32) -> u8 {
     let probability = if logit >= 0.0 {
         1.0 / (1.0 + (-logit).exp())
@@ -259,17 +241,18 @@ fn birefnet_cutout(source: &DynamicImage) -> MediaResult<SubjectCutoutResult> {
     }
     let model_path = managed_models::installed_file(BIREFNET_MODEL_ID, MODEL_FILE)
         .map_err(|error| format!("BiRefNet Matting is not ready: {error}"))?;
-    let logits = infer_logits(&model_path, normalized_input(source))?;
+    let input = matting::model_input(
+        &source.to_rgb8(),
+        INPUT_SIZE,
+        INPUT_MEAN,
+        INPUT_DEVIATION,
+    )?;
+    let logits = infer_logits(&model_path, input)?;
     let inference_matte = GrayImage::from_fn(INPUT_SIZE, INPUT_SIZE, |x, y| {
         let index = (y * INPUT_SIZE + x) as usize;
         Luma([probability_to_alpha(logits[index])])
     });
-    let matte = imageops::resize(
-        &inference_matte,
-        source.width(),
-        source.height(),
-        imageops::FilterType::Triangle,
-    );
+    let matte = matting::resize_matte(&inference_matte, source.width(), source.height())?;
     Ok(apply_matte(
         source,
         &matte,

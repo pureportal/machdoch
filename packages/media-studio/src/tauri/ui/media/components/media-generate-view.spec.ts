@@ -194,6 +194,7 @@ const createProps = (
   poseInstallPending: false,
   onEditResult: noop,
   onUpscaleResult: noop,
+  onEditVideoResult: noop,
   onAnimateResult: noop,
   onCreateSplatResult: noop,
   onOpenResult: noop,

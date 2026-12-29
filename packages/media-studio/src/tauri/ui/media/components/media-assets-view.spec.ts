@@ -126,6 +126,7 @@ const createProps = (overrides: Partial<Props> = {}): Props => ({
   onUseAsPose: vi.fn(),
   onEditImage: vi.fn(),
   onUpscale: vi.fn(),
+  onEditVideo: vi.fn(),
   onAnimateImage: vi.fn(),
   onCreateSplat: vi.fn(),
   onOpenVideoAsFlow: vi.fn(),

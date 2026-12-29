@@ -1,5 +1,6 @@
 import { LoadingState } from "@machdoch/product-ui";
 import { MediaUpscaleView } from "./components/media-upscale-view";
+import { MediaVideoEditView } from "./components/media-video-edit-view";
 import {
   OPEN_MEDIA_MODEL_PROFILES,
   openMediaModelProfile,
@@ -313,6 +314,7 @@ const NAVIGATION_ITEMS: readonly {
   { id: "generate", label: "Basic" },
   { id: "flow", label: "Advanced" },
   { id: "upscale", label: "Upscale" },
+  { id: "edit-video", label: "Edit video" },
   { id: "train", label: "Train" },
   { id: "library", label: "Assets" },
   { id: "runs", label: "Activity" },
@@ -1810,6 +1812,11 @@ export const MediaStudio = ({
     setUpscaleAssetId(asset.id);
     setState((current) => ({ ...current, activeSection: "upscale" }));
   }, []);
+  const [videoEditAssetId, setVideoEditAssetId] = useState<string | null>(null);
+  const useAssetForVideoEdit = useCallback((asset: MediaAssetRecord) => {
+    setVideoEditAssetId(asset.id);
+    setState((current) => ({ ...current, activeSection: "edit-video" }));
+  }, []);
   const selectSection = useCallback((activeSection: MediaStudioSection) => {
     setState((current) => ({ ...current, activeSection }));
   }, []);
@@ -1836,14 +1843,17 @@ export const MediaStudio = ({
                   ? "train"
                   : item.id === "upscale"
                     ? "upscale"
-                    : "assets"
+                    : item.id === "edit-video"
+                      ? "edit-video"
+                      : "assets"
         }` as
           | "media.section.create"
           | "media.section.assets"
           | "media.section.graph"
           | "media.section.activity"
           | "media.section.train"
-          | "media.section.upscale";
+          | "media.section.upscale"
+          | "media.section.edit-video";
         return {
           id: commandId,
           title: `Open Media ${item.label}`,
@@ -4176,12 +4186,12 @@ export const MediaStudio = ({
       true,
     );
   }, [basicVideoDraft, localFlowPending, runVideoFlowDocument]);
-  const runUpscaleFlow = useCallback(
-    async (source: MediaFlow): Promise<string> => {
+  const runMediaToolFlow = useCallback(
+    async (source: MediaFlow, label: string): Promise<string> => {
       const saved = await persistBasicFlowRevision(
         source,
         createMediaFlowLayout(source),
-        "Upscale",
+        label,
       );
       const flow = saved.revision.flow;
       const plan = compileMediaFlow({
@@ -4196,13 +4206,11 @@ export const MediaStudio = ({
       ) {
         throw new Error(
           plan.diagnostics.find((item) => item.severity === "error")?.message ??
-            "Check the upscale settings and retry.",
+            "Check the settings and retry.",
         );
       }
       const runId = createRunId();
-      const video = flow.nodes.some(
-        (node) => node.type === "operation.upscale-video",
-      );
+      const video = flow.nodes.some((node) => node.type === "output.video");
       enqueueMediaGeneration({
         runId,
         recipe: {
@@ -4216,7 +4224,7 @@ export const MediaStudio = ({
           planId: plan.id,
           prompt: "",
           modelId: null,
-          modelLabel: "Upscale",
+          modelLabel: label,
           modelAddons: [],
           outputBranches: [],
           imageSettings: null,
@@ -5322,7 +5330,7 @@ export const MediaStudio = ({
                   runtimeStatus?.mode === "native" &&
                   runtimeStatus.localDiffusers.ready
                 }
-                onRun={runUpscaleFlow}
+                onRun={(next) => runMediaToolFlow(next, "Upscale")}
                 onOpenActivity={inspectRunSettings}
                 jobs={generationJobs}
                 onCancel={cancelRun}
@@ -5349,6 +5357,49 @@ export const MediaStudio = ({
                   const result = await importMediaAsset(path);
                   if (!["image", "video"].includes(result.asset.kind))
                     throw new Error("Choose an image or video.");
+                  await refreshRuntime();
+                  return result.asset;
+                }}
+              />
+            </div>
+          ) : null}
+          {loaded ? (
+            <div
+              hidden={state.activeSection !== "edit-video"}
+              className="h-full"
+            >
+              <MediaVideoEditView
+                assets={runtimeAssets}
+                models={models}
+                selectedAssetId={videoEditAssetId}
+                onSelectAsset={setVideoEditAssetId}
+                runtimeReady={
+                  runtimeStatus?.mode === "native" &&
+                  runtimeStatus.localDiffusers.ready
+                }
+                onRun={(next) => runMediaToolFlow(next, next.name)}
+                jobs={generationJobs}
+                onCancel={cancelRun}
+                onModelInstalled={async () => {
+                  await refreshModelCatalog();
+                }}
+                onOpenActivity={inspectRunSettings}
+                onImport={async (kind) => {
+                  const path = await openDialog({
+                    multiple: false,
+                    filters: [
+                      kind === "video"
+                        ? { name: "Video", extensions: ["webm"] }
+                        : {
+                            name: "Image",
+                            extensions: ["png", "jpg", "jpeg", "webp"],
+                          },
+                    ],
+                  });
+                  if (typeof path !== "string") return null;
+                  const result = await importMediaAsset(path);
+                  if (result.asset.kind !== kind)
+                    throw new Error(`Choose ${kind === "video" ? "a video" : "an image"}.`);
                   await refreshRuntime();
                   return result.asset;
                 }}
@@ -5483,6 +5534,7 @@ export const MediaStudio = ({
               onAnimateResult={useAssetAsBasicVideoReference}
               onCreateSplatResult={useAssetAsObjectSource}
               onUpscaleResult={useAssetForUpscale}
+              onEditVideoResult={useAssetForVideoEdit}
               onOpenResult={openAssetInLibrary}
               generationPending={generationPending || localFlowPending}
             />
@@ -5807,6 +5859,7 @@ export const MediaStudio = ({
               onAnimateImage={useAssetAsBasicVideoReference}
               onCreateSplat={useAssetAsObjectSource}
               onUpscale={useAssetForUpscale}
+              onEditVideo={useAssetForVideoEdit}
               onOpenVideoAsFlow={openAssetAsVideoFlow}
               onInspectSettings={inspectRunSettings}
               onReuseSettings={reuseRunSettings}

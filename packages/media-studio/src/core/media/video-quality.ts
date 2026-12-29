@@ -527,6 +527,12 @@ export const isMediaAssetKnownTransparent = (
     case "local-video-generation":
     case "local-wan-video-generation":
       return operation.output.hasAlpha;
+    case "workflow": {
+      const output = operation.details.output as
+        | { hasAlpha?: boolean }
+        | undefined;
+      return output?.hasAlpha === true;
+    }
     default:
       return false;
   }

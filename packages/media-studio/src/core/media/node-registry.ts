@@ -3944,10 +3944,13 @@ const synchronizeMediaFlowAssetCounts = (flow: MediaFlow): MediaFlow => {
         "operation.video-sequence",
         "operation.video-audio",
         "operation.lip-sync",
+        "operation.edit-video",
         "source.video",
       ].includes(sourceNode.type)
     ) {
       videoRoles.set(output.id, "opaque");
+    } else if (sourceNode?.type === "operation.video-cutout") {
+      videoRoles.set(output.id, "transparent");
     } else if (
       sourceNode?.type === "task.generate-video" &&
       effectiveSourceNode?.type === "task.generate-video"

@@ -163,6 +163,7 @@ interface MediaAssetsViewProps {
   onAnimateImage: (asset: MediaAssetRecord) => void;
   onCreateSplat: (asset: MediaAssetRecord) => void;
   onUpscale: (asset: MediaAssetRecord) => void;
+  onEditVideo: (asset: MediaAssetRecord) => void;
   onOpenVideoAsFlow: (asset: MediaAssetRecord) => void;
   onInspectSettings: (runId: string) => void;
   onReuseSettings: (runId: string) => void;
@@ -260,6 +261,7 @@ export const MediaAssetsView = ({
   onAnimateImage,
   onCreateSplat,
   onUpscale,
+  onEditVideo,
   onOpenVideoAsFlow,
   onInspectSettings,
   onReuseSettings,
@@ -1194,6 +1196,14 @@ export const MediaAssetsView = ({
                               },
                             ]
                           : []),
+                        ...(asset.kind === "video"
+                          ? [
+                              {
+                                label: "Edit video",
+                                onSelect: () => onEditVideo(asset),
+                              },
+                            ]
+                          : []),
                         ...(asset.kind === "image"
                           ? [
                               ...(isMediaOpenPoseAsset(asset)
@@ -1540,6 +1550,7 @@ export const MediaAssetsView = ({
           onAnimate={onAnimateImage}
           onCreateSplat={onCreateSplat}
           onUpscale={onUpscale}
+          onEditVideo={onEditVideo}
           onInspectSettings={onInspectSettings}
           onReuseSettings={onReuseSettings}
         >

@@ -161,6 +161,31 @@ export function createConnectedWorkflowTemplates(): MediaFlowTemplateDescriptor[
       ],
       [edge("video", "upscale", "video"), edge("upscale", "save", "video")],
     ),
+    create(
+      "edit-video",
+      "Edit video",
+      [
+        node("video", "source.video", "Source video"),
+        node("instruction", "source.prompt", "Change"),
+        node("edit", "operation.edit-video", "Edit video"),
+        node("save", "output.video", "Save video", { role: "opaque" }),
+      ],
+      [
+        edge("video", "edit", "video"),
+        edge("instruction", "edit", "prompt"),
+        edge("edit", "save", "video"),
+      ],
+    ),
+    create(
+      "remove-video-background",
+      "Remove video background",
+      [
+        node("video", "source.video", "Source video"),
+        node("cutout", "operation.video-cutout", "Remove video background"),
+        node("save", "output.video", "Save video", { role: "transparent" }),
+      ],
+      [edge("video", "cutout", "video"), edge("cutout", "save", "video")],
+    ),
     selection(false),
     selection(true),
     create(

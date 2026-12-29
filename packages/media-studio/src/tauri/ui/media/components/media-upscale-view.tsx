@@ -1,10 +1,9 @@
-import { ImageUp, LoaderCircle, Upload } from "lucide-react";
+import { ImageUp, LoaderCircle } from "lucide-react";
 import { useEffect, useState } from "react";
 import type {
   MediaAssetRecord,
   MediaFlow,
 } from "../../../../core/media/contracts.js";
-import { mediaAssetLabel } from "../../../../core/media/asset-label.js";
 import {
   MEDIA_UPSCALERS,
   createMediaUpscaleFlow,
@@ -25,7 +24,11 @@ import {
   MediaUpscaleOptions,
   type MediaUpscaleOptionsValue,
 } from "./media-upscale-options";
-import { MediaUpscalePreview } from "./media-upscale-preview";
+import {
+  MediaResultPreview,
+  MediaSourcePreview,
+} from "./media-comparison-preview";
+import { MediaSourceField } from "./media-source-field";
 import {
   DEFAULT_UPSCALE_SETTINGS,
   estimateUpscaleMemory,
@@ -179,47 +182,18 @@ export function MediaUpscaleView({
           className="min-w-0 border-b border-slate-800 @min-[48rem]/upscale:border-r @min-[48rem]/upscale:border-b-0"
         >
           <div className="space-y-6 p-5">
-            <div className="space-y-3">
-              <div className="flex items-center justify-between gap-2">
-                <h2 className="text-sm font-medium text-slate-200">
-                  Image or video
-                </h2>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  disabled={locked}
-                  onClick={() => void importMedia()}
-                >
-                  {importing ? (
-                    <LoaderCircle aria-hidden="true" className="animate-spin" />
-                  ) : (
-                    <Upload aria-hidden="true" />
-                  )}
-                  Import media
-                </Button>
-              </div>
-              {source ? (
-                <div className="flex min-w-0 items-center gap-3 rounded-xl border border-slate-800 bg-slate-900/50 p-3">
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-medium text-slate-200">
-                      {mediaAssetLabel(source)}
-                    </p>
-                  </div>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    disabled={locked}
-                    aria-expanded={choosing}
-                    aria-controls={
-                      choosing ? "upscale-media-picker" : undefined
-                    }
-                    onClick={() => setChoosing(!choosing)}
-                  >
-                    {choosing ? "Close selection" : "Change media"}
-                  </Button>
-                </div>
-              ) : null}
-            </div>
+            <MediaSourceField
+              label="Image or video"
+              importLabel="Import media"
+              changeLabel="Change media"
+              source={source}
+              importing={importing}
+              disabled={locked}
+              choosing={choosing}
+              pickerId="upscale-media-picker"
+              onImport={() => void importMedia()}
+              onChoosingChange={setChoosing}
+            />
             <MediaUpscaleOptions
               value={options}
               onChange={setOptions}
@@ -318,13 +292,14 @@ export function MediaUpscaleView({
                 resultAssets.length > 0 && "@min-[38rem]/previews:grid-cols-2",
               )}
             >
-              <MediaUpscalePreview asset={source} title="Source" />
+              <MediaSourcePreview asset={source} title="Source" />
               {resultAssets.map((asset) => (
-                <MediaUpscalePreview
+                <MediaResultPreview
                   key={asset.id}
                   asset={asset}
-                  title="Result"
-                  onUpscale={() => selectAsset(asset.id)}
+                  actions={[
+                    { label: "Upscale", onSelect: () => selectAsset(asset.id) },
+                  ]}
                 />
               ))}
             </div>

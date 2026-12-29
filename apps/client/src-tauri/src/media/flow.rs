@@ -2827,6 +2827,8 @@ fn is_supported_node(node_type: &str, version: u32) -> bool {
                 | "operation.segment"
                 | "operation.upscale"
                 | "operation.upscale-video"
+                | "operation.video-cutout"
+                | "operation.edit-video"
                 | "control.repeat"
                 | "operation.visual-check"
                 | "operation.prepare-mask"
@@ -3712,6 +3714,8 @@ impl MediaFlowNode {
             | "operation.segment"
             | "operation.upscale"
             | "operation.upscale-video"
+            | "operation.video-cutout"
+            | "operation.edit-video"
             | "operation.crop"
             | "operation.resize"
             | "operation.text-overlay"
@@ -4020,6 +4024,8 @@ fn validate_node_config(node: &MediaFlowNode) -> MediaResult<()> {
         | "operation.segment"
         | "operation.upscale"
         | "operation.upscale-video"
+        | "operation.video-cutout"
+        | "operation.edit-video"
         | "control.repeat"
         | "operation.visual-check"
         | "operation.prepare-mask"
@@ -5268,7 +5274,13 @@ fn port_type(node_type: &str, port_id: &str, output: bool) -> Option<&'static st
         ("source.image", true, "image") => Some("image"),
         ("source.audio", true, "audio") => Some("audio"),
         ("source.video", true, "video") => Some("video"),
-        ("operation.upscale-video", _, "video") => Some("video"),
+        (
+            "operation.upscale-video" | "operation.video-cutout" | "operation.edit-video",
+            _,
+            "video",
+        ) => Some("video"),
+        ("operation.edit-video", false, "prompt") => Some("prompt"),
+        ("operation.edit-video", false, "reference") => Some("image"),
         ("operation.video-audio", false, "audio")
         | ("operation.lip-sync", false, "audio" | "voice")
         | ("operation.video-sequence", false, "audio") => Some("audio"),
@@ -5362,7 +5374,8 @@ fn required_input_ports(node_type: &str, is_svg_vectorization: bool) -> &'static
         | "operation.prepare-mask"
         | "operation.segment"
         | "operation.upscale" => &["image"],
-        "operation.upscale-video" => &["video"],
+        "operation.upscale-video" | "operation.video-cutout" => &["video"],
+        "operation.edit-video" => &["video", "prompt"],
         "source.prompt"
         | "source.image-layout"
         | "source.image"
@@ -5408,7 +5421,7 @@ fn required_output_ports(node_type: &str) -> &'static [&'static str] {
         "operation.controlnet" => &["controlnet"],
         "task.generate-prompt" => &["prompt"],
         "operation.upscale" => &["image"],
-        "operation.upscale-video" => &["video"],
+        "operation.upscale-video" | "operation.video-cutout" | "operation.edit-video" => &["video"],
         "source.prompt" => &["prompt"],
         "source.image-layout" => &["layout"],
         "source.image" => &["image"],

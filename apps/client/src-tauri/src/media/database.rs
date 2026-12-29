@@ -8114,7 +8114,7 @@ mod tests {
         assert_eq!(initial.schema_version, 1);
         assert_eq!(initial.catalog_revision, catalog::CATALOG_REVISION);
         assert_eq!(initial.providers.len(), 8);
-        assert_eq!(initial.models.len(), 69);
+        assert_eq!(initial.models.len(), 71);
         for profile in super::super::open_models::profiles() {
             let model = initial
                 .models

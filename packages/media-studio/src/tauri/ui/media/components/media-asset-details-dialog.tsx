@@ -22,6 +22,7 @@ export const MediaAssetDetailsDialog = ({
   onAnimate,
   onCreateSplat,
   onUpscale,
+  onEditVideo,
   onInspectSettings,
   onReuseSettings,
   children,
@@ -33,6 +34,7 @@ export const MediaAssetDetailsDialog = ({
   onAnimate: (asset: MediaAssetRecord) => void;
   onCreateSplat: (asset: MediaAssetRecord) => void;
   onUpscale: (asset: MediaAssetRecord) => void;
+  onEditVideo: (asset: MediaAssetRecord) => void;
   onInspectSettings: (runId: string) => void;
   onReuseSettings: (runId: string) => void;
   children: ReactNode;
@@ -88,6 +90,15 @@ export const MediaAssetDetailsDialog = ({
               onClick={() => onUpscale(asset)}
             >
               Upscale
+            </Button>
+          ) : null}
+          {asset.kind === "video" ? (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => onEditVideo(asset)}
+            >
+              Edit video
             </Button>
           ) : null}
           <MediaSaveAssetButton key={`save-${asset.id}`} asset={asset} />

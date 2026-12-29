@@ -164,6 +164,27 @@ pub(crate) fn progress(
     Ok(true)
 }
 
+pub(crate) fn node_progress(
+    paths: &MediaRuntimePaths,
+    run_id: &str,
+    node_types: &[&str],
+    message: &str,
+    fraction: f64,
+) -> MediaResult<()> {
+    if progress(paths, run_id, message, fraction)? {
+        return Ok(());
+    }
+    transition_nodes_by_type(
+        paths,
+        run_id,
+        node_types,
+        "running",
+        Some("generating"),
+        Some(message),
+        Some(fraction),
+    )
+}
+
 pub(crate) fn finish(
     paths: &MediaRuntimePaths,
     run_id: &str,

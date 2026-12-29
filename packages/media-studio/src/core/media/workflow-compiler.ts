@@ -4,7 +4,9 @@ import {
   orderMediaFlowNodes,
   validateMediaFlowDocument,
 } from "./node-registry.js";
+import { isMediaModelReady } from "./model-readiness.js";
 import { resolveMediaFlowVariables } from "./variables.js";
+import { VIDEO_TOOL_MODEL_IDS } from "./video-tool-models.js";
 import type {
   MediaCompiledPlan,
   MediaCompilerDiagnostic,
@@ -24,6 +26,8 @@ export const requiresWorkflowCompilation = (flow: MediaFlow): boolean =>
       "operation.prepare-mask",
       "operation.upscale",
       "operation.upscale-video",
+      "operation.video-cutout",
+      "operation.edit-video",
       "operation.canny",
       "operation.image-mask",
       "operation.mask-composite",
@@ -104,6 +108,8 @@ export const WORKFLOW_EXECUTABLE_TYPES = new Set([
   "operation.prepare-mask",
   "operation.upscale",
   "operation.upscale-video",
+  "operation.video-cutout",
+  "operation.edit-video",
   "operation.canny",
   "operation.image-mask",
   "operation.mask-composite",
@@ -450,6 +456,8 @@ export function compileConnectedMediaFlow(
         "operation.visual-check": "check-image",
         "operation.upscale": "upscale-image",
         "operation.upscale-video": "upscale-video",
+        "operation.video-cutout": "remove-video-background",
+        "operation.edit-video": "edit-video",
         "operation.canny": "prepare-control-image",
         "operation.image-mask": "prepare-mask",
         "operation.mask-composite": "prepare-mask",
@@ -492,6 +500,12 @@ export function compileConnectedMediaFlow(
       !String(node.config.modelPath ?? "").trim()
     )
       error(node.id, `Choose a model for ${node.label}.`);
+    const videoToolModelId = VIDEO_TOOL_MODEL_IDS[node.type];
+    if (videoToolModelId) {
+      const tool = input.models.find((item) => item.id === videoToolModelId);
+      if (!tool || !isMediaModelReady(tool))
+        error(node.id, `Download ${tool?.displayName ?? "the model"} in Edit video.`);
+    }
     if (node.type === "operation.visual-check") {
       if (
         effective.edges.some(
@@ -529,7 +543,7 @@ export function compileConnectedMediaFlow(
         );
     }
     if (
-      node.type === "task.generate-prompt" &&
+      ["task.generate-prompt", "operation.edit-video"].includes(node.type) &&
       effective.edges.some(
         (edge) =>
           edge.toNodeId === node.id &&

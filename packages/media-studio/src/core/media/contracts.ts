@@ -64,6 +64,8 @@ export type MediaCapability =
   | "image-to-3d"
   | "multiview-to-3d"
   | "background-remove"
+  | "video-background-remove"
+  | "video-edit"
   | "image-quality-analysis"
   | "transparent-output";
 
@@ -224,6 +226,8 @@ export type MediaNodeType =
   | "operation.segment"
   | "operation.upscale"
   | "operation.upscale-video"
+  | "operation.video-cutout"
+  | "operation.edit-video"
   | "control.repeat"
   | "source.prompt"
   | "source.image"
@@ -1420,6 +1424,8 @@ export interface MediaExecutionStep {
     | "check-image"
     | "upscale-image"
     | "upscale-video"
+    | "remove-video-background"
+    | "edit-video"
     | "prepare-control-image"
     | "apply-controlnet"
     | "repeat-flow"
@@ -1541,6 +1547,7 @@ export interface MediaRunPlanSnapshot {
 
 export type MediaStudioSection =
   | "upscale"
+  | "edit-video"
   | "generate"
   | "flow"
   | "train"

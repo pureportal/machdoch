@@ -26,6 +26,8 @@ describe("built-in media flow templates", () => {
     expect(templates.map((template) => template.id)).toEqual([
       "upscale-image",
       "upscale-video",
+      "edit-video",
+      "remove-video-background",
       "replace-selected-object",
       "replace-background",
       "refine-until-pass",

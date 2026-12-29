@@ -183,6 +183,11 @@ def main():
 
         print(json.dumps({"schemaVersion": 1, **lip_sync(request, progress)}))
         return
+    if command == "edit-video":
+        from media_kiwi_edit import edit_video
+
+        print(json.dumps({"schemaVersion": 1, **edit_video(request, progress)}))
+        return
     if command in ("video-sequence", "video-audio", "training-video-inspect"):
         from media_video_composition import inspect_video, video_audio, video_sequence
 

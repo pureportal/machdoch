@@ -52,6 +52,7 @@ const SECTION_LABELS: Readonly<Record<MediaStudioSection, string>> = {
   generate: "Basic",
   flow: "Advanced",
   upscale: "Upscale",
+  "edit-video": "Edit video",
   train: "Train",
   library: "Assets",
   runs: "Activity",

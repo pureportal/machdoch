@@ -17,7 +17,8 @@ pub(crate) fn validate_node(node: &MediaFlowNode) -> MediaResult<()> {
         "operation.image-mask" => &["channel", "invert"],
         "operation.mask-composite" => &["operation"],
         "operation.canny" => &["lowThreshold", "highThreshold"],
-        "operation.depth-map" => &[],
+        "operation.depth-map" | "operation.video-cutout" => &[],
+        "operation.edit-video" => &["numInferenceSteps", "seed"],
         "operation.controlnet" => &["kind", "strength", "start", "end"],
         "operation.visual-check" => &[
             "criteria",
@@ -99,6 +100,7 @@ pub(crate) fn validate_node(node: &MediaFlowNode) -> MediaResult<()> {
             "cropShift" => in_range(value, -64.0, 64.0, true),
             "batchSize" => in_range(value, 1.0, 8.0, true),
             "seed" => in_range(value, 0.0, 4294967295.0, true),
+            "numInferenceSteps" => in_range(value, 10.0, 60.0, true),
             "channel" => value.as_str().is_some_and(|channel| {
                 ["alpha", "luminance", "red", "green", "blue"].contains(&channel)
             }),

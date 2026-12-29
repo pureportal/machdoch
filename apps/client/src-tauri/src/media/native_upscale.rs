@@ -1,5 +1,3 @@
-use std::{sync::mpsc, time::Duration};
-
 use image::{imageops::FilterType, DynamicImage, GenericImageView, RgbaImage};
 use serde_json::{Map, Value};
 use tokio_util::sync::CancellationToken;
@@ -16,7 +14,7 @@ use crate::inference::{
 };
 
 use super::{
-    database, native_video, provider_images::GeneratedImageAsset, provider_local_diffusers,
+    cancellation_watch, database, native_video, provider_images::GeneratedImageAsset, provider_local_diffusers,
     MediaResult, MediaRuntimePaths,
 };
 
@@ -29,26 +27,6 @@ const STEPPE_WAN_MODEL_PATH: &str = "steppe:wan";
 const KANDINSKY_MODEL_PATH: &str = "kandinsky:image-sr";
 const KANDINSKY_VIDEO_MODEL_PATH: &str = "kandinsky:video-sr";
 const VIDEO_ONLY: &str = "Kandinsky VSR upscales videos.";
-const CANCELLATION_POLL: Duration = Duration::from_millis(500);
-
-fn watch_cancellation(
-    paths: &MediaRuntimePaths,
-    run_id: &str,
-    stop: &CancellationToken,
-) -> mpsc::Sender<()> {
-    let (finished, done) = mpsc::channel::<()>();
-    let (paths, run_id, stop) = (paths.clone(), run_id.to_string(), stop.clone());
-    std::thread::spawn(move || {
-        while let Err(mpsc::RecvTimeoutError::Timeout) = done.recv_timeout(CANCELLATION_POLL) {
-            match database::is_cancellation_requested(&paths, &run_id) {
-                Ok(true) => return stop.cancel(),
-                Ok(false) => {}
-                Err(error) => eprintln!("Upscaling could not read run {run_id}: {error}"),
-            }
-        }
-    });
-    finished
-}
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Variant {
@@ -87,11 +65,11 @@ pub(crate) fn require(config: &Map<String, Value>) -> MediaResult<()> {
         Variant::Flux2 => crate::inference::require_model(steppe::COMPONENT)?,
         Variant::Kandinsky => crate::inference::require_model(kandinsky_sr::COMPONENT)?,
         Variant::Wan => {
-            crate::install::require(native_video::FFMPEG_COMPONENT)?;
+            crate::install::require(crate::ffmpeg::COMPONENT)?;
             crate::inference::require_model(wan::COMPONENT)?
         }
         Variant::KandinskyVideo => {
-            crate::install::require(native_video::FFMPEG_COMPONENT)?;
+            crate::install::require(crate::ffmpeg::COMPONENT)?;
             crate::inference::require_model(kandinsky_vsr::COMPONENT)?
         }
     };
@@ -164,7 +142,7 @@ pub(crate) fn upscale(
     let planar = to_planar(&rgba);
     let settings = settings(factor, seed);
     let stop = CancellationToken::new();
-    let _cancellation_watch = watch_cancellation(paths, run_id, &stop);
+    let _cancellation_watch = cancellation_watch::start(paths, run_id, &stop);
     let _gpu = crate::inference::claim_gpu();
     let upscaled = match variant {
         Variant::Kandinsky => kandinsky_sr::upscale(
@@ -266,7 +244,7 @@ pub(crate) fn upscale_video(
     frames.resize(padded, last);
     let video = Video { frames };
     let stop = CancellationToken::new();
-    let cancellation_watch = watch_cancellation(paths, run_id, &stop);
+    let cancellation_watch = cancellation_watch::start(paths, run_id, &stop);
     let gpu = crate::inference::claim_gpu();
     let mut report = |fraction| {
         if let Err(error) = database::workflow::progress(paths, run_id, "Upscaling", fraction) {
@@ -295,24 +273,12 @@ pub(crate) fn upscale_video(
     };
     let output = staging.0.join("output");
     std::fs::create_dir_all(&output).map_err(|error| error.to_string())?;
-    let (width, height) = native_video::write_video(
+    let size = native_video::write_video(
         frames,
         frame_rate,
         info.has_audio.then_some(input.as_path()),
         &output.join("output.webm"),
     )?;
-    let fps = frame_rate.0 as f64 / frame_rate.1 as f64;
-    let result = serde_json::json!({
-        "schemaVersion": 1,
-        "output": {
-            "fileName": "output.webm",
-            "width": width,
-            "height": height,
-            "numFrames": kept,
-            "fps": fps,
-            "durationSeconds": kept as f64 / fps,
-            "hasAudio": info.has_audio,
-        },
-    });
+    let result = native_video::describe_output(size, kept, frame_rate, info.has_audio);
     provider_local_diffusers::publish_video_output(paths, &staging.0, result, false)
 }
