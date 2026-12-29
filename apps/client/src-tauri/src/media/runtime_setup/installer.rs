@@ -48,6 +48,8 @@ fn uv_command(uv: &Path, root: &Path) -> Command {
         .env("UV_PYTHON_INSTALL_BIN", "0")
         .env("UV_PYTHON_INSTALL_REGISTRY", "0")
         .env("UV_HTTP_TIMEOUT", "120")
+        .env("UV_COMPILE_BYTECODE", "1")
+        .env("UV_COMPILE_BYTECODE_TIMEOUT", "600")
         .env("UV_CONCURRENT_DOWNLOADS", "3");
     command
 }

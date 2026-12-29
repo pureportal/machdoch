@@ -141,7 +141,7 @@ def blend_face(frame, replacement, box, parser: FaceParser):
     center_x, center_y = (left + right) // 2, (top + bottom) // 2
     radius = int(max(right - left, bottom - top) // 2 * 1.5)
     crop = (center_x - radius, center_y - radius, center_x + radius, center_y + radius)
-    body = Image.fromarray(cv2.cvtColor(frame, cv2.COLOR_BGR2RGB))
+    body = Image.fromarray(frame)
     region = body.crop(crop)
     local = (left - crop[0], top - crop[1], right - crop[0], bottom - crop[1])
     parsed = parser.mask(region).crop(local)
@@ -151,6 +151,6 @@ def blend_face(frame, replacement, box, parser: FaceParser):
     mask_pixels[:region.height // 2] = 0
     kernel_size = int(0.05 * region.width // 2 * 2) + 1
     mask_pixels = cv2.GaussianBlur(mask_pixels, (kernel_size, kernel_size), 0)
-    region.paste(Image.fromarray(cv2.cvtColor(replacement, cv2.COLOR_BGR2RGB)), local)
+    region.paste(Image.fromarray(replacement), local)
     body.paste(region, crop[:2], Image.fromarray(mask_pixels))
     return np.asarray(body)

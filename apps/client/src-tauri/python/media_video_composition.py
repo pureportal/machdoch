@@ -9,6 +9,8 @@ import subprocess
 import tempfile
 from typing import Any, Callable
 
+from media_video_io import COLOR_ARGUMENTS
+
 
 Progress = Callable[[str, float], None]
 
@@ -197,7 +199,8 @@ def _compose(
         arguments.extend(["-err_detect", "explode", "-i", str(path)])
         filters.append(
             f"[{index}:v:0]setpts=PTS-STARTPTS,fps={fps}:round=near,"
-            f"scale={width}:{height}:force_original_aspect_ratio=decrease:flags=lanczos,"
+            f"scale={width}:{height}:force_original_aspect_ratio=decrease:"
+            "flags=lanczos+accurate_rnd+full_chroma_int:out_color_matrix=bt709:out_range=tv,"
             f"pad={width}:{height}:(ow-iw)/2:(oh-ih)/2,setsar=1,format=yuv420p,"
             f"tpad=stop_mode=clone:stop_duration=1,trim=end_frame={frame_count},"
             f"setpts=N/({fps}*TB)[v{index}]"
@@ -219,7 +222,7 @@ def _compose(
     else:
         arguments.append("-an")
     arguments.extend([
-        "-c:v", "libvpx-vp9", "-pix_fmt", "yuv420p", "-crf", "18", "-b:v", "0",
+        "-c:v", "libvpx-vp9", *COLOR_ARGUMENTS, "-pix_fmt", "yuv420p", "-crf", "18", "-b:v", "0",
         "-deadline", "good", "-cpu-used", "2",
         "-threads", str(min(4, math.ceil(height / 64))),
         "-r", str(fps), "-fps_mode", "cfr", "-frames:v", str(num_frames),

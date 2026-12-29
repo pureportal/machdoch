@@ -39,9 +39,13 @@ class OpenMediaModelTests(unittest.TestCase):
                 loader = mock.Mock(return_value=SimpleNamespace())
                 diffusers = SimpleNamespace(FluxPipeline=SimpleNamespace(from_pretrained=loader))
                 with mock.patch.dict("sys.modules", {"diffusers.quantizers": SimpleNamespace(PipelineQuantizationConfig=factory)}):
-                    models.load_pipeline(diffusers, {"architecture": architecture, "path": directory, "packageKind": "diffusers-directory"}, "bf16")
-                factory.assert_called_once_with(quant_backend="bitsandbytes_4bit", quant_kwargs={"load_in_4bit": True, "bnb_4bit_quant_type": "nf4", "bnb_4bit_compute_dtype": "bf16"}, components_to_quantize=["transformer", "text_encoder_2"])
-                self.assertIs(loader.call_args.kwargs["quantization_config"], configuration)
+                    model = {"architecture": architecture, "path": directory, "packageKind": "diffusers-directory"}
+                    models.load_pipeline(diffusers, model, "bf16")
+                    self.assertIs(loader.call_args.kwargs["quantization_config"], configuration)
+                    factory.assert_called_once_with(quant_backend="bitsandbytes_4bit", quant_kwargs={"load_in_4bit": True, "bnb_4bit_quant_type": "nf4", "bnb_4bit_compute_dtype": "bf16"}, components_to_quantize=["transformer", "text_encoder_2"])
+                    models.load_pipeline(diffusers, model, "bf16", quantize=False)
+                    factory.assert_called_once()
+                    self.assertNotIn("quantization_config", loader.call_args.kwargs)
 
     def test_ideogram_auto_preserves_the_published_guidance_schedule(self):
         for sampling in ({}, {"numInferenceSteps": 48}, {"numInferenceSteps": None, "guidanceScale": None}):

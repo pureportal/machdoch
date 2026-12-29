@@ -183,6 +183,13 @@ export const supportsEmbeddingTraining = (
   architecture: MediaTrainingArchitecture,
 ): boolean => architecture !== "krea-2";
 
+export const supportsFourBitTraining = (
+  architecture: MediaTrainingArchitecture,
+  method: MediaTrainingMethod,
+): boolean =>
+  method === "lora" &&
+  ["krea-2", "flux-1-dev", "flux-1-schnell"].includes(architecture);
+
 export interface MediaTrainingSample {
   path: string;
   caption: string;

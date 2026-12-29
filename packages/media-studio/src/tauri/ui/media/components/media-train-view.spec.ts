@@ -345,6 +345,23 @@ describe("MediaTrainView", () => {
     );
   });
 
+  it("never combines 4-bit model weights with FP32 precision", async () => {
+    renderTraining({
+      models: [sdxlModel("flux-base", { architecture: "flux-1-dev" })],
+    });
+    await fillTraining();
+    fireEvent.click(screen.getByRole("button", { name: "Advanced settings" }));
+    const fourBit = screen.getByLabelText(
+      "4-bit model weights",
+    ) as HTMLInputElement;
+    const precision = screen.getByLabelText("Precision") as HTMLSelectElement;
+    expect([fourBit.checked, precision.value]).toEqual([true, "bf16"]);
+    fireEvent.change(precision, { target: { value: "float32" } });
+    expect([fourBit.checked, precision.value]).toEqual([false, "float32"]);
+    fireEvent.click(fourBit);
+    expect([fourBit.checked, precision.value]).toEqual([true, "bf16"]);
+  });
+
   it("resets BF16 trainable weights when changing precision, method, or optimizer", async () => {
     renderTraining();
     await fillTraining();
@@ -892,6 +909,10 @@ describe("MediaTrainView", () => {
         screen.getByRole("button", { name: "Advanced settings" }),
       );
       expect(screen.queryByLabelText("Min-SNR gamma")).toBeNull();
+      const fourBit = ["flux-1-dev", "flux-1-schnell"].includes(architecture);
+      expect(screen.queryByLabelText("4-bit model weights") !== null).toBe(
+        fourBit,
+      );
       if (architecture === "flux-1-schnell" || architecture === "sana") {
         expect(screen.queryByLabelText("Training guidance")).toBeNull();
       } else {
@@ -905,6 +926,7 @@ describe("MediaTrainView", () => {
           expect.objectContaining({
             architecture,
             modelId: "flux-base",
+            fourBit,
             options: expect.objectContaining({
               method: "lora",
               snrGamma: 0,
@@ -1280,6 +1302,7 @@ describe("CogVideoX video datasets", () => {
       expect(screen.queryByLabelText("Resolution")).toBeNull();
       expect(screen.queryByLabelText("Min-SNR gamma")).toBeNull();
       expect(screen.queryByLabelText("Preserve aspect ratio")).toBeNull();
+      expect(screen.queryByLabelText("4-bit model weights")).toBeNull();
       expect(Boolean(screen.queryByLabelText("Image dropout"))).toBe(
         architecture.endsWith("-i2v"),
       );

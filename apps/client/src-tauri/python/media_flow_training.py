@@ -1,12 +1,13 @@
 from __future__ import annotations
 
-import gc
 import time
 from pathlib import Path
 
 import torch
 
-from media_flow_training_data import cache_conditioning
+from media_flow_training_data import (
+    TEXT_ENCODERS, cache_conditioning, release_cached_memory, remove_components, text_encoders,
+)
 from media_flux2_conditioning import encode_flux2_prompts, predict_velocity as predict_flux2_velocity
 from media_sana_conditioning import encode_sana_prompts
 from media_sd3_conditioning import encode_sd3_prompts
@@ -24,7 +25,8 @@ def validate_settings(specification: dict) -> None:
     if (specification["architecture"] not in ("stable-diffusion-3", "flux-1", "flux-1-dev", "flux-1-schnell", "flux-2", "flux-2-klein-base-4b", "flux-2-klein-9b", "flux-2-klein-base-9b", "sana", "z-image", "z-image-turbo")
             or specification["model"]["architecture"] != specification["architecture"]):
         raise ValueError("Choose a matching flow model for this trainer.")
-    validate_options(specification, ("lora", "finetune", "embedding"))
+    validate_options(specification, ("lora", "finetune", "embedding"),
+                     ("lora",) if specification["architecture"] in ("flux-1-dev", "flux-1-schnell") else ())
     if specification["snr_gamma"] != 0:
         raise ValueError("Min-SNR weighting is unavailable for this flow-matching trainer.")
 
@@ -93,11 +95,14 @@ def train(specification: dict, directory: Path) -> None:
     dtype = {"bf16": torch.bfloat16, "fp16": torch.float16, "float32": torch.float32}[specification["precision"]]
     if device == "cpu" and dtype != torch.float32:
         raise ValueError("Choose FP32 precision to train on the CPU.")
+    if device != "cpu" and dtype == torch.float32 and specification["four_bit"]:
+        raise ValueError("Choose BF16 or FP16 precision for 4-bit model weights.")
     if device == "mps" and dtype == torch.bfloat16:
         raise ValueError("Choose FP16 or FP32 precision for this GPU.")
     torch.manual_seed(specification["seed"])
     method = specification["method"]
-    pipeline = worker._load_pipeline(diffusers, torch, specification["model"], torch_dtype=dtype)
+    pipeline = worker._load_pipeline(diffusers, torch, specification["model"], torch_dtype=dtype,
+                                     quantize=specification["four_bit"])
     architecture = specification["architecture"]
     sana = architecture == "sana"
     flux = architecture.startswith("flux-1")
@@ -118,11 +123,6 @@ def train(specification: dict, directory: Path) -> None:
             raise ValueError("The FLUX.1 transformer does not match the selected dev or Schnell architecture.")
     transformer = pipeline.transformer
     transformer.requires_grad_(False)
-    encoders = [pipeline.text_encoder]
-    if not sana and not z_image and not flux2:
-        encoders.append(pipeline.text_encoder_2)
-    if architecture == "stable-diffusion-3":
-        encoders.append(pipeline.text_encoder_3)
     capacity = device_memory if device == "cuda" else worker._physical_memory_bytes() if device == "cpu" else None
     if method == "finetune":
         required = finetune_memory_bytes(list(transformer.parameters()), specification)
@@ -130,7 +130,7 @@ def train(specification: dict, directory: Path) -> None:
             raise ValueError(f"Finetuning needs about {required / 1024**3:.1f} GiB for weights, gradients, and optimizer buffers before activations. Use BF16 Adafactor, LoRA, or a device with more memory.")
     elif method == "embedding":
         required = sum(parameter.numel() * parameter.element_size()
-                       for component in [transformer, *encoders] if component is not None
+                       for component in [transformer, *text_encoders(pipeline)]
                        for parameter in component.parameters())
         if capacity is not None and required > capacity:
             raise ValueError(f"Embedding training needs at least {required / 1024**3:.1f} GiB for the frozen transformer and text encoders before activations. Use a device with more memory.")
@@ -146,26 +146,25 @@ def train(specification: dict, directory: Path) -> None:
     samples = read_dataset(directory / "dataset", specification["resolution"], specification["preserve_aspect_ratio"])
     signature = dataset_signature(specification, samples)
     write_json(directory / "status.json", {"state": "running", "message": "Preparing images"})
+    worker._band_native_vae_convolutions(pipeline.vae, torch)
     encoded = cache_conditioning(pipeline, samples, device, directory / "conditioning.safetensors", signature, architecture, method)
     captions = [sample["caption"] for sample in samples]
     del samples
     noise_scheduler = diffusers.FlowMatchEulerDiscreteScheduler.from_config(pipeline.scheduler.config)
     shift = 0 if sana or flux2 else pipeline.vae.config.shift_factor
     scale = 1 if flux2 else pipeline.vae.config.scaling_factor
-    pipeline.vae.to("cpu")
-    for encoder in encoders:
-        if encoder is not None:
-            encoder.to(device if method == "embedding" else "cpu")
-            encoder.train(method == "embedding")
-            if method == "embedding" and specification["gradient_checkpointing"]:
+    if method == "lora":
+        remove_components(pipeline, ("vae", *TEXT_ENCODERS))
+    else:
+        pipeline.vae.to("cpu")
+    if method == "embedding":
+        for encoder in text_encoders(pipeline):
+            encoder.to(device).train()
+            if specification["gradient_checkpointing"]:
                 encoder.gradient_checkpointing_enable(gradient_checkpointing_kwargs={"use_reentrant": False})
-    gc.collect()
-    if device == "cuda":
-        torch.cuda.empty_cache()
-    elif device == "mps":
-        torch.mps.empty_cache()
+    release_cached_memory(device)
     write_json(directory / "status.json", {"state": "running", "message": "Preparing model"})
-    transformer.to(device=device, dtype=dtype)
+    transformer.to(device)
     if method == "lora":
         targets = ["to_q", "to_k", "to_v", "to_out.0"]
         if not sana and not z_image:

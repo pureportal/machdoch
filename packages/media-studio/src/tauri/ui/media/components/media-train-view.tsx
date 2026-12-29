@@ -24,6 +24,7 @@ import {
   defaultTrainingVideoSettings,
   validTrainingVideoSettings,
   supportsEmbeddingTraining,
+  supportsFourBitTraining,
 } from "../media-training";
 import { hasMediaHost, isRemoteMedia, open, openUrl } from "../media-platform";
 import {
@@ -297,7 +298,8 @@ export function MediaTrainView({
         rank,
         seed,
         attentionOnly,
-        fourBit: architecture === "krea-2" && fourBit,
+        fourBit:
+          supportsFourBitTraining(architecture, options.method) && fourBit,
         options,
       });
       localStorage.setItem(JOB_KEY, JSON.stringify(started));

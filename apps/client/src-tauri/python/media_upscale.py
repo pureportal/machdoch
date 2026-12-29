@@ -96,6 +96,7 @@ def _finish_process(process, diagnostics, stage):
 def upscale_video(request, torch, device, progress):
     import imageio_ffmpeg
     from media_video_composition import _input_file, _output_directory, _decode, _has_alpha
+    from media_video_io import COLOR_ARGUMENTS, decode_frames
 
     path = _input_file(request.get("inputPath"), "inputPath", webm=True)
     output_directory = _output_directory(request.get("outputDirectory"))
@@ -114,37 +115,22 @@ def upscale_video(request, torch, device, progress):
     if width > 16384 or height > 16384 or width * height > 16_000_000 or video.duration > 3600:
         raise ValueError("Video output is too large. Choose a smaller scale or shorter video.")
     output_directory.mkdir(parents=True, exist_ok=True)
-    pixel_format, channels = ("rgba", 4) if alpha else ("rgb24", 3)
     common = [ffmpeg, "-hide_banner", "-loglevel", "error", "-nostdin", "-xerror"]
-    decoder_args = [*common, *(["-c:v", "libvpx-vp9"] if alpha else []), "-i", str(path), "-map", "0:v:0", "-an", "-fps_mode", "passthrough", "-f", "rawvideo", "-pix_fmt", pixel_format, "pipe:1"]
     destination = output_directory / "output.webm"
-    encoder_args = [*common, "-f", "rawvideo", "-pix_fmt", pixel_format, "-s", f"{width}x{height}", "-r", str(video.fps), "-i", "pipe:0", "-i", str(path), "-map", "0:v:0", "-map", "1:a:0?", "-c:a", "copy", "-c:v", "libvpx-vp9", "-pix_fmt", "yuva420p" if alpha else "yuv420p", "-auto-alt-ref", "0", "-crf", "18", "-b:v", "0", "-cpu-used", "4", "-threads", "4", "-map_metadata", "-1", "-n", str(destination)]
-    decoder = encoder = None
+    encoder_args = [*common, "-f", "rawvideo", "-pix_fmt", "rgba" if alpha else "rgb24", "-s", f"{width}x{height}", "-r", str(video.fps), "-i", "pipe:0", "-i", str(path), "-map", "0:v:0", "-map", "1:a:0?", "-c:a", "copy", "-c:v", "libvpx-vp9", *COLOR_ARGUMENTS, "-pix_fmt", "yuva420p" if alpha else "yuv420p", "-auto-alt-ref", "0", "-crf", "18", "-b:v", "0", "-cpu-used", "4", "-threads", "4", "-map_metadata", "-1", "-n", str(destination)]
+    frames = decode_frames(ffmpeg, path, video.width, video.height, alpha=alpha)
+    encoder = None
     succeeded = False
     try:
-        with tempfile.TemporaryFile() as decode_log, tempfile.TemporaryFile() as encode_log:
-            decoder = subprocess.Popen(decoder_args, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=decode_log, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        with tempfile.TemporaryFile() as encode_log:
             encoder = subprocess.Popen(encoder_args, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=encode_log, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
-            frame_bytes = video.width * video.height * channels
             count = 0
-            while True:
-                data = bytearray()
-                while len(data) < frame_bytes:
-                    chunk = decoder.stdout.read(frame_bytes - len(data))
-                    if not chunk:
-                        break
-                    data.extend(chunk)
-                if not data:
-                    break
-                if len(data) != frame_bytes:
-                    raise ValueError("The video ended with an incomplete frame.")
-                frame = Image.frombytes("RGBA" if alpha else "RGB", (video.width, video.height), bytes(data))
-                result = upscale_frame(frame, model, torch, device, request)
+            for frame in frames:
+                result = upscale_frame(Image.fromarray(frame), model, torch, device, request)
                 encoder.stdin.write(result.tobytes())
                 count += 1
                 progress(f"Upscaling frame {count}/{video.num_frames}", 0.1 + 0.8 * count / video.num_frames)
             encoder.stdin.close()
-            _finish_process(decoder, decode_log, "Video decoding")
             _finish_process(encoder, encode_log, "Video encoding")
             if count != video.num_frames:
                 raise ValueError("The upscaler did not process every video frame.")
@@ -160,13 +146,11 @@ def upscale_video(request, torch, device, progress):
         succeeded = True
         return {"architecture": model.architecture.id, "device": str(device), "nativeScale": model.scale, "scale": scale, "tileMode": request["tileMode"], "tileSize": tile_size, "output": {"fileName": "output.webm", "width": width, "height": height, "numFrames": output.num_frames, "fps": float(output.fps), "durationSeconds": float(output.duration), "hasAudio": "audio" in checked, "hasAlpha": alpha}}
     finally:
-        for process in (decoder, encoder):
-            if process is not None:
-                if process.poll() is None:
-                    process.kill()
-                process.wait()
-                for stream in (process.stdin, process.stdout):
-                    if stream is not None:
-                        stream.close()
+        frames.close()
+        if encoder is not None:
+            if encoder.poll() is None:
+                encoder.kill()
+            encoder.wait()
+            encoder.stdin.close()
         if not succeeded:
             destination.unlink(missing_ok=True)

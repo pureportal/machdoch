@@ -154,6 +154,7 @@ BASE_CAPABILITIES = (
 # Never resolve model components or custom Python code over the network.
 os.environ.setdefault("HF_HUB_OFFLINE", "1")
 os.environ.setdefault("TRANSFORMERS_OFFLINE", "1")
+os.environ.setdefault("USE_HUB_KERNELS", "NO")
 os.environ.setdefault("HF_HUB_DISABLE_TELEMETRY", "1")
 os.environ.setdefault("DO_NOT_TRACK", "1")
 
@@ -1025,6 +1026,7 @@ def _load_pipeline(
     *,
     flux2_inpainting: bool = False,
     torch_dtype: Any | None = None,
+    quantize: bool = True,
 ) -> Any:
     architecture = _required_text(model, "architecture", 64)
     if architecture not in SUPPORTED_ARCHITECTURES:
@@ -1032,7 +1034,7 @@ def _load_pipeline(
     profile = media_open_models.PROFILES.get(architecture)
     if profile is not None and profile.get("baseArchitecture"):
         return _load_pipeline(diffusers, torch, {**model, "architecture": profile["baseArchitecture"]},
-                              flux2_inpainting=flux2_inpainting, torch_dtype=torch_dtype)
+                              flux2_inpainting=flux2_inpainting, torch_dtype=torch_dtype, quantize=quantize)
     package_kind = _required_text(model, "packageKind", 64)
     model_path = _absolute_existing_path(model.get("path"), file=package_kind == "single-file")
     device, _, device_memory = _device(torch)
@@ -1057,7 +1059,8 @@ def _load_pipeline(
             and _transformer_fits_on_device(model_path, dtype, device_memory) else None
         )
         try:
-            return media_open_models.load_pipeline(diffusers, model, dtype, transformer_device=transformer_device)
+            return media_open_models.load_pipeline(diffusers, model, dtype, transformer_device=transformer_device,
+                                                   quantize=quantize)
         except ValueError as error:
             raise WorkerError(str(error)) from error
     if architecture == "qwen-image-2.1" and package_kind == "single-file":

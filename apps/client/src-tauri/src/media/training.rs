@@ -76,6 +76,11 @@ impl TrainingArchitecture {
             Self::CogVideoX2B | Self::CogVideoX15_5B | Self::CogVideoX15_5BI2V | Self::Wan21T2V13B
         )
     }
+
+    fn supports_four_bit(self, method: TrainingMethod) -> bool {
+        matches!(self, Self::Krea2 | Self::Flux1Dev | Self::Flux1Schnell)
+            && method == TrainingMethod::Lora
+    }
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize)]
@@ -382,9 +387,13 @@ fn validate_request(request: &TrainingRequest) -> MediaResult<()> {
         {
             return Err("Choose an installed base model.".into());
         }
-        if request.four_bit {
-            return Err("Training requires unquantized base weights.".into());
-        }
+    }
+    if request.four_bit
+        && !request
+            .architecture
+            .supports_four_bit(request.options.method)
+    {
+        return Err("Training requires unquantized base weights.".into());
     }
     Ok(())
 }
@@ -531,7 +540,7 @@ fn validate_job_model(paths: &MediaRuntimePaths, spec: &JobSpec) -> MediaResult<
             .id
             .as_deref()
             .ok_or("The saved base model ID is missing.")?;
-        if (spec.four_bit && spec.architecture != TrainingArchitecture::Krea2)
+        if (spec.four_bit && !spec.architecture.supports_four_bit(spec.options.method))
             || installed_training_model(paths, id)? != spec.model
         {
             return Err(
@@ -598,7 +607,7 @@ pub(crate) fn submit(
             serde_json::to_vec(&spec).map_err(|error| error.to_string())?,
         )
         .map_err(|error| format!("Could not save training job: {error}"))?;
-        if request.four_bit {
+        if request.four_bit && request.architecture == TrainingArchitecture::Krea2 {
             let compute_dtype = match spec.options.precision {
                 TrainingPrecision::Bf16 => "bfloat16",
                 TrainingPrecision::Fp16 => "float16",

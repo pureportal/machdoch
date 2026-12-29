@@ -35,7 +35,7 @@ def audio_embeddings(samples, model_root: Path, device, frame_count: int):
 def face_box(frame, detector, crop_shift: int, frame_index: int):
     height, width = frame.shape[:2]
     detector.setInputSize((width, height))
-    _, faces = detector.detect(frame)
+    _, faces = detector.detect(cv2.cvtColor(frame, cv2.COLOR_RGB2BGR))
     if faces is None or len(faces) != 1:
         count = 0 if faces is None else len(faces)
         raise ValueError(f"Found {count} faces at {frame_index / 25:.2f}s. Use a video with one visible face per frame.")
@@ -77,8 +77,7 @@ class MuseTalk:
         boxes = [face_box(frame, self.detector, crop_shift, offset + index) for index, frame in enumerate(frames)]
         crops = [cv2.resize(frame[top:bottom, left:right], (256, 256), interpolation=cv2.INTER_LANCZOS4)
                  for frame, (left, top, right, bottom) in zip(frames, boxes)]
-        pixels = np.stack([cv2.cvtColor(crop, cv2.COLOR_BGR2RGB) for crop in crops])
-        values = torch.from_numpy(pixels).permute(0, 3, 1, 2).to(self.device, torch.float32) / 255
+        values = torch.from_numpy(np.stack(crops)).permute(0, 3, 1, 2).to(self.device, torch.float32) / 255
         masked = values.clone()
         masked[:, :, 128:] = 0
         masked_latents = self.vae.encode(masked * 2 - 1).latent_dist.sample(generator=self.generator)
@@ -92,5 +91,5 @@ class MuseTalk:
         pixels = ((decoded / 2 + 0.5).clamp(0, 1) * 255).round().to(torch.uint8).cpu().permute(0, 2, 3, 1).numpy()
         for frame, pixel, box in zip(frames, pixels, boxes):
             left, top, right, bottom = box
-            replacement = cv2.resize(cv2.cvtColor(pixel, cv2.COLOR_RGB2BGR), (right - left, bottom - top))
+            replacement = cv2.resize(pixel, (right - left, bottom - top))
             yield blend_face(frame, replacement, box, self.parser)

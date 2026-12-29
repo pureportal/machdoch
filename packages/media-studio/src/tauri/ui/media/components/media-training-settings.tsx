@@ -2,6 +2,7 @@ import type { JSX } from "react";
 import {
   isFlowTrainingArchitecture,
   isVideoTrainingArchitecture,
+  supportsFourBitTraining,
 } from "../media-training";
 import type {
   MediaTrainingArchitecture,
@@ -185,16 +186,21 @@ export function MediaTrainingSettingsFields({
         Precision
         <select
           value={options.precision}
-          onChange={(event) =>
-            changeOptions({
-              precision: event.target
-                .value as MediaTrainingOptions["precision"],
-              trainablePrecision:
-                event.target.value === "bf16"
-                  ? options.trainablePrecision
-                  : "float32",
-            })
-          }
+          onChange={(event) => {
+            const precision = event.target
+              .value as MediaTrainingOptions["precision"];
+            onChange({
+              fourBit: settings.fourBit && precision !== "float32",
+              options: {
+                ...options,
+                precision,
+                trainablePrecision:
+                  precision === "bf16"
+                    ? options.trainablePrecision
+                    : "float32",
+              },
+            });
+          }}
           className={fieldClass}
         >
           <option value="bf16">BF16</option>
@@ -321,16 +327,28 @@ export function MediaTrainingSettingsFields({
           />
           Aspect buckets
         </label>
-      ) : (
+      ) : null}
+      {supportsFourBitTraining(architecture, options.method) ? (
         <label className="flex items-center gap-2 text-sm">
           <input
             type="checkbox"
             checked={settings.fourBit}
-            onChange={(event) => onChange({ fourBit: event.target.checked })}
+            onChange={(event) =>
+              onChange({
+                fourBit: event.target.checked,
+                options: {
+                  ...options,
+                  precision:
+                    event.target.checked && options.precision === "float32"
+                      ? "bf16"
+                      : options.precision,
+                },
+              })
+            }
           />
           4-bit model weights
         </label>
-      )}
+      ) : null}
       {options.method === "lora" ? (
         <label className="flex items-center gap-2 text-sm">
           <input

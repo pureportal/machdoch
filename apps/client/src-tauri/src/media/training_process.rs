@@ -99,6 +99,7 @@ pub(super) fn start_process(
         .stderr(error_log)
         .env("HF_HUB_OFFLINE", "1")
         .env("TRANSFORMERS_OFFLINE", "1")
+        .env("USE_HUB_KERNELS", "NO")
         .env("HF_DATASETS_OFFLINE", "1")
         .env("HF_HUB_DISABLE_TELEMETRY", "1")
         .env("WANDB_DISABLED", "true")

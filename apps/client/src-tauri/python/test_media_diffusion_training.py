@@ -12,6 +12,7 @@ from PIL import Image
 from safetensors.torch import load_file, save_file
 from transformers import CLIPTextConfig, CLIPTextModel, CLIPTextModelWithProjection, CLIPTokenizer
 
+import media_diffusers_worker as worker
 import media_diffusion_training as training
 from media_training_data import read_dataset
 from media_training_state import checkpoints, restore_checkpoint, save_checkpoint
@@ -92,8 +93,11 @@ class DiffusionTrainingTests(unittest.TestCase):
                                     lr_scheduler="cosine", warmup_steps=1)
                     elif method == "embedding":
                         spec["warmup_steps"] = 2
-                    with patch("media_diffusers_worker._device", return_value=("cpu", "CPU test", None)):
+                    with patch("media_diffusers_worker._device", return_value=("cpu", "CPU test", None)), \
+                            patch("media_diffusers_worker._band_native_vae_convolutions",
+                                  wraps=worker._band_native_vae_convolutions) as band:
                         training.train(spec, job)
+                    self.assertIsInstance(band.call_args.args[0], AutoencoderKL)
                     progress = json.loads((job / "progress.json").read_text())
                     self.assertEqual(progress["completedSteps"], 2)
                     self.assertTrue(torch.isfinite(torch.tensor(progress["loss"])))

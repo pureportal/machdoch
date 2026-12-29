@@ -2,17 +2,20 @@ import json
 import shutil
 import tempfile
 import unittest
+import weakref
 from pathlib import Path
 from unittest.mock import patch
 
+import numpy as np
 import torch
-from diffusers import FluxPipeline, FluxTransformer2DModel
+from diffusers import AutoencoderKL, FluxPipeline, FluxTransformer2DModel
 from PIL import Image
 from safetensors.torch import load_file
 from transformers import CLIPTextModel
 
 import media_diffusers_worker as worker
 import media_flow_training as training
+import media_flow_training_data as training_data
 from test_media_diffusion_training import options
 from test_media_sd3_training import tiny_pipeline as tiny_sd3_pipeline
 
@@ -140,6 +143,55 @@ class FluxTrainingTests(unittest.TestCase):
                                         generator=torch.Generator().manual_seed(12)).images[0]
                         self.assertEqual(image.size, (64, 64))
 
+    @unittest.skipUnless(torch.cuda.is_available(), "Quantization requires a GPU")
+    def test_four_bit_lora_trains_and_resumes_on_quantized_base_weights(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            torch.manual_seed(11)
+            tiny_pipeline(True).save_pretrained(root / "base", safe_serialization=True)
+            job = root / "job"
+            dataset = job / "dataset"
+            dataset.mkdir(parents=True)
+            for index in range(3):
+                Image.new("RGB", (64, 64), (index * 60, 50, 150)).save(dataset / f"{index}.png")
+            (dataset / "metadata.jsonl").write_text(
+                "\n".join(json.dumps({"file_name": f"{index}.png", "text": "a concept"}) for index in range(3)), encoding="utf-8")
+            specification = {**options(), "method": "lora", "architecture": "flux-1-dev",
+                             "model": {"architecture": "flux-1-dev", "packageKind": "diffusers-directory", "path": str(root / "base")},
+                             "trigger_phrase": "concept", "four_bit": True, "attention_only": False,
+                             "resolution": 64, "rank": 4, "learning_rate": 0.001, "steps": 2, "resume": False, "seed": 42}
+            with patch("media_diffusers_worker._device", return_value=("cpu", "CPU test", None)), \
+                    patch("media_diffusers_worker._load_pipeline", wraps=worker._load_pipeline) as load, \
+                    patch("media_diffusers_worker._band_native_vae_convolutions", wraps=worker._band_native_vae_convolutions) as band:
+                training.train(specification, job)
+                self.assertTrue(load.call_args.kwargs["quantize"])
+                self.assertIsInstance(band.call_args.args[0], AutoencoderKL)
+                uninterrupted = load_file(job / "output/checkpoint-2/weights.safetensors")
+                shutil.rmtree(job / "output/checkpoint-2")
+                training.train({**specification, "resume": True}, job)
+            restored = load_file(job / "output/checkpoint-2/weights.safetensors")
+            for key, tensor in uninterrupted.items():
+                torch.testing.assert_close(restored[key], tensor, rtol=0, atol=0)
+            learned = load_file(job / "output/pytorch_lora_weights.safetensors")
+            self.assertTrue(any(tensor.abs().sum() > 0 for key, tensor in learned.items() if "lora_B" in key))
+
+    def test_lora_releases_text_encoders_before_encoding_images(self):
+        pipeline = tiny_pipeline(True)
+        text_encoder = weakref.ref(pipeline.text_encoder_2)
+        released = []
+
+        def observed_encode_image(*arguments):
+            released.append(text_encoder() is None)
+            return encode_image(*arguments)
+
+        encode_image = training_data.encode_image
+        samples = [{"pixels": np.zeros((64, 64, 3), dtype=np.float32), "caption": "a concept"}]
+        with tempfile.TemporaryDirectory() as temporary, patch.object(training_data, "encode_image", observed_encode_image):
+            encoded = training_data.cache_conditioning(pipeline, samples, "cpu", Path(temporary) / "conditioning.safetensors",
+                                                       "signature", "flux-1-dev", "lora")
+        self.assertEqual(released, [True])
+        self.assertEqual(set(encoded[0]), {"prompt", "pooled", "mean", "std"})
+
     def test_packed_non_square_batches_and_guidance_match_transformer_contract(self):
         for guidance in (True, False):
             pipeline = tiny_pipeline(guidance)
@@ -167,7 +219,7 @@ class FluxTrainingTests(unittest.TestCase):
                          "model": {"architecture": "flux-1-dev"}, "trigger_phrase": "a",
                          "four_bit": False, "resolution": 64, "rank": 4, "learning_rate": 0.001,
                          "steps": 2, "seed": 42}
-        for invalid in ({"method": "invalid"}, {"snr_gamma": 5}, {"four_bit": True}, {"guidance_scale": float("nan")},
+        for invalid in ({"method": "invalid"}, {"snr_gamma": 5}, {"four_bit": True, "method": "finetune"}, {"guidance_scale": float("nan")},
                         {"guidance_scale": -1}, {"guidance_scale": 21}, {"model": {"architecture": "flux-1-schnell"}}):
             with self.subTest(invalid=invalid), self.assertRaises(ValueError):
                 training.validate_settings({**specification, **invalid})
@@ -183,6 +235,10 @@ class FluxTrainingTests(unittest.TestCase):
                     training.train({**specification, "method": "finetune"}, Path(temporary))
                 with self.assertRaisesRegex(ValueError, "before trainable weights and activations"):
                     training.train(specification, Path(temporary))
+            with patch("media_diffusers_worker._device", return_value=("cuda", "GPU test", 16 * 1024**3)), \
+                    patch("media_diffusers_worker._configure_amd_convolution_backend"), \
+                    self.assertRaisesRegex(ValueError, "BF16 or FP16 precision for 4-bit"):
+                training.train({**specification, "four_bit": True}, Path(temporary))
             read_dataset.assert_not_called()
 
     def test_embedding_captions_reject_truncation_in_either_encoder(self):

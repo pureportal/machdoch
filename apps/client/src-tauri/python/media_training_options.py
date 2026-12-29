@@ -3,10 +3,11 @@ from __future__ import annotations
 import math
 
 
-def validate_options(specification: dict, methods: tuple[str, ...]) -> None:
+def validate_options(specification: dict, methods: tuple[str, ...],
+                     four_bit_methods: tuple[str, ...] = ()) -> None:
     if specification["method"] not in methods:
         raise ValueError("Choose a training method for this model.")
-    if specification["four_bit"]:
+    if specification["four_bit"] and specification["method"] not in four_bit_methods:
         raise ValueError("This trainer requires unquantized base weights.")
     if specification["precision"] not in ("bf16", "fp16", "float32"):
         raise ValueError("Choose BF16, FP16, or FP32 precision.")

@@ -689,6 +689,7 @@ pub(super) fn worker_command(python: &Path, script: &Path) -> Command {
         .arg(script)
         .env("HF_HUB_OFFLINE", "1")
         .env("TRANSFORMERS_OFFLINE", "1")
+        .env("USE_HUB_KERNELS", "NO")
         .env("HF_HUB_DISABLE_TELEMETRY", "1")
         .env("DO_NOT_TRACK", "1")
         // MIOpen's default exhaustive convolution search can fail VAE decode
@@ -768,7 +769,7 @@ fn probe_python_command(
             "Worker returned an unsupported probe schema",
         );
     }
-    let status = LocalDiffusersRuntimeStatus {
+    let mut status = LocalDiffusersRuntimeStatus {
         status: if probe.ready { "ready" } else { "unavailable" }.to_string(),
         ready: probe.ready,
         worker_version: Some(probe.worker_version),
@@ -787,21 +788,24 @@ fn probe_python_command(
             if !configured.trim().is_empty() {
                 let _ = PREFERRED_HIP_VISIBLE_DEVICE.set(configured.trim().to_string());
             }
-        } else if let Some(label) = status
-            .device_label
-            .as_deref()
-            .filter(|label| label.to_ascii_lowercase().contains("amd"))
-        {
-            if let Some((_, suffix)) = label.rsplit_once("(cuda:") {
-                if let Some(index) = suffix.strip_suffix(')') {
-                    if index.chars().all(|character| character.is_ascii_digit()) {
-                        let _ = PREFERRED_HIP_VISIBLE_DEVICE.set(index.to_string());
-                    }
-                }
+        } else if PREFERRED_HIP_VISIBLE_DEVICE.get().is_none() {
+            if let Some((index, isolated_label)) =
+                status.device_label.as_deref().and_then(isolated_amd_gpu)
+            {
+                let _ = PREFERRED_HIP_VISIBLE_DEVICE.set(index);
+                status.device_label = Some(isolated_label);
             }
         }
     }
     status
+}
+
+fn isolated_amd_gpu(label: &str) -> Option<(String, String)> {
+    let (name, index) = label.strip_suffix(')')?.rsplit_once("(cuda:")?;
+    if !name.to_ascii_lowercase().contains("amd") || index.parse::<u32>().is_err() {
+        return None;
+    }
+    Some((index.to_string(), format!("{name}(cuda:0)")))
 }
 
 pub(crate) fn probe(app: &AppHandle) -> LocalDiffusersRuntimeStatus {
@@ -4584,6 +4588,16 @@ mod tests {
             capabilities: vec!["lora".to_string(), "textual-inversion".to_string()],
             diagnostic: "ready".to_string(),
         }
+    }
+
+    #[test]
+    fn a_chosen_amd_gpu_is_named_as_its_workers_see_it() {
+        assert_eq!(
+            isolated_amd_gpu("AMD Radeon RX 9070 (cuda:1)"),
+            Some(("1".into(), "AMD Radeon RX 9070 (cuda:0)".into()))
+        );
+        assert_eq!(isolated_amd_gpu("NVIDIA GeForce RTX 4090 (cuda:0)"), None);
+        assert_eq!(isolated_amd_gpu("Apple Metal Performance Shaders"), None);
     }
 
     #[cfg(target_os = "windows")]

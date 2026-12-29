@@ -16,6 +16,7 @@ from safetensors import safe_open
 
 from media_refmods import load_references, reference_map, token_count
 from media_refmod_conditioning import prepare_saved_references, reference_step_schedule
+from media_video_io import COLOR_ARGUMENTS
 
 from fizgig.minimax.audio_vae import audio_latents_from_rows, load_audio_vae
 from fizgig.minimax.embedder import _add_h3_special_tokens, build_numbered_reference_tokens
@@ -45,7 +46,7 @@ def save_video(path, frames, audio_path):
     height, width = frames.shape[-2:]
     command = [
         ffmpeg, "-loglevel", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{width}x{height}",
-        "-r", "24", "-i", "-", "-i", str(audio_path), "-c:v", "libx264",
+        "-r", "24", "-i", "-", "-i", str(audio_path), "-c:v", "libx264", *COLOR_ARGUMENTS,
         "-preset", "medium", "-crf", "18", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "192k",
         "-af", "apad", "-t", str(frames.shape[1] / 24), str(path),
     ]

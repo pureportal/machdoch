@@ -4,7 +4,6 @@ import tempfile
 import unittest
 from unittest import mock
 
-import cv2
 import imageio_ffmpeg
 import numpy as np
 
@@ -54,12 +53,10 @@ class LipSyncBoundaryTests(unittest.TestCase):
 
     def test_resampling_preserves_a_scene_cut_without_temporal_blending(self):
         frames = [np.full((48, 64, 3), value, np.uint8) for value in (10, 20, 200, 210)]
-        capture = mock.Mock()
-        capture.read.side_effect = [(True, frame) for frame in frames]
-        with mock.patch.object(cv2, "VideoCapture", return_value=capture):
-            output = list(resampled_frames(Path("input.webm"), 10, 10))
+        output = list(resampled_frames(iter(frames), 10, 10))
         self.assertEqual([int(frame[0, 0, 0]) for frame in output], [10, 10, 10, 20, 20, 200, 200, 200, 210, 210])
-        capture.release.assert_called_once()
+        with self.assertRaisesRegex(ValueError, "ended before"):
+            list(resampled_frames(iter(frames), 10, 11))
 
     def test_streaming_encoder_keeps_exact_frame_count_and_releases_failed_streams(self):
         ffmpeg = imageio_ffmpeg.get_ffmpeg_exe()

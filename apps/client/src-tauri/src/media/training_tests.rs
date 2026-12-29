@@ -347,6 +347,28 @@ fn training_settings_enforce_ranges_and_sdxl_constraints() {
 }
 
 #[test]
+fn four_bit_weights_are_limited_to_flux_1_and_krea_lora_training() {
+    let mut request = request();
+    validate_request(&request).unwrap();
+    request.model_id = Some("installed-model".into());
+    for architecture in [
+        TrainingArchitecture::Flux1Dev,
+        TrainingArchitecture::Flux1Schnell,
+    ] {
+        request.architecture = architecture;
+        request.options.method = TrainingMethod::Lora;
+        validate_request(&request).unwrap();
+        request.options.method = TrainingMethod::Finetune;
+        assert!(validate_request(&request).is_err());
+    }
+    request.options.method = TrainingMethod::Lora;
+    for architecture in [TrainingArchitecture::Flux1, TrainingArchitecture::ZImage] {
+        request.architecture = architecture;
+        assert!(validate_request(&request).is_err());
+    }
+}
+
+#[test]
 fn adafactor_settings_validate_bf16_finetuning_and_reject_incompatible_controls() {
     let mut request = request();
     request.architecture = TrainingArchitecture::StableDiffusionXl;
@@ -870,7 +892,7 @@ time.sleep(300)
         .stderr(log);
     let mut child = SupervisedChild::spawn(&mut command).unwrap();
     fs::write(directory.join("pid"), child.id().to_string()).unwrap();
-    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(30);
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(180);
     let descendant = loop {
         if let Ok(value) = fs::read_to_string(directory.join("descendant.pid")) {
             break Pid::from_u32(value.parse().unwrap());

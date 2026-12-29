@@ -1,12 +1,51 @@
 from __future__ import annotations
 
 from pathlib import Path
-from collections.abc import Iterable
+from collections.abc import Iterable, Iterator
 from itertools import chain
 import subprocess
 import tempfile
 import threading
 from typing import Any
+
+
+COLOR_ARGUMENTS = ("-colorspace", "bt709")
+
+
+def decode_frames(ffmpeg: str, source: Path, width: int, height: int, *, alpha: bool = False) -> Iterator[Any]:
+    import numpy as np
+
+    channels = 4 if alpha else 3
+    frame_bytes = width * height * channels
+    with tempfile.TemporaryFile() as diagnostics:
+        process = subprocess.Popen(
+            [
+                ffmpeg, "-hide_banner", "-loglevel", "error", "-nostdin", "-xerror",
+                *(["-c:v", "libvpx-vp9"] if alpha else []), "-i", str(source), "-map", "0:v:0", "-an",
+                "-fps_mode", "passthrough", "-f", "rawvideo", "-pix_fmt", "rgba" if alpha else "rgb24", "pipe:1",
+            ],
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.PIPE,
+            stderr=diagnostics,
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+        )
+        try:
+            data = process.stdout.read(frame_bytes)
+            while len(data) == frame_bytes:
+                yield np.frombuffer(data, np.uint8).reshape(height, width, channels)
+                data = process.stdout.read(frame_bytes)
+            if process.wait(timeout=120):
+                diagnostics.seek(max(0, diagnostics.seek(0, 2) - 2_000))
+                raise ValueError(
+                    "Video decoding failed: " + diagnostics.read().decode("utf-8", errors="replace").strip()
+                )
+            if data:
+                raise ValueError("The video ended with an incomplete frame.")
+        finally:
+            if process.poll() is None:
+                process.kill()
+                process.wait()
+            process.stdout.close()
 
 
 def encode_frames(
@@ -33,7 +72,7 @@ def encode_frames(
         ffmpeg, "-y", "-hide_banner", "-loglevel", "error",
         "-f", "rawvideo", "-pixel_format", "rgba" if alpha else "rgb24",
         "-video_size", f"{width}x{height}", "-framerate", str(fps),
-        "-i", "pipe:0", "-an", *output_arguments,
+        "-i", "pipe:0", "-an", *COLOR_ARGUMENTS, *output_arguments,
         "-fps_mode", "passthrough", str(destination),
     ]
     timed_out = threading.Event()

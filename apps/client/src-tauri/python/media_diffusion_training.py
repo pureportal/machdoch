@@ -76,6 +76,7 @@ def train(specification: dict, directory: Path) -> None:
     samples = read_dataset(directory / "dataset", specification["resolution"], specification["preserve_aspect_ratio"])
     signature = dataset_signature(specification, samples)
     write_json(directory / "status.json", {"state": "running", "message": "Preparing images"})
+    worker._band_native_vae_convolutions(pipeline.vae, torch)
     encoded = cache_conditioning(pipeline, samples, device, directory / "conditioning.safetensors", signature, method == "embedding")
     captions = [sample["caption"] for sample in samples]
     del samples

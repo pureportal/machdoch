@@ -12,7 +12,7 @@ from media_video_composition import (
     _absolute_path, _audio_start, _decode, _has_alpha, _input_file, _output_directory,
     _run_ffmpeg, video_audio,
 )
-from media_video_io import encode_frames
+from media_video_io import decode_frames, encode_frames
 
 
 MODEL_FILES = (
@@ -41,23 +41,17 @@ def model_directory(value) -> Path:
     return root
 
 
-def resampled_frames(path: Path, fps, count: int):
-    import cv2
-
-    capture = cv2.VideoCapture(str(path))
+def resampled_frames(source_frames, fps, count: int):
     input_index = -1
     frame = None
-    try:
-        for output_index in range(count):
-            target = math.floor(output_index * fps / 25)
-            while input_index < target:
-                success, frame = capture.read()
-                if not success:
-                    raise ValueError("The video ended before its last frame. Export it again at a constant frame rate.")
-                input_index += 1
-            yield frame
-    finally:
-        capture.release()
+    for output_index in range(count):
+        target = math.floor(output_index * fps / 25)
+        while input_index < target:
+            frame = next(source_frames, None)
+            if frame is None:
+                raise ValueError("The video ended before its last frame. Export it again at a constant frame rate.")
+            input_index += 1
+        yield frame
 
 
 def validate_timing(video, soundtrack, vocals, start):
@@ -119,7 +113,8 @@ def lip_sync(request, progress):
             embeddings = audio_embeddings(samples, root, device, count)
             progress("Loading MuseTalk 1.5", 0.16)
             model = MuseTalk(root, device, seed)
-            source_frames = resampled_frames(path, float(video.fps), count)
+            decoded_frames = decode_frames(ffmpeg, path, video.width, video.height)
+            source_frames = resampled_frames(decoded_frames, float(video.fps), count)
 
             def rendered_frames():
                 for offset in range(0, count, batch_size):
@@ -132,10 +127,11 @@ def lip_sync(request, progress):
             silent = staging / "silent.webm"
             try:
                 encode_frames(ffmpeg, silent, rendered_frames(), 25, [
-                    "-c:v", "libvpx-vp9", "-crf", "18", "-b:v", "0", "-pix_fmt", "yuv420p", "-threads", "4",
+                    "-c:v", "libvpx-vp9", "-crf", "18", "-b:v", "0", "-cpu-used", "4", "-pix_fmt", "yuv420p",
+                    "-threads", "4",
                 ], alpha=False, timeout_seconds=4 * 3600)
             finally:
-                source_frames.close()
+                decoded_frames.close()
         progress("Saving soundtrack", 0.92)
         result = video_audio({
             "inputPath": str(silent), "audioPath": str(audio),

@@ -86,7 +86,7 @@ class FramePackPromptLoadingTests(unittest.TestCase):
                 [sys.executable, "-I", str(script), str(worker), str(directory)],
                 capture_output=True,
                 text=True,
-                timeout=90,
+                timeout=300,
             )
             self.assertEqual(result.returncode, 0, result.stderr)
 

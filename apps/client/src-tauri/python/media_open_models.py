@@ -12,7 +12,7 @@ PROFILES = {
 
 
 def load_pipeline(diffusers: Any, model: dict[str, Any], dtype: Any, *, image_conditioned: bool = False,
-                  transformer_device: str | None = None) -> Any:
+                  transformer_device: str | None = None, quantize: bool = True) -> Any:
     profile = PROFILES[model["architecture"]]
     if model.get("packageKind") != "diffusers-directory":
         raise ValueError(f"{profile['displayName']} requires a complete Diffusers model folder")
@@ -60,7 +60,7 @@ def load_pipeline(diffusers: Any, model: dict[str, Any], dtype: Any, *, image_co
     if pipeline_class is None:
         raise ValueError(f"The media runtime does not expose {class_name}. Repair runtime setup.")
     options = {}
-    if profile["architecture"] in ("flux-1-dev", "flux-1-schnell"):
+    if quantize and profile["architecture"] in ("flux-1-dev", "flux-1-schnell"):
         from diffusers.quantizers import PipelineQuantizationConfig
 
         options["quantization_config"] = PipelineQuantizationConfig(

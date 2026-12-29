@@ -4,7 +4,7 @@ sentencepiece==0.2.2
 protobuf==7.35.1
 accelerate==1.14.0
 peft==0.19.1
-datasets==5.0.1
+datasets==5.2.0
 bitsandbytes==0.50.2
 ftfy==6.3.1
 safetensors==0.8.0

@@ -37,7 +37,7 @@ class IdolTests(unittest.TestCase):
             "gaussianCount": [32_767, 1_048_577, 262_145, True], "numInferenceSteps": [3, 101, 1.5],
             "guidanceScale": [-0.1, 10.1, float("nan")], "timeShift": [0.9, 6.1], "minOpacity": [-0.1, 0.6],
             "seed": [-1, 9_007_199_254_740_992, True],
-            "model": [{"architecture": "intro-svg", "packageKind": "idol-directory"}, None],
+            "model": [{"architecture": "krea-2", "packageKind": "idol-directory"}, None],
         }.items():
             for value in values:
                 with self.subTest(key=key, value=value), self.assertRaises(ValueError):

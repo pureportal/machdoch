@@ -6,6 +6,8 @@ import cv2
 import imageio_ffmpeg
 import numpy as np
 
+from media_video_io import COLOR_ARGUMENTS, decode_frames
+
 
 OUTPUT_SIZES = {
     "1:1": (2048, 2048),
@@ -87,15 +89,16 @@ def regenerate_video(source: Path, destination: Path, size: tuple[int, int], aud
     if not capture.isOpened():
         raise ValueError(f"Cannot open video: {source}")
     fps = capture.get(cv2.CAP_PROP_FPS)
+    width, height = (int(capture.get(key)) for key in (cv2.CAP_PROP_FRAME_WIDTH, cv2.CAP_PROP_FRAME_HEIGHT))
+    capture.release()
     if not np.isfinite(fps) or fps <= 0:
-        capture.release()
         raise ValueError("Source video has no valid frame rate")
     destination.parent.mkdir(parents=True, exist_ok=True)
     ffmpeg = imageio_ffmpeg.get_ffmpeg_exe()
     command = [
         ffmpeg, "-loglevel", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24",
         "-s", f"{size[0]}x{size[1]}", "-r", str(fps), "-i", "pipe:0",
-        "-i", str(source), "-map", "0:v:0", "-map", "1:a:0?", "-c:v", "libx264",
+        "-i", str(source), "-map", "0:v:0", "-map", "1:a:0?", "-c:v", "libx264", *COLOR_ARGUMENTS,
         "-preset", "medium", "-crf", "17", "-pix_fmt", "yuv420p", "-c:a", "aac",
         "-b:a", "192k",
     ]
@@ -106,12 +109,8 @@ def regenerate_video(source: Path, destination: Path, size: tuple[int, int], aud
     regenerator = Video2KRegenerator(*size)
     count = 0
     try:
-        while True:
-            success, bgr = capture.read()
-            if not success:
-                break
-            rgb = cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB)
-            process.stdin.write(regenerator.process(rgb).tobytes())
+        for frame in decode_frames(ffmpeg, source, width, height):
+            process.stdin.write(regenerator.process(frame).tobytes())
             count += 1
         process.stdin.close()
         error = process.stderr.read().decode(errors="replace")
@@ -124,7 +123,6 @@ def regenerate_video(source: Path, destination: Path, size: tuple[int, int], aud
         destination.unlink(missing_ok=True)
         raise
     finally:
-        capture.release()
         if process.poll() is None:
             process.kill()
             process.wait()
