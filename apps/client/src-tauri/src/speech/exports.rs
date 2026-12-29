@@ -1,4 +1,4 @@
-use super::{identifier, settings, timestamp, SpeechService};
+use super::{identifier, timestamp, SpeechService};
 use rusqlite::OptionalExtension;
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
@@ -15,51 +15,6 @@ mod export_text;
 mod production_contract;
 #[path = "project_archive.rs"]
 mod project_archive;
-
-pub fn encoder() -> Result<PathBuf, String> {
-    media_binary("binary", "binarySha256")
-}
-
-pub fn probe() -> Result<PathBuf, String> {
-    media_binary("ffprobe", "ffprobeSha256")
-}
-
-fn media_binary(path_field: &str, digest_field: &str) -> Result<PathBuf, String> {
-    let root = Path::new(settings::model_root()).join("speech/encoder");
-    let manifest: Value =
-        serde_json::from_reader(File::open(root.join("manifest.json")).map_err(|_| {
-            "Install the pinned speech encoder before exporting audio.".to_string()
-        })?)
-        .map_err(|_| "The speech encoder manifest is damaged.".to_string())?;
-    if manifest["schema"] != "machdoch-speech-encoder" || manifest["version"] != 1 {
-        return Err("The speech encoder manifest is unsupported.".to_string());
-    }
-    let binary = root
-        .join(
-            manifest[path_field]
-                .as_str()
-                .ok_or("The pinned media binary path is missing.")?,
-        )
-        .canonicalize()
-        .map_err(|_| "The pinned speech media binary is missing.".to_string())?;
-    if !binary.starts_with(
-        root.canonicalize()
-            .map_err(|_| "The speech encoder location is unavailable.")?,
-    ) {
-        return Err("The speech encoder must stay inside the configured model root.".to_string());
-    }
-    if hash_file(&binary)?
-        != manifest[digest_field]
-            .as_str()
-            .ok_or("The media binary digest is missing.")?
-    {
-        return Err(
-            "The speech media runtime failed its integrity check. Reinstall the pinned package."
-                .to_string(),
-        );
-    }
-    Ok(binary)
-}
 
 pub async fn execute(
     service: &Arc<SpeechService>,
@@ -266,7 +221,7 @@ async fn preview(service: &Arc<SpeechService>, input: &Value) -> Result<Value, S
         .as_object_mut()
         .ok_or("The preview request is invalid.")?
         .remove("reuseCache");
-    let encoder_digest = hash_file(&encoder()?)?;
+    let encoder_digest = hash_file(&crate::ffmpeg::tool("ffmpeg")?)?;
     let id=format!("{:x}",Sha256::digest(serde_json::to_vec(&json!({"request":request,"revisionId":project["revisionId"],"encoder":encoder_digest})).map_err(|_|"The preview request could not be encoded.")?));
     if input["reuseCache"] == true {
         let cached = service.with_store(|store| {

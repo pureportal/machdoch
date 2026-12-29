@@ -28,7 +28,6 @@ function fixture(state: SpeechJob["state"] = "completed") {
   };
   const settings: SpeechSettings = {
     cloudConsent: false, maxConcurrent: 1, pricing: null, budgetLimit: null, answerBudgetLimit: null, answerCharacterLimit: 1000, cacheRetentionDays: 30,
-    modelRoot: "D:\\Models\\machdoch",
     connections: [{ backend: "fish-cloud", configured: true, healthy: true, error: null, runtimeVersion: null, model: "drama-3", nativeRevision: false, maxTextBytes: 64, maxSpeakers: 16 }],
   };
   const handlers: Handlers = {};

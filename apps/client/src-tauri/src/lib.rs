@@ -17,6 +17,7 @@ mod embedded_browser_runtime;
 #[cfg(test)]
 #[path = "../embedded_runtime_inputs.rs"]
 mod embedded_runtime_inputs;
+mod ffmpeg;
 mod fleet;
 mod fleet_control;
 mod fleet_operations;

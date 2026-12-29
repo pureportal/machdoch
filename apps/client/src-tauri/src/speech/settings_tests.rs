@@ -37,15 +37,13 @@ fn preference_save_preserves_native_connection_metadata() {
             "maxTextBytes": 16384,
             "maxSpeakers": 16,
             "nativeRevision": false
-        }],
-        "modelRoot": model_root()
+        }]
     });
     let mut input = preferences();
     input["cloudConsent"] = json!(true);
     input["pricing"] = price();
     let updated = apply_preferences(&saved, &input).unwrap();
     assert_eq!(updated["connections"], saved["connections"]);
-    assert_eq!(updated["modelRoot"], model_root());
     for field in PREFERENCE_FIELDS {
         assert_eq!(updated[field], input[field], "{field}");
     }
@@ -53,7 +51,7 @@ fn preference_save_preserves_native_connection_metadata() {
 
 #[test]
 fn preferences_reject_native_fields_unknown_fields_and_nonobjects() {
-    for field in ["connections", "modelRoot", "healthy", "secret", "extra"] {
+    for field in ["connections", "healthy", "secret", "extra"] {
         let mut input = preferences();
         input[field] = json!("overwrite");
         assert!(validate_preferences(&input).is_err(), "{field}");

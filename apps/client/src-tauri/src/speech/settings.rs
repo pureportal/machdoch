@@ -8,11 +8,7 @@ const PREFERENCE_FIELDS: [&str; 7] = [
     "answerCharacterLimit", "cacheRetentionDays", "answerBudgetLimit",
 ];
 
-pub fn model_root() -> &'static str {
-    if cfg!(windows) { "D:\\Models\\machdoch" } else { "/mnt/d/Models/machdoch" }
-}
-
-fn backend_model(backend: &str) -> Result<&'static str, String> {
+pub(super) fn backend_model(backend: &str) -> Result<&'static str, String> {
     match backend {
         "drama3" | "fish-cloud" | "sglang" => Ok("drama-3"),
         "openai" => Ok("gpt-4o-mini-tts"),
@@ -31,7 +27,7 @@ pub fn raw_settings(store: &SpeechStore) -> Result<Value, String> {
     let saved: Option<String> = store.connection.query_row("SELECT value FROM speech_settings WHERE key='settings'", [], |row| row.get(0)).optional().map_err(|_| "Speech settings could not be read.".to_string())?;
     match saved {
         Some(value) => serde_json::from_str(&value).map_err(|_| "Speech settings are damaged. Restore the settings backup.".to_string()),
-        None => Ok(json!({"connections":[],"modelRoot":model_root(),"cloudConsent":false,"maxConcurrent":1,"pricing":null,"budgetLimit":null,"answerBudgetLimit":null,"answerCharacterLimit":10000,"cacheRetentionDays":7})),
+        None => Ok(json!({"connections":[],"cloudConsent":false,"maxConcurrent":1,"pricing":null,"budgetLimit":null,"answerBudgetLimit":null,"answerCharacterLimit":10000,"cacheRetentionDays":7})),
     }
 }
 
@@ -62,7 +58,6 @@ pub fn settings(store: &SpeechStore) -> Result<Value, String> {
         connections.push(connection);
     }
     settings["connections"] = json!(connections);
-    settings["modelRoot"] = json!(model_root());
     Ok(settings)
 }
 
@@ -170,7 +165,6 @@ fn apply_preferences(saved: &Value, input: &Value) -> Result<Value, String> {
     for field in PREFERENCE_FIELDS {
         saved.insert(field.to_string(), fields[field].clone());
     }
-    saved.insert("modelRoot".to_string(), json!(model_root()));
     Ok(Value::Object(saved))
 }
 

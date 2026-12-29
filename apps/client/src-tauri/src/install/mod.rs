@@ -96,8 +96,16 @@ pub(crate) fn initialize(app: &AppHandle) -> Result<(), String> {
 #[cfg(test)]
 pub(crate) fn install_test_parts() {
     use sha2::Digest as _;
-    static READY: OnceLock<()> = OnceLock::new();
-    READY.get_or_init(|| {
+    static LOCATION: OnceLock<PathBuf> = OnceLock::new();
+    extern "C" {
+        fn atexit(callback: extern "C" fn()) -> std::ffi::c_int;
+    }
+    extern "C" fn remove_test_parts() {
+        if let Some(location) = LOCATION.get() {
+            let _ = std::fs::remove_dir_all(location);
+        }
+    }
+    LOCATION.get_or_init(|| {
         let location =
             std::env::temp_dir().join(format!("machdoch-test-components-{}", std::process::id()));
         let content = b"{}";
@@ -147,7 +155,7 @@ pub(crate) fn install_test_parts() {
         .collect();
         let runtime = Box::leak(Box::new(tokio::runtime::Runtime::new().unwrap()));
         let manager = Manager::new(
-            location,
+            location.clone(),
             manifest::Manifest {
                 version: 1,
                 components,
@@ -170,7 +178,30 @@ pub(crate) fn install_test_parts() {
         if MANAGER.set(manager).is_err() {
             panic!("the component manager is already running");
         }
+        unsafe { atexit(remove_test_parts) };
+        location
     });
+}
+
+#[cfg(test)]
+pub(crate) fn use_installed_components(components: &[&str]) {
+    let location = PathBuf::from(std::env::var("MACHDOCH_COMPONENTS_DIR").unwrap());
+    let runtime = Box::leak(Box::new(tokio::runtime::Runtime::new().unwrap()));
+    let manager = Manager::new(
+        location,
+        manifest::canonical().for_platform(&manifest::current_platform()),
+        Config::default(),
+        runtime.handle().clone(),
+    )
+    .unwrap();
+    let started = std::time::Instant::now();
+    while !components.iter().all(|id| manager.is_complete(id)) {
+        assert!(started.elapsed() < std::time::Duration::from_secs(300));
+        std::thread::sleep(std::time::Duration::from_millis(100));
+    }
+    if MANAGER.set(manager).is_err() {
+        panic!("the component manager is already running");
+    }
 }
 
 pub(crate) fn manager() -> Result<&'static Arc<Manager>, String> {

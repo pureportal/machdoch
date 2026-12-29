@@ -11,7 +11,7 @@ function holdDrafts(){draftWrites.length=0;completedDraftWrites=0;let release!:(
 function releaseDrafts(){const pending=draftGate;draftGate=null;pending?.release();}
 
 const profiles: SpeechProfile[] = JSON.parse(localStorage.getItem("speech-fixture-profiles")??"null")??[{ id:"fixture-fish",name:"Fish Drama 3",backend:"fish-cloud",model:"drama-3",voiceId:"fixture-voice",direction:"",temperature:0.7,topP:0.7,chunkLength:300,minChunkLength:50,latency:"normal",dictionaryIds:[],playbackRate:1 }];
-const settings:SpeechSettings = JSON.parse(localStorage.getItem("speech-fixture-settings")??"null")??{connections:[{backend:"fish-cloud",configured:true,healthy:true,error:null,runtimeVersion:null,model:"drama-3",nativeRevision:false,maxTextBytes:null,maxSpeakers:null}],modelRoot:"D:\\Models\\machdoch",cloudConsent:true,maxConcurrent:1,pricing:null,budgetLimit:null,answerBudgetLimit:null,answerCharacterLimit:10000,cacheRetentionDays:7};
+const settings:SpeechSettings = JSON.parse(localStorage.getItem("speech-fixture-settings")??"null")??{connections:[{backend:"fish-cloud",configured:true,healthy:true,error:null,runtimeVersion:null,model:"drama-3",nativeRevision:false,maxTextBytes:null,maxSpeakers:null}],cloudConsent:true,maxConcurrent:1,pricing:null,budgetLimit:null,answerBudgetLimit:null,answerCharacterLimit:10000,cacheRetentionDays:7};
 const calls:Array<{operation:string;input:unknown}>=[];
 let projects:SpeechProject[]=JSON.parse(localStorage.getItem("speech-fixture-projects")??"[]");
 const revisions:Record<string,Array<SpeechRevision&{snapshot:SpeechProject}>>={};
@@ -256,7 +256,7 @@ const runtime:SpeechRuntime={transport:"native",async execute<K extends keyof Sp
       const index=dictionaries.findIndex(item=>item.id===dictionary.id);if(index<0)dictionaries.push(dictionary);else dictionaries[index]=dictionary;
       dictionaryHistory.push(structuredClone(dictionary));localStorage.setItem("speech-fixture-dictionaries",JSON.stringify(dictionaries));localStorage.setItem("speech-fixture-dictionary-history",JSON.stringify(dictionaryHistory));result=dictionary;break;
     }
-    case "runtimeModelStatus":result={state:settings.connections.some(connection=>connection.backend==="drama3"&&connection.configured)?"installed":"idle",bytes:0,totalBytes:1024,error:null,path:settings.modelRoot,licenseUrl:"https://speech.test/license"};break;
+    case "runtimeModelStatus":result={state:settings.connections.some(connection=>connection.backend==="drama3"&&connection.configured)?"installed":"idle",bytes:0,totalBytes:1024,error:null,path:"C:\\machdoch\\models",licenseUrl:"https://speech.test/license"};break;
     case "settings":result=settings;break;
     case "saveSettings":Object.assign(settings,values.settings);result=settings;break;
     case "getProject":result=projects.find(project=>project.id===values.id);if(!result)throw new Error("Project not found");break;

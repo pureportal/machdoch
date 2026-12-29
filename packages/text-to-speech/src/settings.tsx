@@ -44,7 +44,6 @@ export function SettingsPanel({ runtime, settings, saved, run, busy }: {
       <label className="tts-check"><input name="cloudConsent" type="checkbox" defaultChecked={settings.cloudConsent} />Allow cloud processing of text and audio</label>
       <Field label="Budget limit"><input name="budgetLimit" type="number" min={0} step="any" defaultValue={settings.budgetLimit ?? ""} /></Field>
       <details className="tts-advanced"><summary>Advanced settings</summary><div className="tts-stack"><div className="tts-grid">
-        <Field label="Model storage"><input value={settings.modelRoot} readOnly /></Field>
         <Field label="Concurrent jobs"><input name="maxConcurrent" type="number" min={1} max={50} step={1} defaultValue={settings.maxConcurrent} required /></Field>
         <Field label="Automatic speech budget"><input name="answerBudgetLimit" type="number" min={0} step="any" defaultValue={settings.answerBudgetLimit ?? ""} /></Field>
         <Field label="Answer character limit"><input name="answerCharacterLimit" type="number" min={1} max={4294967295} step={1} defaultValue={settings.answerCharacterLimit} required /></Field>

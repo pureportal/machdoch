@@ -1,5 +1,5 @@
 use super::{
-    clip_window, clips, encoder, export_text, finite, selected_range, source_clips, write_new,
+    clip_window, clips, export_text, finite, selected_range, source_clips, write_new,
 };
 use crate::speech::{identifier, SpeechService};
 use serde_json::Value;
@@ -158,7 +158,7 @@ pub async fn encode(
     }
     let assets=media.iter().map(|(_,asset,_)|asset["id"].as_str().map(str::to_owned).ok_or("An export source audio identity is missing.")).collect::<Result<std::collections::HashSet<_>,_>>()?;
     let mut reservation=super::super::asset_io::retain(service,&assets.into_iter().collect::<Vec<_>>())?;
-    let encoder = encoder()?;
+    let encoder = crate::ffmpeg::tool("ffmpeg")?;
     let range = selected_range(input)?;
     let ducking = media.iter().any(|(_, _, ducking)| !ducking.is_null());
     let processing_range = if ducking { None } else { range };

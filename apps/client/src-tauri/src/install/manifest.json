@@ -2269,14 +2269,14 @@
     {
      "path": "speech/qwen3-tts/audiocpp_cli.exe",
      "repo": "github:0xShug0/audio.cpp",
-     "revision": "v0.9.7",
+     "revision": "v0.9.9",
      "source": "audiocpp_cli.exe",
-     "url": "https://github.com/0xShug0/audio.cpp/releases/download/v0.9.7/audio-v0.9.7-bin-windows-x64-vulkan.zip",
-     "size": 92821504,
-     "sha256": "a17edacd5eab740632d43596ee679918490ab5013e4d20498b9368f4468df30c",
+     "url": "https://github.com/0xShug0/audio.cpp/releases/download/v0.9.9/audio-v0.9.9-bin-windows-x64-vulkan-portable.zip",
+     "size": 37967360,
+     "sha256": "60a2adb12aa9f37984db1e3ef2a166c23077ea3dd36beeeea3f0583b7ca027e1",
      "entry": {
-      "offset": 18380524,
-      "compressedSize": 31963088,
+      "offset": 3115577,
+      "compressedSize": 15909171,
       "method": "deflate"
      },
      "platforms": [
@@ -2287,13 +2287,13 @@
     {
      "path": "speech/qwen3-tts/LICENSE-audio.cpp",
      "repo": "github:0xShug0/audio.cpp",
-     "revision": "v0.9.7",
+     "revision": "v0.9.9",
      "source": "LICENSE",
-     "url": "https://github.com/0xShug0/audio.cpp/releases/download/v0.9.7/audio-v0.9.7-bin-windows-x64-vulkan.zip",
+     "url": "https://github.com/0xShug0/audio.cpp/releases/download/v0.9.9/audio-v0.9.9-bin-windows-x64-vulkan-portable.zip",
      "size": 10468,
      "sha256": "3cc2aeaa1aba58eb57d8d539e79a9527dd128f7664ffa1a680be4d63e6813791",
      "entry": {
-      "offset": 50892961,
+      "offset": 59362838,
       "compressedSize": 3719,
       "method": "deflate"
      },
@@ -2302,16 +2302,203 @@
      ]
     },
     {
-     "path": "speech/qwen3-tts/msvcp140.dll",
+     "path": "speech/qwen3-tts/ggml-base.dll",
      "repo": "github:0xShug0/audio.cpp",
-     "revision": "v0.9.7",
-     "source": "msvcp140.dll",
-     "url": "https://github.com/0xShug0/audio.cpp/releases/download/v0.9.7/audio-v0.9.7-bin-windows-x64-vulkan.zip",
-     "size": 557728,
-     "sha256": "0f885b509a685d2bbfa652fed26b5fb31d88fbdab0a978c641d1c7b8aa460aa9",
+     "revision": "v0.9.9",
+     "source": "ggml-base.dll",
+     "url": "https://github.com/0xShug0/audio.cpp/releases/download/v0.9.9/audio-v0.9.9-bin-windows-x64-vulkan-portable.zip",
+     "size": 696832,
+     "sha256": "e1814c809e10c0c4852c76fb5faffb08a6197fa42473a25f423788e546ce1a00",
      "entry": {
-      "offset": 88148725,
-      "compressedSize": 184440,
+      "offset": 19969023,
+      "compressedSize": 293641,
+      "method": "deflate"
+     },
+     "platforms": [
+      "windows-x86_64"
+     ]
+    },
+    {
+     "path": "speech/qwen3-tts/ggml-cpu-alderlake.dll",
+     "repo": "github:0xShug0/audio.cpp",
+     "revision": "v0.9.9",
+     "source": "ggml-cpu-alderlake.dll",
+     "url": "https://github.com/0xShug0/audio.cpp/releases/download/v0.9.9/audio-v0.9.9-bin-windows-x64-vulkan-portable.zip",
+     "size": 881664,
+     "sha256": "943ee103da1a05ffb6dff64e40fee9f8760e062aade12fd42da2c2f867b730a6",
+     "entry": {
+      "offset": 1904662,
+      "compressedSize": 334922,
+      "method": "deflate"
+     },
+     "platforms": [
+      "windows-x86_64"
+     ]
+    },
+    {
+     "path": "speech/qwen3-tts/ggml-cpu-cannonlake.dll",
+     "repo": "github:0xShug0/audio.cpp",
+     "revision": "v0.9.9",
+     "source": "ggml-cpu-cannonlake.dll",
+     "url": "https://github.com/0xShug0/audio.cpp/releases/download/v0.9.9/audio-v0.9.9-bin-windows-x64-vulkan-portable.zip",
+     "size": 925184,
+     "sha256": "eb88c7b5094b4d782e39939d08efd2f724af46ad9aeaccb133c91b120f11332c",
+     "entry": {
+      "offset": 37598116,
+      "compressedSize": 353070,
+      "method": "deflate"
+     },
+     "platforms": [
+      "windows-x86_64"
+     ]
+    },
+    {
+     "path": "speech/qwen3-tts/ggml-cpu-cascadelake.dll",
+     "repo": "github:0xShug0/audio.cpp",
+     "revision": "v0.9.9",
+     "source": "ggml-cpu-cascadelake.dll",
+     "url": "https://github.com/0xShug0/audio.cpp/releases/download/v0.9.9/audio-v0.9.9-bin-windows-x64-vulkan-portable.zip",
+     "size": 922624,
+     "sha256": "3df0fb30c6c24cf7c29ad2dac9f5992b6754ae93349e24ca73ddc29e252ece74",
+     "entry": {
+      "offset": 19150798,
+      "compressedSize": 352538,
+      "method": "deflate"
+     },
+     "platforms": [
+      "windows-x86_64"
+     ]
+    },
+    {
+     "path": "speech/qwen3-tts/ggml-cpu-haswell.dll",
+     "repo": "github:0xShug0/audio.cpp",
+     "revision": "v0.9.9",
+     "source": "ggml-cpu-haswell.dll",
+     "url": "https://github.com/0xShug0/audio.cpp/releases/download/v0.9.9/audio-v0.9.9-bin-windows-x64-vulkan-portable.zip",
+     "size": 882688,
+     "sha256": "b53ab2124c5eec3a3a8a4d20c2ccd09de594b742c74b2fcdf98bb25c76edd4c4",
+     "entry": {
+      "offset": 2759673,
+      "compressedSize": 335252,
+      "method": "deflate"
+     },
+     "platforms": [
+      "windows-x86_64"
+     ]
+    },
+    {
+     "path": "speech/qwen3-tts/ggml-cpu-icelake.dll",
+     "repo": "github:0xShug0/audio.cpp",
+     "revision": "v0.9.9",
+     "source": "ggml-cpu-icelake.dll",
+     "url": "https://github.com/0xShug0/audio.cpp/releases/download/v0.9.9/audio-v0.9.9-bin-windows-x64-vulkan-portable.zip",
+     "size": 922624,
+     "sha256": "e8c91d5e3f9b7540f6b06277bde7ee0bf2608c84236763c55999219409eca86c",
+     "entry": {
+      "offset": 623693,
+      "compressedSize": 352531,
+      "method": "deflate"
+     },
+     "platforms": [
+      "windows-x86_64"
+     ]
+    },
+    {
+     "path": "speech/qwen3-tts/ggml-cpu-sandybridge.dll",
+     "repo": "github:0xShug0/audio.cpp",
+     "revision": "v0.9.9",
+     "source": "ggml-cpu-sandybridge.dll",
+     "url": "https://github.com/0xShug0/audio.cpp/releases/download/v0.9.9/audio-v0.9.9-bin-windows-x64-vulkan-portable.zip",
+     "size": 854016,
+     "sha256": "e36cd8e3fab9414e8e4fa67ac185f8d7f802a6aed14cdb08e0cf893449edd09a",
+     "entry": {
+      "offset": 37951268,
+      "compressedSize": 321391,
+      "method": "deflate"
+     },
+     "platforms": [
+      "windows-x86_64"
+     ]
+    },
+    {
+     "path": "speech/qwen3-tts/ggml-cpu-skylakex.dll",
+     "repo": "github:0xShug0/audio.cpp",
+     "revision": "v0.9.9",
+     "source": "ggml-cpu-skylakex.dll",
+     "url": "https://github.com/0xShug0/audio.cpp/releases/download/v0.9.9/audio-v0.9.9-bin-windows-x64-vulkan-portable.zip",
+     "size": 925184,
+     "sha256": "011dc4f8438f11989a6d2c08d39be55b6a892f6a9bbafcf31b31b2b8a4eb7166",
+     "entry": {
+      "offset": 994378,
+      "compressedSize": 353066,
+      "method": "deflate"
+     },
+     "platforms": [
+      "windows-x86_64"
+     ]
+    },
+    {
+     "path": "speech/qwen3-tts/ggml-cpu-sse42.dll",
+     "repo": "github:0xShug0/audio.cpp",
+     "revision": "v0.9.9",
+     "source": "ggml-cpu-sse42.dll",
+     "url": "https://github.com/0xShug0/audio.cpp/releases/download/v0.9.9/audio-v0.9.9-bin-windows-x64-vulkan-portable.zip",
+     "size": 841216,
+     "sha256": "a8ad9e5e8f412aba899ca196eeef51a5d3032464135c6aebd695ff5ab26539b0",
+     "entry": {
+      "offset": 1532030,
+      "compressedSize": 312035,
+      "method": "deflate"
+     },
+     "platforms": [
+      "windows-x86_64"
+     ]
+    },
+    {
+     "path": "speech/qwen3-tts/ggml-cpu-x64.dll",
+     "repo": "github:0xShug0/audio.cpp",
+     "revision": "v0.9.9",
+     "source": "ggml-cpu-x64.dll",
+     "url": "https://github.com/0xShug0/audio.cpp/releases/download/v0.9.9/audio-v0.9.9-bin-windows-x64-vulkan-portable.zip",
+     "size": 842752,
+     "sha256": "8016ac32aeba4231d5b8d79b82b8cb9aaf4855e135e71ef1c12f2ee855f309a7",
+     "entry": {
+      "offset": 19627313,
+      "compressedSize": 312845,
+      "method": "deflate"
+     },
+     "platforms": [
+      "windows-x86_64"
+     ]
+    },
+    {
+     "path": "speech/qwen3-tts/ggml-vulkan.dll",
+     "repo": "github:0xShug0/audio.cpp",
+     "revision": "v0.9.9",
+     "source": "ggml-vulkan.dll",
+     "url": "https://github.com/0xShug0/audio.cpp/releases/download/v0.9.9/audio-v0.9.9-bin-windows-x64-vulkan-portable.zip",
+     "size": 57766912,
+     "sha256": "5993cf22da0a6420e292b414cd980de9cdb38d2b3ef96042ac727cc7f0354c18",
+     "entry": {
+      "offset": 20262737,
+      "compressedSize": 17335298,
+      "method": "deflate"
+     },
+     "platforms": [
+      "windows-x86_64"
+     ]
+    },
+    {
+     "path": "speech/qwen3-tts/ggml.dll",
+     "repo": "github:0xShug0/audio.cpp",
+     "revision": "v0.9.9",
+     "source": "ggml.dll",
+     "url": "https://github.com/0xShug0/audio.cpp/releases/download/v0.9.9/audio-v0.9.9-bin-windows-x64-vulkan-portable.zip",
+     "size": 66560,
+     "sha256": "aeaf4aa01a57a3416e91a6340be1e1faa6a22354844467d5e29ea506a6266392",
+     "entry": {
+      "offset": 19940224,
+      "compressedSize": 28728,
       "method": "deflate"
      },
      "platforms": [
@@ -2321,13 +2508,13 @@
     {
      "path": "speech/qwen3-tts/msvcp140_1.dll",
      "repo": "github:0xShug0/audio.cpp",
-     "revision": "v0.9.7",
+     "revision": "v0.9.9",
      "source": "msvcp140_1.dll",
-     "url": "https://github.com/0xShug0/audio.cpp/releases/download/v0.9.7/audio-v0.9.7-bin-windows-x64-vulkan.zip",
+     "url": "https://github.com/0xShug0/audio.cpp/releases/download/v0.9.9/audio-v0.9.9-bin-windows-x64-vulkan-portable.zip",
      "size": 35952,
      "sha256": "bfad5aef4c63a669e3c140655cdfdf395b6c979b400a447bd5dcb65ed8826c3d",
      "entry": {
-      "offset": 50896752,
+      "offset": 976296,
       "compressedSize": 18003,
       "method": "deflate"
      },
@@ -2338,13 +2525,13 @@
     {
      "path": "speech/qwen3-tts/msvcp140_2.dll",
      "repo": "github:0xShug0/audio.cpp",
-     "revision": "v0.9.7",
+     "revision": "v0.9.9",
      "source": "msvcp140_2.dll",
-     "url": "https://github.com/0xShug0/audio.cpp/releases/download/v0.9.7/audio-v0.9.7-bin-windows-x64-vulkan.zip",
+     "url": "https://github.com/0xShug0/audio.cpp/releases/download/v0.9.9/audio-v0.9.9-bin-windows-x64-vulkan-portable.zip",
      "size": 280200,
      "sha256": "3ea06f0ee098b4823cb79599df3780e7f23cce52c19aac31d2a0d47efe33a5e9",
      "entry": {
-      "offset": 18271180,
+      "offset": 19024820,
       "compressedSize": 109270,
       "method": "deflate"
      },
@@ -2355,13 +2542,13 @@
     {
      "path": "speech/qwen3-tts/msvcp140_atomic_wait.dll",
      "repo": "github:0xShug0/audio.cpp",
-     "revision": "v0.9.7",
+     "revision": "v0.9.9",
      "source": "msvcp140_atomic_wait.dll",
-     "url": "https://github.com/0xShug0/audio.cpp/releases/download/v0.9.7/audio-v0.9.7-bin-windows-x64-vulkan.zip",
+     "url": "https://github.com/0xShug0/audio.cpp/releases/download/v0.9.9/audio-v0.9.9-bin-windows-x64-vulkan-portable.zip",
      "size": 50304,
      "sha256": "640b2aefced484d0368eea5bdd06addd0658a3a70a49256e560d6923b404a479",
      "entry": {
-      "offset": 50975354,
+      "offset": 19600997,
       "compressedSize": 26242,
       "method": "deflate"
      },
@@ -2372,14 +2559,31 @@
     {
      "path": "speech/qwen3-tts/msvcp140_codecvt_ids.dll",
      "repo": "github:0xShug0/audio.cpp",
-     "revision": "v0.9.7",
+     "revision": "v0.9.9",
      "source": "msvcp140_codecvt_ids.dll",
-     "url": "https://github.com/0xShug0/audio.cpp/releases/download/v0.9.7/audio-v0.9.7-bin-windows-x64-vulkan.zip",
+     "url": "https://github.com/0xShug0/audio.cpp/releases/download/v0.9.9/audio-v0.9.9-bin-windows-x64-vulkan-portable.zip",
      "size": 31872,
      "sha256": "f2069a52880ec885ee7f0511186100eb7fada0411a2b4948fafea7735b878a18",
      "entry": {
-      "offset": 18254564,
+      "offset": 19134172,
       "compressedSize": 16544,
+      "method": "deflate"
+     },
+     "platforms": [
+      "windows-x86_64"
+     ]
+    },
+    {
+     "path": "speech/qwen3-tts/msvcp140.dll",
+     "repo": "github:0xShug0/audio.cpp",
+     "revision": "v0.9.9",
+     "source": "msvcp140.dll",
+     "url": "https://github.com/0xShug0/audio.cpp/releases/download/v0.9.9/audio-v0.9.9-bin-windows-x64-vulkan-portable.zip",
+     "size": 557728,
+     "sha256": "0f885b509a685d2bbfa652fed26b5fb31d88fbdab0a978c641d1c7b8aa460aa9",
+     "entry": {
+      "offset": 1347514,
+      "compressedSize": 184440,
       "method": "deflate"
      },
      "platforms": [
@@ -2389,31 +2593,14 @@
     {
      "path": "speech/qwen3-tts/vcomp140.dll",
      "repo": "github:0xShug0/audio.cpp",
-     "revision": "v0.9.7",
+     "revision": "v0.9.9",
      "source": "vcomp140.dll",
-     "url": "https://github.com/0xShug0/audio.cpp/releases/download/v0.9.7/audio-v0.9.7-bin-windows-x64-vulkan.zip",
+     "url": "https://github.com/0xShug0/audio.cpp/releases/download/v0.9.9/audio-v0.9.9-bin-windows-x64-vulkan-portable.zip",
      "size": 193152,
      "sha256": "55aba23cdcd6484fbb06f4155b8ca75adfce7a881f10afd0c49457165e677164",
      "entry": {
-      "offset": 88024375,
+      "offset": 19503406,
       "compressedSize": 97509,
-      "method": "deflate"
-     },
-     "platforms": [
-      "windows-x86_64"
-     ]
-    },
-    {
-     "path": "speech/qwen3-tts/vcruntime140.dll",
-     "repo": "github:0xShug0/audio.cpp",
-     "revision": "v0.9.7",
-     "source": "vcruntime140.dll",
-     "url": "https://github.com/0xShug0/audio.cpp/releases/download/v0.9.7/audio-v0.9.7-bin-windows-x64-vulkan.zip",
-     "size": 124544,
-     "sha256": "d5e4d9a3e835fa679450145d6a7d94e36573a509317111904d9b3712c30d9066",
-     "entry": {
-      "offset": 50914829,
-      "compressedSize": 60443,
       "method": "deflate"
      },
      "platforms": [
@@ -2423,13 +2610,13 @@
     {
      "path": "speech/qwen3-tts/vcruntime140_1.dll",
      "repo": "github:0xShug0/audio.cpp",
-     "revision": "v0.9.7",
+     "revision": "v0.9.9",
      "source": "vcruntime140_1.dll",
-     "url": "https://github.com/0xShug0/audio.cpp/releases/download/v0.9.7/audio-v0.9.7-bin-windows-x64-vulkan.zip",
+     "url": "https://github.com/0xShug0/audio.cpp/releases/download/v0.9.9/audio-v0.9.9-bin-windows-x64-vulkan-portable.zip",
      "size": 49792,
      "sha256": "1f2d41c4aa5db0bc33ebf7b66d72943a817d7ce6cbe880502a9403823633093f",
      "entry": {
-      "offset": 88121960,
+      "offset": 38272735,
       "compressedSize": 26695,
       "method": "deflate"
      },
@@ -2440,14 +2627,31 @@
     {
      "path": "speech/qwen3-tts/vcruntime140_threads.dll",
      "repo": "github:0xShug0/audio.cpp",
-     "revision": "v0.9.7",
+     "revision": "v0.9.9",
      "source": "vcruntime140_threads.dll",
-     "url": "https://github.com/0xShug0/audio.cpp/releases/download/v0.9.7/audio-v0.9.7-bin-windows-x64-vulkan.zip",
+     "url": "https://github.com/0xShug0/audio.cpp/releases/download/v0.9.9/audio-v0.9.9-bin-windows-x64-vulkan-portable.zip",
      "size": 38528,
      "sha256": "219915cf20822f34d5e7c1fdd4e21ae7f3396881096c51036225fb8f84b47afa",
      "entry": {
-      "offset": 88003809,
+      "offset": 3095007,
       "compressedSize": 20496,
+      "method": "deflate"
+     },
+     "platforms": [
+      "windows-x86_64"
+     ]
+    },
+    {
+     "path": "speech/qwen3-tts/vcruntime140.dll",
+     "repo": "github:0xShug0/audio.cpp",
+     "revision": "v0.9.9",
+     "source": "vcruntime140.dll",
+     "url": "https://github.com/0xShug0/audio.cpp/releases/download/v0.9.9/audio-v0.9.9-bin-windows-x64-vulkan-portable.zip",
+     "size": 124544,
+     "sha256": "d5e4d9a3e835fa679450145d6a7d94e36573a509317111904d9b3712c30d9066",
+     "entry": {
+      "offset": 1844139,
+      "compressedSize": 60443,
       "method": "deflate"
      },
      "platforms": [
@@ -3926,15 +4130,15 @@
     },
     {
      "path": "runtimes/ffmpeg/windows-x86_64/ffmpeg.exe",
-     "repo": "github:BtbN/FFmpeg-Builds",
-     "revision": "autobuild-2026-11-29-12-41",
-     "source": "ffmpeg-n8.1.3-1004-g8524289d26-win64-lgpl-8.1/bin/ffmpeg.exe",
-     "url": "https://github.com/BtbN/FFmpeg-Builds/releases/download/autobuild-2026-11-29-12-41/ffmpeg-n8.1.3-1004-g8524289d26-win64-lgpl-8.1.zip",
-     "size": 134103040,
-     "sha256": "91d78b45b961f3e308daced7196b37d7943047a3e3acb3020a751d5a0d404084",
+     "repo": "github:FFmpeg-Builds/FFmpeg-Builds",
+     "revision": "autobuild-2026-11-30-12-45",
+     "source": "ffmpeg-n8.1.3-1018-g945159fc5b-win64-lgpl-8.1/bin/ffmpeg.exe",
+     "url": "https://github.com/FFmpeg-Builds/FFmpeg-Builds/releases/download/autobuild-2026-11-30-12-45/ffmpeg-n8.1.3-1018-g945159fc5b-win64-lgpl-8.1.zip",
+     "size": 134102528,
+     "sha256": "41053d0001dd78ea4858dfe90e8458bdefda1eab0a7a57797b8079b30b5cbdbf",
      "entry": {
-      "offset": 113253237,
-      "compressedSize": 55601589,
+      "offset": 113250622,
+      "compressedSize": 55604404,
       "method": "deflate"
      },
      "platforms": [
@@ -3943,15 +4147,15 @@
     },
     {
      "path": "runtimes/ffmpeg/windows-x86_64/ffprobe.exe",
-     "repo": "github:BtbN/FFmpeg-Builds",
-     "revision": "autobuild-2026-11-29-12-41",
-     "source": "ffmpeg-n8.1.3-1004-g8524289d26-win64-lgpl-8.1/bin/ffprobe.exe",
-     "url": "https://github.com/BtbN/FFmpeg-Builds/releases/download/autobuild-2026-11-29-12-41/ffmpeg-n8.1.3-1004-g8524289d26-win64-lgpl-8.1.zip",
+     "repo": "github:FFmpeg-Builds/FFmpeg-Builds",
+     "revision": "autobuild-2026-11-30-12-45",
+     "source": "ffmpeg-n8.1.3-1018-g945159fc5b-win64-lgpl-8.1/bin/ffprobe.exe",
+     "url": "https://github.com/FFmpeg-Builds/FFmpeg-Builds/releases/download/autobuild-2026-11-30-12-45/ffmpeg-n8.1.3-1018-g945159fc5b-win64-lgpl-8.1.zip",
      "size": 133898240,
-     "sha256": "77e3c8921b41acbe75b3f148923d2dc315ebccef72a82508664fe412be85e8a3",
+     "sha256": "6ffda21c011eebe768a70e8333a31ec9671b6b10b192e824dab3e82499a8ca37",
      "entry": {
-      "offset": 57752212,
-      "compressedSize": 55500907,
+      "offset": 57752360,
+      "compressedSize": 55498144,
       "method": "deflate"
      },
      "platforms": [
@@ -3960,24 +4164,24 @@
     },
     {
      "path": "runtimes/ffmpeg/linux-x86_64.tar.xz",
-     "repo": "github:BtbN/FFmpeg-Builds",
-     "revision": "autobuild-2026-11-29-12-41",
-     "source": "ffmpeg-n8.1.3-1004-g8524289d26-linux64-lgpl-8.1.tar.xz",
-     "url": "https://github.com/BtbN/FFmpeg-Builds/releases/download/autobuild-2026-11-29-12-41/ffmpeg-n8.1.3-1004-g8524289d26-linux64-lgpl-8.1.tar.xz",
-     "size": 56515100,
-     "sha256": "af31e3425e120f715e3c9be573453318127c6c6d364dfb9f8980ecd441a1a6e0",
+     "repo": "github:FFmpeg-Builds/FFmpeg-Builds",
+     "revision": "autobuild-2026-11-30-12-45",
+     "source": "ffmpeg-n8.1.3-1018-g945159fc5b-linux64-lgpl-8.1.tar.xz",
+     "url": "https://github.com/FFmpeg-Builds/FFmpeg-Builds/releases/download/autobuild-2026-11-30-12-45/ffmpeg-n8.1.3-1018-g945159fc5b-linux64-lgpl-8.1.tar.xz",
+     "size": 56481012,
+     "sha256": "254dbd9798cfd2248168239121a3385f06c6d41919051ebe11a5317c2ac2af5e",
      "platforms": [
       "linux-x86_64"
      ]
     },
     {
      "path": "runtimes/ffmpeg/linux-aarch64.tar.xz",
-     "repo": "github:BtbN/FFmpeg-Builds",
-     "revision": "autobuild-2026-11-29-12-41",
-     "source": "ffmpeg-n8.1.3-1004-g8524289d26-linuxarm64-lgpl-8.1.tar.xz",
-     "url": "https://github.com/BtbN/FFmpeg-Builds/releases/download/autobuild-2026-11-29-12-41/ffmpeg-n8.1.3-1004-g8524289d26-linuxarm64-lgpl-8.1.tar.xz",
-     "size": 48677644,
-     "sha256": "dcc967e60fa45cc1dea96b1f4a01efabba7889a4185671e02bf5edf6e073d900",
+     "repo": "github:FFmpeg-Builds/FFmpeg-Builds",
+     "revision": "autobuild-2026-11-30-12-45",
+     "source": "ffmpeg-n8.1.3-1018-g945159fc5b-linuxarm64-lgpl-8.1.tar.xz",
+     "url": "https://github.com/FFmpeg-Builds/FFmpeg-Builds/releases/download/autobuild-2026-11-30-12-45/ffmpeg-n8.1.3-1018-g945159fc5b-linuxarm64-lgpl-8.1.tar.xz",
+     "size": 48715608,
+     "sha256": "7bb6b61d7b6883f65ad77a674872e2884cbac6de4537bea9d7c99c99642c207c",
      "platforms": [
       "linux-aarch64"
      ]
@@ -3986,34 +4190,34 @@
    "derived": [
     {
      "path": "runtimes/ffmpeg/linux-x86_64",
-     "kind": "extract-tar-xz",
+     "kind": "extract-tar-files",
      "inputs": [
       "runtimes/ffmpeg/linux-x86_64.tar.xz"
      ],
      "options": {
       "files": {
-       "ffmpeg-n8.1.3-1004-g8524289d26-linux64-lgpl-8.1/bin/ffmpeg": "ffmpeg",
-       "ffmpeg-n8.1.3-1004-g8524289d26-linux64-lgpl-8.1/bin/ffprobe": "ffprobe"
+       "ffmpeg-n8.1.3-1018-g945159fc5b-linux64-lgpl-8.1/bin/ffmpeg": "ffmpeg",
+       "ffmpeg-n8.1.3-1018-g945159fc5b-linux64-lgpl-8.1/bin/ffprobe": "ffprobe"
       }
      },
-     "size": 169545300,
+     "size": 169443036,
      "platforms": [
       "linux-x86_64"
      ]
     },
     {
      "path": "runtimes/ffmpeg/linux-aarch64",
-     "kind": "extract-tar-xz",
+     "kind": "extract-tar-files",
      "inputs": [
       "runtimes/ffmpeg/linux-aarch64.tar.xz"
      ],
      "options": {
       "files": {
-       "ffmpeg-n8.1.3-1004-g8524289d26-linuxarm64-lgpl-8.1/bin/ffmpeg": "ffmpeg",
-       "ffmpeg-n8.1.3-1004-g8524289d26-linuxarm64-lgpl-8.1/bin/ffprobe": "ffprobe"
+       "ffmpeg-n8.1.3-1018-g945159fc5b-linuxarm64-lgpl-8.1/bin/ffmpeg": "ffmpeg",
+       "ffmpeg-n8.1.3-1018-g945159fc5b-linuxarm64-lgpl-8.1/bin/ffprobe": "ffprobe"
       }
      },
-     "size": 146032932,
+     "size": 146146824,
      "platforms": [
       "linux-aarch64"
      ]

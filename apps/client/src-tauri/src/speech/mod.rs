@@ -157,7 +157,7 @@ pub(crate) async fn execute_internal(app: &tauri::AppHandle, operation: &str, in
             let reader=asset_io::open(&service,request.input["assetId"].as_str().ok_or("Choose an audio asset.")?,None)?;
             let path=reader.path.clone();
             let buckets = request.input["buckets"].as_u64().filter(|value| (1..=4096).contains(value)).ok_or("Use 1 to 4,096 waveform buckets.")? as usize;
-            let encoder = exports::encoder()?;
+            let encoder = crate::ffmpeg::tool("ffmpeg")?;
             let asset_id = request.input["assetId"].as_str().ok_or("Choose an audio asset.")?;
             let encoder_digest=exports::hash_file(&encoder)?;
             let cache = service.with_store(|store| { let directory = store.root.join("analysis");std::fs::create_dir_all(&directory).map_err(|_|"Audio analysis cache could not be opened.")?;Ok(directory.join(format!("{asset_id}-{buckets}-v3-{encoder_digest}.json"))) })?;

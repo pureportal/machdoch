@@ -1,4 +1,4 @@
-use super::{exports, identifier, reference_audio, SpeechService};
+use super::{identifier, reference_audio, SpeechService};
 use rusqlite::OptionalExtension;
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
@@ -290,7 +290,10 @@ pub async fn import(service: &Arc<SpeechService>, input: &Value) -> Result<Value
         .filter(|rights| !rights.is_empty() && rights.len() <= 32_768)
         .ok_or("Record permission to use this audio before importing it.")?
         .to_owned();
-    let (encoder, probe) = (exports::encoder()?, exports::probe()?);
+    let (encoder, probe) = (
+        crate::ffmpeg::tool("ffmpeg")?,
+        crate::ffmpeg::tool("ffprobe")?,
+    );
     let root = service.with_store(|store| Ok(store.root.clone()))?;
     let files = ImportFiles {
         source: root.join(format!("audio-source-{}.part", identifier()?)),

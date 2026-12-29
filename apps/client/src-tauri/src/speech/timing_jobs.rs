@@ -37,7 +37,7 @@ pub async fn submit(service:&Arc<SpeechService>,input:Value)->Result<Value,Strin
 }
 
 async fn encoder()->Result<(PathBuf,String),String>{
-    tokio::task::spawn_blocking(||{let path=exports::encoder()?;let hash=exports::hash_file(&path)?;Ok((path,hash))}).await.map_err(|_|"The pinned transcription encoder could not be verified.")?
+    tokio::task::spawn_blocking(||{let path=crate::ffmpeg::tool("ffmpeg")?;let hash=exports::hash_file(&path)?;Ok((path,hash))}).await.map_err(|_|"The pinned transcription encoder could not be verified.")?
 }
 
 pub async fn run(service:&Arc<SpeechService>,mut job:Value,snapshot:&Value,cancel:CancellationToken,dispatched:&AtomicBool)->Result<RunOutcome,String>{
@@ -63,7 +63,7 @@ pub async fn run(service:&Arc<SpeechService>,mut job:Value,snapshot:&Value,cance
         transcript_timing::estimate(&snapshot["pricing"],pending,chrono::Utc::now().date_naive())?;
         let (encoder,encoder_sha)=encoder().await?;
         if snapshot["encoderSha256"]!=encoder_sha{return Err("The pinned audio encoder changed. Submit a new transcription job.".into());}
-        let probe=tokio::task::spawn_blocking(exports::probe).await.map_err(|_|"The audio probe could not be verified.")??;
+        let probe=tokio::task::spawn_blocking(||crate::ffmpeg::tool("ffprobe")).await.map_err(|_|"The audio probe could not be verified.")??;
         let (source,root)=service.with_store(|store|Ok((store.timing_asset_path(take)?,store.root.clone())))?;
         timing_provider::verify_source(source.clone(),take["asset"].clone(),&probe,&cancel).await?;
         let key=settings::credential("openai")?.ok_or("Configure OpenAI before transcribing audio.")?;

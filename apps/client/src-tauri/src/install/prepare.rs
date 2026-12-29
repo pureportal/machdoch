@@ -1,6 +1,6 @@
 use std::{
     fs,
-    io::Read,
+    io::{BufRead, Read, Write},
     path::{Component, Path},
     process::{Command, Stdio},
     sync::Arc,
@@ -47,57 +47,72 @@ pub(crate) fn extract_tar_gz(
     Ok(())
 }
 
-fn extract_tar_xz_files(
+fn extract_tar_files(
     archive: &Path,
     destination: &Path,
     files: &serde_json::Map<String, serde_json::Value>,
     stop: &CancellationToken,
 ) -> Result<(), String> {
-    let unpacked = destination.with_extension("tar");
-    let mut input = std::io::BufReader::new(
+    let input = std::io::BufReader::new(
         fs::File::open(archive).map_err(|error| format!("{}: {error}", archive.display()))?,
     );
-    let mut output = std::io::BufWriter::new(
-        fs::File::create(&unpacked).map_err(|error| format!("{}: {error}", unpacked.display()))?,
-    );
-    lzma_rs::xz_decompress(&mut input, &mut output)
-        .map_err(|error| format!("Could not decompress {}: {error}", archive.display()))?;
-    drop(output);
-    let result = (|| {
-        fs::create_dir_all(destination).map_err(|error| error.to_string())?;
-        let file = fs::File::open(&unpacked).map_err(|error| error.to_string())?;
-        let mut remaining = files.len();
-        for entry in tar::Archive::new(file)
-            .entries()
-            .map_err(|error| error.to_string())?
-        {
-            if stop.is_cancelled() {
-                return Err("Preparation was stopped".to_string());
-            }
-            let mut entry = entry.map_err(|error| error.to_string())?;
-            let path = entry
-                .path()
-                .map_err(|error| error.to_string())?
-                .to_string_lossy()
-                .into_owned();
-            let Some(target) = files.get(&path).and_then(|value| value.as_str()) else {
-                continue;
-            };
-            if Path::new(target).components().count() != 1 {
-                return Err(format!("The archive target {target} is not a file name"));
-            }
-            entry
-                .unpack(destination.join(target))
-                .map_err(|error| format!("Could not extract {path}: {error}"))?;
-            remaining -= 1;
-        }
-        match remaining {
-            0 => Ok(()),
-            _ => Err(format!("{} is missing expected files", archive.display())),
-        }
-    })();
+    if archive.extension().is_some_and(|extension| extension == "gz") {
+        return unpack_files(flate2::read::GzDecoder::new(input), destination, files, stop)
+            .map_err(|error| format!("{}: {error}", archive.display()));
+    }
+    let unpacked = destination.with_extension("tar");
+    let result = decompress_xz(input, &unpacked)
+        .and_then(|()| fs::File::open(&unpacked).map_err(|error| error.to_string()))
+        .and_then(|tarball| unpack_files(tarball, destination, files, stop))
+        .map_err(|error| format!("{}: {error}", archive.display()));
     let _ = fs::remove_file(&unpacked);
     result
+}
+
+fn decompress_xz(mut input: impl BufRead, output: &Path) -> Result<(), String> {
+    let mut output =
+        std::io::BufWriter::new(fs::File::create(output).map_err(|error| error.to_string())?);
+    lzma_rs::xz_decompress(&mut input, &mut output)
+        .map_err(|error| format!("Could not decompress the archive: {error}"))?;
+    output.flush().map_err(|error| error.to_string())
+}
+
+fn unpack_files(
+    tarball: impl Read,
+    destination: &Path,
+    files: &serde_json::Map<String, serde_json::Value>,
+    stop: &CancellationToken,
+) -> Result<(), String> {
+    fs::create_dir_all(destination).map_err(|error| error.to_string())?;
+    let mut remaining = files.len();
+    for entry in tar::Archive::new(tarball)
+        .entries()
+        .map_err(|error| error.to_string())?
+    {
+        if stop.is_cancelled() {
+            return Err("Preparation was stopped".to_string());
+        }
+        let mut entry = entry.map_err(|error| error.to_string())?;
+        let path = entry
+            .path()
+            .map_err(|error| error.to_string())?
+            .to_string_lossy()
+            .into_owned();
+        let Some(target) = files.get(&path).and_then(|value| value.as_str()) else {
+            continue;
+        };
+        if Path::new(target).components().count() != 1 {
+            return Err(format!("The archive target {target} is not a file name"));
+        }
+        entry
+            .unpack(destination.join(target))
+            .map_err(|error| format!("Could not extract {path}: {error}"))?;
+        remaining -= 1;
+    }
+    match remaining {
+        0 => Ok(()),
+        _ => Err("The archive is missing expected files".to_string()),
+    }
 }
 
 pub(crate) fn run(command: &mut Command, stop: &CancellationToken) -> Result<(), String> {
@@ -171,7 +186,7 @@ pub(crate) fn handlers() -> Vec<(&'static str, DerivedHandler)> {
             .get("files")
             .and_then(|value| value.as_object())
             .ok_or("The files option is missing")?;
-        extract_tar_xz_files(&job.location.join(archive), &job.output, files, &job.stop)
+        extract_tar_files(&job.location.join(archive), &job.output, files, &job.stop)
     });
     let content: DerivedHandler = Arc::new(|job: &DerivedJob| {
         let text = job
@@ -188,17 +203,26 @@ pub(crate) fn handlers() -> Vec<(&'static str, DerivedHandler)> {
     vec![
         ("content", content),
         ("extract-tar-gz", extract),
-        ("extract-tar-xz", extract_files),
+        ("extract-tar-files", extract_files),
     ]
 }
 
 #[cfg(test)]
 mod tests {
+    use serde_json::json;
+
     use super::*;
 
+    fn selection(files: &[(&str, &str)]) -> serde_json::Map<String, serde_json::Value> {
+        files
+            .iter()
+            .map(|(path, name)| (path.to_string(), json!(name)))
+            .collect()
+    }
+
     #[test]
-    fn extracts_selected_files_from_a_tar_xz_archive() {
-        let root = std::env::temp_dir().join(format!("machdoch-xz-{}", std::process::id()));
+    fn extracts_selected_files_from_compressed_archives() {
+        let root = std::env::temp_dir().join(format!("machdoch-tar-{}", std::process::id()));
         fs::create_dir_all(&root).unwrap();
         let mut builder = tar::Builder::new(Vec::new());
         for (name, body) in [
@@ -212,26 +236,28 @@ mod tests {
             builder.append_data(&mut header, name, body).unwrap();
         }
         let tarball = builder.into_inner().unwrap();
-        let mut compressed = Vec::new();
-        lzma_rs::xz_compress(&mut tarball.as_slice(), &mut compressed).unwrap();
-        let archive = root.join("tools.tar.xz");
-        fs::write(&archive, compressed).unwrap();
-        let files: serde_json::Map<String, serde_json::Value> =
-            serde_json::from_str(r#"{"build/bin/ffmpeg": "ffmpeg"}"#).unwrap();
-        let destination = root.join("tools");
-        extract_tar_xz_files(&archive, &destination, &files, &CancellationToken::new()).unwrap();
-        assert_eq!(fs::read(destination.join("ffmpeg")).unwrap(), b"tool");
-        assert_eq!(fs::read_dir(&destination).unwrap().count(), 1);
-        assert!(!destination.with_extension("tar").exists());
-        let missing: serde_json::Map<String, serde_json::Value> =
-            serde_json::from_str(r#"{"build/bin/ffprobe": "ffprobe"}"#).unwrap();
-        assert!(extract_tar_xz_files(
-            &archive,
-            &root.join("other"),
-            &missing,
-            &CancellationToken::new()
-        )
-        .is_err());
-        let _ = fs::remove_dir_all(root);
+        let mut xz = Vec::new();
+        lzma_rs::xz_compress(&mut tarball.as_slice(), &mut xz).unwrap();
+        let mut gz = flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::fast());
+        gz.write_all(&tarball).unwrap();
+        for (extension, compressed) in [("xz", xz), ("gz", gz.finish().unwrap())] {
+            let archive = root.join(format!("tools.tar.{extension}"));
+            fs::write(&archive, compressed).unwrap();
+            let destination = root.join(extension);
+            let files = selection(&[("build/bin/ffmpeg", "ffmpeg")]);
+            extract_tar_files(&archive, &destination, &files, &CancellationToken::new()).unwrap();
+            assert_eq!(fs::read(destination.join("ffmpeg")).unwrap(), b"tool");
+            assert_eq!(fs::read_dir(&destination).unwrap().count(), 1);
+            assert!(!destination.with_extension("tar").exists());
+            for files in [
+                selection(&[("build/bin/ffprobe", "ffprobe")]),
+                selection(&[("build/bin/ffmpeg", "../ffmpeg")]),
+            ] {
+                let destination = root.join("rejected");
+                extract_tar_files(&archive, &destination, &files, &CancellationToken::new())
+                    .unwrap_err();
+            }
+        }
+        fs::remove_dir_all(root).unwrap();
     }
 }

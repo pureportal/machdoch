@@ -113,7 +113,7 @@ export interface SpeechPreferences {
   answerCharacterLimit: number;
   cacheRetentionDays: number;
 }
-export interface SpeechSettings extends SpeechPreferences { connections: SpeechConnectionStatus[]; modelRoot: string }
+export interface SpeechSettings extends SpeechPreferences { connections: SpeechConnectionStatus[] }
 export interface SpeechRenderSegment { id: string; text: string; spokenText: string; chapter: SpeechChapter | null; voiceIds: string[]; referenceAssetIds: string[]; referenceGroups?: string[][]; liveFragments?:string[] }
 export interface SpeechRenderInput {
   owner: string; projectId: string | null; revisionId: string; profileId: string;
