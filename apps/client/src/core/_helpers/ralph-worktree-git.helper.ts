@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { rm } from "node:fs/promises";
+import { access, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { runStreamingCommand } from "./streaming-command.js";
@@ -29,6 +29,8 @@ export const runRalphWorktreeGit = async (
       "git",
       [
         "--no-optional-locks",
+        "-c",
+        "checkout.workers=0",
         ...(process.platform === "win32" ? ["-c", "core.longpaths=true"] : []),
         ...args,
       ],
@@ -60,17 +62,27 @@ export const stageRalphSourceChanges = async (
   root: string,
   options: { env?: NodeJS.ProcessEnv } = {},
 ): Promise<void> => {
-  const files = await runRalphWorktreeGit(
+  const entries = await runRalphWorktreeGit(
     root,
-    ["ls-files", "--cached", "--others", "--exclude-standard", "-z"],
+    [
+      "ls-files",
+      "-t",
+      "--cached",
+      "--modified",
+      "--others",
+      "--exclude-standard",
+      "-z",
+    ],
     options,
   );
-  const paths: string[] = [];
-  const artifacts: string[] = [];
-  for (const path of new Set(files.split("\0").filter(Boolean))) {
-    (isWorkspaceLocalPath(path) ? artifacts : paths).push(path);
+  const changes = new Set<string>();
+  const artifacts = new Set<string>();
+  for (const entry of entries.split("\0").filter(Boolean)) {
+    const path = entry.slice(2);
+    if (isWorkspaceLocalPath(path)) artifacts.add(path);
+    else if (!entry.startsWith("H ")) changes.add(path);
   }
-  if (paths.length > 0) {
+  if (changes.size > 0) {
     await runRalphWorktreeGit(
       root,
       [
@@ -80,29 +92,51 @@ export const stageRalphSourceChanges = async (
         "--pathspec-from-file=-",
         "--pathspec-file-nul",
       ],
-      { ...options, input: `${paths.join("\0")}\0` },
+      { ...options, input: `${[...changes].join("\0")}\0` },
     );
   }
-  if (artifacts.length > 0) {
+  if (artifacts.size > 0) {
     await runRalphWorktreeGit(
       root,
       ["update-index", "--force-remove", "-z", "--stdin"],
-      { ...options, input: `${artifacts.join("\0")}\0` },
+      { ...options, input: `${[...artifacts].join("\0")}\0` },
     );
   }
 };
 
-export const snapshotRalphWorktree = async (root: string): Promise<string> => {
-  const indexPath = join(tmpdir(), `ralph-index-${randomUUID()}`);
+const removeSnapshotIndex = async (indexPath: string): Promise<void> => {
+  await Promise.all(
+    [indexPath, `${indexPath}.lock`].map((path) => rm(path, { force: true })),
+  );
+};
+
+export const snapshotRalphWorktree = async (
+  root: string,
+  retainedIndexPath?: string,
+): Promise<string> => {
+  const indexPath =
+    retainedIndexPath ?? join(tmpdir(), `ralph-index-${randomUUID()}`);
   const env = { ...process.env, GIT_INDEX_FILE: indexPath };
+  const isRetained =
+    retainedIndexPath !== undefined &&
+    (await access(indexPath).then(
+      () => true,
+      () => false,
+    ));
   try {
-    await runRalphWorktreeGit(root, ["read-tree", "HEAD"], { env });
+    await runRalphWorktreeGit(root, ["read-tree", "--reset", "HEAD"], { env });
+    if (retainedIndexPath !== undefined && !isRetained) {
+      await runRalphWorktreeGit(root, ["update-index", "-q", "--refresh"], {
+        env,
+      });
+    }
     await stageRalphSourceChanges(root, { env });
-    return (await runRalphWorktreeGit(root, ["write-tree"], { env })).trim();
-  } finally {
-    await Promise.all(
-      [indexPath, `${indexPath}.lock`].map((path) => rm(path, { force: true })),
-    );
+    const tree = await runRalphWorktreeGit(root, ["write-tree"], { env });
+    if (retainedIndexPath === undefined) await removeSnapshotIndex(indexPath);
+    return tree.trim();
+  } catch (error) {
+    await removeSnapshotIndex(indexPath);
+    throw error;
   }
 };
 

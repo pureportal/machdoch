@@ -10,7 +10,7 @@ import {
   writeFile,
 } from "node:fs/promises";
 import { dirname, join } from "node:path";
-import { readProcessStartTime } from "./read-process-start-time.helper.ts";
+import { readProcessStartTimes } from "./read-process-start-time.helper.ts";
 
 const LOCK_SUFFIX = ".machdoch.lock";
 const OWNER_DIRECTORY_PREFIX = "owner.";
@@ -125,6 +125,29 @@ const isProcessAlive = (pid: number): boolean => {
   }
 };
 
+const getAcquiredAtMs = (owner: FileLockOwner): number =>
+  owner.acquiredAt ? Date.parse(owner.acquiredAt) : Number.NaN;
+
+const isOldLock = (owner: FileLockOwner, staleLockAgeMs: number): boolean =>
+  Date.now() - getAcquiredAtMs(owner) >= staleLockAgeMs;
+
+const findOwnersWithReusedPid = async (
+  owners: readonly FileLockOwner[],
+): Promise<Set<string>> => {
+  const startTimes = await readProcessStartTimes(
+    owners.map((owner) => owner.pid),
+  );
+  return new Set(
+    owners
+      .filter(
+        (owner) =>
+          (startTimes.get(owner.pid) ?? 0) >
+          getAcquiredAtMs(owner) + PROCESS_START_TOLERANCE_MS,
+      )
+      .map((owner) => owner.token),
+  );
+};
+
 const isOwnerRunning = async (
   owner: FileLockOwner,
   staleLockAgeMs: number,
@@ -133,22 +156,13 @@ const isOwnerRunning = async (
   if (!isProcessAlive(owner.pid)) {
     return false;
   }
-  const acquiredAtMs = owner.acquiredAt
-    ? Date.parse(owner.acquiredAt)
-    : Number.NaN;
   if (
     verifiedOwnerTokens?.has(owner.token) ||
-    !Number.isFinite(acquiredAtMs) ||
-    Date.now() - acquiredAtMs < staleLockAgeMs
+    !isOldLock(owner, staleLockAgeMs)
   ) {
     return true;
   }
-
-  const processStartedAt = await readProcessStartTime(owner.pid);
-  if (
-    processStartedAt !== null &&
-    processStartedAt > acquiredAtMs + PROCESS_START_TOLERANCE_MS
-  ) {
+  if ((await findOwnersWithReusedPid([owner])).has(owner.token)) {
     return false;
   }
   verifiedOwnerTokens?.add(owner.token);
@@ -382,12 +396,11 @@ const quarantineAbandonedLock = async (
   await removeQuarantinedOwner(quarantinePath);
 };
 
-export const inspectCooperativeFileLock = async (
-  destination: string,
-  options: Pick<CooperativeFileLockOptions, "staleLockAgeMs"> = {},
+const inspectLock = async (
+  lockPath: string,
+  staleAfterMs: number,
+  verifiedOwnerTokens: Set<string>,
 ): Promise<CooperativeFileLockInspection> => {
-  const lockPath = `${destination}${LOCK_SUFFIX}`;
-  const staleAfterMs = options.staleLockAgeMs ?? STALE_LOCK_AGE_MS;
   const lockMetadata = await stat(lockPath).catch((error: unknown) => {
     if (getErrorCode(error) === "ENOENT") return null;
     throw error;
@@ -414,7 +427,11 @@ export const inspectCooperativeFileLock = async (
     0,
     Date.now() - (ownerMetadata?.mtimeMs ?? lockMetadata.mtimeMs),
   );
-  const processAlive = await isOwnerRunning(owner, staleAfterMs);
+  const processAlive = await isOwnerRunning(
+    owner,
+    staleAfterMs,
+    verifiedOwnerTokens,
+  );
   return {
     lockPath,
     state: processAlive ? "active" : "orphaned",
@@ -429,6 +446,38 @@ export const inspectCooperativeFileLock = async (
     },
   };
 };
+
+/** Inspects many locks with a single query for the processes that own them. */
+export const inspectCooperativeFileLocks = async (
+  destinations: readonly string[],
+): Promise<CooperativeFileLockInspection[]> => {
+  const lockPaths = destinations.map(
+    (destination) => `${destination}${LOCK_SUFFIX}`,
+  );
+  const owners = await Promise.all(lockPaths.map(loadObservedOwner));
+  const oldOwners = owners
+    .filter((owner) => owner !== null)
+    .filter(
+      (owner) =>
+        isProcessAlive(owner.pid) && isOldLock(owner, STALE_LOCK_AGE_MS),
+    );
+  const reusedPidTokens = await findOwnersWithReusedPid(oldOwners);
+  const verifiedOwnerTokens = new Set(
+    oldOwners
+      .map((owner) => owner.token)
+      .filter((token) => !reusedPidTokens.has(token)),
+  );
+  return Promise.all(
+    lockPaths.map((lockPath) =>
+      inspectLock(lockPath, STALE_LOCK_AGE_MS, verifiedOwnerTokens),
+    ),
+  );
+};
+
+export const inspectCooperativeFileLock = async (
+  destination: string,
+): Promise<CooperativeFileLockInspection> =>
+  inspectLock(`${destination}${LOCK_SUFFIX}`, STALE_LOCK_AGE_MS, new Set());
 
 const formatLockTimeout = (
   inspection: CooperativeFileLockInspection,
@@ -575,9 +624,11 @@ export const withCooperativeFileLock = async <T>(
         }
 
         if (Date.now() - startedAt >= timeoutMs) {
-          const inspection = await inspectCooperativeFileLock(destination, {
+          const inspection = await inspectLock(
+            lockPath,
             staleLockAgeMs,
-          });
+            verifiedOwnerTokens,
+          );
           throw new CooperativeFileLockTimeoutError(inspection, timeoutMs, {
             cause: error,
           });

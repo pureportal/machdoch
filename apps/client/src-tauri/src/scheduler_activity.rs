@@ -56,10 +56,15 @@ pub enum WorkspaceSchedulerActivity {
 
 fn read_workspace_activity(workspace_root: &str) -> Result<Vec<SchedulerActivityRun>, String> {
     let workspace_path = resolve_workspace_root_path(workspace_root)?;
+    let storage = workspace_path.join(".machdoch");
+    if !storage
+        .try_exists()
+        .map_err(|error| format!("Failed to read scheduler activity: {error}"))?
+    {
+        return Ok(Vec::new());
+    }
     crate::workspace_storage::ensure_workspace_storage(&workspace_path)?;
-    let state_path = workspace_path
-        .join(".machdoch/local/state")
-        .join("scheduler.json");
+    let state_path = storage.join("local/state/scheduler.json");
     let file = match File::open(&state_path) {
         Ok(file) => file,
         Err(error) if error.kind() == ErrorKind::NotFound => return Ok(Vec::new()),

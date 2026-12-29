@@ -22,6 +22,8 @@ pub(crate) mod startup;
 mod tray;
 mod window;
 
+pub(crate) const WEBVIEW_BROWSER_ARGS: &str = "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection,CalculateNativeWinOcclusion,IntensiveWakeUpThrottling --disable-background-timer-throttling --disable-renderer-backgrounding --disable-backgrounding-occluded-windows";
+
 pub(crate) use file_manager::{
     handle_secondary_instance, parse_invocation_args, FileManagerInvocation,
     FileManagerInvocationState,
@@ -235,6 +237,16 @@ pub(crate) fn request_graceful_exit<R: tauri::Runtime>(app: &AppHandle<R>) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn main_window_uses_the_shared_webview_browser_args() {
+        let config: serde_json::Value =
+            serde_json::from_str(include_str!("../tauri.conf.json")).expect("tauri config");
+        assert_eq!(
+            config["app"]["windows"][0]["additionalBrowserArgs"],
+            WEBVIEW_BROWSER_ARGS
+        );
+    }
 
     #[test]
     fn settings_transfer_commit_gets_the_longest_exit_grace_period() {

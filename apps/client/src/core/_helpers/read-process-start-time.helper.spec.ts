@@ -1,32 +1,44 @@
 import { spawn } from "node:child_process";
 import { once } from "node:events";
 import { describe, expect, it } from "vitest";
-import { readProcessStartTime } from "./read-process-start-time.helper.ts";
+import { readProcessStartTimes } from "./read-process-start-time.helper.ts";
 
-describe("readProcessStartTime", () => {
-  it("reports the start time of another running process", async () => {
+const CLOCK_TOLERANCE_MS = 1_000;
+
+describe("readProcessStartTimes", () => {
+  it("reports running processes and leaves out missing ones", async () => {
     const spawnedAt = Date.now();
-    const child = spawn(
-      process.execPath,
-      ["-e", "setTimeout(() => {}, 30_000)"],
-      {
+    const children = [1, 2].map(() =>
+      spawn(process.execPath, ["-e", "setTimeout(() => {}, 60_000)"], {
         stdio: "ignore",
         windowsHide: true,
-      },
+      }),
     );
 
     try {
-      await once(child, "spawn");
-      const startedAt = await readProcessStartTime(child.pid as number);
+      await Promise.all(children.map((child) => once(child, "spawn")));
+      const runningAt = Date.now();
+      const pids = children.map((child) => child.pid as number);
+      const startTimes = await readProcessStartTimes([
+        process.pid,
+        2_000_000_000,
+        ...pids,
+      ]);
 
-      expect(startedAt).not.toBeNull();
-      expect(Math.abs((startedAt as number) - spawnedAt)).toBeLessThan(3_000);
+      expect(new Set(startTimes.keys())).toEqual(
+        new Set([process.pid, ...pids]),
+      );
+      expect(startTimes.get(process.pid)).toBeLessThan(spawnedAt);
+      for (const pid of pids) {
+        expect(startTimes.get(pid)).toBeGreaterThan(
+          spawnedAt - CLOCK_TOLERANCE_MS,
+        );
+        expect(startTimes.get(pid)).toBeLessThan(
+          runningAt + CLOCK_TOLERANCE_MS,
+        );
+      }
     } finally {
-      child.kill();
+      for (const child of children) child.kill();
     }
-  });
-
-  it("returns null for a process that does not exist", async () => {
-    await expect(readProcessStartTime(2_000_000_000)).resolves.toBeNull();
-  });
+  }, 30_000);
 });

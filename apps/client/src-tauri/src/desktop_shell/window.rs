@@ -56,6 +56,7 @@ pub(crate) fn ensure_assistant_window<R: Runtime>(
     }
 
     let builder = WebviewWindowBuilder::new(app, label, WebviewUrl::App("index.html".into()))
+        .additional_browser_args(super::WEBVIEW_BROWSER_ARGS)
         .visible(false)
         .resizable(false)
         .always_on_top(true)
@@ -86,6 +87,7 @@ pub(super) fn ensure_tray_menu_window<R: Runtime>(
         TRAY_MENU_WINDOW_LABEL,
         WebviewUrl::App("index.html".into()),
     )
+    .additional_browser_args(super::WEBVIEW_BROWSER_ARGS)
     .title("machdoch")
     .inner_size(324.0, 252.0)
     .visible(false)

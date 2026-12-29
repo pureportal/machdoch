@@ -1,4 +1,5 @@
-import { mkdir } from "node:fs/promises";
+import { mkdir, mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import { join, relative, resolve } from "node:path";
 import { setTimeout } from "node:timers/promises";
 import { assertRalphWorkspaceBoundary } from "./assert-ralph-workspace-boundary.helper.js";
@@ -80,16 +81,26 @@ const removeInterruptedCandidates = async (
   }
 };
 
-export const integrateRalphRunWorktree = async (
+interface RalphIntegrationOptions {
+  verify: (workspaceRoot: string) => Promise<void>;
+  repair: (workspaceRoot: string, reason: string) => Promise<void>;
+  beforePublish?: () => Promise<void>;
+  signal?: AbortSignal;
+}
+
+const integrateWorktree = async (
   worktree: RalphRunWorktree,
   runDirectory: string,
-  options: {
-    verify: (workspaceRoot: string) => Promise<void>;
-    repair: (workspaceRoot: string, reason: string) => Promise<void>;
-    beforePublish?: () => Promise<void>;
-    signal?: AbortSignal;
-  },
+  options: RalphIntegrationOptions,
+  indexDirectory: string,
 ): Promise<RalphRunIntegration> => {
+  const snapshotSource = (): Promise<string> =>
+    snapshotRalphWorktree(
+      worktree.repositoryRoot,
+      join(indexDirectory, "source"),
+    );
+  const snapshotRun = (): Promise<string> =>
+    snapshotRalphWorktree(worktree.worktreeRoot, join(indexDirectory, "run"));
   const commonDirectory = (
     await git(worktree.repositoryRoot, [
       "rev-parse",
@@ -128,7 +139,7 @@ export const integrateRalphRunWorktree = async (
       );
       const readPendingRunTree = async (): Promise<string> => {
         const pending = state.pending!;
-        const runTree = await snapshotRalphWorktree(worktree.worktreeRoot);
+        const runTree = await snapshotRun();
         if (runTree !== pending.runTree && runTree !== pending.mergedTree) {
           throw new Error(
             "RALPH run files changed while integration was being recovered.",
@@ -160,7 +171,7 @@ export const integrateRalphRunWorktree = async (
       };
       if (state.pending) {
         await readPendingRunTree();
-        const sourceTree = await snapshotRalphWorktree(worktree.repositoryRoot);
+        const sourceTree = await snapshotSource();
         if (sourceTree === state.pending.mergedTree) return completePending();
         await options.beforePublish?.();
         await assertSourceBranch();
@@ -168,8 +179,7 @@ export const integrateRalphRunWorktree = async (
         if (
           (await git(worktree.repositoryRoot, ["rev-parse", "HEAD"])).trim() ===
             state.pending.sourceHead &&
-          (await snapshotRalphWorktree(worktree.repositoryRoot)) ===
-            state.pending.sourceTree
+          (await snapshotSource()) === state.pending.sourceTree
         ) {
           await applyRalphTreeDifference(
             worktree.repositoryRoot,
@@ -197,8 +207,8 @@ export const integrateRalphRunWorktree = async (
         const [sourceHeadOutput, sourceTree, runTree, baseTreeOutput] =
           await Promise.all([
             git(worktree.repositoryRoot, ["rev-parse", "HEAD"]),
-            snapshotRalphWorktree(worktree.repositoryRoot),
-            snapshotRalphWorktree(worktree.worktreeRoot),
+            snapshotSource(),
+            snapshotRun(),
             git(worktree.repositoryRoot, [
               "rev-parse",
               `${state.baseCommit}^{tree}`,
@@ -305,8 +315,10 @@ export const integrateRalphRunWorktree = async (
               ]);
               options.signal?.throwIfAborted();
               await options.verify(executionRoot);
+              await stageRalphSourceChanges(integrationRoot);
               if (
-                (await snapshotRalphWorktree(integrationRoot)) !== mergedTree
+                (await git(integrationRoot, ["write-tree"])).trim() !==
+                mergedTree
               ) {
                 throw new Error(
                   "Verification changed the candidate files; verify the updated candidate again.",
@@ -348,9 +360,8 @@ export const integrateRalphRunWorktree = async (
             (
               await git(worktree.repositoryRoot, ["rev-parse", "HEAD"])
             ).trim() !== sourceHead ||
-            (await snapshotRalphWorktree(worktree.repositoryRoot)) !==
-              sourceTree ||
-            (await snapshotRalphWorktree(worktree.worktreeRoot)) !== runTree
+            (await snapshotSource()) !== sourceTree ||
+            (await snapshotRun()) !== runTree
           )
             continue;
           const mergedCommit = await commitRalphSnapshot(
@@ -382,9 +393,8 @@ export const integrateRalphRunWorktree = async (
             (
               await git(worktree.repositoryRoot, ["rev-parse", "HEAD"])
             ).trim() !== sourceHead ||
-            (await snapshotRalphWorktree(worktree.repositoryRoot)) !==
-              sourceTree ||
-            (await snapshotRalphWorktree(worktree.worktreeRoot)) !== runTree
+            (await snapshotSource()) !== sourceTree ||
+            (await snapshotRun()) !== runTree
           ) {
             delete state.pending;
             await writeJsonAtomically(statePath, state);
@@ -434,4 +444,27 @@ export const integrateRalphRunWorktree = async (
       ownerDescription: `RALPH integration ${worktree.branch}`,
     },
   );
+};
+
+export const integrateRalphRunWorktree = async (
+  worktree: RalphRunWorktree,
+  runDirectory: string,
+  options: RalphIntegrationOptions,
+): Promise<RalphRunIntegration> => {
+  const indexDirectory = await mkdtemp(join(tmpdir(), "ralph-indexes-"));
+  try {
+    return await integrateWorktree(
+      worktree,
+      runDirectory,
+      options,
+      indexDirectory,
+    );
+  } finally {
+    await rm(indexDirectory, {
+      recursive: true,
+      force: true,
+      maxRetries: 10,
+      retryDelay: 200,
+    });
+  }
 };

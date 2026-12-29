@@ -94,6 +94,87 @@ it("snapshots literal source paths and deletions while excluding tracked and ign
   }
 }, 180_000);
 
+it("takes the same snapshots with a retained index as with a new one", async () => {
+  const directory = await mkdtemp(join(tmpdir(), "ralph-retained-index-"));
+  const root = join(directory, "source");
+  const indexPath = join(directory, "index");
+  await mkdir(root);
+  const git = (...args: string[]) =>
+    runRalphWorktreeGit(root, [
+      "-c",
+      "user.name=RALPH",
+      "-c",
+      "user.email=ralph@example.invalid",
+      ...args,
+    ]);
+  const changes: Array<[string, () => Promise<unknown>]> = [
+    ["nothing", async () => undefined],
+    [
+      "an edit of the same size",
+      () => writeFile(join(root, "source.txt"), "BASELINE\n"),
+    ],
+    [
+      "another edit of the same size",
+      () => writeFile(join(root, "source.txt"), "bAsElInE\n"),
+    ],
+    [
+      "the original contents",
+      () => writeFile(join(root, "source.txt"), "baseline\n"),
+    ],
+    ["a new file", () => writeFile(join(root, "new.log"), "new\n")],
+    [
+      "a rule that ignores the new file",
+      () => writeFile(join(root, ".gitignore"), "*.log\n"),
+    ],
+    ["a deleted file", () => rm(join(root, "deleted.txt"))],
+    [
+      "a directory in place of a file",
+      async () => {
+        await rm(join(root, "replaced"));
+        await mkdir(join(root, "replaced"));
+        await writeFile(join(root, "replaced", "inner.txt"), "inner\n");
+      },
+    ],
+    [
+      "a new commit",
+      async () => {
+        await git("add", "--all");
+        await git("commit", "-qm", "changes");
+      },
+    ],
+    [
+      "an edit after the commit",
+      () => writeFile(join(root, "source.txt"), "committed\n"),
+    ],
+  ];
+  try {
+    await git("init", "-q");
+    await writeFile(join(root, "source.txt"), "baseline\n");
+    await writeFile(join(root, "deleted.txt"), "delete me\n");
+    await writeFile(join(root, "replaced"), "file\n");
+    await git("add", ".");
+    await git("commit", "-qm", "baseline");
+    const trees: string[] = [];
+    for (const [change, apply] of changes) {
+      await apply();
+      const tree = await snapshotRalphWorktree(root, indexPath);
+      expect(tree, change).toBe(await snapshotRalphWorktree(root));
+      trees.push(tree);
+    }
+    expect(new Set(trees).size).toBe(changes.length - 2);
+    await writeFile(`${indexPath}.lock`, "");
+    await expect(snapshotRalphWorktree(root, indexPath)).rejects.toThrow();
+    expect(await snapshotRalphWorktree(root, indexPath)).toBe(trees.at(-1));
+  } finally {
+    await rm(directory, {
+      recursive: true,
+      force: true,
+      maxRetries: 10,
+      retryDelay: 200,
+    });
+  }
+}, 180_000);
+
 it.runIf(process.platform === "win32")(
   "checks out and removes long-path worktrees without changing repository configuration",
   async () => {

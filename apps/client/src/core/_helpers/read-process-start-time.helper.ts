@@ -3,9 +3,11 @@ import { readFile } from "node:fs/promises";
 import { promisify } from "node:util";
 
 const execFileAsync = promisify(execFile);
-const PROCESS_QUERY_TIMEOUT_MS = 5_000;
+const PROCESS_QUERY_TIMEOUT_MS = 20_000;
 const LINUX_CLOCK_TICKS_PER_SECOND = 100;
 const LINUX_START_TIME_FIELD_AFTER_COMMAND = 19;
+
+type ProcessStartTimes = Map<number, number>;
 
 const runQuery = async (file: string, args: string[]): Promise<string> => {
   const { stdout } = await execFileAsync(file, args, {
@@ -15,31 +17,56 @@ const runQuery = async (file: string, args: string[]): Promise<string> => {
   return stdout.trim();
 };
 
-const readWindowsProcessStartTime = async (pid: number): Promise<number> => {
-  return Number(
-    await runQuery("powershell.exe", [
-      "-NoLogo",
-      "-NoProfile",
-      "-NonInteractive",
-      "-Command",
-      `[DateTimeOffset]::new((Get-Process -Id ${pid} -ErrorAction Stop).StartTime).ToUnixTimeMilliseconds()`,
-    ]),
+const parseProcessLines = (
+  output: string,
+  parseStartTime: (value: string) => number,
+): ProcessStartTimes =>
+  new Map(
+    output
+      .split(/\r?\n/u)
+      .map((line) => line.trim().split(/\s+/u))
+      .filter((fields) => fields.length === 2)
+      .map(([pid, value]) => [Number(pid), parseStartTime(value!)]),
   );
+
+const readWindowsProcessStartTimes = async (
+  pids: number[],
+): Promise<ProcessStartTimes> => {
+  const output = await runQuery("powershell.exe", [
+    "-NoLogo",
+    "-NoProfile",
+    "-NonInteractive",
+    "-Command",
+    `foreach ($id in ${pids.join(",")}) { try { "$id $([DateTimeOffset]::new([Diagnostics.Process]::GetProcessById($id).StartTime).ToUnixTimeMilliseconds())" } catch {} }; exit 0`,
+  ]);
+  return parseProcessLines(output, Number);
 };
 
-const readLinuxProcessStartTime = async (pid: number): Promise<number> => {
-  const [processStat, systemStat] = await Promise.all([
-    readFile(`/proc/${pid}/stat`, "utf8"),
-    readFile("/proc/stat", "utf8"),
-  ]);
-  const fieldsAfterCommand = processStat
-    .slice(processStat.lastIndexOf(")") + 2)
-    .split(" ");
-  const startTicks = Number(
-    fieldsAfterCommand[LINUX_START_TIME_FIELD_AFTER_COMMAND],
-  );
+const readLinuxProcessStartTimes = async (
+  pids: number[],
+): Promise<ProcessStartTimes> => {
+  const systemStat = await readFile("/proc/stat", "utf8");
   const bootSeconds = Number(/^btime (\d+)$/mu.exec(systemStat)?.[1]);
-  return (bootSeconds + startTicks / LINUX_CLOCK_TICKS_PER_SECOND) * 1_000;
+  const startTimes: ProcessStartTimes = new Map();
+  await Promise.all(
+    pids.map(async (pid) => {
+      const processStat = await readFile(`/proc/${pid}/stat`, "utf8").catch(
+        () => null,
+      );
+      if (processStat === null) return;
+      const fieldsAfterCommand = processStat
+        .slice(processStat.lastIndexOf(")") + 2)
+        .split(" ");
+      const startTicks = Number(
+        fieldsAfterCommand[LINUX_START_TIME_FIELD_AFTER_COMMAND],
+      );
+      startTimes.set(
+        pid,
+        (bootSeconds + startTicks / LINUX_CLOCK_TICKS_PER_SECOND) * 1_000,
+      );
+    }),
+  );
+  return startTimes;
 };
 
 const parseElapsedSeconds = (elapsed: string): number => {
@@ -53,38 +80,53 @@ const parseElapsedSeconds = (elapsed: string): number => {
   return ((Number(days) * 24 + hours) * 60 + minutes) * 60 + seconds;
 };
 
-const readDarwinProcessStartTime = async (pid: number): Promise<number> => {
-  const elapsed = await runQuery("ps", ["-o", "etime=", "-p", String(pid)]);
-  return Date.now() - parseElapsedSeconds(elapsed) * 1_000;
+const readDarwinProcessStartTimes = async (
+  pids: number[],
+): Promise<ProcessStartTimes> => {
+  const output = await runQuery("ps", [
+    "-o",
+    "pid=,etime=",
+    "-p",
+    pids.join(","),
+  ]);
+  return parseProcessLines(
+    output,
+    (elapsed) => Date.now() - parseElapsedSeconds(elapsed) * 1_000,
+  );
 };
 
 /**
- * Returns the start time of a running process in epoch milliseconds, or null
- * when the platform cannot report it.
+ * Returns the start times of running processes in epoch milliseconds. Leaves
+ * out processes whose start time the platform cannot report.
  */
-export const readProcessStartTime = async (
-  pid: number,
-): Promise<number | null> => {
-  if (pid === process.pid) {
-    return Date.now() - process.uptime() * 1_000;
+export const readProcessStartTimes = async (
+  pids: readonly number[],
+): Promise<ProcessStartTimes> => {
+  const startTimes: ProcessStartTimes = new Map();
+  if (pids.includes(process.pid)) {
+    startTimes.set(process.pid, Date.now() - process.uptime() * 1_000);
   }
 
+  const otherPids = [...new Set(pids)].filter((pid) => pid !== process.pid);
   const reader =
     process.platform === "win32"
-      ? readWindowsProcessStartTime
+      ? readWindowsProcessStartTimes
       : process.platform === "linux"
-        ? readLinuxProcessStartTime
+        ? readLinuxProcessStartTimes
         : process.platform === "darwin"
-          ? readDarwinProcessStartTime
+          ? readDarwinProcessStartTimes
           : null;
-  if (!reader) {
-    return null;
+  if (!reader || otherPids.length === 0) {
+    return startTimes;
   }
 
-  try {
-    const startedAt = await reader(pid);
-    return Number.isFinite(startedAt) && startedAt > 0 ? startedAt : null;
-  } catch {
-    return null;
+  const reported = await reader(otherPids).catch(
+    (): ProcessStartTimes => new Map(),
+  );
+  for (const [pid, startedAt] of reported) {
+    if (Number.isFinite(startedAt) && startedAt > 0) {
+      startTimes.set(pid, startedAt);
+    }
   }
+  return startTimes;
 };
