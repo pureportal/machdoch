@@ -73,7 +73,7 @@ temp/
 !apps/client/src/core/__test__/fixtures/*/.machdoch/
 
 # Model folder
-models/
+/models/
 apps/client/src-tauri/resources/windows-runtime/
 apps/client/src-tauri/resources/windows-runtime-download/
 
