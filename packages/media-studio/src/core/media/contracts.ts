@@ -95,7 +95,7 @@ export type MediaModelPackageType =
   | "remote-endpoint"
   | "agent-cli"
   | "diffusers"
-  | "transformers"
+  | "gguf"
   | "idol"
   | "hunyuan3d"
   | "safetensors"
@@ -1089,6 +1089,7 @@ export interface ImageRecipeSettings {
   svgTextPolicy?: "avoid" | "editable" | "outlines";
   svgCandidateCount?: number;
   svgCriticEnabled?: boolean;
+  svgImageModelId?: string | null;
   modelAddons: MediaModelAddonSelection[];
 }
 
@@ -2811,6 +2812,7 @@ export interface GenerateMediaSvgRequest {
   modelPolicy: MediaModelPolicy;
   transparentBackground: boolean;
   mode: NonNullable<ImageRecipeSettings["svgMode"]>;
+  imageModelId: string | null;
   autoCrop: boolean;
   targetSize: number;
   style: NonNullable<ImageRecipeSettings["svgStyle"]>;

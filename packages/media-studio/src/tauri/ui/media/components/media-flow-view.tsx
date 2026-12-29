@@ -214,6 +214,7 @@ import { getDefaultCommandShortcut } from "../../commands/command-defaults";
 import type { CommandDefinition } from "../../commands/command-types";
 import { createMediaNodeCommandPage } from "../media-node-command-page";
 import { normalizeMediaSubmissionText } from "../media-generation-recipe";
+import { listMediaSvgImageModels } from "../../../../core/media/svg-generation.js";
 import { MediaModelPicker } from "./media-model-picker";
 import { MediaImageMaskEditor } from "./media-image-mask-editor";
 import { FlowCanvas } from "@machdoch/product-ui/flow/flow-canvas";
@@ -1116,13 +1117,16 @@ const NodeFieldEditor = ({
   const selectedOption = field.options?.find(
     (candidate) => candidate.value === value,
   );
-  const compatibleModels = listSelectableMediaModels(models, {
-    requiredCapabilities: requiredModelCapabilities,
-  }).filter((model) =>
-    requiredReferenceRoles.every((role) =>
-      mediaModelSupportsReferenceRole(model, role),
-    ),
-  );
+  const selectsSvgImageModel = field.id === "svgImageModelId";
+  const compatibleModels = selectsSvgImageModel
+    ? listMediaSvgImageModels(models)
+    : listSelectableMediaModels(models, {
+        requiredCapabilities: requiredModelCapabilities,
+      }).filter((model) =>
+        requiredReferenceRoles.every((role) =>
+          mediaModelSupportsReferenceRole(model, role),
+        ),
+      );
   const subjectCutoutModels = listSelectableMediaModels(models, {
     requiredCapabilities: ["background-remove"],
   });
@@ -1631,7 +1635,7 @@ const NodeFieldEditor = ({
             describedBy={describedBy}
             automaticLabel="Automatic compatible model"
             onChange={(modelId) => {
-              if (onPatch) {
+              if (onPatch && !selectsSvgImageModel) {
                 const model = models.find(
                   (candidate) => candidate.id === modelId,
                 );
@@ -3055,6 +3059,9 @@ const NodeInspector = ({
         (field) =>
           !(field.id === "providerPolicy" && field.readOnly) &&
           (field.id !== "layoutMethod" || incoming.some((edge) => edge.toPortId === "layout")) &&
+          (field.id !== "svgImageModelId" ||
+            (node.config.svgMode !== "vectorize" &&
+              resolvedGenerationModel?.architecture === "unlimited-svg")) &&
           (!["poseStrength", "poseStart", "poseEnd"].includes(field.id) ||
             hasPoseInput) &&
           (field.kind !== "mask" ||

@@ -1,4 +1,4 @@
-use std::{collections::HashMap, sync::{Arc, OnceLock}};
+use std::collections::HashMap;
 use image::{imageops, GrayImage, Rgba, RgbaImage};
 use resvg::{tiny_skia, usvg};
 use serde_json::{json, Value};
@@ -20,15 +20,6 @@ pub(crate) fn validate_fonts(layout: &MediaImageLayout) -> MediaResult<()> {
     Ok(())
 }
 
-fn fonts() -> Arc<usvg::fontdb::Database> {
-    static FONTS: OnceLock<Arc<usvg::fontdb::Database>> = OnceLock::new();
-    FONTS.get_or_init(|| {
-        let mut fonts = usvg::fontdb::Database::new();
-        fonts.load_system_fonts();
-        Arc::new(fonts)
-    }).clone()
-}
-
 fn rgba(color: &str) -> Rgba<u8> {
     let mut result = [255; 4];
     for (index, channel) in color.as_bytes()[1..].chunks(2).enumerate() {
@@ -43,7 +34,7 @@ fn xml(value: &str) -> String {
 
 fn vector_layer(element: &Element, width: u32, height: u32) -> MediaResult<(RgbaImage, Value)> {
     let mut font_evidence = Value::Null;
-    let fontdb = fonts();
+    let fontdb = super::svg::system_fonts();
     let body = if element.kind == ElementKind::Text {
         let font = element.font.as_ref().unwrap();
         let literal = element.text.as_ref().unwrap();

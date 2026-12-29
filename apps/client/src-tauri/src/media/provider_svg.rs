@@ -10,7 +10,7 @@ use tokio_util::sync::CancellationToken;
 use crate::ai_kit::{self, AiKitCall, AiKitFailure, AiKitLimits, AiKitRequest};
 
 use super::{
-    database,
+    database, provider_unlimited_svg,
     svg::{self, SvgQualityScore, SvgStructureSummary},
     transform, GenerateMediaSvgRequest, MediaProviderPolicySnapshot, MediaResult,
     MediaRuntimePaths,
@@ -190,19 +190,16 @@ pub(crate) async fn generate(
             recraft_request(request)
         };
         kit_svg_batch(&kit, api_key, "Recraft").await?
-    } else if request.model_id == "local-svg:IntroSVG-Qwen2.5-VL-7B" {
+    } else if request.model_id == provider_unlimited_svg::MODEL_ID {
         let app = app.clone();
         let paths = paths.clone();
-        let run_id = request.run_id.clone();
-        let model_id = request.model_id.clone();
-        let input = serde_json::json!({
-            "prompt": format!("{}\n\nDesign request:\n{}", provider_instructions(request, reference_plan), request.prompt),
-            "candidateCount": request.candidate_count,
-            "modelPolicy": request.model_policy,
-            "references": reference_plan.sources.iter().map(|source| BASE64_STANDARD.encode(&source.upload_bytes)).collect::<Vec<_>>(),
-        });
+        let source = reference_plan
+            .sources
+            .first()
+            .map(|source| source.upload_bytes.clone());
+        let request = request.clone();
         let candidates = tauri::async_runtime::spawn_blocking(move || {
-            super::provider_local_diffusers::generate_svg(&app, &paths, &run_id, &model_id, input)
+            provider_unlimited_svg::generate(&app, &paths, &request, source)
         })
         .await
         .map_err(|error| SvgGenerationFailure::rejected(error.to_string(), None))?
@@ -1197,6 +1194,7 @@ pub(crate) fn request_digest(
 ) -> MediaResult<String> {
     let encoded = serde_json::to_vec(&serde_json::json!({
         "modelId": request.model_id,
+        "imageModelId": request.image_model_id,
         "prompt": request.prompt,
         "outputCount": request.output_count,
         "candidateCount": request.candidate_count,
@@ -1230,8 +1228,8 @@ pub(crate) fn policy_snapshot(
 ) -> MediaProviderPolicySnapshot {
     let (adapter_id, endpoint_version, output_visibility) =
         match (request.model_id.as_str(), request.mode.as_str()) {
-            ("local-svg:IntroSVG-Qwen2.5-VL-7B", _) => {
-                ("local.transformers-svg", "generate-svg", "local-file")
+            (provider_unlimited_svg::MODEL_ID, _) => {
+                ("local.unlimited-svg", "draw", "local-file")
             }
             (model, "vectorize") if model.starts_with("quiver:") => (
                 "quiver.svg-vectorize",
@@ -1261,7 +1259,7 @@ pub(crate) fn policy_snapshot(
         adapter_id: adapter_id.to_string(),
         adapter_version: "1.3.0".to_string(),
         endpoint_version: endpoint_version.to_string(),
-        region: if request.model_id == "local-svg:IntroSVG-Qwen2.5-VL-7B" {
+        region: if request.model_id == provider_unlimited_svg::MODEL_ID {
             "local-device".to_string()
         } else if request.model_id.starts_with("local-svg:") {
             "local-loopback".to_string()
@@ -1270,8 +1268,8 @@ pub(crate) fn policy_snapshot(
         },
         idempotency_mode: "none".to_string(),
         retry_policy: "Possible provider acceptance is quarantined; paid SVG submissions are never retried automatically without reconciliation.".to_string(),
-        cancellation_semantics: if request.model_id == "local-svg:IntroSVG-Qwen2.5-VL-7B" {
-            "Cancellation stops the local worker; outputs are published only after local validation.".to_string()
+        cancellation_semantics: if request.model_id == provider_unlimited_svg::MODEL_ID {
+            "Cancellation stops the drawing; outputs are published only after local validation.".to_string()
         } else {
             "Synchronous provider work cannot be canceled after acceptance; outputs are published only after local validation.".to_string()
         },

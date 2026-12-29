@@ -1,4 +1,7 @@
-use std::collections::HashSet;
+use std::{
+    collections::HashSet,
+    sync::{Arc, OnceLock},
+};
 
 use image::{imageops::FilterType, DynamicImage, RgbaImage};
 use resvg::{tiny_skia, usvg};
@@ -6,8 +9,8 @@ use serde::Serialize;
 
 use super::MediaResult;
 
-pub(crate) const SANITIZER_VERSION: &str = "machdoch-svg-secure-static-v3";
-pub(crate) const RENDERER_VERSION: &str = "resvg-0.47-secure-static-v1";
+pub(crate) const SANITIZER_VERSION: &str = "machdoch-svg-secure-static-v4";
+pub(crate) const RENDERER_VERSION: &str = "resvg-0.47-secure-static-v2";
 pub(crate) const SCORER_VERSION: &str = "machdoch-svg-multiscale-render-fidelity-v4";
 const MAX_SVG_BYTES: usize = 8 * 1024 * 1024;
 const MAX_XML_NODES: usize = 20_000;
@@ -192,7 +195,7 @@ pub(crate) fn apply_raster_fidelity_score(
     Ok(())
 }
 
-fn score_raster_fidelity(reference_bytes: &[u8], rendered_bytes: &[u8]) -> MediaResult<f64> {
+pub(crate) fn score_raster_fidelity(reference_bytes: &[u8], rendered_bytes: &[u8]) -> MediaResult<f64> {
     let reference = image::load_from_memory(reference_bytes)
         .map_err(|error| format!("failed to decode SVG fidelity reference: {error}"))?;
     let rendered = image::load_from_memory(rendered_bytes)
@@ -312,15 +315,25 @@ fn edge_agreement(reference: &[f64], rendered: &[f64], width: u32, height: u32) 
     }
 }
 
+pub(super) fn system_fonts() -> Arc<usvg::fontdb::Database> {
+    static FONTS: OnceLock<Arc<usvg::fontdb::Database>> = OnceLock::new();
+    FONTS
+        .get_or_init(|| {
+            let mut fonts = usvg::fontdb::Database::new();
+            fonts.load_system_fonts();
+            Arc::new(fonts)
+        })
+        .clone()
+}
+
 fn parse_svg_tree(source: &str) -> MediaResult<usvg::Tree> {
     let mut options = usvg::Options {
         resources_dir: None,
+        fontdb: system_fonts(),
         ..usvg::Options::default()
     };
     options.image_href_resolver.resolve_data = Box::new(|_, _, _| None);
     options.image_href_resolver.resolve_string = Box::new(|_, _| None);
-    // The secure-static profile deliberately does not load host fonts. This
-    // keeps candidate renders reproducible and prevents filesystem font reads.
     usvg::Tree::from_str(source, &options)
         .map_err(|error| format!("SVG failed secure structural parsing: {error}"))
 }
@@ -401,6 +414,16 @@ fn validate_svg_xml(source: &str) -> MediaResult<SvgStructureSummary> {
                 | "clipPath"
                 | "mask"
                 | "marker"
+                | "filter"
+                | "feBlend"
+                | "feColorMatrix"
+                | "feComposite"
+                | "feDropShadow"
+                | "feFlood"
+                | "feGaussianBlur"
+                | "feMerge"
+                | "feMergeNode"
+                | "feOffset"
         ) || matches!(
             element_name,
             "script"
@@ -514,6 +537,7 @@ fn validate_svg_xml(source: &str) -> MediaResult<SvgStructureSummary> {
                 | "clipPath"
                 | "mask"
                 | "marker"
+                | "filter"
         ) {
             if let Some(id) = node.attribute("id") {
                 definition_ids.insert(id.to_string());
@@ -721,12 +745,37 @@ mod tests {
     }
 
     #[test]
+    fn soft_shadows_are_rendered() {
+        let source = br##"<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><defs><filter id="soft"><feGaussianBlur stdDeviation="4"/></filter></defs><rect x="24" y="24" width="16" height="16" filter="url(#soft)"/></svg>"##;
+        let document = validate_and_canonicalize_svg(source).unwrap();
+        assert_eq!(document.structure.unused_definition_count, 0);
+        let preview = image::load_from_memory(&evaluate_svg(&document, 64).unwrap().png_bytes)
+            .unwrap()
+            .to_rgba8();
+        assert!((1..255).contains(&preview.get_pixel(22, 32)[3]));
+    }
+
+    #[test]
+    fn lettering_is_visible_in_previews() {
+        if system_fonts().is_empty() {
+            return;
+        }
+        let source = br##"<svg xmlns="http://www.w3.org/2000/svg" width="96" height="64"><text x="8" y="48" font-family="Arial, Helvetica, sans-serif" font-size="48">AB</text></svg>"##;
+        let document = validate_and_canonicalize_svg(source).unwrap();
+        let preview = image::load_from_memory(&evaluate_svg(&document, 96).unwrap().png_bytes)
+            .unwrap()
+            .to_rgba8();
+        assert!(preview.pixels().any(|pixel| pixel[3] > 200));
+    }
+
+    #[test]
     fn rejects_active_external_animated_and_dangling_content() {
         for source in [
             r#"<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><script>alert(1)</script></svg>"#,
             r#"<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><image href="file:///secret.png"/></svg>"#,
             r#"<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><animate attributeName="x"/></svg>"#,
             r#"<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><rect fill="url(#missing)"/></svg>"#,
+            r##"<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><filter id="f"><feImage href="#f"/></filter></svg>"##,
         ] {
             assert!(validate_and_canonicalize_svg(source.as_bytes()).is_err());
         }

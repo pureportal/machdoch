@@ -9,7 +9,7 @@ describe("managed video and SVG models", () => {
 
   it.each([
     ["local:wan2.2-ti2v-5b", "image-to-video"],
-    ["local-svg:IntroSVG-Qwen2.5-VL-7B", "text-to-svg"],
+    ["local-svg:Unlimited-SVG", "text-to-svg"],
   ])(
     "directs users to model browsing before generation for %s",
     (id, capability) => {

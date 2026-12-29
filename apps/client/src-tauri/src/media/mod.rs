@@ -53,6 +53,7 @@ mod provider_local_diffusers;
 mod provider_mock;
 mod provider_openai;
 mod provider_svg;
+mod provider_unlimited_svg;
 mod refmod_models;
 pub(crate) mod refmods;
 pub(crate) mod runtime_setup;
@@ -322,6 +323,10 @@ fn direct_model_ids(
         "local-svg:VFIG-4B".to_string(),
     ];
     reference_image.extend(local.reference_image);
+    if provider_unlimited_svg::installed() {
+        generation.push(provider_unlimited_svg::MODEL_ID.to_string());
+        reference_image.push(provider_unlimited_svg::MODEL_ID.to_string());
+    }
     Ok(DirectMediaModelIds {
         generation,
         reference_image,
@@ -1546,6 +1551,8 @@ pub(crate) struct GenerateMediaSvgRequest {
     prompt: String,
     model_id: String,
     model_label: String,
+    #[serde(default)]
+    image_model_id: Option<String>,
     output_count: u32,
     candidate_count: u32,
     diagnostic_count: u32,
@@ -2582,7 +2589,7 @@ impl GenerateMediaSvgRequest {
                 | "quiver:arrow-1.1"
                 | "recraft:recraftv4_1_pro_vector"
                 | "recraft:recraftv4_1_vector"
-                | "local-svg:IntroSVG-Qwen2.5-VL-7B"
+                | provider_unlimited_svg::MODEL_ID
                 | "local-svg:InternSVG-8B"
                 | "local-svg:VFIG-4B"
         ) {
@@ -2596,6 +2603,17 @@ impl GenerateMediaSvgRequest {
         }
         if self.model_id.starts_with("recraft:") && self.candidate_count > 6 {
             return Err("Recraft SVG generation supports at most 6 candidates".to_string());
+        }
+        if self.model_id == provider_unlimited_svg::MODEL_ID {
+            if self.candidate_count > provider_unlimited_svg::MAX_CANDIDATES {
+                return Err("Unlimited SVG draws at most 6 candidates".to_string());
+            }
+            if self.mode == "generate" && self.image_model_id.is_none() {
+                return Err("Choose an image model for this SVG".to_string());
+            }
+            if self.mode == "generate" && !self.reference_images.is_empty() {
+                return Err("Remove the reference images or choose Vectorize".to_string());
+            }
         }
         if self.mode == "vectorize" && (self.output_count != 1 || self.candidate_count != 1) {
             return Err(

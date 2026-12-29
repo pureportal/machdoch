@@ -152,8 +152,6 @@
       "python/media_video_2k.py": "python/media_video_2k.py",
       "python/media_video_addons.py": "python/media_video_addons.py",
       "python/media_wan_loading.py": "python/media_wan_loading.py",
-      "python/media_svg_model.py": "python/media_svg_model.py",
-      "python/media_svg_refinement.py": "python/media_svg_refinement.py",
       "python/media_image_addons.py": "python/media_image_addons.py",
       "python/media_workflow_worker.py": "python/media_workflow_worker.py",
       "python/media_upscale.py": "python/media_upscale.py",

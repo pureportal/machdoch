@@ -85,7 +85,6 @@ SUPPORTED_ARCHITECTURES = (
     "qwen-image-2.1",
     "ltx-video",
     "wan-2.2-ti2v",
-    "intro-svg",
     "idol",
     "hunyuan3d-2mv",
     "hunyuan3d-2mv-turbo",
@@ -148,8 +147,6 @@ BASE_CAPABILITIES = (
     "source-anchored-articulated-loop",
     "source-anchored-wind-fabric",
     "periodic-wind-streaks",
-    "text-to-svg",
-    "image-to-svg",
     "text-to-audio",
     "image-to-3d",
 )
@@ -1147,17 +1144,6 @@ def _load_pipeline(
     if hasattr(pipeline, "set_progress_bar_config"):
         pipeline.set_progress_bar_config(disable=True)
     return pipeline
-
-
-def _svg_model_module() -> Any:
-    specification = importlib.util.spec_from_file_location(
-        "media_svg_model", Path(__file__).with_name("media_svg_model.py")
-    )
-    if specification is None or specification.loader is None:
-        raise WorkerError("SVG loading is unavailable. Repair the media runtime.")
-    module = importlib.util.module_from_spec(specification)
-    specification.loader.exec_module(module)
-    return module
 
 
 def _token_exists(pipeline: Any, token: str) -> bool:
@@ -10170,15 +10156,6 @@ def main() -> int:
                 result = handle_request(request)
             _emit({"schemaVersion": SCHEMA_VERSION, "workerVersion": WORKER_VERSION, "result": result})
             return 0
-        if command == "generate-svg":
-            request = json.load(sys.stdin)
-            if not isinstance(request, dict):
-                raise WorkerError("Worker request must be a JSON object")
-            torch, _ = _runtime()
-            device, _, _ = _device(torch)
-            _configure_amd_convolution_backend(torch, device)
-            _emit(_svg_model_module().generate(request, torch, _progress))
-            return 0
         if command == "generate-audio":
             from media_audio import generate as generate_audio
 
@@ -10219,7 +10196,7 @@ def main() -> int:
             return 0
         raise WorkerError(
             "Expected exactly one command: probe, verify-runtime, generate, "
-            "generate-video, refmod, generate-svg, generate-audio, or render-source-anchored-loop"
+            "generate-video, refmod, generate-audio, or render-source-anchored-loop"
         )
     except WorkerError as error:
         _emit(

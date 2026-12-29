@@ -35,6 +35,7 @@
     "./core/media/revisioned-library.js": "./src/core/media/revisioned-library.ts",
     "./core/media/run-library.js": "./src/core/media/run-library.ts",
     "./core/media/subject-cutout-policy.js": "./src/core/media/subject-cutout-policy.ts",
+    "./core/media/svg-generation.js": "./src/core/media/svg-generation.ts",
     "./core/media/templates.js": "./src/core/media/templates.ts",
     "./core/media/variables.js": "./src/core/media/variables.ts",
     "./core/media/video-quality.js": "./src/core/media/video-quality.ts",

@@ -9,6 +9,7 @@ export const createManagedGenerationModels = (
     [
       {
         id: "local:wan2.2-ti2v-5b",
+        providerId: "local-diffusers",
         displayName: "Wan2.2 TI2V 5B",
         family: "Wan2.2",
         architecture: "wan-2.2-ti2v",
@@ -26,29 +27,28 @@ export const createManagedGenerationModels = (
         speedScore: 45,
         qualityScore: 88,
         source: "https://huggingface.co/Wan-AI/Wan2.2-TI2V-5B-Diffusers",
+        license: { name: "Apache License 2.0", spdxId: "Apache-2.0" },
       },
       {
-        id: "local-svg:IntroSVG-Qwen2.5-VL-7B",
-        displayName: "IntroSVG 7B",
-        family: "IntroSVG",
-        architecture: "intro-svg",
-        packageType: "transformers",
-        capabilities: [
-          "text-to-svg",
-          "image-to-svg",
-          "guided-svg-generation",
-          "svg-structure-evaluation",
-        ],
-        minVramGb: 18,
-        expectedDownloadGb: 15.46,
-        speedScore: 58,
+        id: "local-svg:Unlimited-SVG",
+        providerId: "local-onnx",
+        displayName: "Unlimited SVG",
+        family: "Unlimited SVG",
+        architecture: "unlimited-svg",
+        packageType: "gguf",
+        capabilities: ["text-to-svg", "image-to-svg"],
+        minVramGb: 8,
+        expectedDownloadGb: 3.72,
+        speedScore: 80,
         qualityScore: 94,
-        source: "https://huggingface.co/gitcat404/IntroSVG-Qwen2.5-VL-7B",
+        source: "https://huggingface.co/baidu/Unlimited-SVG",
+        license: { name: "MIT License", spdxId: "MIT" },
       },
     ] satisfies Array<
       Pick<
         MediaModelDescriptor,
         | "id"
+        | "providerId"
         | "displayName"
         | "family"
         | "architecture"
@@ -58,12 +58,14 @@ export const createManagedGenerationModels = (
         | "expectedDownloadGb"
         | "speedScore"
         | "qualityScore"
-      > & { source: string }
+      > & {
+        source: string;
+        license: Pick<MediaModelDescriptor["license"], "name" | "spdxId">;
+      }
     >
   ).map(
-    ({ source, ...model }): MediaModelDescriptor => ({
+    ({ source, license, ...model }): MediaModelDescriptor => ({
       ...model,
-      providerId: "local-diffusers",
       target: "local",
       lifecycle: "active",
       lifecycleCheckedAt: "2026-09-20T00:00:00.000Z",
@@ -75,7 +77,7 @@ export const createManagedGenerationModels = (
       bundled: false,
       installationStatus: "not-installed",
       addonCapabilities: getMediaModelAddonCapabilities(
-        "local-diffusers",
+        model.providerId,
         model.architecture,
       ),
       management: {
@@ -83,8 +85,7 @@ export const createManagedGenerationModels = (
       },
       runtimeReadiness: "unverified",
       license: {
-        name: "Apache License 2.0",
-        spdxId: "Apache-2.0",
+        ...license,
         sourceUrl: source,
         commercialUse: "allowed",
         requiresAcceptance: false,

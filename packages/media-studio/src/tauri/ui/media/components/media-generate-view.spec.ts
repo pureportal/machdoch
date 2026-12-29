@@ -776,43 +776,38 @@ describe("MediaGenerateView", () => {
     expect(screen.getByLabelText("Outputs")).toBeTruthy();
   });
 
-  it.each([false, true])(
-    "offers the SVG generator installation when references are %s",
-    (hasReference) => {
-      const onOpenAssets = vi.fn();
-      render(
-        createElement(
-          MediaGenerateView,
-          createProps({
-            target: "svg",
-            settings: {
-              ...baseState.recipe,
-              modelId: null,
-              outputFormat: "svg",
-              svgMode: "generate",
-              referenceImages: hasReference
-                ? [{ assetId: sourceAsset.id, role: "base", influence: 1 }]
-                : [],
-            },
-            directGenerationModelIds: [],
-            directReferenceImageModelIds: [],
-            referenceAssets: [sourceAsset],
-            onOpenAssets,
-          }),
-        ),
-      );
+  it("offers the SVG generator installation", () => {
+    const onOpenAssets = vi.fn();
+    render(
+      createElement(
+        MediaGenerateView,
+        createProps({
+          target: "svg",
+          settings: {
+            ...baseState.recipe,
+            modelId: null,
+            outputFormat: "svg",
+            svgMode: "generate",
+            referenceImages: [],
+          },
+          directGenerationModelIds: [],
+          directReferenceImageModelIds: [],
+          referenceAssets: [sourceAsset],
+          onOpenAssets,
+        }),
+      ),
+    );
 
-      fireEvent.click(
-        screen.getByRole("button", { name: "Install IntroSVG 7B" }),
-      );
-      expect(onOpenAssets).toHaveBeenCalledExactlyOnceWith(
-        "local-svg:IntroSVG-Qwen2.5-VL-7B",
-      );
-      expect(
-        screen.queryByRole("button", { name: "Install BiRefNet Matting" }),
-      ).toBeNull();
-    },
-  );
+    fireEvent.click(
+      screen.getByRole("button", { name: "Install Unlimited SVG" }),
+    );
+    expect(onOpenAssets).toHaveBeenCalledExactlyOnceWith(
+      "local-svg:Unlimited-SVG",
+    );
+    expect(
+      screen.queryByRole("button", { name: "Install BiRefNet Matting" }),
+    ).toBeNull();
+  });
 
   it("removes the prompt from SVG vectorization and requires a source image", () => {
     render(

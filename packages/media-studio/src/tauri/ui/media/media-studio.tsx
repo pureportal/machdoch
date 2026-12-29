@@ -115,6 +115,11 @@ import {
   type MediaFlowConnectionRequest,
   type MediaFlowNodeClipboardPayload,
 } from "../../../core/media/node-registry.js";
+import {
+  listMediaSvgImageModels,
+  mediaSvgCandidateLimit,
+  mediaSvgRequestImageModelId,
+} from "../../../core/media/svg-generation.js";
 import { resolveMediaFlowVariables } from "../../../core/media/variables.js";
 import { resolveMediaNodePrompt } from "../../../core/media/prompt-resolution.js";
 import { readFlowSubjectCutoutModelPriority } from "../../../core/media/subject-cutout-policy.js";
@@ -2319,13 +2324,23 @@ export const MediaStudio = ({
   const changeRecipe = useCallback((recipe: ImageRecipeSettings): void => {
     setState((current) => ({ ...current, recipe }));
   }, []);
+  const recipeModelIds = useRef<Record<"image" | "svg", string | null>>({
+    image: null,
+    svg: null,
+  });
   const changeGenerationTarget = useCallback(
     (target: MediaGenerationTarget): void => {
+      const { recipe } = stateRef.current;
+      const previous = recipe.outputFormat === "svg" ? "svg" : "image";
+      const next = target === "svg" ? "svg" : "image";
+      recipeModelIds.current[previous] = recipe.modelId;
+      const modelId = recipeModelIds.current[next];
       setState((current) => ({
         ...current,
         target,
         recipe: {
           ...current.recipe,
+          modelId,
           outputCount:
             target === "svg" && current.recipe.svgMode === "vectorize"
               ? 1
@@ -3944,7 +3959,7 @@ export const MediaStudio = ({
             : Math.max(
                 pinnedRecipe.outputCount,
                 Math.min(
-                  model.id.startsWith("recraft:") ? 6 : 16,
+                  mediaSvgCandidateLimit(model.id),
                   pinnedRecipe.svgCandidateCount ?? 6,
                 ),
               );
@@ -3965,6 +3980,14 @@ export const MediaStudio = ({
             modelPolicy: pinnedRecipe.modelPolicy,
             transparentBackground: pinnedRecipe.transparentBackground,
             mode: pinnedRecipe.svgMode ?? "generate",
+            imageModelId: mediaSvgRequestImageModelId(
+              model.id,
+              pinnedRecipe,
+              listMediaSvgImageModels(
+                models,
+                runtimeStatus?.directGenerationModelIds,
+              ),
+            ),
             autoCrop: pinnedRecipe.svgAutoCrop !== false,
             targetSize: pinnedRecipe.svgTargetSize ?? 1024,
             style: pinnedRecipe.svgStyle ?? "illustration",
@@ -4126,6 +4149,7 @@ export const MediaStudio = ({
     state.recipe.referenceImages,
     state.recipe.svgCandidateCount,
     state.recipe.svgCriticEnabled,
+    state.recipe.svgImageModelId,
     state.recipe.svgAutoCrop,
     state.recipe.svgMode,
     state.recipe.svgStyle,

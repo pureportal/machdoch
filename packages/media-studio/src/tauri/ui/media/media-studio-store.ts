@@ -74,6 +74,7 @@ export const DEFAULT_IMAGE_RECIPE_SETTINGS = {
   svgTextPolicy: "avoid",
   svgCandidateCount: 1,
   svgCriticEnabled: false,
+  svgImageModelId: null,
 } as const satisfies ImageRecipeSettings;
 
 export const DEFAULT_VIDEO_RECIPE_SETTINGS = {
@@ -632,6 +633,8 @@ export const normalizeImageRecipeSettings = (
       ),
     ),
     svgCriticEnabled: value.svgCriticEnabled === true,
+    svgImageModelId:
+      typeof value.svgImageModelId === "string" ? value.svgImageModelId : null,
   };
 };
 

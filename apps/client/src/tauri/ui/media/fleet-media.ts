@@ -6,6 +6,11 @@ import {
 } from "@machdoch/media-studio/core/media/compiler.js";
 import { readFlowSubjectCutoutModelPriority } from "@machdoch/media-studio/core/media/subject-cutout-policy.js";
 import { isMediaModelReady } from "@machdoch/media-studio/core/media/model-readiness.js";
+import {
+  listMediaSvgImageModels,
+  mediaSvgCandidateLimit,
+  mediaSvgRequestImageModelId,
+} from "@machdoch/media-studio/core/media/svg-generation.js";
 import type {
   GenerateMediaImagesRequest,
   GenerateMediaSvgRequest,
@@ -281,6 +286,10 @@ export async function executeFleetMediaCommand(
               planSnapshot,
               plan,
               model,
+              svgImageModels: listMediaSvgImageModels(
+                catalog.models,
+                runtime.directGenerationModelIds,
+              ),
               recipe: submittedRecipe,
             }),
           )
@@ -458,6 +467,7 @@ function createSvgRequest(input: {
   planSnapshot: MediaRunPlanSnapshot;
   plan: ReturnType<typeof compileMediaFlow>;
   model: MediaModelDescriptor;
+  svgImageModels: readonly MediaModelDescriptor[];
   recipe: ImageRecipeSettings;
 }): GenerateMediaSvgRequest {
   return {
@@ -474,7 +484,7 @@ function createSvgRequest(input: {
     candidateCount: Math.max(
       input.recipe.outputCount,
       Math.min(
-        input.model.id.startsWith("recraft:") ? 6 : 16,
+        mediaSvgCandidateLimit(input.model.id),
         input.recipe.svgCandidateCount ?? 6,
       ),
     ),
@@ -483,6 +493,11 @@ function createSvgRequest(input: {
     modelPolicy: input.recipe.modelPolicy,
     transparentBackground: input.recipe.transparentBackground,
     mode: "generate",
+    imageModelId: mediaSvgRequestImageModelId(
+      input.model.id,
+      input.recipe,
+      input.svgImageModels,
+    ),
     autoCrop: input.recipe.svgAutoCrop !== false,
     targetSize: input.recipe.svgTargetSize ?? 1024,
     style: input.recipe.svgStyle ?? "illustration",

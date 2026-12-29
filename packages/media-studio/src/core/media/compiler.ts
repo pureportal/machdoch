@@ -10,6 +10,11 @@ import {
   readMediaImageSampling,
 } from "./image-sampling.js";
 import { createMediaFlowFingerprint } from "./canonicalize.js";
+import {
+  listMediaSvgImageModels,
+  mediaSvgNeedsImageModel,
+  resolveMediaSvgImageModel,
+} from "./svg-generation.js";
 import { compileAudioFlow } from "./audio-flow.js";
 import { compileSplatFlow } from "./splat-flow.js";
 import { compileMeshFlow } from "./mesh-flow.js";
@@ -180,6 +185,7 @@ export const createImageRecipeFlow = ({
       svgTextPolicy: settings.svgTextPolicy ?? "avoid",
       svgCandidateCount: settings.svgCandidateCount ?? settings.outputCount,
       svgCriticEnabled: settings.svgCriticEnabled === true,
+      svgImageModelId: settings.svgImageModelId ?? null,
       poseStrength: settings.poseStrength,
       poseStart: settings.poseStart ?? 0,
       poseEnd: settings.poseEnd ?? 1,
@@ -813,6 +819,7 @@ export const createGeneratedLoopVideoFlow = ({
       svgTextPolicy: "avoid",
       svgCandidateCount: 1,
       svgCriticEnabled: false,
+      svgImageModelId: null,
       memoryProfile: "auto",
     },
   );
@@ -2058,6 +2065,10 @@ const readImageTaskNodeSettings = (
         ? taskNode.config.svgCandidateCount
         : outputCount,
     svgCriticEnabled: taskNode.config.svgCriticEnabled === true,
+    svgImageModelId:
+      typeof taskNode.config.svgImageModelId === "string"
+        ? taskNode.config.svgImageModelId
+        : null,
   };
 };
 
@@ -4027,6 +4038,25 @@ export const compileMediaFlow = ({
       ),
     );
 
+    if (
+      mediaSvgNeedsImageModel(model?.id, settings) &&
+      !resolveMediaSvgImageModel(
+        listMediaSvgImageModels(models),
+        settings.svgImageModelId,
+      )
+    ) {
+      diagnostics.push({
+        code: "MODEL_NOT_READY",
+        severity: "error",
+        message: settings.svgImageModelId
+          ? "The selected image model is unavailable."
+          : "Creating an SVG from text needs a local image model.",
+        nodeId: imageTaskNode?.id ?? "generate",
+        action: settings.svgImageModelId
+          ? "Choose another image model."
+          : "Install a local image model.",
+      });
+    }
     if (svgCriticRequested && !svgCriticActive) {
       diagnostics.push({
         code: "SVG_CRITIC_UNAVAILABLE",

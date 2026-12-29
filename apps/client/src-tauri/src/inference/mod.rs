@@ -17,6 +17,7 @@ pub(crate) mod steppe;
 #[cfg(test)]
 pub(crate) mod test_support;
 pub(crate) mod tiles;
+pub(crate) mod unlimited_svg;
 pub(crate) mod wan_vae;
 pub(crate) mod weights;
 
@@ -69,6 +70,7 @@ fn prepare_weights(job: &DerivedJob) -> Result<(), String> {
             kandinsky_vsr::prepare_upscaler(&source, &job.output, 4, &job.stop)
         }
         "omnievie" => omnievie::prepare(&source, &job.output, &job.stop),
+        "unlimited-svg" => unlimited_svg::prepare(&source, &job.output, &job.stop),
         other => Err(format!("No weight preparation is available for {other}")),
     }
 }

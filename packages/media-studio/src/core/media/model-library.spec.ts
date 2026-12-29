@@ -172,7 +172,7 @@ describe("matchesMediaModelQuery", () => {
     const downloadableIds = [
       "local:flux-2-klein-4b",
       "local:wan2.2-ti2v-5b",
-      "local-svg:IntroSVG-Qwen2.5-VL-7B",
+      "local-svg:Unlimited-SVG",
     ];
     const library = listMediaLibraryModels(models);
     const selectable = listSelectableMediaModels(models);

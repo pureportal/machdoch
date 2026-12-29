@@ -1421,7 +1421,6 @@ pub(crate) fn runnable_local_model_ids(
                     | "flux-2"
                     | "krea-2"
                     | "qwen-image-2.1"
-                    | "intro-svg"
             );
         let supports_inpainting = matches!(
             architecture,
@@ -2722,56 +2721,6 @@ pub(crate) fn generate(
             outputs: output_provenance,
         },
     })
-}
-
-pub(crate) fn generate_svg(
-    app: &AppHandle,
-    paths: &MediaRuntimePaths,
-    run_id: &str,
-    model_id: &str,
-    mut request: serde_json::Value,
-) -> MediaResult<Vec<String>> {
-    let script = worker_script(app)?;
-    let (_, python) = ready_runtime(app, &script)?;
-    let model = installed_model(paths, model_id)?;
-    if model.architecture != "intro-svg" {
-        return Err("Choose a supported SVG model".to_string());
-    }
-    request["model"] = serde_json::to_value(WorkerModel {
-        id: &model.id,
-        architecture: &model.architecture,
-        package_kind: &model.package_kind,
-        path: &model.path,
-        config_path: None,
-        revision: &model.revision,
-        digest: &model.digest,
-    })
-    .map_err(|error| error.to_string())?;
-    subject_cutout::release_session()?;
-    let output = run_worker(
-        &python,
-        &script,
-        "generate-svg",
-        Some(&serde_json::to_vec(&request).map_err(|error| error.to_string())?),
-        Duration::from_secs(3600),
-        Some((paths, run_id)),
-    )?;
-    if !output.status.success() {
-        let failure = serde_json::from_slice::<WorkerFailure>(&output.stdout)
-            .map(|failure| failure.error)
-            .unwrap_or_else(|_| "SVG generation failed".to_string());
-        return Err(worker_failure_with_diagnostics(failure, &output.stderr));
-    }
-    #[derive(Deserialize)]
-    struct SvgResponse {
-        candidates: Vec<String>,
-    }
-    let response: SvgResponse = serde_json::from_slice(&output.stdout)
-        .map_err(|error| format!("SVG worker returned invalid output: {error}"))?;
-    if response.candidates.is_empty() || response.candidates.len() > 6 {
-        return Err("SVG worker returned an invalid candidate count".to_string());
-    }
-    Ok(response.candidates)
 }
 
 pub(crate) fn workflow_operation(

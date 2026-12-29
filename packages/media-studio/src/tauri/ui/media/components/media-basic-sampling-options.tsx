@@ -18,6 +18,7 @@ import {
 } from "../../../../core/media/image-sampling.js";
 import { mediaVideoDimensionsError } from "../../../../core/media/video-quality.js";
 import { openMediaModelProfile } from "../../../../core/media/open-model-profiles.js";
+import { mediaSvgCandidateLimit } from "../../../../core/media/svg-generation.js";
 import { MediaSamplingRange } from "./media-sampling-range";
 
 const control =
@@ -434,7 +435,7 @@ export const MediaBasicSamplingOptions = ({
                     className={control}
                     type="number"
                     min={settings.outputCount}
-                    max={model?.id.startsWith("recraft:") ? 6 : 16}
+                    max={mediaSvgCandidateLimit(model?.id)}
                     step={1}
                     value={settings.svgCandidateCount ?? settings.outputCount}
                     onChange={(event) =>

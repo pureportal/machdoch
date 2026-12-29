@@ -17,6 +17,7 @@ fn svg_request(model_id: &str, mode: &str) -> GenerateMediaSvgRequest {
         plan_id: "plan-1".to_string(),
         prompt: "A blue tile".to_string(),
         model_id: model_id.to_string(),
+        image_model_id: None,
         model_label: "SVG".to_string(),
         output_count: 1,
         candidate_count: 2,

@@ -21,14 +21,14 @@ use super::{
     provider_local_diffusers::{LocalGeneratedImageBatch, LocalGeneratedVideo},
     provider_openai,
     provider_svg::{self, GeneratedSvgBatch, SvgReferencePlan},
-    transform, EnqueueFixtureRunRequest, GenerateMediaImagesRequest, GenerateMediaSvgRequest,
-    GenerateMediaVideoRequest, MediaAssetDeletionImpact, MediaAssetDeletionRequest,
-    MediaAssetDeletionResult, MediaAssetExportMode, MediaAssetExportRecord, MediaAssetImportResult,
-    MediaAssetPage, MediaAssetRecord, MediaAssetTag, MediaAssetTombstone,
-    MediaHumanReviewDecisionRequest, MediaHumanReviewRecord, MediaModelCatalogSnapshot,
-    MediaNodeExecutionRecord, MediaProviderJobRecord, MediaProviderPolicySnapshot, MediaResult,
-    MediaRunDetail, MediaRunEvent, MediaRunPage, MediaRunPlanSnapshot, MediaRunRecord,
-    MediaRuntimePaths,
+    provider_unlimited_svg, transform, EnqueueFixtureRunRequest, GenerateMediaImagesRequest,
+    GenerateMediaSvgRequest, GenerateMediaVideoRequest, MediaAssetDeletionImpact,
+    MediaAssetDeletionRequest, MediaAssetDeletionResult, MediaAssetExportMode,
+    MediaAssetExportRecord, MediaAssetImportResult, MediaAssetPage, MediaAssetRecord,
+    MediaAssetTag, MediaAssetTombstone, MediaHumanReviewDecisionRequest, MediaHumanReviewRecord,
+    MediaModelCatalogSnapshot, MediaNodeExecutionRecord, MediaProviderJobRecord,
+    MediaProviderPolicySnapshot, MediaResult, MediaRunDetail, MediaRunEvent, MediaRunPage,
+    MediaRunPlanSnapshot, MediaRunRecord, MediaRuntimePaths,
 };
 
 #[path = "database_audio.rs"]
@@ -6750,6 +6750,7 @@ mod tests {
             prompt: "A durable SVG repair request".to_string(),
             model_id: "quiver:arrow-1.1-max".to_string(),
             model_label: "Arrow 1.1 Max".to_string(),
+            image_model_id: None,
             output_count: 1,
             candidate_count: 1,
             diagnostic_count: 0,
@@ -7383,7 +7384,7 @@ mod tests {
         insert_openai_test_revision(&paths);
         let mut request = svg_request("run:canceled-generation");
         request.flow_revision_id = "revision:openai-test".into();
-        request.model_id = "local-svg:IntroSVG-Qwen2.5-VL-7B".into();
+        request.model_id = provider_unlimited_svg::MODEL_ID.into();
         request.critic_enabled = false;
         begin_remote_svg_generation(&paths, &request, &SvgReferencePlan::default()).unwrap();
         request_cancellation(&paths, &request.run_id).unwrap();
@@ -7395,7 +7396,7 @@ mod tests {
         assert_eq!(detail.provider_jobs[0].status, "canceled");
         assert_eq!(
             detail.provider_jobs[0].policy.adapter_id,
-            "local.transformers-svg"
+            "local.unlimited-svg"
         );
         assert!(!detail.provider_jobs[0].review_required);
         cleanup(&paths);
@@ -8124,7 +8125,7 @@ mod tests {
             assert!(!model.installed);
             assert_eq!(model.runtime_readiness, "not-applicable");
         }
-        for id in ["local:wan2.2-ti2v-5b", "local-svg:IntroSVG-Qwen2.5-VL-7B"] {
+        for id in ["local:wan2.2-ti2v-5b", provider_unlimited_svg::MODEL_ID] {
             let model = initial.models.iter().find(|model| model.id == id).unwrap();
             assert_eq!(model.management.acquisition, "managed-install");
             assert!(!model.installed);

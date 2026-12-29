@@ -4130,6 +4130,7 @@ fn validate_node_config(node: &MediaFlowNode) -> MediaResult<()> {
                         "poseStart",
                         "poseEnd",
                         "svgMode",
+                        "svgImageModelId",
                         "svgAutoCrop",
                         "svgTargetSize",
                         "svgStyle",
@@ -4167,6 +4168,18 @@ fn validate_node_config(node: &MediaFlowNode) -> MediaResult<()> {
                 _ => {
                     return Err(format!(
                         "flow node {} requires modelId to be a string or null",
+                        node.id
+                    ))
+                }
+            }
+            match node.config.get("svgImageModelId") {
+                None | Some(Value::Null) => {}
+                Some(Value::String(value)) => {
+                    validate_text("flow.node.config.svgImageModelId", value, 256, false)?
+                }
+                _ => {
+                    return Err(format!(
+                        "flow node {} requires svgImageModelId to be a string or null",
                         node.id
                     ))
                 }

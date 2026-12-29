@@ -665,6 +665,17 @@ export const MEDIA_NODE_DEFINITIONS = [
         visibleWhen: { fieldId: "outputFormat", equals: "svg" },
       },
       {
+        id: "svgImageModelId",
+        label: "Image model",
+        description: "",
+        group: "Basic",
+        kind: "model",
+        required: false,
+        defaultValue: null,
+        examples: [null],
+        visibleWhen: { fieldId: "outputFormat", equals: "svg" },
+      },
+      {
         id: "svgCriticEnabled",
         label: "OpenAI render-feedback repair",
         description:
