@@ -152,9 +152,10 @@ export class PostgresCloudDatabase implements CloudDatabase {
   constructor(connectionString: string) {
     this.pool = new Pool({
       connectionString,
+      min: 12,
       max: 12,
+      keepAlive: true,
       connectionTimeoutMillis: 5_000,
-      idleTimeoutMillis: 30_000,
       statement_timeout: 15_000,
       application_name: "machdoch.cloud",
     });
@@ -167,10 +168,8 @@ export class PostgresCloudDatabase implements CloudDatabase {
     const client = await this.pool.connect();
     let releaseError: Error | undefined;
     try {
-      await client.query("BEGIN");
-      await client.query("SET LOCAL lock_timeout = '5s'");
       await client.query(
-        "SET LOCAL idle_in_transaction_session_timeout = '15s'",
+        "BEGIN; SET LOCAL lock_timeout = '5s'; SET LOCAL idle_in_transaction_session_timeout = '15s'",
       );
       const result = await operation(client);
       await client.query("COMMIT");

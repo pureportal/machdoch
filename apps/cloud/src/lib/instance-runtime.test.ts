@@ -3,10 +3,17 @@ import { api } from "@machdoch/product-ui/fleet-api";
 import { createInstanceRuntime } from "./instance-runtime";
 import { productFixture as snapshot } from "../test/product-fixture";
 
-vi.mock("@machdoch/product-ui/fleet-api", () => ({
-  api: vi.fn(),
-  jsonBody: JSON.stringify,
-}));
+vi.mock("@machdoch/product-ui/fleet-api", () => {
+  const api = vi.fn();
+  return {
+    api,
+    apiRevalidated: async (path: string, _cached: null, init: RequestInit) => ({
+      etag: null,
+      body: await api(path, init),
+    }),
+    jsonBody: JSON.stringify,
+  };
+});
 afterEach(() => {
   vi.useRealTimers();
   vi.resetAllMocks();

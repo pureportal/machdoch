@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { workspaceLibraryCapability } from "@machdoch/fleet-protocol/workspace-library";
 import {
   speechRequestSchema,
@@ -982,7 +983,12 @@ async function instanceProductSnapshot(
   if (response.type !== "productSnapshot") {
     throw new HttpError(502, "Instance returned an invalid product response.");
   }
-  return Response.json(response.snapshot);
+  const etag = `"${createHash("sha256")
+    .update(JSON.stringify({ ...response.snapshot, serverTime: 0 }))
+    .digest("base64url")}"`;
+  if (request.headers.get("If-None-Match") === etag)
+    return new Response(null, { status: 304, headers: { ETag: etag } });
+  return Response.json(response.snapshot, { headers: { ETag: etag } });
 }
 
 async function executeInstanceProductCommand(

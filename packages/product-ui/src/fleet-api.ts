@@ -21,6 +21,33 @@ async function request<T>(path: string, init: RequestInit): Promise<T> {
   if (init.body && !headers.has("Content-Type"))
     headers.set("Content-Type", "application/json");
   const response = await fetch(path, { ...init, headers, cache: "no-store" });
+  return readBody<T>(response);
+}
+
+export interface RevalidatedResource<T> {
+  etag: string | null;
+  body: T;
+}
+
+export async function apiRevalidated<T>(
+  path: string,
+  cached: RevalidatedResource<T> | null,
+  init: RequestInit = {},
+): Promise<RevalidatedResource<T>> {
+  const operation = fleetOperation(path, "GET");
+  return trackOperation(operation ?? "", async () => {
+    const headers = new Headers(init.headers);
+    if (cached?.etag) headers.set("If-None-Match", cached.etag);
+    const response = await fetch(path, { ...init, headers, cache: "no-store" });
+    if (response.status === 304 && cached) return cached;
+    return {
+      etag: response.headers.get("ETag"),
+      body: await readBody<T>(response),
+    };
+  });
+}
+
+async function readBody<T>(response: Response): Promise<T> {
   const body = (await response.json().catch(() => null)) as {
     error?: string;
   } | null;

@@ -229,11 +229,9 @@ export const runFleetGatewayConnection = async (options: {
       response.destroy();
       const status = response.statusCode ?? 0;
       const message =
-        status === 409
-          ? "machdoch.cloud rejected a duplicate instance connection."
-          : status === 401
-            ? "machdoch.cloud rejected the instance credentials."
-            : `machdoch.cloud rejected the gateway connection (${status}).`;
+        status === 401
+          ? "machdoch.cloud rejected the instance credentials."
+          : `machdoch.cloud rejected the gateway connection (${status}).`;
       finish({ reconnect: status !== 401, message });
     });
 

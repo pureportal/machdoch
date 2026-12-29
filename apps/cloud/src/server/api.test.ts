@@ -996,6 +996,51 @@ describe("machdoch.cloud API", () => {
     expect(await response.text()).not.toContain("sessions");
   });
 
+  it("answers unchanged snapshots with not modified", async () => {
+    runtime = await testRuntime();
+    setRuntimeForTests(runtime);
+    const { cookie } = await authenticateTestOwner();
+    const instance = await enrollTestInstance(runtime);
+    let serverTime = 1;
+    let eventId = 1;
+    vi.spyOn(runtime.gateways, "relay").mockImplementation(async () => ({
+      type: "productSnapshot",
+      snapshot: {
+        enabled: true,
+        serverTime: serverTime++,
+        eventId,
+        sessions: [],
+        commands: [],
+      },
+    }));
+    const readSnapshot = (etag?: string): Promise<Response> =>
+      handleApiRequest(
+        new Request(
+          `https://fleet.example.test/api/instances/${instance.instanceId}/product/snapshot`,
+          {
+            headers: {
+              Origin: "https://fleet.example.test",
+              Cookie: cookie,
+              ...(etag ? { "If-None-Match": etag } : {}),
+            },
+          },
+        ),
+        { clientAddress: "198.51.100.10" },
+      );
+    const first = await readSnapshot();
+    expect(first.status).toBe(200);
+    const etag = first.headers.get("ETag")!;
+    expect(etag).toBeTruthy();
+    const unchanged = await readSnapshot(etag);
+    expect(unchanged.status).toBe(304);
+    expect(await unchanged.text()).toBe("");
+    eventId = 2;
+    const changed = await readSnapshot(etag);
+    expect(changed.status).toBe(200);
+    expect(changed.headers.get("ETag")).not.toBe(etag);
+    expect(await changed.json()).toMatchObject({ eventId: 2 });
+  });
+
   it("does not dispatch a command after the session is revoked while its body is being read", async () => {
     runtime = await testRuntime();
     setRuntimeForTests(runtime);

@@ -5,7 +5,12 @@ import {
   type ProductSnapshot,
 } from "@machdoch/fleet-protocol";
 import type { ProductRuntime } from "@machdoch/product-ui";
-import { api, jsonBody } from "@machdoch/product-ui/fleet-api";
+import {
+  api,
+  apiRevalidated,
+  jsonBody,
+  type RevalidatedResource,
+} from "@machdoch/product-ui/fleet-api";
 import type { SessionComposerText } from "@machdoch/fleet-protocol/session-data";
 
 const snapshotTimeoutMs = 15_000;
@@ -19,6 +24,7 @@ export function createInstanceRuntime(
   const selectionCommandId = crypto.randomUUID();
   let sessionSelected = false;
   let selectionRequested = false;
+  let cachedSnapshot: RevalidatedResource<unknown> | null = null;
   const readSnapshot = async (
     signal?: AbortSignal,
   ): Promise<ProductSnapshot> => {
@@ -26,14 +32,16 @@ export function createInstanceRuntime(
     while (true) {
       signal?.throwIfAborted();
       const timeout = AbortSignal.timeout(snapshotTimeoutMs);
-      const payload = await api<unknown>(`${basePath}/snapshot`, {
-        signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
-      }).catch((reason: unknown) => {
+      cachedSnapshot = await apiRevalidated(
+        `${basePath}/snapshot`,
+        cachedSnapshot,
+        { signal: signal ? AbortSignal.any([signal, timeout]) : timeout },
+      ).catch((reason: unknown) => {
         if (timeout.aborted && !signal?.aborted)
           throw new Error("The device is not responding.");
         throw reason;
       });
-      const result = productSnapshotSchema.safeParse(payload);
+      const result = productSnapshotSchema.safeParse(cachedSnapshot.body);
       if (!result.success)
         throw new Error("Instance returned incompatible product data.");
       const snapshot = result.data;

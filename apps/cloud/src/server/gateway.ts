@@ -42,6 +42,7 @@ const presenceUpdateIntervalMilliseconds = 30_000;
 const gatewayPingIntervalMilliseconds = 15_000;
 const gatewayCloseTimeoutMilliseconds = 5_000;
 const maximumGatewayBufferedBytes = 2 * maximumGatewayMessageBytes;
+const maximumAbandonedRequests = 256;
 const responseTypes = {
   speech: "speech",
   deviceSettings: "deviceSettings",
@@ -67,6 +68,13 @@ interface PendingRequest {
   commandId?: string;
 }
 
+interface SharedSnapshot {
+  settledRequests: number;
+  response: Promise<HostResponse>;
+  controller: AbortController;
+  waiters: number;
+}
+
 interface GatewayConnection {
   capabilities: string[];
   generation: string;
@@ -81,6 +89,9 @@ interface GatewayConnection {
   messageWindowCount: number;
   messageWindowBytes: number;
   pending: Map<string, PendingRequest>;
+  abandoned: Set<string>;
+  settledRequests: number;
+  sharedSnapshot: SharedSnapshot | null;
 }
 
 export class GatewayHub {
@@ -137,17 +148,14 @@ export class GatewayHub {
       rejectUpgrade(socket, 401, "Unauthorized");
       return true;
     }
-    if (this.connections.has(instanceId)) {
-      rejectUpgrade(socket, 409, "Conflict");
-      return true;
-    }
     const generation = createId("connection");
     try {
       this.server.handleUpgrade(request, socket, head, (webSocket) => {
-        if (this.closed || this.connections.has(instanceId)) {
+        if (this.closed) {
           closeSocket(webSocket, 1013, "Gateway connection is unavailable.");
           return;
         }
+        this.replaceConnection(instanceId);
         this.connections.set(instanceId, {
           capabilities: [],
           generation,
@@ -162,6 +170,9 @@ export class GatewayHub {
           messageWindowCount: 0,
           messageWindowBytes: 0,
           pending: new Map(),
+          abandoned: new Set(),
+          settledRequests: 0,
+          sharedSnapshot: null,
         });
         this.attach(instanceId, generation, webSocket);
       });
@@ -207,7 +218,52 @@ export class GatewayHub {
       : null;
   }
 
-  async relay(
+  relay(
+    instanceId: string,
+    request: HostRequest,
+    signal?: AbortSignal,
+  ): Promise<HostResponse> {
+    return request.type === "getProductSnapshot"
+      ? this.relaySnapshot(instanceId, signal)
+      : this.send(instanceId, request, signal);
+  }
+
+  private async relaySnapshot(
+    instanceId: string,
+    signal?: AbortSignal,
+  ): Promise<HostResponse> {
+    if (signal?.aborted) throw new GatewayError("cancelled");
+    const connection = this.connections.get(instanceId);
+    if (!connection) throw new GatewayError("offline");
+    let shared = connection.sharedSnapshot;
+    if (
+      !shared ||
+      shared.controller.signal.aborted ||
+      shared.settledRequests !== connection.settledRequests
+    ) {
+      const controller = new AbortController();
+      const created: SharedSnapshot = {
+        settledRequests: connection.settledRequests,
+        controller,
+        waiters: 0,
+        response: this.send(
+          instanceId,
+          { type: "getProductSnapshot" },
+          controller.signal,
+        ),
+      };
+      const release = (): void => {
+        if (connection.sharedSnapshot === created)
+          connection.sharedSnapshot = null;
+      };
+      created.response.then(release, release);
+      connection.sharedSnapshot = created;
+      shared = created;
+    }
+    return awaitSharedSnapshot(shared, signal);
+  }
+
+  private async send(
     instanceId: string,
     request: HostRequest,
     signal?: AbortSignal,
@@ -250,6 +306,11 @@ export class GatewayHub {
         if (!pending) return;
         connection.pending.delete(requestId);
         pending.cleanup();
+        if (connection.abandoned.size >= maximumAbandonedRequests)
+          connection.abandoned.delete(
+            connection.abandoned.values().next().value!,
+          );
+        connection.abandoned.add(requestId);
         reject(new GatewayError(reason));
       };
       const abort = (): void => fail("cancelled");
@@ -320,6 +381,17 @@ export class GatewayHub {
       );
     }
     this.server.close();
+  }
+
+  private replaceConnection(instanceId: string): void {
+    const previous = this.connections.get(instanceId);
+    if (!previous) return;
+    this.closeConnection(
+      instanceId,
+      previous.generation,
+      1008,
+      "This instance connected again from another session.",
+    );
   }
 
   private attach(
@@ -450,9 +522,16 @@ export class GatewayHub {
     }
     this.markSeen(instanceId, generation);
     const pending = connection.pending.get(message.requestId);
-    if (!pending) return;
+    if (!pending) {
+      if (connection.abandoned.delete(message.requestId))
+        refundMessageBudget(connection, data.length);
+      return;
+    }
     pending.cleanup();
     connection.pending.delete(message.requestId);
+    refundMessageBudget(connection, data.length);
+    if (pending.responseType !== "productSnapshot")
+      connection.settledRequests += 1;
     if (
       message.response.type !== "error" &&
       (message.response.type !== pending.responseType ||
@@ -677,4 +756,49 @@ function rawDataBuffer(data: RawData): Buffer {
   if (Array.isArray(data)) return Buffer.concat(data);
   if (data instanceof ArrayBuffer) return Buffer.from(data);
   return Buffer.from(data.buffer, data.byteOffset, data.byteLength);
+}
+
+function refundMessageBudget(
+  connection: GatewayConnection,
+  bytes: number,
+): void {
+  connection.messageWindowCount = Math.max(
+    0,
+    connection.messageWindowCount - 1,
+  );
+  connection.messageWindowBytes = Math.max(
+    0,
+    connection.messageWindowBytes - bytes,
+  );
+}
+
+function awaitSharedSnapshot(
+  shared: SharedSnapshot,
+  signal?: AbortSignal,
+): Promise<HostResponse> {
+  shared.waiters += 1;
+  return new Promise<HostResponse>((resolve, reject) => {
+    let waiting = true;
+    const leave = (): boolean => {
+      if (!waiting) return false;
+      waiting = false;
+      signal?.removeEventListener("abort", abort);
+      shared.waiters -= 1;
+      return true;
+    };
+    const abort = (): void => {
+      if (!leave()) return;
+      if (shared.waiters === 0) shared.controller.abort();
+      reject(new GatewayError("cancelled"));
+    };
+    signal?.addEventListener("abort", abort, { once: true });
+    shared.response.then(
+      (response) => {
+        if (leave()) resolve(response);
+      },
+      (error: unknown) => {
+        if (leave()) reject(error);
+      },
+    );
+  });
 }

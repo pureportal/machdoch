@@ -167,10 +167,34 @@ describe("gateway failure recovery and resource limits", () => {
     expect(hub.isOnline(fixture.instanceId)).toBe(true);
   });
 
-  it("rejects duplicate and revoked credentials while preserving the healthy connection", async () => {
+  it("replaces a stale connection when the instance reconnects", async () => {
     const fixture = await gatewayFixture();
-    await expect(fixture.connect()).rejects.toThrow("409");
+    const pending = hub!
+      .relay(fixture.instanceId, { type: "getProductSnapshot" })
+      .catch((error: unknown) => error);
+    const previousClosed = onClose(fixture.socket);
+    const replacement = await fixture.connect();
+    expect((await previousClosed).code).toBe(1008);
+    expect(await pending).toMatchObject({ reason: "closed" });
     expect(hub!.isOnline(fixture.instanceId)).toBe(true);
+    const incoming = nextMessage(replacement);
+    const response = hub!.relay(fixture.instanceId, {
+      type: "getProductSnapshot",
+    });
+    const request = await incoming;
+    if (request.type !== "request") throw new Error("Expected request");
+    replacement.send(
+      JSON.stringify({
+        type: "response",
+        requestId: request.requestId,
+        response: { type: "error", code: "unavailable", message: "Busy." },
+      }),
+    );
+    await expect(response).resolves.toMatchObject({ type: "error" });
+  });
+
+  it("rejects revoked credentials", async () => {
+    const fixture = await gatewayFixture();
     await fixture.store.revokeInstance(fixture.instanceId, nowSeconds());
     hub!.disconnect(fixture.instanceId, "Instance was revoked.");
     await expect(fixture.connect()).rejects.toThrow("401");
@@ -215,13 +239,13 @@ describe("gateway failure recovery and resource limits", () => {
       hub!
         .relay(
           fixture.instanceId,
-          { type: "getProductSnapshot" },
+          { type: "installUpdate" },
           controller.signal,
         )
         .catch((error: unknown) => error),
     );
     await expect(
-      hub!.relay(fixture.instanceId, { type: "getProductSnapshot" }),
+      hub!.relay(fixture.instanceId, { type: "installUpdate" }),
     ).rejects.toMatchObject({ reason: "busy" });
     controller.abort();
     expect(await Promise.all(pending)).toEqual(
@@ -233,17 +257,133 @@ describe("gateway failure recovery and resource limits", () => {
     expect(getEventListeners(controller.signal, "abort")).toHaveLength(0);
     const next = new AbortController();
     const request = hub!
-      .relay(fixture.instanceId, { type: "getProductSnapshot" }, next.signal)
+      .relay(fixture.instanceId, { type: "installUpdate" }, next.signal)
       .catch((error: unknown) => error);
     next.abort();
     expect(await request).toMatchObject({ reason: "cancelled" });
     await expect(
       hub!.relay(
         fixture.instanceId,
-        { type: "getProductSnapshot" },
+        { type: "installUpdate" },
         controller.signal,
       ),
     ).rejects.toMatchObject({ reason: "cancelled" });
+  });
+
+  it("shares one device snapshot between concurrent browser requests", async () => {
+    const fixture = await gatewayFixture();
+    const received: ManagerMessage[] = [];
+    fixture.socket.on("message", (data) =>
+      received.push(JSON.parse(data.toString()) as ManagerMessage),
+    );
+    const leaving = new AbortController();
+    const first = hub!.relay(fixture.instanceId, {
+      type: "getProductSnapshot",
+    });
+    const abandoned = hub!
+      .relay(fixture.instanceId, { type: "getProductSnapshot" }, leaving.signal)
+      .catch((error: unknown) => error);
+    const second = hub!.relay(fixture.instanceId, {
+      type: "getProductSnapshot",
+    });
+    leaving.abort();
+    expect(await abandoned).toMatchObject({ reason: "cancelled" });
+    await waitUntil(() => received.length === 1);
+    const request = received[0]!;
+    if (request.type !== "request") throw new Error("Expected request");
+    fixture.socket.send(
+      JSON.stringify({
+        type: "response",
+        requestId: request.requestId,
+        response: { type: "error", code: "unavailable", message: "Shared." },
+      }),
+    );
+    await expect(first).resolves.toMatchObject({ message: "Shared." });
+    await expect(second).resolves.toMatchObject({ message: "Shared." });
+    expect(received).toHaveLength(1);
+  });
+
+  it("requests a fresh snapshot after another request settles", async () => {
+    const fixture = await gatewayFixture();
+    const respond = (request: ManagerMessage, message: string): void => {
+      if (request.type !== "request") throw new Error("Expected request");
+      fixture.socket.send(
+        JSON.stringify({
+          type: "response",
+          requestId: request.requestId,
+          response: { type: "error", code: "unavailable", message },
+        }),
+      );
+    };
+    const snapshotRequest = nextMessage(fixture.socket);
+    const stale = hub!.relay(fixture.instanceId, {
+      type: "getProductSnapshot",
+    });
+    const snapshot = await snapshotRequest;
+    const updateRequest = nextMessage(fixture.socket);
+    const update = hub!.relay(fixture.instanceId, { type: "installUpdate" });
+    respond(await updateRequest, "Updated.");
+    await update;
+    const freshRequest = nextMessage(fixture.socket);
+    const fresh = hub!.relay(fixture.instanceId, {
+      type: "getProductSnapshot",
+    });
+    respond(snapshot, "Stale.");
+    respond(await freshRequest, "Fresh.");
+    await expect(stale).resolves.toMatchObject({ message: "Stale." });
+    await expect(fresh).resolves.toMatchObject({ message: "Fresh." });
+  });
+
+  it("does not count responses to its own requests against the message budget", async () => {
+    const fixture = await gatewayFixture();
+    for (let index = 0; index < 300; index += 1) {
+      const incoming = nextMessage(fixture.socket);
+      const response = hub!.relay(fixture.instanceId, {
+        type: "installUpdate",
+      });
+      const request = await incoming;
+      if (request.type !== "request") throw new Error("Expected request");
+      fixture.socket.send(
+        JSON.stringify({
+          type: "response",
+          requestId: request.requestId,
+          response: { type: "error", code: "unavailable", message: "Busy." },
+        }),
+      );
+      await response;
+    }
+    expect(hub!.isOnline(fixture.instanceId)).toBe(true);
+  });
+
+  it("keeps the connection while large replies exceed the byte budget", async () => {
+    const fixture = await gatewayFixture();
+    const chunk = "x".repeat(256 * 1024);
+    for (let index = 0; index < 80; index += 1) {
+      const incoming = nextMessage(fixture.socket);
+      const response = hub!.relay(fixture.instanceId, {
+        type: "workspace",
+        request: { kind: "read", id: `operation-${index}`, offset: 0 },
+      });
+      const request = await incoming;
+      if (request.type !== "request") throw new Error("Expected request");
+      fixture.socket.send(
+        JSON.stringify({
+          type: "response",
+          requestId: request.requestId,
+          response: {
+            type: "workspace",
+            response: {
+              state: "complete",
+              chunk,
+              offset: 0,
+              total: chunk.length,
+            },
+          },
+        }),
+      );
+      await expect(response).resolves.toMatchObject({ type: "workspace" });
+    }
+    expect(hub!.isOnline(fixture.instanceId)).toBe(true);
   });
 
   it("limits buffered writes before a slow peer can grow memory", async () => {

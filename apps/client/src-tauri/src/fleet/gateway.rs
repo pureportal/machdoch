@@ -6,7 +6,7 @@ use std::{
 
 use futures_util::{SinkExt, StreamExt};
 use machdoch_fleet_protocol::{
-    serialize_host_message, HostErrorCode, HostMessage, HostResponse, ManagerMessage,
+    serialize_host_message, HostErrorCode, HostMessage, HostRequest, HostResponse, ManagerMessage,
     APP_UPDATE_CAPABILITY, GATEWAY_PROTOCOL_VERSION, MAX_GATEWAY_MESSAGE_BYTES, PRODUCT_CAPABILITY,
 };
 use tokio_tungstenite::{
@@ -33,9 +33,51 @@ const GATEWAY_WRITE_TIMEOUT: Duration = Duration::from_secs(10);
 const GATEWAY_IDLE_TIMEOUT: Duration = Duration::from_secs(60);
 const MAX_QUEUED_REQUESTS: usize = 32;
 const MAX_QUEUED_REQUEST_BYTES: usize = 2 * MAX_GATEWAY_MESSAGE_BYTES;
+const RECONNECT_DELAY_LIMIT: Duration = Duration::from_secs(30);
 // A disconnected generation may still be finishing disk I/O. Never start an unbounded
 // number of blocking workers across reconnects or configuration changes.
 static REQUEST_WORKER: tokio::sync::Semaphore = tokio::sync::Semaphore::const_new(1);
+const READ_WORKER_LIMIT: usize = 4;
+static READ_WORKERS: tokio::sync::Semaphore = tokio::sync::Semaphore::const_new(READ_WORKER_LIMIT);
+
+type RequestWork = tokio::task::JoinHandle<Result<String, String>>;
+
+fn waits_for_desktop(request: &HostRequest) -> bool {
+    matches!(
+        request,
+        HostRequest::ExecuteProductCommand { .. }
+            | HostRequest::OpenPreviewTunnel { .. }
+            | HostRequest::ValidatePreviewTarget { .. }
+            | HostRequest::InstallUpdate
+    )
+}
+
+fn spawn_request_work(
+    app_handle: &tauri::AppHandle,
+    state: &Arc<Mutex<FleetConnectionInner>>,
+    generation: u64,
+    permit: tokio::sync::SemaphorePermit<'static>,
+    request_id: String,
+    request: HostRequest,
+) -> RequestWork {
+    let app_handle = app_handle.clone();
+    let state = state.clone();
+    tokio::task::spawn_blocking(move || {
+        let _permit = permit;
+        let response = if is_current(&state, generation) {
+            crate::fleet_control::handle_fleet_request(&app_handle, request)
+        } else {
+            HostResponse::Error {
+                code: HostErrorCode::Unavailable,
+                message: "Fleet connection changed.".to_string(),
+            }
+        };
+        encode_host_message(&HostMessage::Response {
+            request_id,
+            response,
+        })
+    })
+}
 
 pub(super) async fn run(
     app_handle: tauri::AppHandle,
@@ -174,8 +216,10 @@ async fn connect_once(
     heartbeat.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
     let mut last_received = tokio::time::Instant::now();
     let mut requests = VecDeque::new();
+    let mut reads = VecDeque::new();
     let mut queued_bytes = 0usize;
-    let mut work: Option<tokio::task::JoinHandle<Result<String, String>>> = None;
+    let mut work: Option<RequestWork> = None;
+    let mut read_work = tokio::task::JoinSet::new();
 
     loop {
         if !is_current(state, generation) {
@@ -185,28 +229,38 @@ async fn connect_once(
             if let Ok(permit) = REQUEST_WORKER.try_acquire() {
                 let (request_id, request, bytes) = requests.pop_front().expect("queued request");
                 queued_bytes = queued_bytes.saturating_sub(bytes);
-                let app_handle = app_handle.clone();
-                let state = state.clone();
                 // Serialize disk-backed command work without blocking the async runtime or heartbeats.
-                work = Some(tokio::task::spawn_blocking(move || {
-                    let _permit = permit;
-                    let response = if is_current(&state, generation) {
-                        crate::fleet_control::handle_fleet_request(&app_handle, request)
-                    } else {
-                        HostResponse::Error {
-                            code: HostErrorCode::Unavailable,
-                            message: "Fleet connection changed.".to_string(),
-                        }
-                    };
-                    encode_host_message(&HostMessage::Response {
-                        request_id,
-                        response,
-                    })
-                }));
+                work = Some(spawn_request_work(
+                    app_handle, state, generation, permit, request_id, request,
+                ));
             }
+        }
+        while read_work.len() < READ_WORKER_LIMIT && !reads.is_empty() {
+            let Ok(permit) = READ_WORKERS.try_acquire() else {
+                break;
+            };
+            let (request_id, request, bytes) = reads.pop_front().expect("queued read");
+            queued_bytes = queued_bytes.saturating_sub(bytes);
+            read_work.spawn(spawn_request_work(
+                app_handle, state, generation, permit, request_id, request,
+            ));
         }
         tokio::select! {
             _ = REQUEST_WORKER.acquire(), if work.is_none() && !requests.is_empty() => {}
+            _ = READ_WORKERS.acquire(), if read_work.len() < READ_WORKER_LIMIT && !reads.is_empty() => {}
+            Some(completed) = read_work.join_next(), if !read_work.is_empty() => {
+                if !is_current(state, generation) {
+                    return ConnectionResult::Reset;
+                }
+                match completed {
+                    Ok(Ok(Ok(payload))) => {
+                        if send_message(&mut sender, Message::Text(payload.into()), GATEWAY_WRITE_TIMEOUT).await.is_err() {
+                            return ConnectionResult::Reconnect("Fleet gateway connection closed.".to_string());
+                        }
+                    }
+                    _ => return ConnectionResult::Reconnect("Fleet request worker failed.".to_string()),
+                }
+            }
             _ = heartbeat.tick() => {
                 if send_host_message(&mut sender, &HostMessage::Heartbeat { sent_at: now_seconds() }).await.is_err() {
                     return ConnectionResult::Reconnect("Fleet gateway connection closed.".to_string());
@@ -245,7 +299,7 @@ async fn connect_once(
                         }
                         match serde_json::from_str::<ManagerMessage>(&payload) {
                             Ok(ManagerMessage::Request { request_id, request }) => {
-                                if requests.len() >= MAX_QUEUED_REQUESTS || queued_bytes + payload.len() > MAX_QUEUED_REQUEST_BYTES {
+                                if requests.len() + reads.len() >= MAX_QUEUED_REQUESTS || queued_bytes + payload.len() > MAX_QUEUED_REQUEST_BYTES {
                                     let response = HostResponse::Error { code: HostErrorCode::Unavailable,
                                         message: "Fleet command queue is full; retry after pending requests finish.".to_string() };
                                     if send_host_message(&mut sender, &HostMessage::Response { request_id, response }).await.is_err() {
@@ -253,7 +307,11 @@ async fn connect_once(
                                     }
                                 } else {
                                     queued_bytes += payload.len();
-                                    requests.push_back((request_id, request, payload.len()));
+                                    if waits_for_desktop(&request) {
+                                        requests.push_back((request_id, request, payload.len()));
+                                    } else {
+                                        reads.push_back((request_id, request, payload.len()));
+                                    }
                                 }
                             }
                             Ok(ManagerMessage::Disconnect { reason }) => {
@@ -371,7 +429,7 @@ fn reconnect_backoff(previous: Duration, connected_for: Duration) -> Duration {
     if connected_for >= GATEWAY_IDLE_TIMEOUT {
         Duration::from_secs(1)
     } else {
-        (previous * 2).min(Duration::from_secs(60))
+        (previous * 2).min(RECONNECT_DELAY_LIMIT)
     }
 }
 
@@ -497,8 +555,8 @@ mod tests {
     #[test]
     fn reconnect_backoff_is_bounded_and_resets_after_a_healthy_connection() {
         assert_eq!(
-            reconnect_backoff(Duration::from_secs(60), Duration::from_secs(5)),
-            Duration::from_secs(60)
+            reconnect_backoff(Duration::from_secs(30), Duration::from_secs(5)),
+            RECONNECT_DELAY_LIMIT
         );
         assert_eq!(
             reconnect_backoff(Duration::from_secs(4), Duration::from_secs(5)),
