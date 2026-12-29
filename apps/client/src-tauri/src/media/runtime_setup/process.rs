@@ -7,6 +7,8 @@ use std::{
 
 use machdoch_process::SupervisedChild;
 
+use crate::inference::MODEL_PROCESS_STOP_TIMEOUT;
+
 use super::super::MediaResult;
 use super::{retain_diagnostic_context, MAX_DIAGNOSTIC_CHARS, OUTPUT_OMITTED};
 
@@ -82,7 +84,8 @@ pub(super) fn run(command: &mut Command, timeout: Duration) -> MediaResult<Strin
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
     let mut child = SupervisedChild::spawn_with_required_isolation(command)
-        .map_err(|error| format!("Could not start setup process: {error}"))?;
+        .map_err(|error| format!("Could not start setup process: {error}"))?
+        .with_forced_termination_timeout(MODEL_PROCESS_STOP_TIMEOUT);
     let stdout = child.stdout.take().ok_or("Setup stdout is unavailable")?;
     let stderr = child.stderr.take().ok_or("Setup stderr is unavailable")?;
     let stdout_reader = thread::spawn(move || drain(stdout));

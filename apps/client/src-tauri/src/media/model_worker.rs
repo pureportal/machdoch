@@ -8,6 +8,8 @@ use std::{
 
 use machdoch_process::SupervisedChild;
 
+use crate::inference::MODEL_PROCESS_STOP_TIMEOUT;
+
 use super::{
     worker_deadline::WorkerDeadline,
     worker_output::{worker_failure_with_diagnostics, WorkerProgress},
@@ -36,7 +38,8 @@ impl ResidentWorker {
             .stdout(Stdio::piped())
             .stderr(Stdio::piped());
         let mut child = SupervisedChild::spawn_with_required_isolation(&mut command)
-            .map_err(|error| format!("Could not start model worker: {error}"))?;
+            .map_err(|error| format!("Could not start model worker: {error}"))?
+            .with_forced_termination_timeout(MODEL_PROCESS_STOP_TIMEOUT);
         let stdout = child
             .stdout
             .take()

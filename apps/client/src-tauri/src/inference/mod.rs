@@ -18,12 +18,18 @@ pub(crate) mod tiles;
 pub(crate) mod wan_vae;
 pub(crate) mod weights;
 
-use std::sync::{Arc, RwLock, RwLockReadGuard, RwLockWriteGuard, TryLockError};
+use std::{
+    sync::{Arc, PoisonError, RwLock, RwLockReadGuard, RwLockWriteGuard, TryLockError},
+    time::Duration,
+};
 
 use crate::install::{
     self,
     manager::{DerivedHandler, DerivedJob},
 };
+
+/// How long a stopped model process may take to give back its memory.
+pub(crate) const MODEL_PROCESS_STOP_TIMEOUT: Duration = Duration::from_secs(60);
 
 fn prepare_weights(job: &DerivedJob) -> Result<(), String> {
     let model = job

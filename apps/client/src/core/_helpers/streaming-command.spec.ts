@@ -34,7 +34,7 @@ it("settles when neither the child nor its cleanup helper emits close", async ()
   );
   const result = runStreamingCommand("test", [], options);
   const assertion = expect(result).rejects.toMatchObject({ timedOut: true });
-  await vi.advanceTimersByTimeAsync(4_000);
+  await vi.advanceTimersByTimeAsync(20_000);
   await assertion;
   expect(child.stdout.destroyed).toBe(true);
   expect(child.stderr.destroyed).toBe(true);
@@ -191,7 +191,7 @@ it("cleans up the process when an output pipe fails", async () => {
   });
   const assertion = expect(result).rejects.toThrow("pipe failed");
   child.stdout.emit("error", new Error("pipe failed"));
-  await vi.advanceTimersByTimeAsync(4_000);
+  await vi.advanceTimersByTimeAsync(20_000);
   await assertion;
   expect(child.stdout.destroyed).toBe(true);
 });

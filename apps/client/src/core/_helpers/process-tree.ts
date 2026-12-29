@@ -1,6 +1,6 @@
 import { spawn, type ChildProcess } from "node:child_process";
 
-const TREE_KILL_TIMEOUT_MS = 2_000;
+const TREE_KILL_TIMEOUT_MS = 15_000;
 const TERMINATION_GRACE_MS = 500;
 
 // The child must have been launched with detached: true on POSIX. Always
