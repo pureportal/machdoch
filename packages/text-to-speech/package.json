@@ -1,6 +1,6 @@
 {
   "name": "@machdoch/text-to-speech",
-  "version": "54.0.0",
+  "version": "54.0.1",
   "license": "SEE LICENSE IN LICENSE.md",
   "private": true,
   "type": "module",
