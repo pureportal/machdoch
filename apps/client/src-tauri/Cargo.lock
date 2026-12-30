@@ -4481,7 +4481,7 @@ dependencies = [
 
 [[package]]
 name = "machdoch"
-version = "53.0.0"
+version = "54.0.0"
 dependencies = [
  "argon2",
  "aws-lc-rs",
