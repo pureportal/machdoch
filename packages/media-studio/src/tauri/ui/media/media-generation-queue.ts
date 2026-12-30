@@ -79,7 +79,6 @@ const ACTIVE_STATUSES: ReadonlySet<MediaRuntimeRunStatus> = new Set([
   "queued",
   "running",
   "canceling",
-  "needs-review",
   "waiting-for-review",
 ]);
 

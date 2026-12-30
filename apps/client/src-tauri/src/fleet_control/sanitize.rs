@@ -757,8 +757,8 @@ fn sanitize_shell_media_run(mut run: FleetShellMediaRun) -> Option<FleetShellMed
         return None;
     }
     run.status = match run.status.as_str() {
-        "queued" | "running" | "needs-review" | "waiting-for-review" | "canceling"
-        | "completed" | "failed" | "canceled" => run.status,
+        "queued" | "running" | "waiting-for-review" | "canceling" | "completed" | "failed"
+        | "canceled" => run.status,
         _ => "failed".to_string(),
     };
     run.created_at = sanitize_text(run.created_at, 80);

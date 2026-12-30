@@ -1006,8 +1006,6 @@ pub(crate) struct MediaProviderJobRecord {
     accepted_at: Option<String>,
     retention_expires_at: Option<String>,
     late_success: bool,
-    review_required: bool,
-    review_reason: Option<String>,
     error: Option<String>,
     failure: Option<MediaError>,
     policy: MediaProviderPolicySnapshot,
@@ -1585,13 +1583,6 @@ pub(crate) struct MediaSvgReferenceInput {
 
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub(crate) struct ResolveProviderReviewRequest {
-    provider_job_id: String,
-    action: String,
-}
-
-#[derive(Debug, Clone, Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub(crate) struct MediaHumanReviewDecisionRequest {
     review_id: String,
     decision_id: String,
@@ -1766,7 +1757,6 @@ impl EnqueueMockRemoteRunRequest {
         if !matches!(
             self.scenario.as_str(),
             "success"
-                | "acceptance-unknown"
                 | "crash-before-submit"
                 | "crash-during-submit"
                 | "crash-after-acceptance"
@@ -4249,14 +4239,12 @@ pub(crate) async fn media_generate_images(
                 let failure_paths = paths.clone();
                 let run_id = request.run_id.clone();
                 let failure_diagnostic = failure.diagnostic.clone();
-                let acceptance_unknown = failure.acceptance_unknown;
                 let provider_request_id = failure.provider_request_id.clone();
                 let recorded = tauri::async_runtime::spawn_blocking(move || {
                     database::fail_remote_image_generation(
                         &failure_paths,
                         &run_id,
                         &failure_diagnostic,
-                        acceptance_unknown,
                         provider_request_id.as_deref(),
                     )
                 })
@@ -4325,7 +4313,6 @@ pub(crate) async fn media_generate_images(
                         &failure_paths,
                         &run_id,
                         &failure_diagnostic,
-                        true,
                         provider_request_id.as_deref(),
                     )
                 })
@@ -4703,14 +4690,12 @@ pub(crate) async fn media_generate_svg(
                     let failure_paths = paths.clone();
                     let run_id = request.run_id.clone();
                     let diagnostic = failure.diagnostic.clone();
-                    let acceptance_unknown = failure.acceptance_unknown;
                     let provider_request_id = failure.provider_request_id.clone();
                     tauri::async_runtime::spawn_blocking(move || {
                         database::fail_remote_image_generation(
                             &failure_paths,
                             &run_id,
                             &diagnostic,
-                            acceptance_unknown,
                             provider_request_id.as_deref(),
                         )
                     })
@@ -4769,7 +4754,6 @@ pub(crate) async fn media_generate_svg(
                         &failure_paths,
                         &run_id,
                         &failure_diagnostic,
-                        true,
                         batch_request_id.as_deref(),
                     )
                 })
@@ -4847,14 +4831,12 @@ pub(crate) async fn media_execute_remote_image_edit_flow(
                 let failure_paths = paths.clone();
                 let run_id = request.run_id.clone();
                 let failure_diagnostic = failure.diagnostic.clone();
-                let acceptance_unknown = failure.acceptance_unknown;
                 let provider_request_id = failure.provider_request_id.clone();
                 let recorded = tauri::async_runtime::spawn_blocking(move || {
                     database::fail_remote_image_generation(
                         &failure_paths,
                         &run_id,
                         &failure_diagnostic,
-                        acceptance_unknown,
                         provider_request_id.as_deref(),
                     )
                 })
@@ -4924,7 +4906,6 @@ pub(crate) async fn media_execute_remote_image_edit_flow(
                         &failure_paths,
                         &run_id,
                         &failure_diagnostic,
-                        true,
                         provider_request_id.as_deref(),
                     )
                 })
@@ -4960,46 +4941,6 @@ pub(crate) fn media_enqueue_mock_remote_run(
             provider_mock::enqueue(&paths, &request)?;
             spawn_provider_worker(app, request.run_id.clone())?;
             database::get_run_detail(&paths, &request.run_id)
-        })(),
-    )
-}
-
-#[tauri::command]
-pub(crate) fn media_resolve_provider_review(
-    app: AppHandle,
-    mut request: ResolveProviderReviewRequest,
-) -> MediaCommandResult<MediaRunDetail> {
-    command_result(
-        "media_resolve_provider_review",
-        (|| {
-            request.provider_job_id =
-                required_text("providerJobId", &request.provider_job_id, 256)?;
-            request.action = required_text("action", &request.action, 64)?;
-            let paths = MediaRuntimePaths::resolve(&app)?;
-            database::ensure_initialized(&paths)?;
-            let scenario = database::open(&paths)?
-                .query_row(
-                    "SELECT scenario FROM provider_jobs WHERE id = ?1",
-                    rusqlite::params![request.provider_job_id],
-                    |row| row.get::<_, String>(0),
-                )
-                .map_err(|error| format!("failed to inspect provider review adapter: {error}"))?;
-            let run_id = if provider_images::is_remote_image_model(&scenario)
-                || scenario.starts_with("quiver:")
-                || scenario.starts_with("recraft:")
-                || scenario.starts_with("local-svg:")
-            {
-                database::resolve_synchronous_provider_review(
-                    &paths,
-                    &request.provider_job_id,
-                    &request.action,
-                )?
-            } else {
-                let run_id = provider_mock::resolve_review(&paths, &request)?;
-                spawn_provider_worker(app, run_id.clone())?;
-                run_id
-            };
-            database::get_run_detail(&paths, &run_id)
         })(),
     )
 }

@@ -670,9 +670,7 @@ export const MediaGenerateView = ({
     : target === "video"
       ? "Starting image"
       : "Reference images";
-  const runNeedsReview =
-    generationJob?.status === "needs-review" ||
-    generationJob?.status === "waiting-for-review";
+  const runNeedsReview = generationJob?.status === "waiting-for-review";
   const runFailed = generationJob?.status === "failed";
   const runCanceled = generationJob?.status === "canceled";
   const runMessage =

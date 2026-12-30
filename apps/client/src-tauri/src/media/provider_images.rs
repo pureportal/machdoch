@@ -38,23 +38,13 @@ pub(crate) struct GeneratedImageBatch {
 #[derive(Debug)]
 pub(crate) struct ImageGenerationFailure {
     pub(crate) diagnostic: String,
-    pub(crate) acceptance_unknown: bool,
     pub(crate) provider_request_id: Option<String>,
 }
 
 impl ImageGenerationFailure {
-    pub(crate) fn rejected(diagnostic: String, provider_request_id: Option<String>) -> Self {
+    pub(crate) fn new(diagnostic: String, provider_request_id: Option<String>) -> Self {
         Self {
             diagnostic,
-            acceptance_unknown: false,
-            provider_request_id,
-        }
-    }
-
-    pub(crate) fn unknown(diagnostic: String, provider_request_id: Option<String>) -> Self {
-        Self {
-            diagnostic,
-            acceptance_unknown: true,
             provider_request_id,
         }
     }
@@ -140,11 +130,7 @@ pub(crate) async fn publish_image(
         let cutout_format = output_format.to_string();
         let model_priority = subject_cutout_model_priority.to_vec();
         let transparent = tauri::async_runtime::spawn_blocking(move || {
-            subject_cutout::cutout_encoded(
-                &cutout_source,
-                &cutout_format,
-                &model_priority,
-            )
+            subject_cutout::cutout_encoded(&cutout_source, &cutout_format, &model_priority)
         })
         .await
         .map_err(|error| {

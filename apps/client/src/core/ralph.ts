@@ -662,7 +662,7 @@ export interface RalphInputRequest {
     maxTurns: number;
   };
   mediaFlow?: {
-    stage: "preflight" | "human-review" | "provider-review";
+    stage: "preflight" | "human-review";
     flowId: string;
     revisionId: string;
     runId: string;
@@ -13924,7 +13924,6 @@ interface RalphMediaBridgeRunDetail {
   status:
     | "queued"
     | "running"
-    | "needs-review"
     | "waiting-for-review"
     | "canceling"
     | "completed"
@@ -14285,10 +14284,7 @@ const executeMediaFlowBlock = async (
     );
   }
 
-  if (
-    detail.status === "waiting-for-review" ||
-    detail.status === "needs-review"
-  ) {
+  if (detail.status === "waiting-for-review") {
     if (response?.action === "cancel") {
       return {
         blockId: block.id,
@@ -14299,16 +14295,12 @@ const executeMediaFlowBlock = async (
         data: { runId, mediaRunContinues: true },
       };
     }
-    const stage =
-      detail.status === "waiting-for-review"
-        ? "human-review"
-        : "provider-review";
     return {
       kind: "input-wait",
       request:
         pendingInput?.mediaFlow?.runId === runId
           ? pendingInput
-          : createRalphMediaInputRequest(block, context, runId, stage),
+          : createRalphMediaInputRequest(block, context, runId, "human-review"),
       summary: `${block.title} requires a Media Studio review for run ${runId}.`,
     };
   }

@@ -8,6 +8,45 @@ import type {
 import { Button } from "../../components/ui/button";
 import { AppNotification } from "../../components/ui/notification";
 
+export const MediaErrorTechnicalDetails = ({
+  error,
+}: {
+  error: MediaErrorDetail;
+}): JSX.Element => (
+  <details className="mt-1 text-xs text-slate-400">
+    <summary className="cursor-pointer select-none outline-none hover:text-slate-200 focus-visible:text-slate-200">
+      Technical details
+    </summary>
+    <CopyContextMenu
+      values={[
+        {
+          label: "Copy diagnostic",
+          value: [
+            error.code,
+            error.technicalDiagnostic,
+            error.context.operation,
+            error.context.runId,
+            error.context.nodeId,
+          ]
+            .filter(Boolean)
+            .join("\n"),
+        },
+      ]}
+    >
+      <div className="mt-2 rounded-lg border border-slate-800 bg-slate-950/45 p-2.5 font-mono">
+        <p className="whitespace-pre-wrap break-words leading-4">
+          {error.code} · {error.technicalDiagnostic}
+        </p>
+        <p className="mt-1.5 break-words text-slate-500">
+          operation {error.context.operation ?? "unknown"}
+          {error.context.runId ? ` · run ${error.context.runId}` : ""}
+          {error.context.nodeId ? ` · node ${error.context.nodeId}` : ""}
+        </p>
+      </div>
+    </CopyContextMenu>
+  </details>
+);
+
 interface MediaErrorNoticeProps {
   error: MediaErrorDetail;
   onAction: (action: MediaErrorAction["id"]) => void;
@@ -21,6 +60,7 @@ export const MediaErrorNotice = ({
 }: MediaErrorNoticeProps): JSX.Element => (
   <AppNotification
     tone="error"
+    presentation="floating"
     title={
       error.code === "QUALITY_GATE_FAILED"
         ? "Quality checks stopped this run."
@@ -30,7 +70,7 @@ export const MediaErrorNotice = ({
     dismissAfterMs={null}
     dismissLabel="Dismiss Media Studio error"
     onDismiss={onDismiss}
-    className="mx-5 mt-4 w-auto shrink-0 shadow-lg shadow-slate-950/20"
+    className="absolute inset-x-4 top-4 z-40 mx-auto max-h-[calc(100%-2rem)] w-auto max-w-xl overflow-y-auto"
   >
     {error.partialOutputsExist ? (
       <p className="mt-1.5 text-xs text-rose-100/65">
@@ -75,37 +115,8 @@ export const MediaErrorNotice = ({
       </div>
     ) : null}
 
-    <details className="mt-3 text-[9px] text-slate-500">
-      <summary className="cursor-pointer select-none outline-none hover:text-slate-300 focus-visible:text-slate-200">
-        Technical details
-      </summary>
-      <CopyContextMenu
-        values={[
-          {
-            label: "Copy diagnostic",
-            value: [
-              error.code,
-              error.technicalDiagnostic,
-              error.context.operation,
-              error.context.runId,
-              error.context.nodeId,
-            ]
-              .filter(Boolean)
-              .join("\n"),
-          },
-        ]}
-      >
-        <div className="mt-2 rounded-lg border border-slate-800 bg-slate-950/45 p-2.5">
-          <p className="break-words font-mono leading-4 text-slate-400">
-            {error.code} · {error.technicalDiagnostic}
-          </p>
-          <p className="mt-1.5 font-mono text-[8px] text-slate-600">
-            operation {error.context.operation ?? "unknown"}
-            {error.context.runId ? ` · run ${error.context.runId}` : ""}
-            {error.context.nodeId ? ` · node ${error.context.nodeId}` : ""}
-          </p>
-        </div>
-      </CopyContextMenu>
-    </details>
+    <div className="mt-2">
+      <MediaErrorTechnicalDetails error={error} />
+    </div>
   </AppNotification>
 );

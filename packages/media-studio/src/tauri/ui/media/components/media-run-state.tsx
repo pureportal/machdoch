@@ -32,11 +32,6 @@ export const MEDIA_RUN_STATES: Record<
     icon: LoaderCircle,
     color: "text-amber-300",
   },
-  "needs-review": {
-    label: "Needs review",
-    icon: ShieldAlert,
-    color: "text-amber-300",
-  },
   "waiting-for-review": {
     label: "Waiting for review",
     icon: MessageSquareText,

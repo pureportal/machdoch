@@ -9,10 +9,10 @@ import {
 } from "react";
 import type {
   MediaAssetRecord,
+  MediaErrorAction,
   MediaHumanReviewDecisionRequest,
   MediaRunDetail,
   MediaRunRecord,
-  MediaProviderReviewAction,
 } from "../../../../core/media/contracts.js";
 import { paginateMediaItems } from "../../../../core/media/gallery.js";
 import { matchesMediaRunQuery } from "../../../../core/media/run-library.js";
@@ -49,11 +49,7 @@ export interface MediaRunsViewProps {
   onSelect: (runId: string) => void;
   onCancel: (runId: string) => void;
   onRetry: (runId: string) => void;
-  onResolveProviderReview: (
-    providerJobId: string,
-    action: MediaProviderReviewAction,
-  ) => void;
-  providerReviewPending: boolean;
+  onErrorAction: (action: MediaErrorAction["id"]) => void;
   onResolveHumanReview: (request: MediaHumanReviewDecisionRequest) => void;
   humanReviewPending: boolean;
   onInspectInFlow: (run: MediaRunDetail) => void;
@@ -285,35 +281,41 @@ export const MediaRunsView = (props: MediaRunsViewProps): JSX.Element => {
                 {selectedRunLoading ? "Run details" : selectedRun?.flowName}
               </DialogTitle>
             </DialogHeader>
-            <div className="min-h-0 overflow-y-auto overscroll-contain">
+            <div className="relative flex min-h-0 flex-col">
               {props.errorNotice}
-              {selectedRunLoading ? (
-                <div
-                  role="status"
-                  className="flex items-center gap-2 p-6 text-sm text-slate-400"
-                >
-                  <LoaderCircle className="size-4 motion-safe:animate-spin" />
-                  Loading run…
-                </div>
-              ) : selectedRun ? (
-                <MediaRunInspector
-                  {...props}
-                  key={selectedRun.id}
-                  run={selectedRun}
-                  onOpenAsset={(asset) => {
-                    onClose();
-                    props.onOpenAsset(asset);
-                  }}
-                  onInspectInFlow={(run) => {
-                    onClose();
-                    props.onInspectInFlow(run);
-                  }}
-                  onReuseSettings={(runId) => {
-                    onClose();
-                    props.onReuseSettings(runId);
-                  }}
-                />
-              ) : null}
+              <div className="min-h-0 overflow-y-auto overscroll-contain">
+                {selectedRunLoading ? (
+                  <div
+                    role="status"
+                    className="flex items-center gap-2 p-6 text-sm text-slate-400"
+                  >
+                    <LoaderCircle className="size-4 motion-safe:animate-spin" />
+                    Loading run…
+                  </div>
+                ) : selectedRun ? (
+                  <MediaRunInspector
+                    {...props}
+                    key={selectedRun.id}
+                    run={selectedRun}
+                    onOpenAsset={(asset) => {
+                      onClose();
+                      props.onOpenAsset(asset);
+                    }}
+                    onInspectInFlow={(run) => {
+                      onClose();
+                      props.onInspectInFlow(run);
+                    }}
+                    onReuseSettings={(runId) => {
+                      onClose();
+                      props.onReuseSettings(runId);
+                    }}
+                    onErrorAction={(action) => {
+                      onClose();
+                      props.onErrorAction(action);
+                    }}
+                  />
+                ) : null}
+              </div>
             </div>
           </DialogContent>
         </Dialog>

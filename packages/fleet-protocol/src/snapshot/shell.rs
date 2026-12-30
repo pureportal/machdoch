@@ -593,7 +593,6 @@ fn media() -> Shape {
                         enumeration(&[
                             "queued",
                             "running",
-                            "needs-review",
                             "waiting-for-review",
                             "canceling",
                             "completed",

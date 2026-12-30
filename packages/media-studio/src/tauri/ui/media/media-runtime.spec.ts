@@ -94,10 +94,10 @@ describe("media runtime error normalization", () => {
   it("preserves validated structured native errors and safely contains unstructured failures", () => {
     const nativeFailure = {
       schemaVersion: 1 as const,
-      code: "REMOTE_RETRY_COST_RISK" as const,
+      code: "PROVIDER_REQUEST_FAILED" as const,
       category: "provider" as const,
-      message: "Retrying could create a duplicate remote charge.",
-      technicalDiagnostic: "acceptance is unknown",
+      message: "The media provider rejected the request.",
+      technicalDiagnostic: "OpenAI provider failed",
       context: {
         nodeId: "node:generate",
         providerId: "provider:test",
@@ -107,13 +107,13 @@ describe("media runtime error normalization", () => {
         assetId: null,
         operation: "media_retry_run",
       },
-      retryability: "reconcile-first" as const,
+      retryability: "after-user-action" as const,
       partialOutputsExist: true,
       suggestedActions: [
         {
           id: "review-run" as const,
-          label: "Review provider job",
-          description: "Reconcile before retrying.",
+          label: "Review run",
+          description: "Review the run.",
         },
       ],
     };

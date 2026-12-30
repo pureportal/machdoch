@@ -155,7 +155,7 @@ fn decode_images(
 ) -> Result<DecodedImages, ImageGenerationFailure> {
     let parsed = serde_json::from_value::<KitImageResult>(result.map_err(kit_failure)?).map_err(
         |error| {
-            ImageGenerationFailure::unknown(
+            ImageGenerationFailure::new(
                 format!("OpenAI provider failed to return a valid image response: {error}"),
                 None,
             )
@@ -163,7 +163,7 @@ fn decode_images(
     )?;
     let provider_request_id = parsed.request_id;
     if parsed.images.len() != output_count as usize {
-        return Err(ImageGenerationFailure::unknown(
+        return Err(ImageGenerationFailure::new(
             format!(
                 "OpenAI provider failed to return the requested image count: received {} after requesting {}",
                 parsed.images.len(),
@@ -176,7 +176,7 @@ fn decode_images(
     for (index, image) in parsed.images.into_iter().enumerate() {
         let encoded = image.data.trim();
         if encoded.len() > max_base64_len(MAX_IMAGE_BYTES) {
-            return Err(ImageGenerationFailure::unknown(
+            return Err(ImageGenerationFailure::new(
                 format!(
                     "OpenAI provider failed output validation: output {} exceeds the {} MB image limit",
                     index + 1,
@@ -186,7 +186,7 @@ fn decode_images(
             ));
         }
         let bytes = BASE64_STANDARD.decode(encoded).map_err(|error| {
-            ImageGenerationFailure::unknown(
+            ImageGenerationFailure::new(
                 format!(
                     "OpenAI provider failed output validation for image {}: {error}",
                     index + 1
@@ -195,7 +195,7 @@ fn decode_images(
             )
         })?;
         if bytes.is_empty() || bytes.len() > MAX_IMAGE_BYTES {
-            return Err(ImageGenerationFailure::unknown(
+            return Err(ImageGenerationFailure::new(
                 format!(
                     "OpenAI provider failed output validation: output {} has an invalid encoded size",
                     index + 1
@@ -231,7 +231,7 @@ async fn publish(
         )
         .await
         .map_err(|diagnostic| {
-            ImageGenerationFailure::unknown(diagnostic, provider_request_id.clone())
+            ImageGenerationFailure::new(diagnostic, provider_request_id.clone())
         })?;
         assets.push(asset);
     }
@@ -249,16 +249,12 @@ fn kit_failure(failure: AiKitFailure) -> ImageGenerationFailure {
     let diagnostic = match failure.code.as_str() {
         "quota_exceeded" => format!("OpenAI provider quota exceeded: {message}"),
         "rate_limited" => format!("OpenAI provider rate limit reached: {message}"),
-        _ if failure.uncertain => format!(
-            "OpenAI request acceptance is unknown; retry could create a duplicate provider charge: {message}"
-        ),
+        _ if failure.uncertain => {
+            format!("OpenAI provider failed to complete the image request: {message}")
+        }
         _ => format!("OpenAI provider rejected the image request: {message}"),
     };
-    if failure.uncertain {
-        ImageGenerationFailure::unknown(diagnostic, failure.request_id)
-    } else {
-        ImageGenerationFailure::rejected(diagnostic, failure.request_id)
-    }
+    ImageGenerationFailure::new(diagnostic, failure.request_id)
 }
 
 fn billed_request(request: &GenerateMediaImagesRequest) -> BilledImageRequest<'_> {
@@ -325,7 +321,7 @@ pub(crate) fn policy_snapshot() -> MediaProviderPolicySnapshot {
         endpoint_version: ENDPOINT_VERSION.to_string(),
         region: "OpenAI-managed".to_string(),
         idempotency_mode: "none".to_string(),
-        retry_policy: "The Images API does not document an idempotency key or request lookup for this operation. Possible acceptance is quarantined for explicit review and never resubmitted automatically.".to_string(),
+        retry_policy: "Image requests are never resubmitted automatically.".to_string(),
         cancellation_semantics: "The synchronous Images API request cannot be cancelled after provider acceptance; a completed response is ingested immediately.".to_string(),
         input_retention_seconds: None,
         output_retention_seconds: None,

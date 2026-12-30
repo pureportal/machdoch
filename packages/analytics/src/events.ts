@@ -8,7 +8,6 @@ import {
 const activeStatuses = new Set([
   "queued",
   "running",
-  "needs-review",
   "waiting-for-review",
   "canceling",
   "active",

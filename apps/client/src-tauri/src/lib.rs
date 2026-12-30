@@ -498,7 +498,6 @@ pub fn run() {
             media::media_read_quality_report,
             media::media_retry_fixture_run,
             media::media_resolve_human_review,
-            media::media_resolve_provider_review,
             media::media_wake_provider_reconciliation,
             media::media_transform_image,
             fleet::enroll_cloud_server,

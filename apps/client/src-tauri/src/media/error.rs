@@ -31,7 +31,6 @@ pub(crate) enum MediaErrorCode {
     ProviderRequestFailed,
     RemoteUploadNotAllowed,
     RemoteOutputExpired,
-    RemoteRetryCostRisk,
     UnsupportedCapability,
     UnsupportedHardware,
     UnsupportedRuntimeVariant,
@@ -276,13 +275,6 @@ fn classify(operation: &str, diagnostic: &str) -> MediaErrorCode {
         && (diagnostic.contains("rejected") || diagnostic.contains("failed"))
     {
         return MediaErrorCode::ProviderRequestFailed;
-    }
-    if diagnostic.contains("retry")
-        && (diagnostic.contains("paid")
-            || diagnostic.contains("charge")
-            || diagnostic.contains("acceptance"))
-    {
-        return MediaErrorCode::RemoteRetryCostRisk;
     }
     if diagnostic.contains("expired") && diagnostic.contains("result") {
         return MediaErrorCode::RemoteOutputExpired;
@@ -553,16 +545,6 @@ fn presentation(
                 "open-provider-settings",
                 "Provider settings",
                 "Configure credentials without storing them in the media flow.",
-            )],
-        ),
-        Code::RemoteRetryCostRisk => (
-            Category::Provider,
-            "Retrying could create a duplicate remote charge.",
-            Retry::ReconcileFirst,
-            vec![Action::new(
-                "review-run",
-                "Review provider job",
-                "Reconcile the original provider request before approving a new paid attempt.",
             )],
         ),
         Code::ProviderRateLimited => (
@@ -849,17 +831,6 @@ mod tests {
                 .message
                 .ends_with("Review the image and gate settings."));
         }
-    }
-
-    #[test]
-    fn classifies_paid_retry_as_reconcile_first() {
-        let error = MediaError::from_internal(
-            "media_resolve_provider_review",
-            "retry would duplicate a paid remote charge after acceptance",
-        );
-        assert_eq!(error.code, MediaErrorCode::RemoteRetryCostRisk);
-        assert_eq!(error.retryability, MediaErrorRetryability::ReconcileFirst);
-        assert_eq!(error.suggested_actions[0].id, "review-run");
     }
 
     #[test]

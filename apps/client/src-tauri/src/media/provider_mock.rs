@@ -6,7 +6,7 @@ use sha2::{Digest as _, Sha256};
 
 use super::{
     database, executor, EnqueueMockRemoteRunRequest, MediaProviderPolicySnapshot, MediaResult,
-    MediaRuntimePaths, ResolveProviderReviewRequest,
+    MediaRuntimePaths,
 };
 
 const ADAPTER_ID: &str = "mock.remote-image";
@@ -69,7 +69,7 @@ pub(crate) fn enqueue(
         if let Some(snapshot) = request.plan_snapshot.as_ref() {
             database::seed_node_executions(&transaction, &request.run_id, snapshot, "pending")?;
         }
-        insert_provider_attempt(&transaction, request, 1, &timestamp)?;
+        insert_provider_attempt(&transaction, request, &timestamp)?;
         append_event(
             &transaction,
             &request.run_id,
@@ -96,29 +96,29 @@ pub(crate) fn enqueue(
 fn insert_provider_attempt(
     transaction: &Transaction<'_>,
     request: &EnqueueMockRemoteRunRequest,
-    attempt: u32,
     timestamp: &str,
-) -> MediaResult<String> {
-    let job_id = format!("provider:{}:{attempt}", request.run_id);
+) -> MediaResult<()> {
     let request_digest = format!(
         "{:x}",
         Sha256::digest(
             format!(
-                "machdoch-mock-provider-v1\0{}\0{}\0{}\0{}",
-                request.prompt, request.aspect_ratio, request.output_count, attempt
+                "machdoch-mock-provider-v1\0{}\0{}\0{}",
+                request.prompt, request.aspect_ratio, request.output_count
             )
             .as_bytes()
         )
     );
-    let idempotency_key = format!("media-{}-{attempt}", &request_digest[..24]);
+    let idempotency_key = format!("media-{}", &request_digest[..24]);
     let policy = MediaProviderPolicySnapshot {
         adapter_id: ADAPTER_ID.to_string(),
         adapter_version: ADAPTER_VERSION.to_string(),
         endpoint_version: ENDPOINT_VERSION.to_string(),
         region: "fixture-local".to_string(),
         idempotency_mode: "provider-key".to_string(),
-        retry_policy: "No resubmission after possible acceptance; reconcile by idempotency key first. Polls use a persisted minimum interval and bounded deadline.".to_string(),
-        cancellation_semantics: "Best effort. A late provider success is still ingested and visibly flagged.".to_string(),
+        retry_policy: "Polls use a persisted minimum interval and bounded deadline.".to_string(),
+        cancellation_semantics:
+            "Best effort. A late provider success is still ingested and visibly flagged."
+                .to_string(),
         input_retention_seconds: Some(0),
         output_retention_seconds: Some(3_600),
         output_visibility: "private-signed-url".to_string(),
@@ -139,11 +139,10 @@ fn insert_provider_attempt(
                id, run_id, attempt, status, scenario, request_digest, idempotency_key,\n\
                estimated_cost_min, estimated_cost_max, currency, reconciliation_deadline, policy_json,\n\
                created_at, updated_at\n\
-             ) VALUES (?1, ?2, ?3, 'prepared', ?4, ?5, ?6, 0.02, 0.04, 'USD', ?7, ?8, ?9, ?9)",
+             ) VALUES (?1, ?2, 1, 'prepared', ?3, ?4, ?5, 0.02, 0.04, 'USD', ?6, ?7, ?8, ?8)",
             params![
-                job_id,
+                format!("provider:{}:1", request.run_id),
                 request.run_id,
-                attempt,
                 request.scenario,
                 request_digest,
                 idempotency_key,
@@ -153,50 +152,28 @@ fn insert_provider_attempt(
             ],
         )
         .map_err(|error| format!("failed to prepare provider attempt: {error}"))?;
-    Ok(job_id)
+    Ok(())
 }
 
 pub(crate) fn recover_interrupted(paths: &MediaRuntimePaths) -> MediaResult<Vec<String>> {
+    for (job_id, run_id) in list_submitting_jobs(paths)? {
+        finish_terminal(
+            paths,
+            &run_id,
+            &job_id,
+            "failed",
+            "failed",
+            "Interrupted; run again",
+            "run_interrupted",
+            "Generation stopped with the desktop. Run it again.",
+            Some("Generation was interrupted before its outputs were published."),
+        )?;
+    }
     let mut connection = database::open(paths)?;
     let transaction = connection
         .transaction()
         .map_err(|error| format!("failed to begin provider recovery: {error}"))?;
     let timestamp = database::now();
-    let submitting = collect_ids(
-        &transaction,
-        "SELECT id FROM provider_jobs WHERE status = 'submitting'",
-    )?;
-    for job_id in submitting {
-        let run_id = transaction
-            .query_row(
-                "SELECT run_id FROM provider_jobs WHERE id = ?1",
-                params![job_id],
-                |row| row.get::<_, String>(0),
-            )
-            .map_err(|error| format!("failed to locate submitting provider run: {error}"))?;
-        transaction
-            .execute(
-                "UPDATE provider_jobs SET status = 'acceptance-unknown', review_required = 1,\n\
-                   review_reason = 'The process stopped after submission began and before acceptance was durably confirmed.',\n\
-                   next_poll_at = NULL, updated_at = ?2 WHERE id = ?1",
-                params![job_id, timestamp],
-            )
-            .map_err(|error| format!("failed to quarantine uncertain provider submission: {error}"))?;
-        transaction
-            .execute(
-                "UPDATE runs SET status = 'needs-review', current_step = 'Provider acceptance requires review', updated_at = ?2 WHERE id = ?1",
-                params![run_id, timestamp],
-            )
-            .map_err(|error| format!("failed to mark provider review state: {error}"))?;
-        append_event(
-            &transaction,
-            &run_id,
-            "provider_acceptance_unknown",
-            "Startup recovery found an incomplete submission commit. Automatic resubmission is blocked to prevent duplicate charges.",
-            None,
-            "provider.recover",
-        )?;
-    }
     transaction
         .execute(
             "UPDATE provider_jobs SET status = 'succeeded-download-pending', next_poll_at = ?1, updated_at = ?1\n\
@@ -208,6 +185,19 @@ pub(crate) fn recover_interrupted(paths: &MediaRuntimePaths) -> MediaResult<Vec<
         .commit()
         .map_err(|error| format!("failed to commit provider recovery: {error}"))?;
     list_resumable_run_ids(paths)
+}
+
+fn list_submitting_jobs(paths: &MediaRuntimePaths) -> MediaResult<Vec<(String, String)>> {
+    let connection = database::open(paths)?;
+    let mut statement = connection
+        .prepare("SELECT id, run_id FROM provider_jobs WHERE status = 'submitting'")
+        .map_err(|error| format!("failed to prepare interrupted provider query: {error}"))?;
+    let jobs = statement
+        .query_map([], |row| Ok((row.get(0)?, row.get(1)?)))
+        .map_err(|error| format!("failed to query interrupted provider jobs: {error}"))?
+        .collect::<Result<Vec<_>, _>>()
+        .map_err(|error| format!("failed to decode interrupted provider jobs: {error}"))?;
+    Ok(jobs)
 }
 
 pub(crate) fn list_resumable_run_ids(paths: &MediaRuntimePaths) -> MediaResult<Vec<String>> {
@@ -283,7 +273,7 @@ pub(crate) fn execute(paths: &MediaRuntimePaths, run_id: &str) -> MediaResult<()
                     inject_interruption(paths, run_id, &job_id, marker, message)?;
                     return Ok(());
                 }
-                finish_submission(paths, run_id, &job_id, &scenario)?;
+                finish_submission(paths, run_id, &job_id)?;
             }
             "accepted" => schedule_poll(paths, run_id, &job_id, "queued", "queued")?,
             "queued" => {
@@ -415,105 +405,55 @@ fn begin_submission(paths: &MediaRuntimePaths, run_id: &str, job_id: &str) -> Me
     )
 }
 
-fn finish_submission(
-    paths: &MediaRuntimePaths,
-    run_id: &str,
-    job_id: &str,
-    scenario: &str,
-) -> MediaResult<()> {
+fn finish_submission(paths: &MediaRuntimePaths, run_id: &str, job_id: &str) -> MediaResult<()> {
     let mut connection = database::open(paths)?;
     let transaction = connection
         .transaction()
         .map_err(|error| format!("failed to begin provider acceptance: {error}"))?;
     let timestamp = database::now();
-    if scenario == "acceptance-unknown" {
-        transaction
-            .execute(
-                "UPDATE provider_jobs SET status = 'acceptance-unknown', raw_state = 'transport-disconnected',\n\
-                   review_required = 1, review_reason = 'The mock transport disconnected after the provider may have accepted and charged the request.',\n\
-                   next_poll_at = NULL, updated_at = ?2 WHERE id = ?1 AND status = 'submitting'",
-                params![job_id, timestamp],
-            )
-            .map_err(|error| format!("failed to persist uncertain acceptance: {error}"))?;
-        transaction
-            .execute(
-                "UPDATE runs SET status = 'needs-review', progress = 0.12, current_step = 'Provider acceptance requires review', updated_at = ?2 WHERE id = ?1",
-                params![run_id, timestamp],
-            )
-            .map_err(|error| format!("failed to update uncertain provider run: {error}"))?;
-        observe(
-            &transaction,
-            job_id,
-            "acceptance-unknown",
-            "transport-disconnected",
-            "submit",
-            None,
-        )?;
-        append_event(
-            &transaction,
-            run_id,
-            "provider_acceptance_unknown",
-            "The connection ended after possible paid acceptance. Automatic resubmission is blocked; reconcile by idempotency key or explicitly confirm non-acceptance.",
-            Some(0.12),
-            "provider.acceptance",
-        )?;
-    } else {
-        let provider_job_id = format!("mock-job-{}", job_id.replace(':', "-"));
-        let provider_request_id = format!("mock-request-{}", job_id.replace(':', "-"));
-        let retention_expires_at =
-            (Utc::now() + chrono::Duration::hours(1)).to_rfc3339_opts(SecondsFormat::Millis, true);
-        transaction
-            .execute(
-                "UPDATE provider_jobs SET status = 'accepted', raw_state = 'accepted', provider_job_id = ?2,\n\
-                   provider_request_id = ?3, accepted_at = ?4, retention_expires_at = ?5,\n\
-                   next_poll_at = ?4, updated_at = ?4 WHERE id = ?1 AND status = 'submitting'",
-                params![job_id, provider_job_id, provider_request_id, timestamp, retention_expires_at],
-            )
-            .map_err(|error| format!("failed to persist provider acceptance: {error}"))?;
-        transaction
-            .execute(
-                "UPDATE runs SET status = 'running', progress = 0.18, current_step = 'Provider accepted request', updated_at = ?2 WHERE id = ?1",
-                params![run_id, timestamp],
-            )
-            .map_err(|error| format!("failed to update accepted provider run: {error}"))?;
-        transaction
-            .execute(
-                "UPDATE jobs SET status = 'running', attempts = attempts + 1, started_at = COALESCE(started_at, ?2), heartbeat_at = ?2 WHERE run_id = ?1",
-                params![run_id, timestamp],
-            )
-            .map_err(|error| format!("failed to start provider job: {error}"))?;
-        observe(
-            &transaction,
-            job_id,
-            "accepted",
-            "accepted",
-            "submit",
-            Some(POLL_DELAY_MS),
-        )?;
-        append_event(
-            &transaction,
-            run_id,
-            "provider_accepted",
-            "Provider acceptance, request identifiers, cost exposure, and result-retention deadline were persisted immediately.",
-            Some(0.18),
-            "provider.acceptance",
-        )?;
-    }
+    let provider_job_id = format!("mock-job-{}", job_id.replace(':', "-"));
+    let provider_request_id = format!("mock-request-{}", job_id.replace(':', "-"));
+    let retention_expires_at =
+        (Utc::now() + chrono::Duration::hours(1)).to_rfc3339_opts(SecondsFormat::Millis, true);
+    transaction
+        .execute(
+            "UPDATE provider_jobs SET status = 'accepted', raw_state = 'accepted', provider_job_id = ?2,\n\
+               provider_request_id = ?3, accepted_at = ?4, retention_expires_at = ?5,\n\
+               next_poll_at = ?4, updated_at = ?4 WHERE id = ?1 AND status = 'submitting'",
+            params![job_id, provider_job_id, provider_request_id, timestamp, retention_expires_at],
+        )
+        .map_err(|error| format!("failed to persist provider acceptance: {error}"))?;
+    transaction
+        .execute(
+            "UPDATE runs SET status = 'running', progress = 0.18, current_step = 'Provider accepted request', updated_at = ?2 WHERE id = ?1",
+            params![run_id, timestamp],
+        )
+        .map_err(|error| format!("failed to update accepted provider run: {error}"))?;
+    transaction
+        .execute(
+            "UPDATE jobs SET status = 'running', attempts = attempts + 1, started_at = COALESCE(started_at, ?2), heartbeat_at = ?2 WHERE run_id = ?1",
+            params![run_id, timestamp],
+        )
+        .map_err(|error| format!("failed to start provider job: {error}"))?;
+    observe(
+        &transaction,
+        job_id,
+        "accepted",
+        "accepted",
+        "submit",
+        Some(POLL_DELAY_MS),
+    )?;
+    append_event(
+        &transaction,
+        run_id,
+        "provider_accepted",
+        "Provider acceptance, request identifiers, cost exposure, and result-retention deadline were persisted immediately.",
+        Some(0.18),
+        "provider.acceptance",
+    )?;
     transaction
         .commit()
-        .map_err(|error| format!("failed to commit provider acceptance: {error}"))?;
-    if scenario == "acceptance-unknown" {
-        database::transition_nodes_by_type(
-            paths,
-            run_id,
-            &["task.generate-image", "task.edit-image"],
-            "blocked",
-            Some("provider.acceptance-unknown"),
-            Some("Provider acceptance requires review"),
-            Some(0.12),
-        )?;
-    }
-    Ok(())
+        .map_err(|error| format!("failed to commit provider acceptance: {error}"))
 }
 
 fn schedule_poll(
@@ -806,7 +746,7 @@ fn finish_completed(paths: &MediaRuntimePaths, run_id: &str, job_id: &str) -> Me
     transaction
         .execute(
             "UPDATE provider_jobs SET status = 'completed', raw_state = 'completed',
-             next_poll_at = NULL, review_required = 0, updated_at = ?2, completed_at = ?2
+             next_poll_at = NULL, updated_at = ?2, completed_at = ?2
              WHERE id = ?1",
             params![job_id, timestamp],
         )
@@ -828,7 +768,17 @@ fn finish_failed(
 }
 
 fn finish_expired(paths: &MediaRuntimePaths, run_id: &str, job_id: &str) -> MediaResult<()> {
-    finish_terminal(paths, run_id, job_id, "expired", "failed", "Provider result expired", "provider_failed", "The provider result expired before it could be observed; automatic resubmission remains blocked because the original request may have been charged.", Some("Provider result retention window expired."))
+    finish_terminal(
+        paths,
+        run_id,
+        job_id,
+        "expired",
+        "failed",
+        "Provider result expired",
+        "provider_failed",
+        "The provider result expired before it could be observed.",
+        Some("Provider result retention window expired."),
+    )
 }
 
 fn finish_cancelled(paths: &MediaRuntimePaths, run_id: &str, job_id: &str) -> MediaResult<()> {
@@ -864,7 +814,7 @@ fn finish_terminal(
     let timestamp = database::now();
     transaction
         .execute(
-            "UPDATE provider_jobs SET status = ?2, raw_state = ?2, next_poll_at = NULL, review_required = 0,\n\
+            "UPDATE provider_jobs SET status = ?2, raw_state = ?2, next_poll_at = NULL,\n\
                error = ?3, updated_at = ?4, completed_at = ?4 WHERE id = ?1",
             params![job_id, provider_status, error, timestamp],
         )
@@ -972,143 +922,6 @@ pub(crate) fn wake_reconciliation(
     transaction
         .commit()
         .map_err(|error| format!("failed to commit provider wake hint: {error}"))?;
-    Ok(run_id)
-}
-
-pub(crate) fn resolve_review(
-    paths: &MediaRuntimePaths,
-    request: &ResolveProviderReviewRequest,
-) -> MediaResult<String> {
-    if !matches!(
-        request.action.as_str(),
-        "reconcile-only" | "confirm-not-accepted-and-retry"
-    ) {
-        return Err("provider review action is not supported".to_string());
-    }
-    let mut connection = database::open(paths)?;
-    let transaction = connection
-        .transaction()
-        .map_err(|error| format!("failed to begin provider review resolution: {error}"))?;
-    let (run_id, status, attempt) = transaction
-        .query_row(
-            "SELECT run_id, status, attempt FROM provider_jobs WHERE id = ?1",
-            params![request.provider_job_id],
-            |row| {
-                Ok((
-                    row.get::<_, String>(0)?,
-                    row.get::<_, String>(1)?,
-                    row.get::<_, u32>(2)?,
-                ))
-            },
-        )
-        .optional()
-        .map_err(|error| format!("failed to inspect provider review: {error}"))?
-        .ok_or_else(|| format!("provider job {} was not found", request.provider_job_id))?;
-    if status != "acceptance-unknown" {
-        return Err(format!(
-            "provider job is not awaiting review (status {status})"
-        ));
-    }
-    let timestamp = database::now();
-    if request.action == "reconcile-only" {
-        let provider_job_id = format!(
-            "mock-reconciled-{}",
-            request.provider_job_id.replace(':', "-")
-        );
-        let retention_expires_at =
-            (Utc::now() + chrono::Duration::hours(1)).to_rfc3339_opts(SecondsFormat::Millis, true);
-        transaction
-            .execute(
-                "UPDATE provider_jobs SET status = 'accepted', raw_state = 'accepted-by-idempotency-lookup',\n\
-                   provider_job_id = ?2, provider_request_id = ?3, accepted_at = ?4, retention_expires_at = ?5,\n\
-                   review_required = 0, review_reason = NULL, next_poll_at = ?4, updated_at = ?4 WHERE id = ?1",
-                params![request.provider_job_id, provider_job_id, format!("lookup-{provider_job_id}"), timestamp, retention_expires_at],
-            )
-            .map_err(|error| format!("failed to reconcile uncertain provider job: {error}"))?;
-        transaction
-            .execute(
-                "UPDATE runs SET status = 'running', progress = 0.18, current_step = 'Acceptance reconciled without resubmission', updated_at = ?2 WHERE id = ?1",
-                params![run_id, timestamp],
-            )
-            .map_err(|error| format!("failed to resume reconciled provider run: {error}"))?;
-        observe(
-            &transaction,
-            &request.provider_job_id,
-            "accepted",
-            "accepted-by-idempotency-lookup",
-            "manual-reconcile",
-            Some(POLL_DELAY_MS),
-        )?;
-        append_event(&transaction, &run_id, "provider_reconciled", "Idempotency lookup found the original paid request. Processing resumed without a second submission.", Some(0.18), "provider.review")?;
-    } else {
-        transaction
-            .execute(
-                "UPDATE provider_jobs SET status = 'failed', raw_state = 'operator-confirmed-not-accepted',\n\
-                   review_required = 0, review_reason = NULL, error = 'Operator confirmed the request was not accepted.',\n\
-                   completed_at = ?2, updated_at = ?2 WHERE id = ?1",
-                params![request.provider_job_id, timestamp],
-            )
-            .map_err(|error| format!("failed to close uncertain provider job: {error}"))?;
-        let (flow_id, flow_revision_id, flow_name, plan_id, prompt, model_label, output_count, diagnostic_count, aspect_ratio, plan_snapshot_json) = transaction
-            .query_row(
-                "SELECT flow_id, flow_revision_id, flow_name, plan_id, prompt, model_label, output_count, diagnostic_count, aspect_ratio, plan_snapshot_json FROM runs WHERE id = ?1",
-                params![run_id],
-                |row| Ok((row.get::<_, String>(0)?, row.get::<_, Option<String>>(1)?, row.get::<_, String>(2)?, row.get::<_, String>(3)?, row.get::<_, String>(4)?, row.get::<_, String>(5)?, row.get::<_, u32>(6)?, row.get::<_, u32>(7)?, row.get::<_, String>(8)?, row.get::<_, Option<String>>(9)?)),
-            )
-            .map_err(|error| format!("failed to prepare reviewed provider retry: {error}"))?;
-        let plan_snapshot = plan_snapshot_json
-            .map(|raw| serde_json::from_str(&raw))
-            .transpose()
-            .map_err(|error| format!("failed to decode reviewed run plan snapshot: {error}"))?;
-        let retry_request = EnqueueMockRemoteRunRequest {
-            run_id: run_id.clone(),
-            flow_id,
-            flow_revision_id,
-            flow_name,
-            plan_id,
-            prompt,
-            model_label,
-            target: Some("remote".to_string()),
-            output_count,
-            diagnostic_count,
-            aspect_ratio,
-            scenario: "success".to_string(),
-            allow_remote_upload: false,
-            plan_snapshot,
-        };
-        insert_provider_attempt(&transaction, &retry_request, attempt + 1, &timestamp)?;
-        transaction
-            .execute(
-                "UPDATE runs SET status = 'queued', progress = 0.01, current_step = 'Explicitly approved provider retry', error = NULL, cancel_requested = 0, updated_at = ?2 WHERE id = ?1",
-                params![run_id, timestamp],
-            )
-            .map_err(|error| format!("failed to queue reviewed provider retry: {error}"))?;
-        append_event(&transaction, &run_id, "retry_queued", "A new provider attempt was created only after explicit confirmation that the previous request was not accepted.", Some(0.01), "provider.review")?;
-    }
-    transaction
-        .commit()
-        .map_err(|error| format!("failed to commit provider review resolution: {error}"))?;
-    database::transition_nodes_by_type(
-        paths,
-        &run_id,
-        &["task.generate-image", "task.edit-image"],
-        if request.action == "reconcile-only" {
-            "running"
-        } else {
-            "retrying"
-        },
-        Some("provider.review"),
-        Some(if request.action == "reconcile-only" {
-            "Provider acceptance reconciled"
-        } else {
-            "Provider retry queued"
-        }),
-        Some(if request.action == "reconcile-only" {
-            0.18
-        } else {
-            0.01
-        }),
-    )?;
     Ok(run_id)
 }
 
@@ -1263,18 +1076,6 @@ fn append_event(
         .map_err(|error| format!("failed to append provider event: {error}"))
 }
 
-fn collect_ids(transaction: &Transaction<'_>, sql: &str) -> MediaResult<Vec<String>> {
-    let mut statement = transaction
-        .prepare(sql)
-        .map_err(|error| format!("failed to prepare provider recovery query: {error}"))?;
-    let ids = statement
-        .query_map([], |row| row.get::<_, String>(0))
-        .map_err(|error| format!("failed to query provider recovery state: {error}"))?
-        .collect::<Result<Vec<_>, _>>()
-        .map_err(|error| format!("failed to decode provider recovery state: {error}"))?;
-    Ok(ids)
-}
-
 #[cfg(test)]
 mod tests {
     use std::time::{SystemTime, UNIX_EPOCH};
@@ -1371,30 +1172,6 @@ mod tests {
     }
 
     #[test]
-    fn uncertain_acceptance_requires_reconciliation_without_resubmission() {
-        let (_directory, paths) = test_paths("uncertain");
-        database::ensure_initialized(&paths).unwrap();
-        enqueue(&paths, &request("run:uncertain", "acceptance-unknown")).unwrap();
-        execute(&paths, "run:uncertain").unwrap();
-        let detail = database::get_run_detail(&paths, "run:uncertain").unwrap();
-        assert_eq!(detail.run.status, "needs-review");
-        assert!(detail.provider_jobs[0].review_required);
-
-        resolve_review(
-            &paths,
-            &ResolveProviderReviewRequest {
-                provider_job_id: detail.provider_jobs[0].id.clone(),
-                action: "reconcile-only".to_string(),
-            },
-        )
-        .unwrap();
-        execute(&paths, "run:uncertain").unwrap();
-        let reconciled = database::get_run_detail(&paths, "run:uncertain").unwrap();
-        assert_eq!(reconciled.run.status, "completed");
-        assert_eq!(reconciled.provider_jobs.len(), 1);
-    }
-
-    #[test]
     fn fault_injection_resumes_without_creating_a_second_submission() {
         for scenario in [
             "crash-before-submit",
@@ -1420,7 +1197,7 @@ mod tests {
     }
 
     #[test]
-    fn submission_crashes_enter_acceptance_unknown_instead_of_resubmitting() {
+    fn interrupted_submissions_fail_without_resubmitting() {
         for scenario in ["crash-during-submit", "crash-after-acceptance"] {
             let (_directory, paths) = test_paths(scenario);
             database::ensure_initialized(&paths).unwrap();
@@ -1431,11 +1208,10 @@ mod tests {
             assert_eq!(interrupted.provider_jobs[0].status, "submitting");
 
             recover_interrupted(&paths).unwrap();
-            let uncertain = database::get_run_detail(&paths, &run_id).unwrap();
-            assert_eq!(uncertain.run.status, "needs-review");
-            assert_eq!(uncertain.provider_jobs.len(), 1);
-            assert_eq!(uncertain.provider_jobs[0].status, "acceptance-unknown");
-            assert!(uncertain.provider_jobs[0].review_required);
+            let failed = database::get_run_detail(&paths, &run_id).unwrap();
+            assert_eq!(failed.run.status, "failed");
+            assert_eq!(failed.provider_jobs.len(), 1);
+            assert_eq!(failed.provider_jobs[0].status, "failed");
         }
     }
 }

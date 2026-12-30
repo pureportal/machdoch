@@ -163,7 +163,6 @@ import type {
   MediaModelCatalogSnapshot,
   MediaModelDescriptor,
   MediaNodeType,
-  MediaProviderReviewAction,
   MediaGenerationAssetMetadata,
   MediaGenerationTarget,
   MediaMeshView,
@@ -243,7 +242,6 @@ import {
   planMediaAssetDeletion,
   retryMediaFixtureRun,
   resolveMediaHumanReview,
-  resolveMediaProviderReview,
   saveMediaFlowRevision,
   setMediaAssetTags,
   supportsNativeMediaImport,
@@ -671,7 +669,6 @@ export const MediaStudio = ({
     generationQueue.getSnapshot,
     generationQueue.getSnapshot,
   );
-  const [providerReviewPending, setProviderReviewPending] = useState(false);
   const [humanReviewPending, setHumanReviewPending] = useState(false);
   const [modelCatalog, setModelCatalog] =
     useState<MediaModelCatalogSnapshot | null>(null);
@@ -1245,13 +1242,9 @@ export const MediaStudio = ({
         }
         if (detail.failure) presentRunFailure(detail.failure);
         if (
-          [
-            "queued",
-            "running",
-            "canceling",
-            "waiting-for-review",
-            "needs-review",
-          ].includes(detail.status)
+          ["queued", "running", "canceling", "waiting-for-review"].includes(
+            detail.status,
+          )
         ) {
           timeout = window.setTimeout(() => void pollOverlayRun(), 450);
         }
@@ -4701,28 +4694,6 @@ export const MediaStudio = ({
     },
     [refreshRuntime],
   );
-  const resolveProviderReview = useCallback(
-    (providerJobId: string, action: MediaProviderReviewAction) => {
-      if (providerReviewPending) return;
-      setProviderReviewPending(true);
-      setRuntimeError(null);
-      void resolveMediaProviderReview(providerJobId, action)
-        .then((detail) => {
-          if (selectedRunIdRef.current === detail.id) {
-            ++selectedRunDetailSequence.current;
-            setSelectedRun(detail);
-          }
-          return refreshRuntime();
-        })
-        .catch((error: unknown) => {
-          setRuntimeError(
-            normalizeMediaError(error, "resolve_provider_review"),
-          );
-        })
-        .finally(() => setProviderReviewPending(false));
-    },
-    [providerReviewPending, refreshRuntime],
-  );
   const resolveHumanReview = useCallback(
     (request: MediaHumanReviewDecisionRequest) => {
       if (humanReviewPending) return;
@@ -5285,13 +5256,16 @@ export const MediaStudio = ({
     !runsLoading &&
     state.activeSection === "runs" &&
     (selectedRun !== null || selectedRunLoading);
-  const runtimeErrorNotice = runtimeError ? (
-    <MediaErrorNotice
-      error={runtimeError}
-      onAction={handleRuntimeErrorAction}
-      onDismiss={() => setRuntimeError(null)}
-    />
-  ) : null;
+  const inspectorShowsRuntimeError =
+    runInspectorOpen && runtimeError?.context.runId === selectedRunId;
+  const runtimeErrorNotice =
+    runtimeError && !inspectorShowsRuntimeError ? (
+      <MediaErrorNotice
+        error={runtimeError}
+        onAction={handleRuntimeErrorAction}
+        onDismiss={() => setRuntimeError(null)}
+      />
+    ) : null;
 
   return (
     <main className="m-media-studio-layout">
@@ -5302,7 +5276,7 @@ export const MediaStudio = ({
         />
       ) : null}
 
-      <section className="flex min-h-0 min-w-0 flex-1 flex-col">
+      <section className="relative flex min-h-0 min-w-0 flex-1 flex-col">
         <MediaRuntimeSetupNotice
           status={runtimeSetup.status}
           needed={runtimeStatus?.localDiffusers.ready === false}
@@ -5879,6 +5853,7 @@ export const MediaStudio = ({
               onClose={() => {
                 ++selectedRunDetailSequence.current;
                 selectedRunIdRef.current = null;
+                if (inspectorShowsRuntimeError) setRuntimeError(null);
                 setSelectedRunId(null);
                 setSelectedRun(null);
                 setSelectedRunRecipe(null);
@@ -5888,8 +5863,7 @@ export const MediaStudio = ({
               onSelect={selectRun}
               onCancel={cancelRun}
               onRetry={retryRun}
-              onResolveProviderReview={resolveProviderReview}
-              providerReviewPending={providerReviewPending}
+              onErrorAction={handleRuntimeErrorAction}
               onResolveHumanReview={resolveHumanReview}
               humanReviewPending={humanReviewPending}
               onInspectInFlow={inspectRunInFlow}

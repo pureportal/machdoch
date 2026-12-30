@@ -648,7 +648,6 @@ const normalizeRunStatus = (value: unknown): MediaRunStatus => {
       "queued",
       "running",
       "waiting-for-review",
-      "needs-review",
       "canceling",
       "completed",
       "failed",

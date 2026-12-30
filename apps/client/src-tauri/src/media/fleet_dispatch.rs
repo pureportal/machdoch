@@ -455,14 +455,6 @@ pub(crate) async fn invoke(
             )
             .map_err(|error| json!(error.to_string()))?
         }
-        "media_resolve_provider_review" => {
-            check_arguments(&args, &["request"])?;
-            serde_json::to_value(
-                super::media_resolve_provider_review(app.clone(), argument(&args, "request")?)
-                    .map_err(error_value)?,
-            )
-            .map_err(|error| json!(error.to_string()))?
-        }
         "media_resolve_human_review" => {
             check_arguments(&args, &["request"])?;
             serde_json::to_value(

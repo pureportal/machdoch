@@ -85,23 +85,13 @@ pub(crate) struct GeneratedSvgBatch {
 #[derive(Debug)]
 pub(crate) struct SvgGenerationFailure {
     pub(crate) diagnostic: String,
-    pub(crate) acceptance_unknown: bool,
     pub(crate) provider_request_id: Option<String>,
 }
 
 impl SvgGenerationFailure {
-    fn rejected(diagnostic: impl Into<String>, provider_request_id: Option<String>) -> Self {
+    fn new(diagnostic: impl Into<String>, provider_request_id: Option<String>) -> Self {
         Self {
             diagnostic: diagnostic.into(),
-            acceptance_unknown: false,
-            provider_request_id,
-        }
-    }
-
-    fn unknown(diagnostic: impl Into<String>, provider_request_id: Option<String>) -> Self {
-        Self {
-            diagnostic: diagnostic.into(),
-            acceptance_unknown: true,
             provider_request_id,
         }
     }
@@ -146,7 +136,6 @@ struct CriticVerificationResponse {
 #[derive(Debug)]
 struct CriticFailure {
     diagnostic: String,
-    acceptance_unknown: bool,
     provider_request_id: Option<String>,
 }
 
@@ -202,8 +191,8 @@ pub(crate) async fn generate(
             provider_unlimited_svg::generate(&app, &paths, &request, source)
         })
         .await
-        .map_err(|error| SvgGenerationFailure::rejected(error.to_string(), None))?
-        .map_err(|error| SvgGenerationFailure::rejected(error, None))?;
+        .map_err(|error| SvgGenerationFailure::new(error.to_string(), None))?
+        .map_err(|error| SvgGenerationFailure::new(error, None))?;
         RawSvgBatch {
             candidates: candidates.into_iter().map(String::into_bytes).collect(),
             provider_request_id: None,
@@ -212,14 +201,14 @@ pub(crate) async fn generate(
     } else if request.model_id.starts_with("local-svg:") {
         generate_local(&create_client()?, request, reference_plan, env).await?
     } else {
-        return Err(SvgGenerationFailure::rejected(
+        return Err(SvgGenerationFailure::new(
             format!("unsupported SVG generation model {}", request.model_id),
             None,
         ));
     };
 
     if raw.candidates.len() < request.output_count as usize {
-        return Err(SvgGenerationFailure::unknown(
+        return Err(SvgGenerationFailure::new(
             format!(
                 "SVG provider returned {} candidates after {} were required",
                 raw.candidates.len(),
@@ -264,7 +253,7 @@ pub(crate) async fn generate(
         }
     }
     if candidates.len() < request.output_count as usize {
-        return Err(SvgGenerationFailure::unknown(
+        return Err(SvgGenerationFailure::new(
             format!(
                 "Only {} provider candidates passed Secure Static validation; {} were required. {}",
                 candidates.len(),
@@ -333,9 +322,7 @@ pub(crate) async fn generate(
         let digest = format!("{:x}", Sha256::digest(&candidate.document.bytes));
         let relative_path = transform::cas_relative_path(&digest);
         transform::publish_cas_bytes(paths, &relative_path, &digest, &candidate.document.bytes)
-            .map_err(|error| {
-                SvgGenerationFailure::unknown(error, raw.provider_request_id.clone())
-            })?;
+            .map_err(|error| SvgGenerationFailure::new(error, raw.provider_request_id.clone()))?;
         let preview_digest = format!("{:x}", Sha256::digest(&candidate.preview_png));
         let preview_relative_path = transform::cas_relative_path(&preview_digest);
         transform::publish_cas_bytes(
@@ -344,7 +331,7 @@ pub(crate) async fn generate(
             &preview_digest,
             &candidate.preview_png,
         )
-        .map_err(|error| SvgGenerationFailure::unknown(error, raw.provider_request_id.clone()))?;
+        .map_err(|error| SvgGenerationFailure::new(error, raw.provider_request_id.clone()))?;
         assets.push(GeneratedSvgAsset {
             digest,
             relative_path: relative_path.to_string_lossy().into_owned(),
@@ -501,7 +488,7 @@ fn vectorization_source(
         .first()
         .map(source_image)
         .ok_or_else(|| {
-            SvgGenerationFailure::rejected(
+            SvgGenerationFailure::new(
                 format!("{provider} vectorization requires one source image"),
                 None,
             )
@@ -609,11 +596,7 @@ fn svg_batch(
             Some(status) => format!("{provider} returned HTTP {status}: {}", error.message),
             None => format!("{provider} failed: {}", error.message),
         };
-        if error.uncertain {
-            SvgGenerationFailure::unknown(diagnostic, error.request_id)
-        } else {
-            SvgGenerationFailure::rejected(diagnostic, error.request_id)
-        }
+        SvgGenerationFailure::new(diagnostic, error.request_id)
     })?;
     let provider_request_id = result["requestId"].as_str().map(ToOwned::to_owned);
     let candidates = result["images"]
@@ -630,7 +613,7 @@ fn svg_batch(
         .collect::<Option<Vec<_>>>()
         .filter(|candidates| !candidates.is_empty())
         .ok_or_else(|| {
-            SvgGenerationFailure::unknown(
+            SvgGenerationFailure::new(
                 format!("{provider} returned no SVG candidates"),
                 provider_request_id.clone(),
             )
@@ -657,14 +640,14 @@ async fn generate_local(
     )?;
     let endpoint = endpoint.trim_end_matches('/');
     let parsed_endpoint = Url::parse(endpoint).map_err(|_| {
-        SvgGenerationFailure::rejected("Local SVG runtime endpoint is not a valid URL", None)
+        SvgGenerationFailure::new("Local SVG runtime endpoint is not a valid URL", None)
     })?;
     let is_loopback = matches!(
         parsed_endpoint.host_str(),
         Some("localhost" | "127.0.0.1" | "::1")
     );
     if !matches!(parsed_endpoint.scheme(), "http" | "https") || !is_loopback {
-        return Err(SvgGenerationFailure::rejected(
+        return Err(SvgGenerationFailure::new(
             "Local SVG runtime must use loopback HTTP or HTTPS",
             None,
         ));
@@ -674,7 +657,7 @@ async fn generate_local(
         "local-svg:InternSVG-8B" => "InternSVG/InternSVG-8B",
         "local-svg:VFIG-4B" => "XunmeiLiu/VFIG-4B",
         _ => {
-            return Err(SvgGenerationFailure::rejected(
+            return Err(SvgGenerationFailure::new(
                 "Choose a supported SVG model",
                 None,
             ))
@@ -723,7 +706,7 @@ async fn generate_local(
     {
         builder = builder.bearer_auth(token);
     }
-    let response = builder.send().await.map_err(classify_submission_error)?;
+    let response = builder.send().await.map_err(submission_failure)?;
     ingest_inline_or_url_response(response, "Local SVG runtime").await
 }
 
@@ -806,17 +789,13 @@ async fn ingest_inline_or_url_response(
         .map(ToOwned::to_owned);
     if !status.is_success() {
         let diagnostic = read_provider_error(response, status, provider).await;
-        return Err(if status.is_server_error() {
-            SvgGenerationFailure::unknown(diagnostic, provider_request_id)
-        } else {
-            SvgGenerationFailure::rejected(diagnostic, provider_request_id)
-        });
+        return Err(SvgGenerationFailure::new(diagnostic, provider_request_id));
     }
     let bytes = read_bounded_response(response, MAX_RESPONSE_BYTES)
         .await
-        .map_err(|error| SvgGenerationFailure::unknown(error, provider_request_id.clone()))?;
+        .map_err(|error| SvgGenerationFailure::new(error, provider_request_id.clone()))?;
     let value = serde_json::from_slice::<Value>(&bytes).map_err(|error| {
-        SvgGenerationFailure::unknown(
+        SvgGenerationFailure::new(
             format!("{provider} returned invalid JSON: {error}"),
             provider_request_id.clone(),
         )
@@ -835,13 +814,13 @@ async fn ingest_inline_or_url_response(
     extract_svg_outputs(&value, &mut inline, &mut urls);
     for url in urls {
         inline.push(
-            fetch_provider_svg(&url, provider).await.map_err(|error| {
-                SvgGenerationFailure::unknown(error, provider_request_id.clone())
-            })?,
+            fetch_provider_svg(&url, provider)
+                .await
+                .map_err(|error| SvgGenerationFailure::new(error, provider_request_id.clone()))?,
         );
     }
     if inline.is_empty() {
-        return Err(SvgGenerationFailure::unknown(
+        return Err(SvgGenerationFailure::new(
             format!("{provider} returned no SVG candidates"),
             provider_request_id,
         ));
@@ -1026,7 +1005,6 @@ async fn repair_and_verify_candidate(
                 paths,
                 &repair_job_id,
                 &failure.diagnostic,
-                failure.acceptance_unknown,
                 failure.provider_request_id.as_deref(),
             ) {
                 original.score.issues.push(format!(
@@ -1111,7 +1089,6 @@ async fn repair_and_verify_candidate(
                 paths,
                 &verification_job_id,
                 &failure.diagnostic,
-                failure.acceptance_unknown,
                 failure.provider_request_id.as_deref(),
             ) {
                 original.score.issues.push(format!(
@@ -1228,9 +1205,7 @@ pub(crate) fn policy_snapshot(
 ) -> MediaProviderPolicySnapshot {
     let (adapter_id, endpoint_version, output_visibility) =
         match (request.model_id.as_str(), request.mode.as_str()) {
-            (provider_unlimited_svg::MODEL_ID, _) => {
-                ("local.unlimited-svg", "draw", "local-file")
-            }
+            (provider_unlimited_svg::MODEL_ID, _) => ("local.unlimited-svg", "draw", "local-file"),
             (model, "vectorize") if model.starts_with("quiver:") => (
                 "quiver.svg-vectorize",
                 "v1/svgs/vectorizations",
@@ -1267,9 +1242,10 @@ pub(crate) fn policy_snapshot(
             "provider-managed".to_string()
         },
         idempotency_mode: "none".to_string(),
-        retry_policy: "Possible provider acceptance is quarantined; paid SVG submissions are never retried automatically without reconciliation.".to_string(),
+        retry_policy: "SVG requests are never retried automatically.".to_string(),
         cancellation_semantics: if request.model_id == provider_unlimited_svg::MODEL_ID {
-            "Cancellation stops the drawing; outputs are published only after local validation.".to_string()
+            "Cancellation stops the drawing; outputs are published only after local validation."
+                .to_string()
         } else {
             "Synchronous provider work cannot be canceled after acceptance; outputs are published only after local validation.".to_string()
         },
@@ -1281,7 +1257,8 @@ pub(crate) fn policy_snapshot(
         upload_asset_count: reference_plan.sources.len() as u32,
         upload_bytes: reference_plan.upload_bytes,
         contains_personal_data: false,
-        remote_upload_allowed: request.allow_remote_upload || request.model_id.starts_with("local-svg:"),
+        remote_upload_allowed: request.allow_remote_upload
+            || request.model_id.starts_with("local-svg:"),
     }
 }
 
@@ -1291,7 +1268,7 @@ fn create_client() -> Result<Client, SvgGenerationFailure> {
         .redirect(Policy::none())
         .build()
         .map_err(|error| {
-            SvgGenerationFailure::rejected(
+            SvgGenerationFailure::new(
                 format!("failed to create SVG provider client: {error}"),
                 None,
             )
@@ -1308,25 +1285,20 @@ fn required_secret<'a>(
         .map(str::trim)
         .filter(|value| !value.is_empty())
         .ok_or_else(|| {
-            SvgGenerationFailure::rejected(
+            SvgGenerationFailure::new(
                 format!("{provider} is not configured. Set {key} in the global environment."),
                 None,
             )
         })
 }
 
-fn classify_submission_error(error: reqwest::Error) -> SvgGenerationFailure {
-    if error.is_connect() {
-        SvgGenerationFailure::rejected(
-            format!("SVG provider could not be reached before request acceptance: {error}"),
-            None,
-        )
+fn submission_failure(error: reqwest::Error) -> SvgGenerationFailure {
+    let diagnostic = if error.is_connect() {
+        format!("SVG provider failed: it could not be reached: {error}")
     } else {
-        SvgGenerationFailure::unknown(
-            format!("SVG provider acceptance is unknown; retry may duplicate charges: {error}"),
-            None,
-        )
-    }
+        format!("SVG provider failed to complete the request: {error}")
+    };
+    SvgGenerationFailure::new(diagnostic, None)
 }
 
 async fn read_bounded_response(mut response: Response, limit: usize) -> MediaResult<Vec<u8>> {

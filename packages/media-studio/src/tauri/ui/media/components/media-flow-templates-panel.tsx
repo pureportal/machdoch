@@ -116,14 +116,17 @@ export const MediaFlowTemplatesPanel = ({
       </div>
 
       {notice ? (
-        <AppNotification
-          tone="error"
-          title="Template unavailable"
-          onDismiss={() => setNotice(null)}
-          className="mt-4"
-        >
-          {notice}
-        </AppNotification>
+        <div className="sticky top-0 z-10 h-0">
+          <AppNotification
+            tone="error"
+            presentation="floating"
+            title="Template unavailable"
+            onDismiss={() => setNotice(null)}
+            className="absolute inset-x-0 top-0"
+          >
+            {notice}
+          </AppNotification>
+        </div>
       ) : null}
 
       <SearchField

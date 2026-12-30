@@ -110,7 +110,6 @@ fn vectorization_without_a_source_is_rejected_before_dispatch() {
     let empty = SvgReferencePlan::default();
     let failure = quiver_vectorize_request(&svg_request("quiver:arrow-1.1", "vectorize"), &empty)
         .unwrap_err();
-    assert!(!failure.acceptance_unknown);
     assert!(failure.diagnostic.contains("one source image"));
     assert!(recraft_vectorize_request(&empty).is_err());
 }
@@ -135,7 +134,7 @@ fn recorded_kit_results_become_svg_candidates_with_credits() {
 }
 
 #[test]
-fn kit_failures_keep_acceptance_uncertainty_and_request_ids() {
+fn kit_failures_keep_the_cause_and_request_ids() {
     let rejected = svg_batch(
         Err(AiKitFailure {
             code: "invalid_request".into(),
@@ -147,7 +146,6 @@ fn kit_failures_keep_acceptance_uncertainty_and_request_ids() {
         "Quiver",
     )
     .unwrap_err();
-    assert!(!rejected.acceptance_unknown);
     assert_eq!(
         rejected.diagnostic,
         "Quiver returned HTTP 400: prompt rejected"
@@ -167,13 +165,11 @@ fn kit_failures_keep_acceptance_uncertainty_and_request_ids() {
         "Recraft",
     )
     .unwrap_err();
-    assert!(interrupted.acceptance_unknown);
     assert_eq!(interrupted.diagnostic, "Recraft failed: connection reset");
     let empty = svg_batch(
         Ok(json!({"images": [{"mediaType": "image/png", "data": "iVBORw0KGgo="}], "requestId": "req_empty"})),
         "Quiver",
     )
     .unwrap_err();
-    assert!(empty.acceptance_unknown);
     assert_eq!(empty.provider_request_id.as_deref(), Some("req_empty"));
 }

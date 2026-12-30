@@ -85,7 +85,6 @@ import type {
   MediaQualityObservation,
   MediaQualityReport,
   MediaProviderJobRecord,
-  MediaProviderReviewAction,
   MediaRunDetail,
   MediaRunEvent,
   MediaRunPage,
@@ -124,7 +123,6 @@ const MEDIA_ERROR_CODES: ReadonlySet<MediaErrorCode> = new Set([
   "PROVIDER_REQUEST_FAILED",
   "REMOTE_UPLOAD_NOT_ALLOWED",
   "REMOTE_OUTPUT_EXPIRED",
-  "REMOTE_RETRY_COST_RISK",
   "UNSUPPORTED_CAPABILITY",
   "UNSUPPORTED_HARDWARE",
   "UNSUPPORTED_RUNTIME_VARIANT",
@@ -475,7 +473,6 @@ const browserFlowSaveRequests = new Map<
   { requestDigest: string; revisionId: string }
 >();
 const browserRequests = new Map<string, EnqueueFixtureRunRequest>();
-const browserProviderRequests = new Map<string, EnqueueMockRemoteRunRequest>();
 const browserProviderCancellations = new Set<string>();
 const browserEditSourceAssets = new Map<string, string[]>();
 const browserAttempts = new Map<string, number>();
@@ -1083,8 +1080,7 @@ const browserProviderPolicy = (
   endpointVersion: "fixture-2026-07-14",
   region: "fixture-local",
   idempotencyMode: "provider-key",
-  retryPolicy:
-    "No resubmission after possible acceptance; reconcile by idempotency key first.",
+  retryPolicy: "Polls use a persisted minimum interval and bounded deadline.",
   cancellationSemantics:
     "Best effort. Late success is still ingested and visibly flagged.",
   inputRetentionSeconds: 0,
@@ -1354,35 +1350,6 @@ const executeBrowserRemote = async (
   );
 
   await wait(180);
-  if (request.scenario === "acceptance-unknown") {
-    providerJob.status = "acceptance-unknown";
-    providerJob.rawState = "transport-disconnected";
-    providerJob.reviewRequired = true;
-    providerJob.reviewReason =
-      "The transport disconnected after the provider may have accepted and charged the request.";
-    providerJob.updatedAt = now();
-    detail.status = "needs-review";
-    detail.progress = 0.12;
-    detail.currentStep = "Provider acceptance requires review";
-    detail.updatedAt = now();
-    transitionBrowserNodesByType(
-      detail,
-      ["task.generate-image", "task.edit-image"],
-      "blocked",
-      "provider.acceptance-unknown",
-      "Provider acceptance requires review",
-      0.12,
-    );
-    appendBrowserEvent(detail, {
-      kind: "provider_acceptance_unknown",
-      message:
-        "Possible paid acceptance is unresolved. Automatic resubmission is blocked.",
-      progress: 0.12,
-      stepId: "provider.acceptance",
-    });
-    return;
-  }
-
   const acceptedAt = now();
   providerJob.status = "accepted";
   providerJob.rawState = "accepted";
@@ -1444,8 +1411,6 @@ const enqueueBrowserRemote = (
     acceptedAt: null,
     retentionExpiresAt: null,
     lateSuccess: false,
-    reviewRequired: false,
-    reviewReason: null,
     error: null,
     failure: null,
     policy: browserProviderPolicy(request),
@@ -1490,7 +1455,6 @@ const enqueueBrowserRemote = (
     stepId: "provider.prepare",
   });
   browserRuns.set(request.runId, detail);
-  browserProviderRequests.set(request.runId, clone(request));
   void executeBrowserRemote(detail, request);
   return clone(detail);
 };
@@ -2273,112 +2237,6 @@ export const cancelMediaRun = async (
         stepId: "provider.cancel",
       });
     }
-  }
-  return clone(detail);
-};
-
-export const resolveMediaProviderReview = async (
-  providerJobId: string,
-  action: MediaProviderReviewAction,
-): Promise<MediaRunDetail> => {
-  if (canInvokeNativeRuntime()) {
-    return invoke<MediaRunDetail>("media_resolve_provider_review", {
-      request: { providerJobId, action },
-    });
-  }
-  const detail = [...browserRuns.values()].find((candidate) =>
-    candidate.providerJobs.some((job) => job.id === providerJobId),
-  );
-  const providerJob = detail?.providerJobs.find(
-    (job) => job.id === providerJobId,
-  );
-  if (!detail || !providerJob || providerJob.status !== "acceptance-unknown") {
-    throw new Error("The provider job is not awaiting acceptance review.");
-  }
-  const original = browserProviderRequests.get(detail.id);
-  if (!original)
-    throw new Error("The prepared provider request is unavailable.");
-  const timestamp = now();
-  if (action === "reconcile-only") {
-    providerJob.status = "accepted";
-    providerJob.rawState = "accepted-by-idempotency-lookup";
-    providerJob.providerJobId = `mock-reconciled-${detail.id}`;
-    providerJob.providerRequestId = `lookup-${detail.id}`;
-    providerJob.acceptedAt = timestamp;
-    providerJob.retentionExpiresAt = new Date(
-      Date.now() + 3_600_000,
-    ).toISOString();
-    providerJob.reviewRequired = false;
-    providerJob.reviewReason = null;
-    providerJob.nextPollAt = timestamp;
-    providerJob.updatedAt = timestamp;
-    detail.status = "running";
-    detail.progress = 0.18;
-    detail.currentStep = "Acceptance reconciled without resubmission";
-    detail.updatedAt = timestamp;
-    appendBrowserEvent(detail, {
-      kind: "provider_reconciled",
-      message:
-        "Idempotency lookup found the original paid request. No second submission was made.",
-      progress: 0.18,
-      stepId: "provider.review",
-    });
-    void continueBrowserRemoteAfterAcceptance(detail, original, providerJob);
-  } else {
-    providerJob.status = "failed";
-    providerJob.rawState = "operator-confirmed-not-accepted";
-    providerJob.reviewRequired = false;
-    providerJob.reviewReason = null;
-    providerJob.error =
-      "Provider request failed because the operator confirmed it was not accepted.";
-    providerJob.failure = browserRunFailure(
-      detail,
-      "PROVIDER_REQUEST_FAILED",
-      providerJob.error,
-      "provider_review",
-      "mock-remote",
-    );
-    providerJob.completedAt = timestamp;
-    providerJob.updatedAt = timestamp;
-    const retry: MediaProviderJobRecord = {
-      ...clone(providerJob),
-      id: `provider:${detail.id}:${providerJob.attempt + 1}`,
-      attempt: providerJob.attempt + 1,
-      status: "prepared",
-      rawState: null,
-      scenario: "success",
-      requestDigest: `${providerJob.requestDigest.slice(0, 62)}${providerJob.attempt + 1}`,
-      idempotencyKey: `${providerJob.idempotencyKey ?? "media"}-retry`,
-      providerJobId: null,
-      providerRequestId: null,
-      pollAttempts: 0,
-      nextPollAt: null,
-      acceptedAt: null,
-      retentionExpiresAt: null,
-      lateSuccess: false,
-      error: null,
-      failure: null,
-      createdAt: timestamp,
-      updatedAt: timestamp,
-      completedAt: null,
-    };
-    detail.providerJobs.push(retry);
-    detail.status = "queued";
-    detail.progress = 0.01;
-    detail.currentStep = "Explicitly approved provider retry";
-    detail.error = null;
-    detail.failure = null;
-    detail.updatedAt = timestamp;
-    appendBrowserEvent(detail, {
-      kind: "retry_queued",
-      message:
-        "A new attempt was created only after explicit confirmation that the previous request was not accepted.",
-      progress: 0.01,
-      stepId: "provider.review",
-    });
-    const retryRequest = { ...original, scenario: "success" as const };
-    browserProviderRequests.set(detail.id, retryRequest);
-    void executeBrowserRemote(detail, retryRequest);
   }
   return clone(detail);
 };

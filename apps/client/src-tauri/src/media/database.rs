@@ -196,7 +196,7 @@ fn recover_interrupted_runs(connection: &mut Connection) -> MediaResult<Recovery
                 "SELECT id, status, executor FROM runs
                  WHERE executor != 'mock-remote-provider'
                    AND (
-                     status IN ('running', 'canceling')
+                     status IN ('running', 'canceling', 'needs-review')
                      OR (status = 'queued' AND executor != 'deterministic-fixture')
                    )",
             )
@@ -239,14 +239,6 @@ fn recover_interrupted_runs(connection: &mut Connection) -> MediaResult<Recovery
                 "Generation was interrupted before it started. Run it again.",
                 Some("Generation was interrupted before it started."),
             )
-        } else if matches!(executor.as_str(), "openai-image-api" | "codex-cli-image") {
-            (
-                "needs-review",
-                "Provider outcome unknown after interruption",
-                "provider_acceptance_unknown",
-                "The desktop stopped during a paid provider request; the request was not retried automatically.",
-                Some("Image generation completion is unknown after interruption; retry could use the provider allowance again."),
-            )
         } else if executor == "deterministic-fixture" {
             (
                 "queued",
@@ -260,13 +252,14 @@ fn recover_interrupted_runs(connection: &mut Connection) -> MediaResult<Recovery
                 "failed",
                 "Interrupted; run again",
                 "run_interrupted",
-                "Local generation stopped with the desktop. Run it again to restart from immutable inputs.",
-                Some("Local generation was interrupted before its outputs were published."),
+                "Generation stopped with the desktop. Run it again.",
+                Some("Generation was interrupted before its outputs were published."),
             )
         };
         transaction
             .execute(
-                "UPDATE runs SET status = ?2, current_step = ?3, updated_at = ?4, error = ?5 WHERE id = ?1",
+                "UPDATE runs SET status = ?2, current_step = ?3, updated_at = ?4,
+                   error = COALESCE(error, ?5) WHERE id = ?1",
                 params![run_id, status, step, now(), diagnostic],
             )
             .map_err(|error| format!("failed to recover media run: {error}"))?;
@@ -283,7 +276,6 @@ fn recover_interrupted_runs(connection: &mut Connection) -> MediaResult<Recovery
                 "UPDATE node_executions SET
                    status = CASE
                      WHEN ?2 = 'canceled' THEN 'canceled'
-                     WHEN ?2 = 'needs-review' THEN 'blocked'
                      WHEN ?2 = 'failed' THEN 'failed'
                      ELSE 'queued'
                    END,
@@ -295,22 +287,15 @@ fn recover_interrupted_runs(connection: &mut Connection) -> MediaResult<Recovery
                 params![run_id, status, message, now()],
             )
             .map_err(|error| format!("failed to recover media node executions: {error}"))?;
-        if matches!(executor.as_str(), "openai-image-api" | "codex-cli-image")
-            && previous_status != "queued"
-            && !cancel_requested
-        {
+        if status != "queued" {
             transaction
                 .execute(
-                    "UPDATE provider_jobs SET status = 'acceptance-unknown', raw_state = 'desktop-interrupted',
-                       review_required = 1,
-                       review_reason = 'The desktop stopped after submission began. The provider may have accepted the request; completion cannot be looked up automatically.',
-                       next_poll_at = NULL, updated_at = ?2
-                     WHERE run_id = ?1 AND status = 'submitting'",
-                    params![run_id, now()],
+                    "UPDATE provider_jobs SET status = ?2, raw_state = 'interrupted',
+                       error = COALESCE(error, ?3), completed_at = ?4, updated_at = ?4
+                     WHERE run_id = ?1 AND status IN ('submitting', 'acceptance-unknown')",
+                    params![run_id, status, diagnostic, now()],
                 )
-                .map_err(|error| {
-                    format!("failed to quarantine interrupted OpenAI provider job: {error}")
-                })?;
+                .map_err(|error| format!("failed to close interrupted provider job: {error}"))?;
         }
         append_event(
             &transaction,
@@ -1269,23 +1254,6 @@ pub(crate) fn begin_remote_image_generation(
             "openai-image-api",
         )
     };
-    let unresolved_job_id = transaction
-        .query_row(
-            "SELECT id FROM provider_jobs
-             WHERE request_digest = ?1 AND status = 'acceptance-unknown' AND review_required = 1
-             ORDER BY created_at DESC LIMIT 1",
-            params![request_digest],
-            |row| row.get::<_, String>(0),
-        )
-        .optional()
-        .map_err(|error| {
-            format!("failed to inspect unresolved image provider submissions: {error}")
-        })?;
-    if let Some(job_id) = unresolved_job_id {
-        return Err(format!(
-            "A matching image request ({job_id}) may already have been accepted and charged. Review that provider decision before generating again."
-        ));
-    }
     let timestamp = now();
     let plan_snapshot_json = serde_json::to_string(&request.plan_snapshot)
         .map_err(|error| format!("failed to serialize direct generation plan: {error}"))?;
@@ -1402,21 +1370,6 @@ pub(crate) fn begin_remote_svg_generation(
         Some(&request.plan_snapshot),
     )?;
     let request_digest = provider_svg::request_digest(request, reference_plan)?;
-    let unresolved_job_id = transaction
-        .query_row(
-            "SELECT id FROM provider_jobs
-             WHERE request_digest = ?1 AND status = 'acceptance-unknown' AND review_required = 1
-             ORDER BY created_at DESC LIMIT 1",
-            params![request_digest],
-            |row| row.get::<_, String>(0),
-        )
-        .optional()
-        .map_err(|error| format!("failed to inspect unresolved SVG submissions: {error}"))?;
-    if let Some(job_id) = unresolved_job_id {
-        return Err(format!(
-            "A matching SVG request ({job_id}) may already have been accepted and charged. Review that provider decision before generating again."
-        ));
-    }
     let timestamp = now();
     let current_step = if request.mode == "vectorize" {
         "Preparing SVG vectorization"
@@ -1584,21 +1537,6 @@ pub(crate) fn begin_svg_critic_attempt(
             .map_err(|error| format!("failed to canonicalize SVG critic request: {error}"))?
         )
     );
-    let unresolved_job_id = transaction
-        .query_row(
-            "SELECT id FROM provider_jobs
-             WHERE request_digest = ?1 AND status = 'acceptance-unknown' AND review_required = 1
-             ORDER BY created_at DESC LIMIT 1",
-            params![request_digest],
-            |row| row.get::<_, String>(0),
-        )
-        .optional()
-        .map_err(|error| format!("failed to inspect unresolved SVG critic requests: {error}"))?;
-    if let Some(job_id) = unresolved_job_id {
-        return Err(format!(
-            "A matching OpenAI SVG {phase} request ({job_id}) may already have been accepted and charged"
-        ));
-    }
     let attempt = transaction
         .query_row(
             "SELECT COALESCE(MAX(attempt), 0) + 1 FROM provider_jobs WHERE run_id = ?1",
@@ -1616,7 +1554,7 @@ pub(crate) fn begin_svg_critic_attempt(
         endpoint_version: "v1/responses".to_string(),
         region: "provider-managed".to_string(),
         idempotency_mode: "none".to_string(),
-        retry_policy: "Possible provider acceptance is quarantined; paid SVG critic requests are never retried automatically.".to_string(),
+        retry_policy: "SVG critic requests are never retried automatically.".to_string(),
         cancellation_semantics: "The synchronous critic request cannot be canceled after acceptance; only a strictly improved Secure Static SVG is retained.".to_string(),
         input_retention_seconds: None,
         output_retention_seconds: None,
@@ -1687,8 +1625,7 @@ pub(crate) fn complete_svg_critic_attempt(
         .execute(
             "UPDATE provider_jobs SET status = 'completed', raw_state = ?2,
                provider_request_id = COALESCE(?3, provider_request_id), accepted_at = ?4,
-               completed_at = ?4, updated_at = ?4, review_required = 0, review_reason = NULL,
-               error = ?5 WHERE id = ?1 AND status = 'submitting'",
+               completed_at = ?4, updated_at = ?4, error = ?5 WHERE id = ?1 AND status = 'submitting'",
             params![
                 provider_job_id,
                 raw_state,
@@ -1736,7 +1673,6 @@ pub(crate) fn fail_svg_critic_attempt(
     paths: &MediaRuntimePaths,
     provider_job_id: &str,
     diagnostic: &str,
-    acceptance_unknown: bool,
     provider_request_id: Option<&str>,
 ) -> MediaResult<()> {
     let mut connection = open(paths)?;
@@ -1744,34 +1680,13 @@ pub(crate) fn fail_svg_critic_attempt(
         .transaction()
         .map_err(|error| format!("failed to begin SVG critic failure: {error}"))?;
     let timestamp = now();
-    let (status, raw_state, review_required, review_reason, completed_at) = if acceptance_unknown {
-        (
-            "acceptance-unknown",
-            "outcome-unknown",
-            1,
-            Some("OpenAI may have accepted or charged this SVG critic request. The original candidate was retained and no automatic retry is allowed."),
-            None,
-        )
-    } else {
-        ("failed", "rejected", 0, None, Some(timestamp.as_str()))
-    };
     let updated = transaction
         .execute(
-            "UPDATE provider_jobs SET status = ?2, raw_state = ?3,
-               provider_request_id = COALESCE(?4, provider_request_id), review_required = ?5,
-               review_reason = ?6, error = ?7, completed_at = ?8, updated_at = ?9
+            "UPDATE provider_jobs SET status = 'failed', raw_state = 'failed',
+               provider_request_id = COALESCE(?2, provider_request_id), error = ?3,
+               completed_at = ?4, updated_at = ?4
              WHERE id = ?1 AND status = 'submitting'",
-            params![
-                provider_job_id,
-                status,
-                raw_state,
-                provider_request_id,
-                review_required,
-                review_reason,
-                diagnostic,
-                completed_at,
-                timestamp,
-            ],
+            params![provider_job_id, provider_request_id, diagnostic, timestamp],
         )
         .map_err(|error| format!("failed to persist SVG critic failure: {error}"))?;
     if updated != 1 {
@@ -1789,20 +1704,11 @@ pub(crate) fn fail_svg_critic_attempt(
     } else {
         "repair"
     };
-    let event_message = if acceptance_unknown {
-        format!("OpenAI SVG {phase} acceptance is uncertain. The original candidate was retained and automatic retry is blocked.")
-    } else {
-        format!("OpenAI rejected the SVG {phase} request; the original validated candidate was retained.")
-    };
     append_event(
         &transaction,
         &run_id,
-        if acceptance_unknown {
-            "provider_acceptance_unknown"
-        } else {
-            "provider_failed"
-        },
-        &event_message,
+        "provider_failed",
+        &format!("The SVG {phase} request failed; the original candidate was retained."),
         None,
         Some("provider.svg-critic"),
     )?;
@@ -1830,24 +1736,6 @@ pub(crate) fn begin_remote_image_edit(
         Some(&request.plan_snapshot),
     )?;
     let request_digest = provider_openai::edit_request_digest(plan)?;
-    let unresolved_job_id = transaction
-        .query_row(
-            "SELECT id FROM provider_jobs
-             WHERE request_digest = ?1 AND status = 'acceptance-unknown' AND review_required = 1
-             ORDER BY created_at DESC LIMIT 1",
-            params![request_digest],
-            |row| row.get::<_, String>(0),
-        )
-        .optional()
-        .map_err(|error| {
-            format!("failed to inspect unresolved OpenAI edit submissions: {error}")
-        })?;
-    if let Some(job_id) = unresolved_job_id {
-        return Err(format!(
-            "A matching OpenAI edit request ({job_id}) may already have been accepted and charged. Review that provider decision before editing again."
-        ));
-    }
-
     let timestamp = now();
     let plan_snapshot_json = serde_json::to_string(&request.plan_snapshot)
         .map_err(|error| format!("failed to serialize remote edit plan: {error}"))?;
@@ -2800,8 +2688,7 @@ pub(crate) fn complete_remote_image_generation(
         transaction
             .execute(
                 "UPDATE provider_jobs SET status = 'completed', raw_state = 'completed-after-cancel',
-                   provider_request_id = ?2, accepted_at = ?3, completed_at = ?3, updated_at = ?3,
-                   review_required = 0, review_reason = NULL
+                   provider_request_id = ?2, accepted_at = ?3, completed_at = ?3, updated_at = ?3
                  WHERE run_id = ?1 AND attempt = 1",
                 params![request.run_id, batch.provider_request_id, timestamp],
             )
@@ -2827,8 +2714,7 @@ pub(crate) fn complete_remote_image_generation(
     let provider_completion_updated = transaction
         .execute(
             "UPDATE provider_jobs SET status = 'completed', raw_state = 'completed',
-               provider_request_id = ?2, accepted_at = ?3, completed_at = ?3, updated_at = ?3,
-               review_required = 0, review_reason = NULL
+               provider_request_id = ?2, accepted_at = ?3, completed_at = ?3, updated_at = ?3
              WHERE run_id = ?1 AND attempt = 1 AND status = 'submitting'",
             params![request.run_id, batch.provider_request_id, timestamp],
         )
@@ -2941,8 +2827,7 @@ pub(crate) fn complete_remote_svg_generation(
         transaction
             .execute(
                 "UPDATE provider_jobs SET status = 'completed', raw_state = 'completed-after-cancel',
-                   provider_request_id = ?2, accepted_at = ?3, completed_at = ?3, updated_at = ?3,
-                   review_required = 0, review_reason = NULL
+                   provider_request_id = ?2, accepted_at = ?3, completed_at = ?3, updated_at = ?3
                  WHERE run_id = ?1 AND attempt = 1",
                 params![request.run_id, batch.provider_request_id, timestamp],
             )
@@ -2964,8 +2849,7 @@ pub(crate) fn complete_remote_svg_generation(
     let provider_completion_updated = transaction
         .execute(
             "UPDATE provider_jobs SET status = 'completed', raw_state = 'validated-and-ranked',
-               provider_request_id = ?2, accepted_at = ?3, completed_at = ?3, updated_at = ?3,
-               review_required = 0, review_reason = NULL
+               provider_request_id = ?2, accepted_at = ?3, completed_at = ?3, updated_at = ?3
              WHERE run_id = ?1 AND attempt = 1 AND status = 'submitting'",
             params![request.run_id, batch.provider_request_id, timestamp],
         )
@@ -3166,8 +3050,7 @@ pub(crate) fn complete_remote_image_edit(
         transaction
             .execute(
                 "UPDATE provider_jobs SET status = 'completed', raw_state = 'completed-after-cancel',
-                   provider_request_id = ?2, accepted_at = ?3, completed_at = ?3, updated_at = ?3,
-                   review_required = 0, review_reason = NULL
+                   provider_request_id = ?2, accepted_at = ?3, completed_at = ?3, updated_at = ?3
                  WHERE run_id = ?1 AND attempt = 1",
                 params![request.run_id, batch.provider_request_id, timestamp],
             )
@@ -3193,8 +3076,7 @@ pub(crate) fn complete_remote_image_edit(
     let provider_completion_updated = transaction
         .execute(
             "UPDATE provider_jobs SET status = 'completed', raw_state = 'completed',
-               provider_request_id = ?2, accepted_at = ?3, completed_at = ?3, updated_at = ?3,
-               review_required = 0, review_reason = NULL
+               provider_request_id = ?2, accepted_at = ?3, completed_at = ?3, updated_at = ?3
              WHERE run_id = ?1 AND attempt = 1 AND status = 'submitting'",
             params![request.run_id, batch.provider_request_id, timestamp],
         )
@@ -3317,7 +3199,6 @@ pub(crate) fn fail_remote_image_generation(
     paths: &MediaRuntimePaths,
     run_id: &str,
     diagnostic: &str,
-    acceptance_unknown: bool,
     provider_request_id: Option<&str>,
 ) -> MediaResult<()> {
     let mut connection = open(paths)?;
@@ -3325,244 +3206,76 @@ pub(crate) fn fail_remote_image_generation(
         .transaction()
         .map_err(|error| format!("failed to begin direct generation failure update: {error}"))?;
     let timestamp = now();
-    let canceled = !acceptance_unknown
-        && transaction
-            .query_row(
-                "SELECT cancel_requested FROM runs WHERE id = ?1",
-                [run_id],
-                |row| row.get::<_, bool>(0),
-            )
-            .map_err(|error| format!("failed to inspect generation cancellation: {error}"))?;
-    if canceled {
+    let (run_status, cancel_requested) = transaction
+        .query_row(
+            "SELECT status, cancel_requested FROM runs WHERE id = ?1",
+            [run_id],
+            |row| Ok((row.get::<_, String>(0)?, row.get::<_, bool>(1)?)),
+        )
+        .map_err(|error| format!("failed to inspect failed generation: {error}"))?;
+    if !matches!(run_status.as_str(), "running" | "canceling") {
+        return Ok(());
+    }
+    let (outcome, provider_error) = if cancel_requested {
+        ("canceled", None)
+    } else {
+        ("failed", Some(diagnostic))
+    };
+    transaction
+        .execute(
+            "UPDATE provider_jobs SET status = ?2, raw_state = ?2,
+               provider_request_id = COALESCE(?3, provider_request_id), error = ?4,
+               completed_at = ?5, updated_at = ?5
+             WHERE run_id = ?1 AND status = 'submitting'",
+            params![
+                run_id,
+                outcome,
+                provider_request_id,
+                provider_error,
+                timestamp
+            ],
+        )
+        .map_err(|error| format!("failed to close image provider submission: {error}"))?;
+    if cancel_requested {
         finalize_cancellation(&transaction, run_id)?;
-        transaction
-            .execute(
-                "UPDATE provider_jobs SET status = 'canceled', raw_state = 'canceled',
-                   review_required = 0, review_reason = NULL, error = NULL,
-                   completed_at = ?2, updated_at = ?2
-                 WHERE run_id = ?1 AND status = 'submitting'",
-                params![run_id, timestamp],
-            )
-            .map_err(|error| format!("failed to close canceled generation: {error}"))?;
         return transaction
             .commit()
             .map_err(|error| format!("failed to commit generation cancellation: {error}"));
     }
-    let run_status = if acceptance_unknown {
-        "needs-review"
-    } else {
-        "failed"
-    };
-    let current_step = if acceptance_unknown {
-        "Provider acceptance requires review"
-    } else {
-        "Failed"
-    };
-    if acceptance_unknown {
-        transaction
-            .execute(
-                "UPDATE node_executions SET status = 'blocked', runtime_phase = 'provider.acceptance-unknown',
-                 message = ?2, updated_at = ?3, finished_at = NULL,
-                 state_sequence = state_sequence + 1
-                 WHERE run_id = ?1 AND status IN ('queued', 'running', 'retrying')",
-                params![run_id, diagnostic, timestamp],
-            )
-            .map_err(|error| format!("failed to quarantine provider node executions: {error}"))?;
-    } else {
-        finalize_node_executions(&transaction, run_id, "failed")?;
-    }
-    let updated = transaction
+    finalize_node_executions(&transaction, run_id, "failed")?;
+    transaction
         .execute(
-            "UPDATE runs SET status = ?2, updated_at = ?3, current_step = ?4, error = ?5
-             WHERE id = ?1 AND status IN ('running', 'canceling')",
-            params![run_id, run_status, timestamp, current_step, diagnostic],
+            "UPDATE runs SET status = 'failed', updated_at = ?2, current_step = 'Failed', error = ?3
+             WHERE id = ?1",
+            params![run_id, timestamp, diagnostic],
         )
         .map_err(|error| format!("failed to record direct generation failure: {error}"))?;
-    if updated > 0 {
-        transaction
-            .execute(
-                "UPDATE jobs SET status = ?2, finished_at = ?3, heartbeat_at = ?3, error = ?4
-                  WHERE run_id = ?1",
-                params![run_id, run_status, timestamp, diagnostic],
-            )
-            .map_err(|error| format!("failed to record direct generation job failure: {error}"))?;
-        if acceptance_unknown {
-            transaction
-                .execute(
-                    "UPDATE provider_jobs SET status = 'acceptance-unknown', raw_state = 'outcome-unknown',
-                       provider_request_id = COALESCE(?2, provider_request_id), review_required = 1,
-                       review_reason = 'Image generation may have completed, but its result could not be saved. Review the request before trying again.',
-                       error = ?3, next_poll_at = NULL, updated_at = ?4
-                     WHERE run_id = ?1 AND attempt = 1 AND status = 'submitting'",
-                    params![run_id, provider_request_id, diagnostic, timestamp],
-                )
-                .map_err(|error| {
-                    format!("failed to quarantine uncertain image provider submission: {error}")
-                })?;
-        } else {
-            transaction
-                .execute(
-                    "UPDATE provider_jobs SET status = 'failed', raw_state = 'rejected',
-                       provider_request_id = COALESCE(?2, provider_request_id), review_required = 0,
-                       review_reason = NULL, error = ?3, completed_at = ?4, updated_at = ?4
-                     WHERE run_id = ?1 AND attempt = 1 AND status = 'submitting'",
-                    params![run_id, provider_request_id, diagnostic, timestamp],
-                )
-                .map_err(|error| {
-                    format!("failed to close rejected image provider submission: {error}")
-                })?;
-        }
-        append_event(
-            &transaction,
-            run_id,
-            if acceptance_unknown {
-                "provider_acceptance_unknown"
-            } else {
-                "provider_failed"
-            },
-            if acceptance_unknown {
-                "Image generation may have completed. Review the request before trying again."
-            } else {
-                "The image provider did not return a usable result."
-            },
-            None,
-            Some("provider.generate"),
-        )?;
-        if !acceptance_unknown {
-            append_event(
-                &transaction,
-                run_id,
-                "run_failed",
-                "Direct image generation failed.",
-                None,
-                Some("provider.finalize"),
-            )?;
-        }
-    }
-    transaction
-        .commit()
-        .map_err(|error| format!("failed to commit direct generation failure: {error}"))
-}
-
-pub(crate) fn resolve_synchronous_provider_review(
-    paths: &MediaRuntimePaths,
-    provider_job_id: &str,
-    action: &str,
-) -> MediaResult<String> {
-    if action == "reconcile-only" {
-        return Err("This synchronous provider adapter does not expose a documented request lookup. Check the provider usage dashboard, then explicitly confirm that no charge occurred before generating again.".to_string());
-    }
-    let accepted_duplicate_charge_risk = match action {
-        "confirm-not-accepted-and-retry" => false,
-        "accept-duplicate-charge-risk-and-retry" => true,
-        _ => return Err("provider review action is not supported".to_string()),
-    };
-    let mut connection = open(paths)?;
-    let transaction = connection
-        .transaction()
-        .map_err(|error| format!("failed to begin image provider review: {error}"))?;
-    let (run_id, status, scenario) = transaction
-        .query_row(
-            "SELECT run_id, status, scenario FROM provider_jobs WHERE id = ?1",
-            params![provider_job_id],
-            |row| {
-                Ok((
-                    row.get::<_, String>(0)?,
-                    row.get::<_, String>(1)?,
-                    row.get::<_, String>(2)?,
-                ))
-            },
-        )
-        .optional()
-        .map_err(|error| format!("failed to inspect image provider review: {error}"))?
-        .ok_or_else(|| format!("provider job {provider_job_id} was not found"))?;
-    let is_svg_critic = scenario.starts_with("openai:svg-critic:");
-    let is_direct_synchronous_request = provider_images::is_remote_image_model(&scenario)
-        || is_svg_critic
-        || scenario.starts_with("quiver:")
-        || scenario.starts_with("recraft:")
-        || scenario.starts_with("local-svg:");
-    if !is_direct_synchronous_request || status != "acceptance-unknown" {
-        return Err(format!(
-            "provider job is not an unresolved synchronous generation request (status {status})"
-        ));
-    }
-    let run_status = transaction
-        .query_row(
-            "SELECT status FROM runs WHERE id = ?1",
-            params![run_id],
-            |row| row.get::<_, String>(0),
-        )
-        .map_err(|error| format!("failed to inspect reviewed image run: {error}"))?;
-    let timestamp = now();
-    let raw_state = if accepted_duplicate_charge_risk {
-        "operator-accepted-duplicate-charge-risk"
-    } else {
-        "operator-confirmed-not-accepted"
-    };
-    let provider_error = if accepted_duplicate_charge_risk {
-        "Operator accepted that a replacement request could create a duplicate charge."
-    } else {
-        "Operator confirmed that the provider did not accept or charge the request."
-    };
-    let current_step = if accepted_duplicate_charge_risk {
-        "Review closed — duplicate-charge risk accepted"
-    } else {
-        "Review closed — safe to generate again"
-    };
-    let run_error = if accepted_duplicate_charge_risk {
-        "The unresolved provider attempt was closed after explicit acceptance of possible duplicate-charge risk."
-    } else {
-        "The unresolved provider attempt was closed after explicit confirmation that no charge occurred."
-    };
-    let event_message = if is_svg_critic && run_status == "completed" {
-        if accepted_duplicate_charge_risk {
-            "The uncertain SVG repair request was closed after accepting possible duplicate-charge risk; the already published original candidate remains unchanged."
-        } else {
-            "The uncertain SVG repair request was closed after confirming no charge; the already published original candidate remains unchanged."
-        }
-    } else if accepted_duplicate_charge_risk {
-        "The user accepted that a replacement provider request may create a duplicate charge. A future Generate action may submit a new paid request."
-    } else {
-        "The user confirmed that the provider did not accept or charge the unresolved request. A future Generate action may submit a new request."
-    };
     transaction
         .execute(
-            "UPDATE provider_jobs SET status = 'failed', raw_state = ?2,
-               review_required = 0, review_reason = NULL,
-               error = ?3, completed_at = ?4, updated_at = ?4 WHERE id = ?1",
-            params![provider_job_id, raw_state, provider_error, timestamp],
+            "UPDATE jobs SET status = 'failed', finished_at = ?2, heartbeat_at = ?2, error = ?3
+             WHERE run_id = ?1",
+            params![run_id, timestamp, diagnostic],
         )
-        .map_err(|error| format!("failed to close image provider review: {error}"))?;
-    if !is_svg_critic || run_status != "completed" {
-        finalize_node_executions(&transaction, &run_id, "failed")?;
-        transaction
-            .execute(
-                "UPDATE runs SET status = 'failed', current_step = ?2, error = ?3,
-                   updated_at = ?4 WHERE id = ?1",
-                params![run_id, current_step, run_error, timestamp],
-            )
-            .map_err(|error| format!("failed to close reviewed image run: {error}"))?;
-        transaction
-            .execute(
-                "UPDATE jobs SET status = 'failed', finished_at = ?2, heartbeat_at = ?2,
-                   error = 'Provider review closed without retry' WHERE run_id = ?1",
-                params![run_id, timestamp],
-            )
-            .map_err(|error| format!("failed to close reviewed OpenAI job: {error}"))?;
-    }
+        .map_err(|error| format!("failed to record direct generation job failure: {error}"))?;
     append_event(
         &transaction,
-        &run_id,
-        "provider_review_closed",
-        event_message,
+        run_id,
+        "provider_failed",
+        "The image provider did not return a usable result.",
         None,
-        Some("provider.review"),
+        Some("provider.generate"),
+    )?;
+    append_event(
+        &transaction,
+        run_id,
+        "run_failed",
+        "Direct image generation failed.",
+        None,
+        Some("provider.finalize"),
     )?;
     transaction
         .commit()
-        .map_err(|error| format!("failed to commit image provider review: {error}"))?;
-    Ok(run_id)
+        .map_err(|error| format!("failed to commit direct generation failure: {error}"))
 }
 
 pub(crate) fn record_quality_report(
@@ -5726,7 +5439,7 @@ fn list_provider_jobs_for_run(
             "SELECT id, run_id, attempt, status, raw_state, scenario, request_digest, idempotency_key,\n\
                     provider_job_id, provider_request_id, estimated_cost_min, estimated_cost_max, currency,\n\
                     poll_attempts, next_poll_at, reconciliation_deadline, accepted_at, retention_expires_at,\n\
-                    late_success, review_required, review_reason, error, policy_json, created_at, updated_at, completed_at\n\
+                    late_success, error, policy_json, created_at, updated_at, completed_at\n\
              FROM provider_jobs WHERE run_id = ?1 ORDER BY attempt ASC",
         )
         .map_err(|error| format!("failed to prepare provider job query: {error}"))?;
@@ -5796,14 +5509,14 @@ fn list_human_reviews_for_run(
 }
 
 fn map_provider_job(row: &Row<'_>) -> rusqlite::Result<MediaProviderJobRecord> {
-    let raw_policy = row.get::<_, String>(22)?;
+    let raw_policy = row.get::<_, String>(20)?;
     let policy =
         serde_json::from_str::<MediaProviderPolicySnapshot>(&raw_policy).map_err(|error| {
-            rusqlite::Error::FromSqlConversionFailure(22, Type::Text, Box::new(error))
+            rusqlite::Error::FromSqlConversionFailure(20, Type::Text, Box::new(error))
         })?;
     let id = row.get::<_, String>(0)?;
     let run_id = row.get::<_, String>(1)?;
-    let error = row.get::<_, Option<String>>(21)?;
+    let error = row.get::<_, Option<String>>(19)?;
     let failure = error.as_ref().map(|diagnostic| {
         MediaError::from_internal("provider_job", diagnostic).with_run_id(&run_id)
     });
@@ -5827,14 +5540,12 @@ fn map_provider_job(row: &Row<'_>) -> rusqlite::Result<MediaProviderJobRecord> {
         accepted_at: row.get(16)?,
         retention_expires_at: row.get(17)?,
         late_success: row.get(18)?,
-        review_required: row.get(19)?,
-        review_reason: row.get(20)?,
         error,
         failure,
         policy,
-        created_at: row.get(23)?,
-        updated_at: row.get(24)?,
-        completed_at: row.get(25)?,
+        created_at: row.get(21)?,
+        updated_at: row.get(22)?,
+        completed_at: row.get(23)?,
     })
 }
 
@@ -6578,13 +6289,7 @@ mod tests {
                 .unwrap();
         }
         assert!(has_pending_work(&paths).unwrap());
-        for status in [
-            "running",
-            "canceling",
-            "queued",
-            "needs-review",
-            "waiting-for-review",
-        ] {
+        for status in ["running", "canceling", "queued", "waiting-for-review"] {
             open(&paths)
                 .unwrap()
                 .execute(
@@ -7248,7 +6953,7 @@ mod tests {
         .unwrap();
         complete_svg_critic_attempt(&paths, &verified_job, Some("resp_svg_verify"), true, None)
             .unwrap();
-        let uncertain_job = begin_svg_critic_attempt(
+        let failed_job = begin_svg_critic_attempt(
             &paths,
             &request,
             1,
@@ -7260,9 +6965,8 @@ mod tests {
         .unwrap();
         fail_svg_critic_attempt(
             &paths,
-            &uncertain_job,
+            &failed_job,
             "connection closed after submission",
-            true,
             None,
         )
         .unwrap();
@@ -7273,8 +6977,7 @@ mod tests {
         assert!(detail.provider_jobs[0].policy.no_store_requested);
         assert_eq!(detail.provider_jobs[1].status, "completed");
         assert_eq!(detail.provider_jobs[1].policy.upload_asset_count, 2);
-        assert_eq!(detail.provider_jobs[2].status, "acceptance-unknown");
-        assert!(detail.provider_jobs[2].review_required);
+        assert_eq!(detail.provider_jobs[2].status, "failed");
         assert!(detail.provider_jobs[2]
             .policy
             .retry_policy
@@ -7324,8 +7027,8 @@ mod tests {
     }
 
     #[test]
-    fn direct_openai_requests_quarantine_unknown_acceptance_and_block_duplicates() {
-        let paths = test_paths("openai-provider-guard");
+    fn failed_openai_requests_can_be_generated_again() {
+        let paths = test_paths("openai-provider-retry");
         initialize(&paths).unwrap();
         insert_openai_test_revision(&paths);
 
@@ -7334,53 +7037,29 @@ mod tests {
         let submitting = get_run_detail(&paths, &first.run_id).unwrap();
         assert_eq!(submitting.provider_jobs.len(), 1);
         assert_eq!(submitting.provider_jobs[0].status, "submitting");
-        assert_eq!(submitting.provider_jobs[0].policy.idempotency_mode, "none");
 
         fail_remote_image_generation(
             &paths,
             &first.run_id,
             "transport ended after submission",
-            true,
             Some("req_openai_1"),
         )
         .unwrap();
-        let uncertain = get_run_detail(&paths, &first.run_id).unwrap();
-        assert_eq!(uncertain.run.status, "needs-review");
-        assert_eq!(uncertain.provider_jobs[0].status, "acceptance-unknown");
-        assert!(uncertain.provider_jobs[0].review_required);
+        let failed = get_run_detail(&paths, &first.run_id).unwrap();
+        assert_eq!(failed.run.status, "failed");
+        assert_eq!(failed.provider_jobs[0].status, "failed");
         assert_eq!(
-            uncertain.provider_jobs[0].provider_request_id.as_deref(),
+            failed.provider_jobs[0].provider_request_id.as_deref(),
             Some("req_openai_1")
         );
 
         let second = openai_request("run:openai:2");
-        assert!(begin_remote_image_generation(&paths, &second)
-            .unwrap_err()
-            .contains("may already have been accepted and charged"));
-        resolve_synchronous_provider_review(
-            &paths,
-            &uncertain.provider_jobs[0].id,
-            "confirm-not-accepted-and-retry",
-        )
-        .unwrap();
         assert!(begin_remote_image_generation(&paths, &second).unwrap());
-        fail_remote_image_generation(
-            &paths,
-            &second.run_id,
-            "provider rejected the request",
-            false,
-            Some("req_openai_2"),
-        )
-        .unwrap();
-        let rejected = get_run_detail(&paths, &second.run_id).unwrap();
-        assert_eq!(rejected.run.status, "failed");
-        assert_eq!(rejected.provider_jobs[0].status, "failed");
-        assert!(!rejected.provider_jobs[0].review_required);
         cleanup(&paths);
     }
 
     #[test]
-    fn stopped_local_svg_generation_records_cancellation_without_provider_review() {
+    fn stopped_local_svg_generation_records_cancellation() {
         let paths = test_paths("stopped-generation");
         initialize(&paths).unwrap();
         insert_openai_test_revision(&paths);
@@ -7390,8 +7069,7 @@ mod tests {
         request.critic_enabled = false;
         begin_remote_svg_generation(&paths, &request, &SvgReferencePlan::default()).unwrap();
         request_cancellation(&paths, &request.run_id).unwrap();
-        fail_remote_image_generation(&paths, &request.run_id, "Worker stopped", false, None)
-            .unwrap();
+        fail_remote_image_generation(&paths, &request.run_id, "Worker stopped", None).unwrap();
 
         let detail = get_run_detail(&paths, &request.run_id).unwrap();
         assert_eq!(detail.run.status, "canceled");
@@ -7400,12 +7078,11 @@ mod tests {
             detail.provider_jobs[0].policy.adapter_id,
             "local.unlimited-svg"
         );
-        assert!(!detail.provider_jobs[0].review_required);
         cleanup(&paths);
     }
 
     #[test]
-    fn codex_images_track_separate_attempts_and_quarantine_interrupted_generation() {
+    fn interrupted_codex_images_can_be_generated_again() {
         let paths = test_paths("codex-provider");
         initialize(&paths).unwrap();
         insert_openai_test_revision(&paths);
@@ -7433,18 +7110,9 @@ mod tests {
         initialize(&paths).unwrap();
         assert_eq!(
             get_run_detail(&paths, &request.run_id).unwrap().run.status,
-            "needs-review"
+            "failed"
         );
         request.run_id = "run:codex:2".into();
-        assert!(begin_remote_image_generation(&paths, &request)
-            .unwrap_err()
-            .contains("may already"));
-        resolve_synchronous_provider_review(
-            &paths,
-            "provider:run:codex:1:1",
-            "confirm-not-accepted-and-retry",
-        )
-        .unwrap();
         assert!(begin_remote_image_generation(&paths, &request).unwrap());
         cleanup(&paths);
     }
@@ -7506,48 +7174,6 @@ mod tests {
     #[ignore = "Uses the signed-in Codex CLI and its image generation allowance"]
     async fn codex_image_generation_live() {
         verify_live_image_generation(true).await;
-    }
-
-    #[test]
-    fn direct_openai_review_can_accept_duplicate_charge_risk_before_a_new_run() {
-        let paths = test_paths("openai-provider-risk-override");
-        initialize(&paths).unwrap();
-        insert_openai_test_revision(&paths);
-
-        let first = openai_request("run:openai:risk:1");
-        assert!(begin_remote_image_generation(&paths, &first).unwrap());
-        fail_remote_image_generation(
-            &paths,
-            &first.run_id,
-            "transport ended after submission",
-            true,
-            None,
-        )
-        .unwrap();
-
-        let uncertain = get_run_detail(&paths, &first.run_id).unwrap();
-        resolve_synchronous_provider_review(
-            &paths,
-            &uncertain.provider_jobs[0].id,
-            "accept-duplicate-charge-risk-and-retry",
-        )
-        .unwrap();
-
-        let reviewed = get_run_detail(&paths, &first.run_id).unwrap();
-        assert_eq!(reviewed.run.status, "failed");
-        assert_eq!(
-            reviewed.provider_jobs[0].raw_state.as_deref(),
-            Some("operator-accepted-duplicate-charge-risk")
-        );
-        assert!(!reviewed.provider_jobs[0].review_required);
-        assert!(reviewed.events.iter().any(|event| {
-            event.kind == "provider_review_closed"
-                && event.message.contains("may create a duplicate charge")
-        }));
-
-        let second = openai_request("run:openai:risk:2");
-        assert!(begin_remote_image_generation(&paths, &second).unwrap());
-        cleanup(&paths);
     }
 
     #[test]
@@ -7826,8 +7452,8 @@ mod tests {
     }
 
     #[test]
-    fn startup_recovery_never_resubmits_an_interrupted_openai_request() {
-        let paths = test_paths("openai-recovery-guard");
+    fn startup_recovery_fails_interrupted_provider_requests() {
+        let paths = test_paths("openai-recovery");
         initialize(&paths).unwrap();
         insert_openai_test_revision(&paths);
         let request = openai_request("run:openai:recovery");
@@ -7836,18 +7462,39 @@ mod tests {
         let recovery = initialize(&paths).unwrap();
         let detail = get_run_detail(&paths, &request.run_id).unwrap();
         assert_eq!(recovery.recovered_runs, 1);
-        assert_eq!(detail.run.status, "needs-review");
-        assert_eq!(detail.provider_jobs[0].status, "acceptance-unknown");
-        assert!(detail.provider_jobs[0].review_required);
-        assert!(detail
-            .events
-            .iter()
-            .any(|event| event.kind == "provider_acceptance_unknown"));
+        assert_eq!(detail.run.status, "failed");
+        assert_eq!(detail.provider_jobs.len(), 1);
+        assert_eq!(detail.provider_jobs[0].status, "failed");
+        assert!(!has_pending_work(&paths).unwrap());
         cleanup(&paths);
     }
 
     #[test]
-    fn remote_edits_audit_uploads_and_quarantine_matching_unknown_acceptance() {
+    fn startup_recovery_closes_runs_held_for_provider_review() {
+        let paths = test_paths("held-provider-review");
+        initialize(&paths).unwrap();
+        insert_openai_test_revision(&paths);
+        let request = openai_request("run:held-review");
+        begin_remote_image_generation(&paths, &request).unwrap();
+        open(&paths)
+            .unwrap()
+            .execute_batch(
+                "UPDATE runs SET status = 'needs-review', error = 'No saved file path.';
+                 UPDATE provider_jobs SET status = 'acceptance-unknown', review_required = 1;",
+            )
+            .unwrap();
+
+        initialize(&paths).unwrap();
+        let detail = get_run_detail(&paths, &request.run_id).unwrap();
+        assert_eq!(detail.run.status, "failed");
+        assert_eq!(detail.run.error.as_deref(), Some("No saved file path."));
+        assert_eq!(detail.provider_jobs[0].status, "failed");
+        assert!(!has_pending_work(&paths).unwrap());
+        cleanup(&paths);
+    }
+
+    #[test]
+    fn remote_edits_audit_uploads_and_can_run_again_after_a_failure() {
         let paths = test_paths("openai-edit-provider-guard");
         initialize(&paths).unwrap();
         insert_openai_test_revision(&paths);
@@ -7865,19 +7512,11 @@ mod tests {
             &paths,
             &first.run_id,
             "response ended after upload",
-            true,
             Some("req_edit_1"),
         )
         .unwrap();
         let second = openai_edit_request("run:openai-edit:2");
-        assert!(begin_remote_image_edit(&paths, &second, &plan)
-            .unwrap_err()
-            .contains("may already have been accepted and charged"));
-
-        let mut different_upload = plan.clone();
-        different_upload.sources[0].upload_digest = "c".repeat(64);
-        let different = openai_edit_request("run:openai-edit:3");
-        assert!(begin_remote_image_edit(&paths, &different, &different_upload).unwrap());
+        assert!(begin_remote_image_edit(&paths, &second, &plan).unwrap());
         cleanup(&paths);
     }
 
@@ -8251,7 +7890,7 @@ mod tests {
         assert_eq!(detail.run.current_step, "Interrupted; run again");
         assert_eq!(
             detail.run.error.as_deref(),
-            Some("Local generation was interrupted before its outputs were published.")
+            Some("Generation was interrupted before its outputs were published.")
         );
         assert!(detail
             .events

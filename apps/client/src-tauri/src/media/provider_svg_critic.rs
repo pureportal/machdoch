@@ -29,7 +29,6 @@ fn repair_request(
 ) -> Result<ai_kit::AiKitRequest, CriticFailure> {
     let source = std::str::from_utf8(&candidate.document.bytes).map_err(|_| CriticFailure {
         diagnostic: "candidate SVG was not UTF-8".to_string(),
-        acceptance_unknown: false,
         provider_request_id: None,
     })?;
     let prompt = format!(
@@ -132,7 +131,6 @@ fn critic_answer(
         )),
         Err(error) => Err(CriticFailure {
             diagnostic: format!("{label} failed: {}", error.message),
-            acceptance_unknown: error.uncertain,
             provider_request_id: error.request_id,
         }),
     }

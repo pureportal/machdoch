@@ -1,14 +1,19 @@
 import { CopyContextMenu } from "../../components/ui/copy-context-menu";
 import { RotateCw, Workflow } from "lucide-react";
 import type { JSX } from "react";
-import type { MediaRunDetail } from "../../../../core/media/contracts.js";
+import type {
+  MediaErrorAction,
+  MediaRunDetail,
+} from "../../../../core/media/contracts.js";
 import { Button } from "../../components/ui/button";
+import { cn } from "../../lib/utils";
 import {
   canCancelMediaRun,
   formatRunDateTime,
 } from "../media-run-presentation";
 import { formatMediaImageRecipeOutput } from "../media-generation-recipe";
 import { MediaGenerationEstimate } from "./media-generation-estimate";
+import { MediaRunFailure } from "./media-run-failure";
 import { MediaRunState } from "./media-run-state";
 import { MediaRunResults } from "./media-run-results";
 import { MediaRunHumanReview } from "./media-run-human-review";
@@ -33,14 +38,18 @@ const EXECUTOR_LABELS: Record<MediaRunDetail["executor"], string> = {
   "svg-ai-pipeline": "SVG generation",
 };
 
+const RECOVERY_ACTIONS: ReadonlySet<MediaErrorAction["id"]> = new Set([
+  "open-models",
+  "open-provider-settings",
+  "free-space",
+]);
+
 export const MediaRunInspector = ({
   run,
-  errorNotice,
   selectedRecipe: recipe,
   onCancel,
   onRetry,
-  onResolveProviderReview,
-  providerReviewPending,
+  onErrorAction,
   onResolveHumanReview,
   humanReviewPending,
   onInspectInFlow,
@@ -48,12 +57,10 @@ export const MediaRunInspector = ({
   onOpenAsset,
 }: Pick<
   MediaRunsViewProps,
-  | "errorNotice"
   | "selectedRecipe"
   | "onCancel"
   | "onRetry"
-  | "onResolveProviderReview"
-  | "providerReviewPending"
+  | "onErrorAction"
   | "onResolveHumanReview"
   | "humanReviewPending"
   | "onInspectInFlow"
@@ -67,9 +74,15 @@ export const MediaRunInspector = ({
   const active = ["queued", "running", "canceling"].includes(run.status);
   return (
     <div aria-label="Run inspector" className="min-w-0 px-5 py-5 sm:px-6">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div className={active ? "w-full max-w-xs" : ""}>
+      <div
+        className={cn(
+          "flex items-start justify-between gap-4",
+          (active || run.failure || run.error) && "min-h-21",
+        )}
+      >
+        <div className={cn("min-w-0 flex-1", active && "max-w-xs")}>
           <MediaRunState run={run} />
+          <MediaRunFailure run={run} />
           {active ? (
             <div className="mt-2">
               <MediaGenerationEstimate run={run} />
@@ -78,7 +91,7 @@ export const MediaRunInspector = ({
         </div>
         <time
           dateTime={run.createdAt}
-          className="text-xs tabular-nums text-slate-400"
+          className="shrink-0 text-xs tabular-nums text-slate-400"
         >
           {formatRunDateTime(run.createdAt)}
         </time>
@@ -134,49 +147,27 @@ export const MediaRunInspector = ({
             Retry and reuse published outputs
           </Button>
         ) : null}
+        {run.failure?.suggestedActions
+          .filter((action) => RECOVERY_ACTIONS.has(action.id))
+          .map((action) => (
+            <Button
+              key={action.id}
+              type="button"
+              variant="outline"
+              size="sm"
+              tooltip={action.description}
+              onClick={() => onErrorAction(action.id)}
+            >
+              {action.label}
+            </Button>
+          ))}
       </div>
-      {!errorNotice && run.failure ? (
-        <section
-          aria-label="Run failure"
-          className="mt-5 rounded-lg border border-rose-400/20 bg-rose-400/5 p-3 text-sm leading-5 text-rose-200"
-        >
-          {run.failure.code === "QUALITY_GATE_FAILED" ? (
-            <details>
-              <summary className="cursor-pointer">
-                Quality check details
-              </summary>
-              <p className="mt-2">{run.failure.message}</p>
-            </details>
-          ) : (
-            <>
-              <p>{run.failure.message}</p>
-              <details className="mt-2 text-xs text-slate-400">
-                <summary className="cursor-pointer">
-                  Technical diagnostic
-                </summary>
-                <p className="mt-2 break-words font-mono">{run.failure.code}</p>
-                <p className="mt-1 whitespace-pre-wrap break-words">
-                  {run.failure.technicalDiagnostic}
-                </p>
-              </details>
-            </>
-          )}
-        </section>
-      ) : !errorNotice && run.error ? (
-        <p className="mt-5 rounded-lg border border-rose-400/20 bg-rose-400/5 p-3 text-sm leading-5 text-rose-200">
-          {run.error}
-        </p>
-      ) : null}
       <MediaRunHumanReview
         run={run}
         onResolveHumanReview={onResolveHumanReview}
         humanReviewPending={humanReviewPending}
       />
-      <MediaRunExecutionDetails
-        run={run}
-        onResolveProviderReview={onResolveProviderReview}
-        providerReviewPending={providerReviewPending}
-      />
+      <MediaRunExecutionDetails run={run} />
       <MediaRunResults run={run} onOpenAsset={onOpenAsset} />
       <details className="mt-5 border-t border-slate-800 pt-4">
         <summary className="cursor-pointer text-sm font-medium text-slate-200">
@@ -240,9 +231,10 @@ export const MediaRunInspector = ({
             <div className="col-span-2">
               <dt className="text-slate-400">3D</dt>
               <dd className="text-slate-300">
-                {recipe.splatSettings.gaussianCount.toLocaleString()} Gaussians ·{" "}
-                {recipe.splatSettings.inputKind === "real" ? "Photo" : "Render"} ·{" "}
-                {recipe.splatSettings.numInferenceSteps} steps · Seed{" "}
+                {recipe.splatSettings.gaussianCount.toLocaleString()} Gaussians
+                ·{" "}
+                {recipe.splatSettings.inputKind === "real" ? "Photo" : "Render"}{" "}
+                · {recipe.splatSettings.numInferenceSteps} steps · Seed{" "}
                 {recipe.splatSettings.seed}
               </dd>
             </div>

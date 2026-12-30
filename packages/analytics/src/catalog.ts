@@ -62,7 +62,6 @@ export const OPERATIONS = {
   media_analyze_image_quality: "media.generate",
   media_cancel_run: "media.generate",
   media_resolve_human_review: "media.workflows",
-  media_resolve_provider_review: "media.workflows",
   media_submit_training: "media.training",
   media_resume_training: "media.training",
   media_finish_training: "media.training",

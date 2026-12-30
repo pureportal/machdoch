@@ -238,13 +238,7 @@ describe("MediaGenerationQueue", () => {
     expect(order).toEqual(["missing", "next"]);
   });
 
-  it.each([
-    "running",
-    "queued",
-    "canceling",
-    "needs-review",
-    "waiting-for-review",
-  ] as const)(
+  it.each(["running", "queued", "canceling", "waiting-for-review"] as const)(
     "waits for a %s provider run after its execution call rejects",
     async (status) => {
       let finished = false;

@@ -76,8 +76,7 @@ describe("Activity journeys", () => {
     onSelect: vi.fn(),
     onCancel: vi.fn(),
     onRetry: vi.fn(),
-    onResolveProviderReview: vi.fn(),
-    providerReviewPending: false,
+    onErrorAction: vi.fn(),
     onResolveHumanReview: vi.fn(),
     humanReviewPending: false,
     onInspectInFlow: vi.fn(),
@@ -196,82 +195,47 @@ describe("Activity journeys", () => {
       within(screen.getByRole("dialog")).getByRole("alert").textContent,
     ).toBe("Cancellation failed. Try again.");
   });
-  it("keeps provider review actions visible and respects pending decisions", () => {
-    const selected = detail("needs-review");
-    selected.executor = "mock-remote-provider";
-    selected.providerJobs = [
-      {
-        id: "provider-1",
-        runId: selected.id,
-        attempt: 1,
-        status: "acceptance-unknown",
-        rawState: null,
-        scenario: "acceptance-unknown",
-        requestDigest: "a".repeat(64),
-        idempotencyKey: "request-1",
-        providerJobId: null,
-        providerRequestId: null,
-        estimatedCostMin: 0,
-        estimatedCostMax: 1,
-        currency: "USD",
-        pollAttempts: 0,
-        nextPollAt: null,
-        reconciliationDeadline: selected.createdAt,
-        acceptedAt: null,
-        retentionExpiresAt: null,
-        lateSuccess: false,
-        reviewRequired: true,
-        reviewReason: "Check whether the request was accepted.",
-        error: null,
-        failure: null,
-        createdAt: selected.createdAt,
-        updatedAt: selected.updatedAt,
-        completedAt: null,
-        policy: {
-          adapterId: "mock",
-          adapterVersion: "1",
-          endpointVersion: "1",
-          region: "test",
-          idempotencyMode: "provider-key",
-          retryPolicy: "Reconcile before retrying.",
-          cancellationSemantics: "Cancellation may race with completion.",
-          inputRetentionSeconds: null,
-          outputRetentionSeconds: null,
-          outputVisibility: "private-signed-url",
-          publicLinks: false,
-          noStoreRequested: true,
-          uploadAssetCount: 0,
-          uploadBytes: 0,
-          containsPersonalData: false,
-          remoteUploadAllowed: true,
-        },
+  it("shows a run failure with its recovery action in the open run", () => {
+    const failed = detail("failed");
+    failed.failure = {
+      schemaVersion: 1,
+      code: "PROVIDER_NOT_CONFIGURED",
+      category: "configuration",
+      message: "The selected remote provider is not configured.",
+      technicalDiagnostic: "Codex CLI is not configured",
+      retryability: "after-user-action",
+      partialOutputsExist: false,
+      context: {
+        runId: failed.id,
+        operation: "run_execution",
+        nodeId: null,
+        providerId: null,
+        modelId: null,
+        runtimeId: null,
+        assetId: null,
       },
-    ];
-    const handlers = props(selected);
-    const view = render(createElement(MediaRunsView, handlers));
-    expect(screen.getByText("Provider review").closest("details")?.open).toBe(
-      true,
-    );
-    fireEvent.click(
-      screen.getByRole("button", { name: "Lookup original request" }),
-    );
-    expect(handlers.onResolveProviderReview).toHaveBeenCalledWith(
-      "provider-1",
-      "reconcile-only",
-    );
-    view.rerender(
-      createElement(MediaRunsView, {
-        ...handlers,
-        providerReviewPending: true,
-      }),
-    );
+      suggestedActions: [
+        {
+          id: "open-provider-settings",
+          label: "Provider settings",
+          description: "Configure credentials.",
+        },
+        { id: "refresh", label: "Refresh", description: "Reload." },
+      ],
+    };
+    const handlers = props(failed);
+    render(createElement(MediaRunsView, handlers));
+    const failure = within(screen.getByRole("region", { name: "Run failure" }));
+    expect(failure.getByText(failed.failure.message)).toBeTruthy();
     expect(
-      (
-        screen.getByRole("button", {
-          name: "Reconciling…",
-        }) as HTMLButtonElement
-      ).disabled,
-    ).toBe(true);
+      failure.getByText("Technical details").closest("details")?.open,
+    ).toBe(false);
+    expect(screen.queryByRole("button", { name: "Refresh" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Provider settings" }));
+    expect(handlers.onClose).toHaveBeenCalledOnce();
+    expect(handlers.onErrorAction).toHaveBeenCalledWith(
+      "open-provider-settings",
+    );
   });
 
   it("requires a candidate and review note, and confirms rejection", () => {

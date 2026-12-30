@@ -1286,7 +1286,6 @@ export type MediaErrorCode =
   | "PROVIDER_REQUEST_FAILED"
   | "REMOTE_UPLOAD_NOT_ALLOWED"
   | "REMOTE_OUTPUT_EXPIRED"
-  | "REMOTE_RETRY_COST_RISK"
   | "UNSUPPORTED_CAPABILITY"
   | "UNSUPPORTED_HARDWARE"
   | "UNSUPPORTED_RUNTIME_VARIANT"
@@ -1560,7 +1559,6 @@ export type MediaRunStatus =
   | "ready"
   | "queued"
   | "running"
-  | "needs-review"
   | "waiting-for-review"
   | "canceling"
   | "completed"
@@ -1586,7 +1584,6 @@ export type MediaRuntimeRunStatus = Extract<
   MediaRunStatus,
   | "queued"
   | "running"
-  | "needs-review"
   | "waiting-for-review"
   | "canceling"
   | "completed"
@@ -1657,14 +1654,11 @@ export interface MediaRunEvent {
     | "provider_prepared"
     | "provider_submission_started"
     | "provider_accepted"
-    | "provider_acceptance_unknown"
     | "provider_reconciled"
     | "provider_output_pending"
     | "provider_download_started"
     | "provider_cancel_requested"
     | "provider_late_success"
-    | "provider_review_required"
-    | "provider_review_closed"
     | "provider_failed"
     | "node_state_changed"
     | "human_review_requested"
@@ -2535,7 +2529,6 @@ export interface MediaHumanReviewDecisionRequest {
 export type MediaProviderJobStatus =
   | "prepared"
   | "submitting"
-  | "acceptance-unknown"
   | "accepted"
   | "queued"
   | "running"
@@ -2554,7 +2547,6 @@ export type MediaProviderIdempotencyMode =
 
 export type MediaMockProviderScenario =
   | "success"
-  | "acceptance-unknown"
   | "crash-before-submit"
   | "crash-during-submit"
   | "crash-after-acceptance"
@@ -2613,8 +2605,6 @@ export interface MediaProviderJobRecord {
   acceptedAt: string | null;
   retentionExpiresAt: string | null;
   lateSuccess: boolean;
-  reviewRequired: boolean;
-  reviewReason: string | null;
   error: string | null;
   failure: MediaErrorDetail | null;
   policy: MediaProviderPolicySnapshot;
@@ -2897,11 +2887,6 @@ export interface EnqueueMockRemoteRunRequest extends EnqueueFixtureRunRequest {
   scenario: MediaMockProviderScenario;
   allowRemoteUpload: boolean;
 }
-
-export type MediaProviderReviewAction =
-  | "reconcile-only"
-  | "confirm-not-accepted-and-retry"
-  | "accept-duplicate-charge-risk-and-retry";
 
 export interface MediaStudioState {
   version: 5;

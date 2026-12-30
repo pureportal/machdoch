@@ -71,7 +71,6 @@ const readEventState = (
     case "provider_failed":
       return "failed";
     case "human_review_requested":
-    case "provider_review_required":
       return "waiting";
     case "human_review_rejected":
       return "rejected";

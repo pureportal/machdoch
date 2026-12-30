@@ -1,24 +1,13 @@
 import { CopyContextMenu } from "../../components/ui/copy-context-menu";
-import { CloudCog, ShieldAlert } from "lucide-react";
+import { CloudCog } from "lucide-react";
 import type { JSX } from "react";
-import type {
-  MediaRunDetail,
-  MediaProviderReviewAction,
-} from "../../../../core/media/contracts.js";
+import type { MediaRunDetail } from "../../../../core/media/contracts.js";
 import { Badge } from "../../components/ui/badge";
-import { Button } from "../../components/ui/button";
 
 export const MediaRunExecutionDetails = ({
   run,
-  onResolveProviderReview,
-  providerReviewPending,
 }: {
   run: MediaRunDetail;
-  onResolveProviderReview: (
-    providerJobId: string,
-    action: MediaProviderReviewAction,
-  ) => void;
-  providerReviewPending: boolean;
 }): JSX.Element => {
   const planSnapshot = run.planSnapshot;
   const providerJob = run.providerJobs.at(-1);
@@ -113,12 +102,9 @@ export const MediaRunExecutionDetails = ({
       ) : null}
 
       {providerJob ? (
-        <details
-          open={providerJob.reviewRequired}
-          className="mt-5 border-t border-slate-800 pt-4"
-        >
+        <details className="mt-5 border-t border-slate-800 pt-4">
           <summary className="cursor-pointer text-sm font-medium text-slate-200">
-            Provider {providerJob.reviewRequired ? "review" : "details"}
+            Provider details
           </summary>
           <div className="flex items-start justify-between gap-3">
             <div>
@@ -126,7 +112,7 @@ export const MediaRunExecutionDetails = ({
                 id="provider-decision-heading"
                 className="flex items-center gap-2 text-xs font-semibold text-violet-100"
               >
-                <CloudCog className="h-3.5 w-3.5" /> Provider decision
+                <CloudCog className="h-3.5 w-3.5" /> Provider request
               </h3>
               <CopyContextMenu
                 values={[{ label: "Copy job ID", value: providerJob.id }]}
@@ -143,68 +129,6 @@ export const MediaRunExecutionDetails = ({
               {providerJob.status}
             </Badge>
           </div>
-
-          {providerJob.reviewRequired ? (
-            <div className="mt-3 rounded-lg border border-amber-300/25 bg-amber-300/8 p-3">
-              <p className="flex items-center gap-2 text-xs font-semibold text-amber-100">
-                <ShieldAlert className="h-3.5 w-3.5" /> Duplicate-charge guard
-              </p>
-              <p className="mt-1.5 text-xs leading-4 text-amber-100/70">
-                {providerJob.reviewReason} No automatic submission will occur.
-              </p>
-              {providerJob.policy.idempotencyMode !== "none" ? (
-                <Button
-                  type="button"
-                  disabled={providerReviewPending}
-                  onClick={() =>
-                    onResolveProviderReview(providerJob.id, "reconcile-only")
-                  }
-                  className="mt-3 h-8 w-full bg-violet-300 text-xs text-slate-950 hover:bg-violet-200"
-                >
-                  {providerReviewPending
-                    ? "Reconciling…"
-                    : "Lookup original request"}
-                </Button>
-              ) : (
-                <p className="mt-2 text-xs leading-4 text-amber-100/60">
-                  This endpoint has no documented request lookup. Check the
-                  provider usage dashboard before closing this guard.
-                </p>
-              )}
-              <Button
-                type="button"
-                variant="ghost"
-                disabled={providerReviewPending}
-                onClick={() =>
-                  onResolveProviderReview(
-                    providerJob.id,
-                    "confirm-not-accepted-and-retry",
-                  )
-                }
-                className="mt-1 h-auto w-full whitespace-normal px-2 py-2 text-xs leading-4 text-amber-200/70 hover:bg-amber-300/8 hover:text-amber-100"
-              >
-                {providerJob.policy.idempotencyMode === "none"
-                  ? "I confirmed no charge — allow a new Generate"
-                  : "I confirmed it was not accepted — create a new paid attempt"}
-              </Button>
-              {providerJob.policy.idempotencyMode === "none" ? (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  disabled={providerReviewPending}
-                  onClick={() =>
-                    onResolveProviderReview(
-                      providerJob.id,
-                      "accept-duplicate-charge-risk-and-retry",
-                    )
-                  }
-                  className="mt-1 h-auto w-full whitespace-normal border border-rose-300/15 px-2 py-2 text-xs leading-4 text-rose-200/70 hover:bg-rose-300/8 hover:text-rose-100"
-                >
-                  Accept possible duplicate charge — allow a new Generate
-                </Button>
-              ) : null}
-            </div>
-          ) : null}
 
           <dl className="mt-3 grid grid-cols-2 gap-x-3 gap-y-2 text-xs">
             <div>

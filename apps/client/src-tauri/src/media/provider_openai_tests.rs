@@ -327,12 +327,11 @@ fn edit_requests_hand_each_source_to_the_kit_once() {
 }
 
 #[test]
-fn kit_failures_keep_paid_acceptance_uncertainty() {
+fn kit_failures_describe_the_cause() {
     let rejected = rejection(decode_images(
         Err(kit_failure_with("invalid_key", false)),
         1,
     ));
-    assert!(!rejected.acceptance_unknown);
     assert_eq!(
         rejected.diagnostic,
         "OpenAI provider rejected the image request: 429: The provider refused the request."
@@ -343,7 +342,6 @@ fn kit_failures_keep_paid_acceptance_uncertainty() {
         Err(kit_failure_with("quota_exceeded", false)),
         1,
     ));
-    assert!(!quota.acceptance_unknown);
     assert!(quota
         .diagnostic
         .starts_with("OpenAI provider quota exceeded: "));
@@ -352,10 +350,9 @@ fn kit_failures_keep_paid_acceptance_uncertainty() {
         Err(kit_failure_with("provider_error", true)),
         1,
     ));
-    assert!(unknown.acceptance_unknown);
-    assert!(unknown.diagnostic.starts_with(
-        "OpenAI request acceptance is unknown; retry could create a duplicate provider charge: "
-    ));
+    assert!(unknown
+        .diagnostic
+        .starts_with("OpenAI provider failed to complete the image request: "));
 
     let short = rejection(decode_images(
         Ok(
@@ -363,7 +360,6 @@ fn kit_failures_keep_paid_acceptance_uncertainty() {
         ),
         2,
     ));
-    assert!(short.acceptance_unknown);
     assert_eq!(short.provider_request_id.as_deref(), Some("req_short"));
     assert!(short.diagnostic.contains("received 1 after requesting 2"));
 }

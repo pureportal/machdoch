@@ -207,6 +207,18 @@ export function MediaUpscaleView({
             />
           </div>
           <footer className="space-y-3 border-t border-slate-800 p-5">
+            <Button
+              className="h-12 w-full bg-sky-600 text-base font-semibold text-white hover:bg-sky-700 disabled:bg-slate-800 disabled:text-slate-500"
+              disabled={!runnable || !canPrepare}
+              onClick={() => void prepare(false)}
+            >
+              {busy || pending ? (
+                <LoaderCircle aria-hidden="true" className="animate-spin" />
+              ) : (
+                <ImageUp aria-hidden="true" />
+              )}
+              {busy ? "Preparing upscale…" : pending ? "Upscaling…" : "Upscale"}
+            </Button>
             {settingsError ? (
               <p role="alert" className="text-xs text-rose-300">
                 {settingsError}
@@ -235,18 +247,6 @@ export function MediaUpscaleView({
                 {null}
               </AppNotification>
             ) : null}
-            <Button
-              className="h-12 w-full bg-sky-600 text-base font-semibold text-white hover:bg-sky-700 disabled:bg-slate-800 disabled:text-slate-500"
-              disabled={!runnable || !canPrepare}
-              onClick={() => void prepare(false)}
-            >
-              {busy || pending ? (
-                <LoaderCircle aria-hidden="true" className="animate-spin" />
-              ) : (
-                <ImageUp aria-hidden="true" />
-              )}
-              {busy ? "Preparing upscale…" : pending ? "Upscaling…" : "Upscale"}
-            </Button>
             {!runnable ? (
               <p className="text-center text-xs text-slate-500">
                 Set up the media runtime to upscale.

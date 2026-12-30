@@ -154,7 +154,6 @@ fn kit_failures_keep_their_acceptance_state() {
     let Err(rejected) = critic_answer(Err(failure("quota_exceeded", false)), "SVG critic") else {
         panic!("quota failures must stop the critic");
     };
-    assert!(!rejected.acceptance_unknown);
     assert_eq!(
         rejected.diagnostic,
         "SVG critic failed: The provider is out of credit."
@@ -163,6 +162,5 @@ fn kit_failures_keep_their_acceptance_state() {
     let Err(unknown) = critic_answer(Err(failure("timeout", true)), "SVG critic") else {
         panic!("timeouts must stop the critic");
     };
-    assert!(unknown.acceptance_unknown);
     assert_eq!(unknown.provider_request_id.as_deref(), Some("req_failed"));
 }

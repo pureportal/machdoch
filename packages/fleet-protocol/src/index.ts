@@ -1697,7 +1697,6 @@ const productMediaRunSchema = z.strictObject({
   status: z.enum([
     "queued",
     "running",
-    "needs-review",
     "waiting-for-review",
     "canceling",
     "completed",

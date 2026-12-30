@@ -25,7 +25,12 @@ import {
 
 const LONG_ACTION_MS = 14 * 60_000;
 const POLL_MS = 1_000;
-const ACTIVE_JOB_STATES = ["queued", "running", "canceling", "needs-review", "waiting-for-review"];
+const ACTIVE_JOB_STATES = [
+  "queued",
+  "running",
+  "canceling",
+  "waiting-for-review",
+];
 const ACTIVE_INSTALL_STATES = ["queued", "downloading", "verifying"];
 const MAX_LISTED_ASSETS = 50;
 const ASSET_KINDS = ["image", "video", "audio", "splat", "mesh", "vector"] as const;

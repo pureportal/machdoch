@@ -1828,8 +1828,7 @@ export const RalphFlowEditor = ({
       ? pendingInput
       : null;
   const visiblePendingMediaReview =
-    visiblePendingInput?.mediaFlow?.stage === "human-review" ||
-    visiblePendingInput?.mediaFlow?.stage === "provider-review"
+    visiblePendingInput?.mediaFlow?.stage === "human-review"
       ? visiblePendingInput.mediaFlow
       : null;
   const pendingInputContinuationInProgress = Boolean(

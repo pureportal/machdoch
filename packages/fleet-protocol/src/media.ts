@@ -74,7 +74,6 @@ export const mediaCommands = [
   "media_remove_model",
   "media_remove_model_addon",
   "media_resolve_human_review",
-  "media_resolve_provider_review",
   "media_save_flow_revision",
   "media_search_civitai",
   "media_semantic_search",
