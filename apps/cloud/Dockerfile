@@ -55,7 +55,6 @@ RUN npm install --global corepack@0.34.6 \
 FROM base AS dependencies
 
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml .npmrc ./
-COPY patches patches
 COPY apps/cloud/package.json apps/cloud/package.json
 COPY apps/client/package.json apps/client/package.json
 COPY apps/cloud-runner/package.json apps/cloud-runner/package.json
@@ -105,7 +104,6 @@ RUN pnpm --filter @machdoch/client build:cloud-agent \
 FROM base AS production-dependencies
 
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml .npmrc ./
-COPY patches patches
 COPY apps/cloud/package.json apps/cloud/package.json
 COPY apps/cloud-runner/package.json apps/cloud-runner/package.json
 COPY packages/client-ui/package.json packages/client-ui/package.json

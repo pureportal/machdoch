@@ -18,5 +18,3 @@ packageExtensions:
   openapi-typescript:
     dependencies:
       typescript: 5.9.3
-patchedDependencies:
-  "@pureportal/ai@0.37.0": patches/@pureportal__ai@0.37.0.patch
