@@ -6,6 +6,9 @@ settings:
 
 packageExtensionsChecksum: sha256-q7LVZh6Vw9NXb++Se42ajBKGZiA6J44wQEHL9Lkgetw=
 
+patchedDependencies:
+  '@pureportal/ai@0.37.0': b05e9ad7bbfdfff277903fb677d413cb67607dd04c321bece993d2aa0078a3bb
+
 importers:
 
   .:
@@ -102,7 +105,7 @@ importers:
         version: 1.32.2
       '@pureportal/ai':
         specifier: 0.37.0
-        version: 0.37.0
+        version: 0.37.0(patch_hash=b05e9ad7bbfdfff277903fb677d413cb67607dd04c321bece993d2aa0078a3bb)
       '@pureportal/analytics':
         specifier: 0.37.0
         version: 0.37.0(react@19.3.1)
@@ -331,7 +334,7 @@ importers:
         version: 1.0.2
       '@pureportal/ai':
         specifier: 0.37.0
-        version: 0.37.0
+        version: 0.37.0(patch_hash=b05e9ad7bbfdfff277903fb677d413cb67607dd04c321bece993d2aa0078a3bb)
       '@pureportal/analytics':
         specifier: 0.37.0
         version: 0.37.0(react@19.3.1)
@@ -709,7 +712,7 @@ importers:
         version: link:../fleet-protocol
       '@pureportal/ai':
         specifier: 0.37.0
-        version: 0.37.0
+        version: 0.37.0(patch_hash=b05e9ad7bbfdfff277903fb677d413cb67607dd04c321bece993d2aa0078a3bb)
       ajv:
         specifier: ^8.20.0
         version: 8.20.0
@@ -8002,7 +8005,7 @@ snapshots:
       modern-tar: 0.8.4
       yargs: 18.1.0
 
-  '@pureportal/ai@0.37.0':
+  '@pureportal/ai@0.37.0(patch_hash=b05e9ad7bbfdfff277903fb677d413cb67607dd04c321bece993d2aa0078a3bb)':
     dependencies:
       '@pureportal/net': 0.37.0
       cross-spawn: 7.1.2

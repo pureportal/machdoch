@@ -3,6 +3,7 @@ FROM node:24.22.1-alpine AS build
 WORKDIR /workspace
 
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml .npmrc ./
+COPY patches patches
 COPY apps/landing/package.json apps/landing/package.json
 
 RUN npm install --global corepack@0.34.6 \

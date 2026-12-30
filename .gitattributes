@@ -1,3 +1,4 @@
 legal/third-party/** -text
 *.sh text eol=lf
+patches/** text eol=lf
 apps/client/src-tauri/resources/windows-runtime-legal/windows-runtime/REDIST.html -text
