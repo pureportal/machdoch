@@ -30,22 +30,21 @@ class OpenMediaModelTests(unittest.TestCase):
             self.assertIs(result, pipeline)
             load.assert_called_once_with(runtime, Path(directory), index, "bf16")
 
-    def test_flux_loads_transformer_and_t5_with_nf4(self):
+    def test_flux1_streams_quantized_weights_unless_full_precision_is_requested(self):
         for architecture in ("flux-1-dev", "flux-1-schnell"):
             with self.subTest(architecture=architecture), tempfile.TemporaryDirectory() as directory:
                 Path(directory, "model_index.json").write_text(json.dumps({"_class_name": "FluxPipeline"}), encoding="utf-8")
-                configuration = object()
-                factory = mock.Mock(return_value=configuration)
-                loader = mock.Mock(return_value=SimpleNamespace())
-                diffusers = SimpleNamespace(FluxPipeline=SimpleNamespace(from_pretrained=loader))
-                with mock.patch.dict("sys.modules", {"diffusers.quantizers": SimpleNamespace(PipelineQuantizationConfig=factory)}):
-                    model = {"architecture": architecture, "path": directory, "packageKind": "diffusers-directory"}
-                    models.load_pipeline(diffusers, model, "bf16")
-                    self.assertIs(loader.call_args.kwargs["quantization_config"], configuration)
-                    factory.assert_called_once_with(quant_backend="bitsandbytes_4bit", quant_kwargs={"load_in_4bit": True, "bnb_4bit_quant_type": "nf4", "bnb_4bit_compute_dtype": "bf16"}, components_to_quantize=["transformer", "text_encoder_2"])
-                    models.load_pipeline(diffusers, model, "bf16", quantize=False)
-                    factory.assert_called_once()
-                    self.assertNotIn("quantization_config", loader.call_args.kwargs)
+                model = {"architecture": architecture, "path": directory, "packageKind": "diffusers-directory"}
+                quantized, unquantized = object(), SimpleNamespace()
+                loader = mock.Mock(return_value=unquantized)
+                runtime = SimpleNamespace(FluxPipeline=SimpleNamespace(from_pretrained=loader))
+                with mock.patch("media_flux1.load_pipeline", return_value=quantized) as load:
+                    self.assertIs(models.load_pipeline(runtime, model, "bf16"), quantized)
+                    load.assert_called_once_with(runtime, Path(directory), "bf16")
+                    loader.assert_not_called()
+                    self.assertIs(models.load_pipeline(runtime, model, "bf16", quantize=False), unquantized)
+                    load.assert_called_once()
+                self.assertNotIn("quantization_config", loader.call_args.kwargs)
 
     def test_ideogram_auto_preserves_the_published_guidance_schedule(self):
         for sampling in ({}, {"numInferenceSteps": 48}, {"numInferenceSteps": None, "guidanceScale": None}):

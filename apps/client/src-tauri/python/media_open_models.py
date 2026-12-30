@@ -25,6 +25,10 @@ def load_pipeline(diffusers: Any, model: dict[str, Any], dtype: Any, *, image_co
         from media_moss import load_pipeline as load_moss
 
         return load_moss(root, dtype)
+    if quantize and profile["architecture"] in ("flux-1-dev", "flux-1-schnell"):
+        from media_flux1 import load_pipeline as load_flux1
+
+        return load_flux1(diffusers, root, dtype)
     if profile["architecture"] == "flux-3-image-klein":
         from media_flux3 import load_pipeline as load_flux3
 
@@ -60,14 +64,6 @@ def load_pipeline(diffusers: Any, model: dict[str, Any], dtype: Any, *, image_co
     if pipeline_class is None:
         raise ValueError(f"The media runtime does not expose {class_name}. Repair runtime setup.")
     options = {}
-    if quantize and profile["architecture"] in ("flux-1-dev", "flux-1-schnell"):
-        from diffusers.quantizers import PipelineQuantizationConfig
-
-        options["quantization_config"] = PipelineQuantizationConfig(
-            quant_backend="bitsandbytes_4bit",
-            quant_kwargs={"load_in_4bit": True, "bnb_4bit_quant_type": "nf4", "bnb_4bit_compute_dtype": dtype},
-            components_to_quantize=["transformer", "text_encoder_2"],
-        )
     if profile["architecture"] in ("qwen-image", "qwen-image-2512"):
         from media_qwen_quantization import load_text_encoder
 
