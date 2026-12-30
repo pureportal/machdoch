@@ -137,4 +137,5 @@ pub struct RuntimeReviewModelConfig {
     pub(super) mode: String,
     pub(super) provider: Option<String>,
     pub(super) model: Option<String>,
+    pub(super) reasoning: Option<String>,
 }

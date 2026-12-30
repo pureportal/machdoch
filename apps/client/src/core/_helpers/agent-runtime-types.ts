@@ -1,5 +1,5 @@
 import type { AgentModelAdapter, AgentModelToolCall, AgentModelStructuredOutput, AgentModelImageInput } from "@machdoch/model-runtime/types";
-import type { ResolvedTaskContext, TaskConversationContext, TaskExecutionMemoryUpdate, TaskExecutionControl, TaskExecutionNarrative, TaskActionOutputHandler, TaskExecutionProgressHandler, TaskExecutionResult, TaskResultProtocol, TaskExecutionSection } from "../types.js";
+import type { ResolvedTaskContext, TaskConversationContext, TaskExecutionMemoryUpdate, TaskExecutionControl, TaskExecutionNarrative, TaskActionOutputHandler, TaskExecutionProgressHandler, TaskExecutionResult, TaskReminder, TaskResultProtocol, TaskExecutionSection } from "../types.js";
 import type {
   InstructionDeliveryPlan,
   InstructionDeliveryReceipt,
@@ -47,8 +47,8 @@ const CARRIED_LIMIT_KEYS = [
   "goalPasses",
   "goalStalledPasses",
   "goalVerificationMinutes",
-  "goalBackgroundWaitMinutes",
-  "goalUsageWaitMinutes",
+  "backgroundWaitMinutes",
+  "usageLimitWaitMinutes",
   "questionTimeoutMinutes",
 ] as const;
 
@@ -124,10 +124,10 @@ export const resolveGoalLimits = (
       (limits?.goalVerificationMinutes ?? defaults.goalVerificationMinutes) *
       60_000,
     backgroundWaitMs:
-      (limits?.goalBackgroundWaitMinutes ??
-        defaults.goalBackgroundWaitMinutes) * 60_000,
+      (limits?.backgroundWaitMinutes ??
+        defaults.backgroundWaitMinutes) * 60_000,
     usageWaitMs:
-      (limits?.goalUsageWaitMinutes ?? defaults.goalUsageWaitMinutes) * 60_000,
+      (limits?.usageLimitWaitMinutes ?? defaults.usageLimitWaitMinutes) * 60_000,
   };
 };
 
@@ -166,7 +166,9 @@ export interface TaskFinalResponsePayload {
 export interface ModelDrivenExecutionParams {
   nativeGoal?: string;
   captureGoalEvidence?: boolean;
-  goalBackgroundWaitMs?: number;
+  backgroundWaitMs?: number;
+  reminders?: readonly TaskReminder[];
+  maxCostUsd?: number;
   task: string;
   config: RuntimeConfig;
   taskContext: ResolvedTaskContext;

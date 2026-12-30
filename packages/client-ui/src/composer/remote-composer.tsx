@@ -19,6 +19,7 @@ import {
   GOAL_ADAPTIVE_CONTROLLER_DISABLED_REASON,
 } from "@machdoch/product-ui";
 import { ReasoningIcons } from "@machdoch/product-ui";
+import { reportsGoalCost } from "@machdoch/fleet-protocol/runtime-options";
 import { GoalControl, GoalTrigger } from "@machdoch/product-ui";
 import { useGoalDraft } from "@machdoch/product-ui";
 import type { ProductShell } from "@machdoch/fleet-protocol";
@@ -600,6 +601,7 @@ export function RemoteComposer({
                 useWithMessage={Boolean(goalDraft.submissionObjective)}
                 onUseWithMessageChange={setUseGoalWithMessage}
                 running={composer.isExecuting}
+                costLimit={reportsGoalCost(session.provider)}
                 disabled={pending}
                 onClose={() => setGoalOpen(false)}
                 onModeChange={(mode) =>

@@ -17,7 +17,7 @@ import type {
   AgentToolDefinition,
   ConversationMemoryRuntime,
 } from "./agent-tools-shared.ts";
-import { LOCAL_MODEL_TOOLS } from "./local-model.ts";
+import { CORE_AGENT_TOOLS } from "./core-agent-tools.ts";
 
 const createRuntimeConfig = (
   overrides: Partial<RuntimeConfig> = {},
@@ -141,7 +141,7 @@ describe("createToolDefinitions", () => {
       ).map((definition) => definition.spec.name);
 
     const local = offeredBy("local");
-    expect(new Set(local)).toEqual(LOCAL_MODEL_TOOLS);
+    expect(new Set(local)).toEqual(CORE_AGENT_TOOLS);
     expect(offeredBy("openai")).toEqual(expect.arrayContaining(local));
   });
 
@@ -254,7 +254,7 @@ describe("executeToolCall", () => {
       },
     );
 
-    expect(result.result?.toolResult.output).toBe("done");
+    expect(result.result.toolResult.output).toBe("done");
   });
 });
 
@@ -308,7 +308,7 @@ describe("agent tool scopes", () => {
         new Map([[cached.spec.name, cached]]),
         { id: "denied", name: cached.spec.name, arguments: {} },
       );
-      expect(denied.result?.toolResult.isError).toBe(true);
+      expect(denied.result.toolResult.isError).toBe(true);
       expect(invoked).toBe(false);
     });
     expect(

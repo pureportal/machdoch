@@ -34,7 +34,7 @@ fn goal_mode() -> Shape {
 fn session_goal() -> Shape {
     object(vec![
         required("id", identifier()),
-        required("objective", Shape::String(4_000, true)),
+        required("objective", Shape::String(8_000, true)),
         required("mode", goal_mode()),
         required(
             "status",

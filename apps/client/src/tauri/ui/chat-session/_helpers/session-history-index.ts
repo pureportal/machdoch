@@ -433,6 +433,7 @@ export const duplicateSessionRecord = (
   const nextSession = createSession({
     ...cloneJson(session),
     id: crypto.randomUUID(),
+    branchedFromSessionId: session.id,
     createdAt: timestamp,
     updatedAt: timestamp,
     draftUpdatedAt: timestamp,

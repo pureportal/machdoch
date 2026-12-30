@@ -54,6 +54,7 @@ pub struct UserReviewModelSettings {
     pub(super) mode: String,
     pub(super) provider: Option<String>,
     pub(super) model: Option<String>,
+    pub(super) reasoning: Option<String>,
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize)]
@@ -73,6 +74,12 @@ pub struct UserAgentLimitsSettings {
     pub(super) infinite: bool,
     pub(super) executor_turns: u32,
     pub(super) autopilot_executor_iterations: u32,
+    pub(super) goal_passes: u32,
+    pub(super) goal_stalled_passes: u32,
+    pub(super) goal_verification_minutes: u32,
+    pub(super) background_wait_minutes: u32,
+    pub(super) usage_limit_wait_minutes: u32,
+    pub(super) question_timeout_minutes: u32,
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize)]
@@ -233,6 +240,31 @@ pub(super) struct UserAgentLimitsConfigFile {
     pub(super) infinite: Option<bool>,
     pub(super) executor_turns: Option<u32>,
     pub(super) autopilot_executor_iterations: Option<u32>,
+    pub(super) goal_passes: Option<u32>,
+    pub(super) goal_stalled_passes: Option<u32>,
+    pub(super) goal_verification_minutes: Option<u32>,
+    pub(super) background_wait_minutes: Option<u32>,
+    pub(super) usage_limit_wait_minutes: Option<u32>,
+    pub(super) question_timeout_minutes: Option<u32>,
+}
+
+impl From<&UserAgentLimitsSettings> for UserAgentLimitsConfigFile {
+    fn from(settings: &UserAgentLimitsSettings) -> Self {
+        Self {
+            automatic_retries: Some(settings.automatic_retries),
+            retry_attempts: Some(settings.retry_attempts),
+            stop_queue_on_failure: Some(settings.stop_queue_on_failure),
+            infinite: Some(settings.infinite),
+            executor_turns: Some(settings.executor_turns),
+            autopilot_executor_iterations: Some(settings.autopilot_executor_iterations),
+            goal_passes: Some(settings.goal_passes),
+            goal_stalled_passes: Some(settings.goal_stalled_passes),
+            goal_verification_minutes: Some(settings.goal_verification_minutes),
+            background_wait_minutes: Some(settings.background_wait_minutes),
+            usage_limit_wait_minutes: Some(settings.usage_limit_wait_minutes),
+            question_timeout_minutes: Some(settings.question_timeout_minutes),
+        }
+    }
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize, Default)]
@@ -250,6 +282,7 @@ pub(super) struct UserReviewModelConfigFile {
     pub(super) mode: Option<String>,
     pub(super) provider: Option<String>,
     pub(super) model: Option<String>,
+    pub(super) reasoning: Option<String>,
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize, Default)]

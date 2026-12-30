@@ -40,7 +40,7 @@ const result = (evaluating = false): TaskExecutionResult => ({
   executedTools: ["shell"],
   outputSections: [],
   ...(evaluating
-    ? { control: { kind: "goal-evaluation", decision: "complete" } }
+    ? { control: { kind: "goal-evaluation", decision: "complete", requirements: [] } }
     : {}),
 });
 
@@ -322,12 +322,7 @@ describe("goal run cancellation", () => {
         await vi.advanceTimersByTimeAsync(
           EVALUATION_TIMEOUT_MS,
         );
-        expect(await settled).toMatchObject({
-          value: {
-            status: "cancelled",
-            summary: "Goal verification timed out. Resume to try again.",
-          },
-        });
+        expect(await settled).toEqual({ value: undefined });
       } else {
         controller.abort(new Error("Stopped by user."));
         expect(await settled).toMatchObject({
@@ -373,20 +368,18 @@ describe("goal run cancellation", () => {
     expect(seen).toEqual([instructions]);
   });
 
-  it("pauses when verification times out and releases the runner for resume", async () => {
-    vi.spyOn(goalEvaluation, "evaluateGoal").mockResolvedValueOnce({
-      ...result(),
-      status: "cancelled",
-      summary: "Goal verification timed out. Resume to try again.",
-    });
+  it("pauses when verification times out twice and releases the runner for resume", async () => {
+    const evaluate = vi
+      .spyOn(goalEvaluation, "evaluateGoal")
+      .mockResolvedValueOnce(undefined)
+      .mockResolvedValueOnce(undefined);
     expect((await run("/goal Verify auth", async () => result())).status).toBe(
       "cancelled",
     );
-    expect((await read()).goal).toMatchObject({
-      status: "paused",
-      reason:
-        "Goal verification failed: Goal verification timed out. Resume to try again.",
-    });
+    expect(evaluate).toHaveBeenCalledTimes(2);
+    const { goal } = await read();
+    expect(goal?.status).toBe("paused");
+    expect(goal?.reason).toContain("The check ran out of time 2 times.");
     await run("/goal resume", async (_task, _config, turnOptions) =>
       result(Boolean(turnOptions.resultProtocol)),
     );
@@ -437,10 +430,7 @@ describe("goal run cancellation", () => {
     await vi.advanceTimersByTimeAsync(
       EVALUATION_TIMEOUT_MS,
     );
-    expect(await pending).toMatchObject({
-      status: "cancelled",
-      summary: "Goal verification timed out. Resume to try again.",
-    });
+    expect(await pending).toBeUndefined();
     expect(execute.mock.calls[0]![2].signal?.aborted).toBe(true);
     expect(vi.getTimerCount()).toBe(0);
   });
@@ -492,6 +482,7 @@ describe("goal run cancellation", () => {
             control: {
               kind: "goal-evaluation",
               decision: evaluations === 1 ? "continue" : "complete",
+              requirements: [],
             },
           };
         }

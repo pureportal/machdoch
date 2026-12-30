@@ -16,6 +16,7 @@ import {
 interface Exchange {
   turn: AgentModelTurn;
   results: AgentModelToolResult[];
+  userMessages: readonly string[];
 }
 
 function excerpt(value: string, limit: number | undefined): string {
@@ -74,6 +75,7 @@ function historyMessages(
         ...(truncated ? { truncated: true } : {}),
       };
     }),
+    ...exchange.userMessages.map((content) => ({ role: "user", content })),
   ];
 }
 export type CloudModelTransport = (
@@ -142,6 +144,7 @@ export class CloudAgentModelAdapter implements AgentModelAdapter {
     this.exchanges.push({
       turn: this.pending,
       results: parameters.toolResults,
+      userMessages: parameters.userMessages ?? [],
     });
     this.pending = undefined;
     return this.request(parameters);

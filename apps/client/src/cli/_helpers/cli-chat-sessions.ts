@@ -77,8 +77,10 @@ export const parseConversationContext = (
       "Invalid conversation context: adaptiveControllerOverride must be a boolean or null.",
     );
   }
-  if (value.sessionId !== undefined && typeof value.sessionId !== "string")
-    throw new CliUsageError("Invalid conversation session id.");
+  for (const key of ["sessionId", "branchedFromSessionId"]) {
+    if (value[key] !== undefined && typeof value[key] !== "string")
+      throw new CliUsageError(`Invalid conversation context: ${key} must be a string.`);
+  }
   if (
     value.promptHistoryMessageLimit !== undefined &&
     (typeof value.promptHistoryMessageLimit !== "number" ||

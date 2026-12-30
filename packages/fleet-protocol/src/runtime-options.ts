@@ -25,6 +25,12 @@ export const reasoningModeSchema = z.enum([
 ]);
 export const promptEnhancementModeSchema = z.enum(["off", "simple", "web-search"]);
 
+export const MAX_GOAL_OBJECTIVE_CHARS = 8_000;
+
+/** Only Claude Code tells what a run cost, so only its goals can have a cost limit. */
+export const reportsGoalCost = (provider: string): boolean =>
+  provider === "claude-cli";
+
 export type RuntimeProvider = z.infer<typeof modelProviderSchema>;
 export type RunMode = z.infer<typeof runModeSchema>;
 export type ReasoningMode = z.infer<typeof reasoningModeSchema>;

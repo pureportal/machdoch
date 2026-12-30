@@ -66,7 +66,7 @@ const finalTurn = (decision?: "continue" | "complete"): AgentModelTurn => ({
         relatedFiles: [],
         verification: ["The supplied evidence was reviewed."],
         followUps: [],
-        ...(decision ? { control: { kind: "goal-evaluation", decision } } : {}),
+        ...(decision ? { control: { kind: "goal-evaluation", decision, requirements: [] } } : {}),
       },
     },
   ],
@@ -238,6 +238,7 @@ describe("goal and parallel agent combinations", () => {
                       evaluations === 1 && goalMode === "machdoch"
                         ? "continue"
                         : "complete",
+                    requirements: [],
                   },
                 }
               : {}),
@@ -353,7 +354,7 @@ describe("goal and parallel agent combinations", () => {
         if (!cliProvider) {
           expect(tools).toContain("read_file");
           expect(tools).toContain("run_shell_command");
-          expect(tools.includes("navigate_browser_page")).toBe(
+          expect(tools.includes("search_tools")).toBe(
             provider !== "local",
           );
         }

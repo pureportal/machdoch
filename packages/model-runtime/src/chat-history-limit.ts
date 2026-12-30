@@ -38,11 +38,29 @@ const shortenMessage = (message: AiMessage): AiMessage => {
   };
 };
 
+const withoutReplay = (message: AiMessage): AiMessage => {
+  if (message.role !== "assistant" || !message.replay) return message;
+  const { replay: _removed, ...rest } = message;
+  return rest;
+};
+
+/**
+ * Removes the oldest tool results once a conversation fills most of the
+ * context window. Set `replayNeedsWholeHistory` for providers that reject
+ * replayed reasoning after an earlier message changed.
+ */
 export const limitChatHistory = (
   history: readonly AiMessage[],
   added: readonly AiMessage[],
-  usedTokens: number,
-  contextTokens: number,
+  {
+    usedTokens,
+    contextTokens,
+    replayNeedsWholeHistory,
+  }: {
+    usedTokens: number;
+    contextTokens: number;
+    replayNeedsWholeHistory: boolean;
+  },
 ): AiMessage[] => {
   const total =
     usedTokens +
@@ -50,13 +68,20 @@ export const limitChatHistory = (
   if (total <= contextTokens * FULL_SHARE) return [...history, ...added];
   let excess = total - contextTokens * KEPT_SHARE;
   const latest = history.length - 1;
+  let changed = false;
   const shortened = history.map((message, index) => {
     if (excess <= 0 || index >= latest) return message;
     const replacement = shortenMessage(message);
     const saved = estimateTokens(message) - estimateTokens(replacement);
     if (saved <= 0) return message;
     excess -= saved;
+    changed = true;
     return replacement;
   });
-  return [...shortened, ...added];
+  return [
+    ...(changed && replayNeedsWholeHistory
+      ? shortened.map(withoutReplay)
+      : shortened),
+    ...added,
+  ];
 };

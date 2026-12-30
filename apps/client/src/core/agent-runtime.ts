@@ -21,12 +21,13 @@ import {
 } from "./_helpers/agent-runtime-final-response.js";
 import {
   createExecutionResult,
+  createProgressMetadata,
   emitAgentProgress,
   normalizeFinalSummary,
-  upsertMemoryUpdate,
+  throwIfExecutionAborted,
+  type ProgressMetadataValue,
 } from "./_helpers/agent-runtime-shared.js";
 import {
-  MAX_CONSECUTIVE_IDENTICAL_TOOL_ERRORS,
   resolveRuntimeAgentLimits,
   type AgentLoopState,
   type ExecutorContinuationRequest,
@@ -36,13 +37,16 @@ import {
   resolveQuestionTimeoutMs,
 } from "./_helpers/agent-runtime-types.js";
 import {
-  createAskUserToolSession,
-  type AskUserToolSession,
-} from "./_helpers/ask-user-tool.js";
-import {
-  createToolDefinitions,
-  executeToolCall,
-} from "./_helpers/agent-tools.js";
+  startApiLiveSession,
+  type ApiLiveSession,
+} from "./_helpers/api-live-session.js";
+import { createToolDefinitions } from "./_helpers/agent-tools.js";
+import { deferTools } from "./_helpers/deferred-tools.js";
+import { ToolCallRunner } from "./_helpers/tool-call-runner.js";
+import { scheduleReminders, TurnInbox } from "./_helpers/turn-inbox.js";
+import { CORE_AGENT_TOOLS } from "./_helpers/core-agent-tools.js";
+import { createDesktopUiToolDefinitions } from "./_helpers/desktop-ui-tool-definitions.js";
+import { requestRunCancellation } from "./_helpers/run-cancellation.js";
 import {
   prepareConversationPromptContext,
   type PreparedConversationPromptContext,
@@ -72,7 +76,6 @@ import {
   assertInstructionDeliveryReceiptCertain,
   assertNativeSubagentInstructionDelivery,
   canonicalDigest,
-  compareCanonicalStrings,
   createInstructionDeliveryReceipt,
   InstructionSystemError,
   utf8ByteLength,
@@ -80,18 +83,13 @@ import {
   type InstructionDeliveryPlan,
   type InstructionDeliveryReceipt,
 } from "./instruction-system/index.js";
-import {
-  compactTraceText,
-  limitText,
-  stringifyUnknown,
-} from "./_helpers/runtime-text.js";
+import { compactTraceText, limitText } from "./_helpers/runtime-text.js";
 import { randomUUID } from "node:crypto";
 import type {
   AgentModelAdapter,
   AgentModelStreamUsage,
   AgentModelStreamEvent,
   AgentModelTurn,
-  AgentModelToolCall,
   AgentModelToolResult,
 } from "@machdoch/model-runtime/types";
 import type {
@@ -245,7 +243,6 @@ type ProgressTimelineEvent = NonNullable<
   TaskExecutionProgress["timelineEvent"]
 >;
 type ProgressTokenUsage = NonNullable<ProgressTimelineEvent["tokenUsage"]>;
-type ProgressMetadataValue = string | number | boolean;
 
 const limitStreamContent = (value: string): string => {
   if (value.length <= MODEL_STREAM_CONTENT_LIMIT) {
@@ -324,16 +321,6 @@ const formatTokenUsage = (usage: ProgressTokenUsage): string => {
   ].filter((part): part is string => part !== undefined);
 
   return parts.join(", ");
-};
-
-const createProgressMetadata = (
-  values: Record<string, ProgressMetadataValue | undefined>,
-): Record<string, ProgressMetadataValue> | undefined => {
-  const entries = Object.entries(values).filter(
-    (entry): entry is [string, ProgressMetadataValue] => entry[1] !== undefined,
-  );
-
-  return entries.length > 0 ? Object.fromEntries(entries) : undefined;
 };
 
 const getErrorRecord = (
@@ -560,6 +547,18 @@ const createModelStreamProgressEmitter = (
             content: assistantText,
           };
           emit();
+          return;
+        }
+
+        case "text-retracted": {
+          assistantText = assistantText.slice(0, -event.characters);
+          loopState.lastAssistantText = assistantText.trim();
+          modelStream = {
+            kind: "status",
+            label: "The answer broke off. Asking again.",
+            content: "",
+          };
+          emit(true);
           return;
         }
 
@@ -856,155 +855,6 @@ const finalizeUnstructuredModelResponseResult = (
   );
 };
 
-const throwIfExecutionAborted = (signal: AbortSignal | undefined): void => {
-  if (!signal?.aborted) {
-    return;
-  }
-
-  const reason = signal.reason;
-
-  if (reason instanceof Error) {
-    throw reason;
-  }
-
-  throw new Error(
-    typeof reason === "string" && reason.trim().length > 0
-      ? reason
-      : "Execution cancelled by user.",
-  );
-};
-
-const stableSerializeValue = (value: unknown): string => {
-  if (Array.isArray(value)) {
-    return `[${value.map((entry) => stableSerializeValue(entry)).join(",")}]`;
-  }
-
-  if (value && typeof value === "object") {
-    return `{${Object.entries(value as Record<string, unknown>)
-      .sort(([leftKey], [rightKey]) =>
-        compareCanonicalStrings(leftKey, rightKey),
-      )
-      .map(
-        ([key, entryValue]) =>
-          `${JSON.stringify(key)}:${stableSerializeValue(entryValue)}`,
-      )
-      .join(",")}}`;
-  }
-
-  try {
-    return JSON.stringify(value) ?? "null";
-  } catch {
-    return stringifyUnknown(value);
-  }
-};
-
-const createToolCallSignature = (
-  name: string,
-  args: Record<string, unknown>,
-): string => {
-  return `${name}:${stableSerializeValue(args)}`;
-};
-
-const getStringArg = (
-  args: Record<string, unknown>,
-  key: string,
-): string | undefined => {
-  const value = args[key];
-
-  return typeof value === "string" && value.trim().length > 0
-    ? value.trim()
-    : undefined;
-};
-
-const getNumberArg = (
-  args: Record<string, unknown>,
-  key: string,
-): number | undefined => {
-  const value = args[key];
-
-  return typeof value === "number" && Number.isFinite(value)
-    ? value
-    : undefined;
-};
-
-const formatToolName = (name: string): string => {
-  return name.replace(/_/gu, " ");
-};
-
-const formatQuotedValue = (value: string): string => {
-  return `"${compactTraceText(value)}"`;
-};
-
-const createToolTargetPhrase = (call: AgentModelToolCall): string => {
-  const args = call.arguments;
-  const path = getStringArg(args, "path");
-  const command = getStringArg(args, "command");
-  const query = getStringArg(args, "query");
-  const url = getStringArg(args, "url");
-  const name = getStringArg(args, "name");
-  const packageName = getStringArg(args, "packageName");
-  const selector = getStringArg(args, "selector");
-  const startLine = getNumberArg(args, "startLine");
-  const endLine = getNumberArg(args, "endLine");
-
-  if (call.name === "run_shell_command" && command) {
-    return `: ${compactTraceText(command)}`;
-  }
-
-  if (call.name === "fetch_url" && url) {
-    return ` from ${url}`;
-  }
-
-  if (
-    (call.name === "search_web" || call.name === "search_workspace") &&
-    query
-  ) {
-    return ` for ${formatQuotedValue(query)}`;
-  }
-
-  if (path) {
-    const lineRange =
-      startLine !== undefined && endLine !== undefined
-        ? ` lines ${startLine}-${endLine}`
-        : "";
-
-    return ` on ${path}${lineRange}`;
-  }
-
-  if (packageName) {
-    return ` for ${packageName}`;
-  }
-
-  if (name) {
-    return ` for ${name}`;
-  }
-
-  if (selector) {
-    return ` at ${selector}`;
-  }
-
-  return "";
-};
-
-const createToolRequestProgressMessage = (call: AgentModelToolCall): string => {
-  return `Requested ${formatToolName(call.name)}${createToolTargetPhrase(call)}.`;
-};
-
-const createToolResultProgressMessage = (
-  call: AgentModelToolCall,
-  result: { toolResult: AgentModelToolResult; traceLines: string[] },
-): string => {
-  const resultSummary =
-    result.traceLines.find((line) => !line.startsWith("tool_call:")) ??
-    result.toolResult.output;
-  const outcome = result.toolResult.isError ? "failed" : "finished";
-  const detail = compactTraceText(resultSummary);
-
-  return `${formatToolName(call.name)} ${outcome}${createToolTargetPhrase(call)}${
-    detail ? `: ${detail}` : "."
-  }`;
-};
-
 const hasDeclaredPromptToolRequirement = (
   taskContext: ResolvedTaskContext,
 ): boolean => {
@@ -1057,30 +907,30 @@ const runExecutorCycle = async (
   instructionPlan: InstructionDeliveryPlan,
   instructionReceipts: InstructionDeliveryReceipt[],
   elicit: McpElicitationHandler | undefined,
+  inbox: TurnInbox,
 ): Promise<ExecutorCycleOutcome> => {
   throwIfExecutionAborted(signal);
 
-  const toolDefinitions = [
-    ...createToolDefinitions(
-      config,
-      conversationContext.memory,
-      conversationContext.uiControlEnabled
-        ? conversationContext.uiControl
-        : undefined,
-    ),
-    ...(additionalToolDefinitions ?? []),
-  ].filter(isAgentToolGranted);
-  const finalResponseTool = createFinalResponseTool(resultProtocol);
-  const toolSpecs = [
-    ...toolDefinitions.map((toolDefinition) => toolDefinition.spec),
-    finalResponseTool,
-  ];
-  const toolMap = new Map(
-    toolDefinitions.map((toolDefinition) => [
-      toolDefinition.spec.name,
-      toolDefinition,
-    ]),
+  const uiControl = conversationContext.uiControlEnabled
+    ? conversationContext.uiControl
+    : undefined;
+  const taskToolNames = new Set(
+    [
+      ...(additionalToolDefinitions ?? []),
+      ...createDesktopUiToolDefinitions(uiControl),
+    ].map(({ spec }) => spec.name),
   );
+  const { direct, deferred } = deferTools(
+    [
+      ...createToolDefinitions(config, conversationContext.memory, uiControl),
+      ...(additionalToolDefinitions ?? []),
+    ].filter(isAgentToolGranted),
+    (name) => CORE_AGENT_TOOLS.has(name) || taskToolNames.has(name),
+  );
+  const toolSpecs = [
+    ...direct.map(({ spec }) => spec),
+    createFinalResponseTool(resultProtocol),
+  ];
   const loopState: AgentLoopState = {
     executedTools: [],
     outputSections: [
@@ -1121,6 +971,7 @@ const runExecutorCycle = async (
     continuationRequest,
     [...(systemPromptSections ?? []), await createManagedSkillCatalog()],
     mcpInitializationSections,
+    deferred.map(({ spec }) => spec),
   );
   const executorUserPrompt = createExecutorUserPrompt(
     config,
@@ -1147,10 +998,11 @@ const runExecutorCycle = async (
     structuredOutput,
   };
   const initialRequestJson = JSON.stringify(initialRequestIdentity);
-  let accumulatedRequestBytes = utf8ByteLength(initialRequestJson);
+  const initialRequestBytes = utf8ByteLength(initialRequestJson);
+  let accumulatedRequestBytes = initialRequestBytes;
   assertInstructionInvocationBudget(instructionResolution, {
     phase: continuationRequest ? "retry" : "initial",
-    assembledRequestBytes: accumulatedRequestBytes,
+    assembledRequestBytes: initialRequestBytes,
   });
   const initialAssembledRequestDigest = canonicalDigest(initialRequestIdentity);
   let previousAssembledRequestDigest = initialAssembledRequestDigest;
@@ -1349,6 +1201,7 @@ const runExecutorCycle = async (
     toolResults: AgentModelToolResult[],
   ): Promise<AgentModelTurn> => {
     modelCallSequence += 1;
+    const userMessages = inbox.take();
     const modelCallLabel = `Executor model call ${modelCallSequence}`;
     const modelCallStartedAt = Date.now();
     const startMetadata = createProgressMetadata({
@@ -1361,13 +1214,18 @@ const runExecutorCycle = async (
       previousTurn: turn,
       modelCallSequence,
       toolResults,
+      userMessages,
     };
     const prospectiveRequestBytes =
       accumulatedRequestBytes +
       utf8ByteLength(JSON.stringify(continuationIdentity));
+    // Adapters shorten older turns to fit the context window, so only the first
+    // request and the newest input have to fit.
     assertInstructionInvocationBudget(instructionResolution, {
       phase: "continuation",
-      assembledRequestBytes: prospectiveRequestBytes,
+      assembledRequestBytes:
+        initialRequestBytes +
+        utf8ByteLength(JSON.stringify([toolResults, userMessages])),
     });
     const assembledRequestDigest = canonicalDigest({
       previousRequestDigest: previousAssembledRequestDigest,
@@ -1412,6 +1270,7 @@ const runExecutorCycle = async (
         async (onRequestAttempt) =>
           await adapter.continueTurn({
             toolResults,
+            ...(userMessages.length > 0 ? { userMessages } : {}),
             ...(signal ? { signal } : {}),
             ...(onStateChange || onStreamActivity
               ? { onStreamEvent: modelStreamProgress.handleEvent }
@@ -1533,13 +1392,20 @@ const runExecutorCycle = async (
 
     return nextTurn;
   };
-  let lastConsecutiveToolError:
-    | {
-        signature: string;
-        count: number;
-      }
-    | undefined;
-
+  const toolCallRunner = new ToolCallRunner({
+    task,
+    config,
+    memory: conversationContext.memory,
+    uiControl,
+    toolDefinitions: [...direct, ...deferred],
+    loopState,
+    executorIteration,
+    runId,
+    signal,
+    onStateChange,
+    onActionOutput,
+    elicit,
+  });
   const executorTurnLimit = resolveRuntimeAgentLimits(config).executorTurns;
   let turnIndex = 0;
   let rejectedPrematureFinalResponse = false;
@@ -1554,6 +1420,11 @@ const runExecutorCycle = async (
     }
 
     if (turn.toolCalls.length === 0) {
+      if (inbox.hasUserMessages) {
+        turn = await continueTurnWithProgress([]);
+        continue;
+      }
+
       await emitAgentProgress(
         task,
         config,
@@ -1667,6 +1538,17 @@ const runExecutorCycle = async (
         continue;
       }
 
+      if (inbox.hasUserMessages) {
+        turn = await continueTurnWithProgress([
+          createFinalResponseToolResult(
+            finalResponseCall.id,
+            "Not delivered yet: the user sent a message first. Handle it, then submit the complete final response again.",
+            true,
+          ),
+        ]);
+        continue;
+      }
+
       loopState.finalResponse = {
         markdown: parsedPayload.markdown,
         highlights: parsedPayload.highlights,
@@ -1711,193 +1593,7 @@ const runExecutorCycle = async (
       };
     }
 
-    const toolResults: AgentModelToolResult[] = [];
-
-    for (const call of turn.toolCalls) {
-      throwIfExecutionAborted(signal);
-
-      const callSignature = createToolCallSignature(call.name, call.arguments);
-
-      if (
-        lastConsecutiveToolError?.signature === callSignature &&
-        lastConsecutiveToolError.count >= MAX_CONSECUTIVE_IDENTICAL_TOOL_ERRORS
-      ) {
-        const repeatedFailureMessage = `The tool call \`${call.name}\` with the same arguments already failed ${lastConsecutiveToolError.count} consecutive time(s) in this executor iteration. Do not retry it unchanged. Change the arguments, inspect more context, switch tools, or explain the blocker.`;
-
-        toolResults.push({
-          callId: call.id,
-          name: call.name,
-          output: repeatedFailureMessage,
-          isError: true,
-        });
-        loopState.traceLines.push(
-          `tool_guard: prevented repeated failing call ${call.name} after ${lastConsecutiveToolError.count} consecutive identical error(s).`,
-        );
-        loopState.outputSections.push({
-          title: "Tool retry guard",
-          tone: "danger",
-          lines: [repeatedFailureMessage],
-        });
-        lastConsecutiveToolError = {
-          signature: callSignature,
-          count: lastConsecutiveToolError.count + 1,
-        };
-        const retryMetadata = createProgressMetadata({
-          executorIteration,
-          turn: turnIndex,
-          retryCount: lastConsecutiveToolError.count,
-        });
-
-        await emitAgentProgress(
-          task,
-          config,
-          "executing",
-          `Skipped ${formatToolName(call.name)}${createToolTargetPhrase(call)}: repeated unchanged failure.`,
-          loopState,
-          onStateChange,
-          undefined,
-          {
-            timelineEvent: {
-              kind: "retry",
-              phase: "skipped",
-              label: "Retry guard",
-              detail: repeatedFailureMessage,
-              tone: "danger",
-              toolName: call.name,
-              callId: call.id,
-              ...(retryMetadata ? { metadata: retryMetadata } : {}),
-            },
-          },
-        );
-        continue;
-      }
-
-      const requestMessage = createToolRequestProgressMessage(call);
-      const requestMetadata = createProgressMetadata({
-        executorIteration,
-        turn: turnIndex,
-        argumentsPreview: compactTraceText(stringifyUnknown(call.arguments)),
-      });
-      const toolCallStartedAt = Date.now();
-
-      await emitAgentProgress(
-        task,
-        config,
-        "executing",
-        requestMessage,
-        loopState,
-        onStateChange,
-        undefined,
-        {
-          timelineEvent: {
-            kind: "tool-call",
-            phase: "started",
-            label: `Tool call: ${formatToolName(call.name)}`,
-            detail: requestMessage,
-            tone: "info",
-            toolName: call.name,
-            callId: call.id,
-            ...(requestMetadata ? { metadata: requestMetadata } : {}),
-          },
-        },
-      );
-
-      const executionOutcome = await executeToolCall(
-        config,
-        conversationContext.memory,
-        conversationContext.uiControlEnabled
-          ? conversationContext.uiControl
-          : undefined,
-        toolMap,
-        call,
-        onActionOutput,
-        runId,
-        signal,
-        elicit,
-      );
-
-      throwIfExecutionAborted(signal);
-
-      const result = executionOutcome.result;
-
-      if (!result) {
-        continue;
-      }
-
-      if (result.toolResult.isError) {
-        lastConsecutiveToolError =
-          lastConsecutiveToolError?.signature === callSignature
-            ? {
-                signature: callSignature,
-                count: lastConsecutiveToolError.count + 1,
-              }
-            : {
-                signature: callSignature,
-                count: 1,
-              };
-      } else {
-        lastConsecutiveToolError = undefined;
-      }
-
-      toolResults.push(result.toolResult);
-      loopState.traceLines.push(...result.traceLines);
-      loopState.outputSections.push(...result.sections);
-
-      if (result.memoryUpdate) {
-        loopState.memoryUpdates = upsertMemoryUpdate(
-          loopState.memoryUpdates,
-          result.memoryUpdate,
-        );
-      }
-
-      const toolDefinition = toolMap.get(call.name);
-
-      if (
-        toolDefinition &&
-        !loopState.executedTools.includes(toolDefinition.backingTool) &&
-        !result.toolResult.isError
-      ) {
-        loopState.executedTools.push(toolDefinition.backingTool);
-      }
-
-      const resultMessage = createToolResultProgressMessage(call, result);
-      const resultMetadata = createProgressMetadata({
-        executorIteration,
-        turn: turnIndex,
-        durationMs: Date.now() - toolCallStartedAt,
-        outputPreview: compactTraceText(result.toolResult.output),
-      });
-
-      await emitAgentProgress(
-        task,
-        config,
-        "executing",
-        resultMessage,
-        loopState,
-        onStateChange,
-        undefined,
-        {
-          timelineEvent: {
-            kind: "tool-call",
-            phase: result.toolResult.isError ? "failed" : "completed",
-            label: `Tool call: ${formatToolName(call.name)}`,
-            detail: resultMessage,
-            tone: result.toolResult.isError ? "danger" : "success",
-            toolName: call.name,
-            callId: call.id,
-            ...(resultMetadata || result.mcpAppId
-              ? {
-                  metadata: {
-                    ...resultMetadata,
-                    ...(result.mcpAppId ? { mcpAppId: result.mcpAppId } : {}),
-                  },
-                }
-              : {}),
-          },
-        },
-      );
-    }
-
+    const toolResults = await toolCallRunner.run(turn.toolCalls, turnIndex);
     turn = await continueTurnWithProgress(toolResults);
   }
 
@@ -2272,6 +1968,7 @@ const runModelDrivenLoop = async (
   providedInstructionPlan: InstructionDeliveryPlan | undefined,
   providedInstructionReceipts: InstructionDeliveryReceipt[] | undefined,
   elicit: McpElicitationHandler | undefined,
+  inbox: TurnInbox,
 ): Promise<TaskExecutionResult> => {
   const instructionResolution = taskContext.instructionResolution;
   if (!instructionResolution) {
@@ -2328,6 +2025,7 @@ const runModelDrivenLoop = async (
     instructionPlan,
     instructionReceipts,
     elicit,
+    inbox,
   );
   let executorIterations = 1;
   const decisions: TaskAutopilotDecision[] = [];
@@ -2390,15 +2088,16 @@ const runModelDrivenLoop = async (
 
     decisions.push(decision);
     const autopilotReport = buildAutopilotReport();
+    const accepted = decision.decision === "complete";
+    const reachedIterationLimit =
+      autopilotExecutorIterationLimit !== null &&
+      executorIterations >= autopilotExecutorIterationLimit;
 
-    if (decision.decision === "complete") {
+    if (accepted && (reachedIterationLimit || !inbox.hasUserMessages)) {
       return finish(attachAutopilotReport(cycleResult.result, autopilotReport));
     }
 
-    if (
-      autopilotExecutorIterationLimit !== null &&
-      executorIterations >= autopilotExecutorIterationLimit
-    ) {
+    if (reachedIterationLimit) {
       return finish(
         attachAutopilotReport(
           finalizeBlockedResult(
@@ -2426,10 +2125,17 @@ const runModelDrivenLoop = async (
       structuredOutput,
       resultProtocol,
       {
-        continuationIndex: autopilotReport.continuationCount,
-        rationale: decision.rationale,
+        continuationIndex: executorIterations,
+        rationale: accepted
+          ? "The user sent a message during the review."
+          : decision.rationale,
         missingRequirements: decision.missingRequirements,
-        requiredActions: decision.requiredActions,
+        requiredActions: [
+          ...decision.requiredActions,
+          ...inbox
+            .take()
+            .map((message) => `Handle this message from the user: ${message}`),
+        ],
       },
       signal,
       onStateChange,
@@ -2442,6 +2148,7 @@ const runModelDrivenLoop = async (
       instructionPlan,
       instructionReceipts,
       elicit,
+      inbox,
     );
     executorIterations += 1;
 
@@ -2470,10 +2177,11 @@ const shouldAttemptModelExecution = (
   );
 };
 
-const createNativeAskUserSession = (
+const openApiLiveSession = async (
   params: ModelDrivenExecutionParams,
   config: RuntimeConfig,
-): AskUserToolSession | undefined => {
+  inbox: TurnInbox,
+): Promise<ApiLiveSession | undefined> => {
   const onStateChange = params.onStateChange;
   const provider = config.provider;
   if (
@@ -2485,10 +2193,14 @@ const createNativeAskUserSession = (
   ) {
     return undefined;
   }
-  return createAskUserToolSession({
+  return startApiLiveSession({
     provider,
     model: config.model,
     questionTimeoutMs: resolveQuestionTimeoutMs(config),
+    inbox,
+    interrupt: () => {
+      requestRunCancellation(params.signal, "Execution cancelled by user.");
+    },
     publish: (extras) => {
       void Promise.resolve(
         onStateChange({
@@ -2505,7 +2217,7 @@ const createNativeAskUserSession = (
           ...extras,
         }),
       ).catch((error: unknown) => {
-        console.error("Could not publish the agent question", error);
+        console.error("Could not publish the live run state", error);
       });
     },
   });
@@ -2551,6 +2263,8 @@ export const maybeExecuteModelDrivenTask = async (
           {
             chatSessionId: params.conversationContext.sessionId,
             workspaceRoot: executionConfig.workspaceRoot,
+            branchedFromSessionId:
+              params.conversationContext.branchedFromSessionId,
           },
           executionConfig.provider,
           executionConfig.model,
@@ -2671,11 +2385,20 @@ export const maybeExecuteModelDrivenTask = async (
           : {}),
       };
     }
-    const askUser = createNativeAskUserSession(params, executionConfig);
+    const inbox = new TurnInbox();
+    const liveSession = await openApiLiveSession(
+      params,
+      executionConfig,
+      inbox,
+    );
+    const stopReminders = scheduleReminders(
+      params.reminders ?? [],
+      ({ text }) => inbox.add({ text, fromUser: false }),
+    );
     const additionalToolDefinitions = [
       ...(params.additionalToolDefinitions ?? []),
       ...(parallelTool ? [parallelTool.definition] : []),
-      ...(askUser ? [askUser.definition] : []),
+      ...(liveSession ? [liveSession.askUserTool] : []),
     ];
     const result = await runModelDrivenLoop(
       params.task,
@@ -2697,8 +2420,12 @@ export const maybeExecuteModelDrivenTask = async (
       params.runId ?? `task-${randomUUID()}`,
       instructionPlan,
       instructionReceipts,
-      askUser?.elicit,
-    ).finally(() => askUser?.close());
+      liveSession?.elicit,
+      inbox,
+    ).finally(async () => {
+      stopReminders();
+      await liveSession?.close();
+    });
     const parallelWorkerFailure = parallelTool?.hasWorkerFailure() ?? false;
     const parallelCompletionBlocker = parallelTool?.getCompletionBlocker();
     return {

@@ -200,12 +200,14 @@ const createWorkspaceRuntimeLines = (
 export const createExecutorSystemPrompt = (
   config: RuntimeConfig,
   taskContext: ResolvedTaskContext,
-  tools: AgentModelToolSpec[],
+  directTools: AgentModelToolSpec[],
   conversationContext: PreparedConversationPromptContext,
   continuationRequest?: ExecutorContinuationRequest,
   additionalSystemPromptSections: readonly string[] = [],
   mcpInitializationSections: readonly string[] = [],
+  deferredTools: AgentModelToolSpec[] = [],
 ): string => {
+  const tools = [...directTools, ...deferredTools];
   const strategyProfile = inferTaskStrategyProfile(
     taskContext,
     continuationRequest,
@@ -293,7 +295,10 @@ export const createExecutorSystemPrompt = (
       `Selected provider: ${config.provider}`,
       `Selected model: ${config.model}`,
       createHostElevationRuntimeLine(),
-      `Available agent tools: ${tools.map((tool) => tool.name).join(", ")}`,
+      `Available agent tools: ${directTools.map((tool) => tool.name).join(", ")}`,
+      deferredTools.length > 0
+        ? `More tools, which you look up with \`search_tools\` and run with \`call_tool\`: ${deferredTools.map((tool) => tool.name).join(", ")}`
+        : undefined,
       ...promptContextLines,
       "</runtime>",
     ]

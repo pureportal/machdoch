@@ -215,8 +215,8 @@ it("streams an OpenAI tool turn and continues with an image tool result", async 
     reasoning: { effort: "max", mode: "pro" },
     multi_agent: { enabled: true, max_concurrent_subagents: 4 },
     tool_choice: "required",
-    parallel_tool_calls: false,
   });
+  expect(requests[0]!.body).not.toHaveProperty("parallel_tool_calls", false);
   expect(String(requests[0]!.body.prompt_cache_key)).toMatch(
     /^machdoch-[0-9a-f]{48}$/,
   );
@@ -289,7 +289,7 @@ it("streams an OpenAI tool turn and continues with an image tool result", async 
   expect(events[0]).toMatchObject({ type: "tool-result", id: "call_1" });
 });
 
-it("routes a Langdock Claude model to the regional Anthropic route with serial tools", async () => {
+it("routes a Langdock Claude model to the regional Anthropic route", async () => {
   const { url, requests } = await provider([
     {
       events: [
@@ -349,9 +349,171 @@ it("routes a Langdock Claude model to the regional Anthropic route with serial t
   expect(requests[0]!.headers["x-api-key"]).toBeUndefined();
   expect(requests[0]!.body).toMatchObject({
     model: "claude-sonnet-5",
-    tool_choice: { type: "auto", disable_parallel_tool_use: true },
     thinking: { type: "adaptive", display: "summarized" },
   });
+  expect(requests[0]!.body).not.toHaveProperty(
+    "tool_choice.disable_parallel_tool_use",
+  );
+});
+
+const claudeAnswer = (
+  content: Record<string, unknown>[],
+  stopReason: string,
+  inputTokens = 10,
+): Exchange => ({
+  events: [
+    {
+      type: "message_start",
+      message: {
+        id: "msg_1",
+        type: "message",
+        role: "assistant",
+        model: "claude-haiku-4-5",
+        content: [],
+        usage: { input_tokens: inputTokens, output_tokens: 1 },
+      },
+    },
+    ...content.flatMap((block, index): ProviderEvent[] => [
+      {
+        type: "content_block_start",
+        index,
+        content_block:
+          block.type === "tool_use"
+            ? { ...block, input: {} }
+            : block.type === "thinking"
+              ? { type: "thinking", thinking: "", signature: "" }
+              : { type: "text", text: "" },
+      },
+      ...(block.type === "thinking"
+        ? [
+            {
+              type: "content_block_delta",
+              index,
+              delta: { type: "thinking_delta", thinking: block.thinking },
+            },
+          ]
+        : []),
+      {
+        type: "content_block_delta",
+        index,
+        delta:
+          block.type === "tool_use"
+            ? {
+                type: "input_json_delta",
+                partial_json: JSON.stringify(block.input),
+              }
+            : block.type === "thinking"
+              ? { type: "signature_delta", signature: block.signature }
+              : { type: "text_delta", text: block.text },
+      },
+      { type: "content_block_stop", index },
+    ]),
+    {
+      type: "message_delta",
+      delta: { stop_reason: stopReason },
+      usage: { output_tokens: 4 },
+    },
+    { type: "message_stop" },
+  ],
+});
+
+const claudeAdapter = (url: string, model: string) =>
+  createModelAdapter({
+    provider: "anthropic",
+    model,
+    apiKey: "explicit-test-key",
+    baseUrl: url,
+    allowPrivateNetwork: true,
+  });
+
+const captureCall = (id: string) => ({
+  type: "tool_use",
+  id,
+  name: "take_screenshot",
+  input: { display: 1 },
+});
+
+it("asks Claude again when an answer broke its schema and drops the broken tool calls", async () => {
+  const { url, requests } = await provider([
+    claudeAnswer(
+      [{ type: "text", text: "Capturing" }, captureCall("broken")],
+      "schema_enforcement_failed",
+    ),
+    claudeAnswer([captureCall("valid")], "tool_use"),
+  ]);
+  const events: AgentModelStreamEvent[] = [];
+
+  const turn = await claudeAdapter(url, "claude-opus-5-6").startTurn({
+    model: "claude-opus-5-6",
+    systemPrompt: "Inspect the screen.",
+    userPrompt: "Capture it.",
+    tools: [screenshot],
+    onStreamEvent: (event) => events.push(event),
+  });
+
+  expect(requests).toHaveLength(2);
+  expect(turn.toolCalls).toEqual([
+    { id: "valid", name: "take_screenshot", arguments: { display: 1 } },
+  ]);
+  expect(events).toContainEqual({
+    type: "text-retracted",
+    provider: "anthropic",
+    characters: "Capturing".length,
+  });
+  const [tool] = requests[0]!.body.tools as Record<string, unknown>[];
+  expect(tool).toMatchObject({ name: "take_screenshot" });
+  expect(tool).not.toHaveProperty("strict", true);
+});
+
+it("sends Claude user messages after the tool results and shortens a full history", async () => {
+  const { url, requests } = await provider([
+    claudeAnswer(
+      [
+        { type: "thinking", thinking: "Look.", signature: "sealed" },
+        captureCall("call_1"),
+      ],
+      "tool_use",
+    ),
+    claudeAnswer([captureCall("call_2")], "tool_use", 170_000),
+    claudeAnswer([{ type: "text", text: "Done." }], "end_turn"),
+  ]);
+  const adapter = claudeAdapter(url, "claude-haiku-4-5");
+  const result = (callId: string, output: string) => ({
+    callId,
+    name: "take_screenshot",
+    output,
+  });
+  await adapter.startTurn({
+    model: "claude-haiku-4-5",
+    systemPrompt: "Inspect the screen.",
+    userPrompt: "Capture it twice.",
+    tools: [screenshot],
+  });
+  await adapter.continueTurn({
+    toolResults: [result("call_1", "first ".repeat(1_000))],
+    userMessages: ["Only the left half."],
+  });
+  const steered = JSON.stringify(requests[1]!.body.messages);
+  expect(steered).toContain('"signature":"sealed"');
+  expect(steered.indexOf("Only the left half.")).toBeGreaterThan(
+    steered.indexOf('"tool_use_id":"call_1"'),
+  );
+
+  const last = await adapter.continueTurn({
+    toolResults: [result("call_2", "second")],
+  });
+
+  expect(last.text).toBe("Done.");
+  const shortened = JSON.stringify(requests[2]!.body.messages);
+  expect(shortened).not.toContain("first first");
+  expect(shortened).toContain("Removed to save space");
+  expect(shortened).not.toContain("sealed");
+  for (const id of ["call_1", "call_2"]) {
+    expect(shortened).toContain(`"id":"${id}"`);
+    expect(shortened).toContain(`"tool_use_id":"${id}"`);
+  }
+  expect(shortened).toContain("Only the left half.");
+  expect(shortened).toContain("second");
 });
 
 it("bounds Anthropic output, caches instructions and sends only the configured key", async () => {

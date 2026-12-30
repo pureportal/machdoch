@@ -464,8 +464,12 @@ const runTaskExecutionStateMachine = async (
             ...(options.captureGoalEvidence
               ? { captureGoalEvidence: true }
               : {}),
-            ...(options.goalBackgroundWaitMs !== undefined
-              ? { goalBackgroundWaitMs: options.goalBackgroundWaitMs }
+            ...(options.backgroundWaitMs !== undefined
+              ? { backgroundWaitMs: options.backgroundWaitMs }
+              : {}),
+            ...(options.reminders ? { reminders: options.reminders } : {}),
+            ...(options.maxCostUsd !== undefined
+              ? { maxCostUsd: options.maxCostUsd }
               : {}),
             ...(instructionDeliveryPlan === undefined
               ? {}

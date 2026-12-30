@@ -301,7 +301,11 @@ describe("executeTask", () => {
             createFinalResponseToolCall(
               evaluating
                 ? {
-                    control: { kind: "goal-evaluation", decision: "complete" },
+                    control: {
+                      kind: "goal-evaluation",
+                      decision: "complete",
+                      requirements: [],
+                    },
                     verification: ["Command output verifies the objective."],
                   }
                 : {},

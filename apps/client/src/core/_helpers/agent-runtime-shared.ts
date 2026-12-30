@@ -95,3 +95,35 @@ export const upsertMemoryUpdate = (
 
   return [...existingWithoutScope, nextUpdate];
 };
+
+export type ProgressMetadataValue = string | number | boolean;
+
+export const createProgressMetadata = (
+  values: Record<string, ProgressMetadataValue | undefined>,
+): Record<string, ProgressMetadataValue> | undefined => {
+  const entries = Object.entries(values).filter(
+    (entry): entry is [string, ProgressMetadataValue] => entry[1] !== undefined,
+  );
+
+  return entries.length > 0 ? Object.fromEntries(entries) : undefined;
+};
+
+export const throwIfExecutionAborted = (
+  signal: AbortSignal | undefined,
+): void => {
+  if (!signal?.aborted) {
+    return;
+  }
+
+  const reason = signal.reason;
+
+  if (reason instanceof Error) {
+    throw reason;
+  }
+
+  throw new Error(
+    typeof reason === "string" && reason.trim().length > 0
+      ? reason
+      : "Execution cancelled by user.",
+  );
+};

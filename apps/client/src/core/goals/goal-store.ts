@@ -10,23 +10,13 @@ import {
 } from "../_helpers/with-cooperative-file-lock.helper.js";
 import { writeJsonAtomically } from "../_helpers/write-file-atomically.helper.js";
 import {
+  GOAL_REQUIREMENT_STATUSES,
   isSessionGoal,
   type GoalMode,
+  type GoalRequirement,
+  type GoalRequirementStatus,
   type SessionGoal,
 } from "../../shared/goals.js";
-
-export const GOAL_REQUIREMENT_STATUSES = [
-  "verified",
-  "missing",
-  "failed",
-] as const;
-export type GoalRequirementStatus = (typeof GOAL_REQUIREMENT_STATUSES)[number];
-
-export interface GoalRequirement {
-  text: string;
-  status: GoalRequirementStatus;
-  evidence: string;
-}
 
 export interface GoalVerdict {
   turn: number;

@@ -86,6 +86,12 @@ const toLiveUsage = (usage: AgentModelStreamUsage | undefined) => ({
     : {}),
 });
 
+export interface ClaudeSessionCost {
+  /** What the resumed conversation had cost before this run. */
+  earlierUsd: number;
+  onReported?: ((totalUsd: number) => void) | undefined;
+}
+
 /** Turns what Claude Code reports on stream-json output into live run details. */
 export class ClaudeLiveEventReader {
   /** Claude's task list (TaskCreate/TaskUpdate), keyed by task id, in creation order. */
@@ -95,7 +101,10 @@ export class ClaudeLiveEventReader {
   >();
   private readonly pendingTaskCreates = new Map<string, string>();
 
-  constructor(private readonly live: AgentLiveTracker) {}
+  constructor(
+    private readonly live: AgentLiveTracker,
+    private readonly cost: ClaudeSessionCost,
+  ) {}
 
   rateLimit(event: Record<string, unknown>): void {
     const info = isRecord(event.rate_limit_info)
@@ -317,7 +326,13 @@ export class ClaudeLiveEventReader {
       if (window && (!contextWindow || window > contextWindow))
         contextWindow = window;
     }
-    const cost = readNumber(event, "total_cost_usd");
+    // A resumed conversation reports what all its runs cost together.
+    // A crashed one can report zero, which says nothing.
+    const total = readNumber(event, "total_cost_usd") || undefined;
+    if (total !== undefined) this.cost.onReported?.(total);
+    const { earlierUsd } = this.cost;
+    const cost =
+      total !== undefined && total >= earlierUsd ? total - earlierUsd : total;
     this.live.setUsage({
       ...toLiveUsage(usage),
       ...(contextWindow ? { contextWindowTokens: contextWindow } : {}),

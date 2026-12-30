@@ -5,6 +5,7 @@ import type {
 import type {
   InstructionDeliveryDimension,
   InstructionDeliveryGrade,
+  InstructionDeliveryPlan,
   NativeInstructionRecord,
   ResolvedInstructionSource,
 } from "../instruction-system/types.js";
@@ -202,6 +203,8 @@ export interface EnrollmentManifest {
 export interface MaterializedCliEnrollment {
   provider: AgentCliProvider;
   rootPath: string;
+  /** The plan of the CLI as it was at launch. */
+  deliveryPlan: InstructionDeliveryPlan;
   instructionDelivery: MaterializedInstructionDelivery;
   instructionRoute: MaterializedInstructionDelivery["transportRoute"];
   mcpProjection: McpProjection;

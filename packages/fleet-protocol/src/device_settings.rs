@@ -187,6 +187,12 @@ pub fn valid_device_settings_invocation(command: &str, args: &Value) -> bool {
                         "retryAttempts",
                         "executorTurns",
                         "autopilotExecutorIterations",
+                        "goalPasses",
+                        "goalStalledPasses",
+                        "goalVerificationMinutes",
+                        "backgroundWaitMinutes",
+                        "usageLimitWaitMinutes",
+                        "questionTimeoutMinutes",
                     ],
                     &[],
                     &[],
@@ -210,14 +216,21 @@ pub fn valid_device_settings_invocation(command: &str, args: &Value) -> bool {
         }
         "save_user_review_model_settings" | "save_user_internal_task_model_settings" => {
             let internal = command == "save_user_internal_task_model_settings";
-            let key = if internal { "reasoning" } else { "mode" };
+            let (required, optional): (&[&str], &[&str]) = if internal {
+                (&["reasoning"], &["provider", "model"])
+            } else {
+                (&["mode"], &["provider", "model", "reasoning"])
+            };
             fields(args, &["settings"], &[]).is_some()
-                && fields(&args["settings"], &[key], &["provider", "model"]).is_some()
-                && if internal {
-                    text(&args["settings"][key], 240, true)
-                } else {
-                    matches!(args["settings"][key].as_str(), Some("base" | "dedicated"))
-                }
+                && fields(&args["settings"], required, optional).is_some()
+                && (internal
+                    || matches!(
+                        args["settings"]["mode"].as_str(),
+                        Some("base" | "dedicated")
+                    ))
+                && args["settings"]
+                    .get("reasoning")
+                    .is_none_or(|value| text(value, 240, true))
                 && args["settings"]
                     .get("provider")
                     .is_none_or(|value| text(value, 240, true))
@@ -256,7 +269,13 @@ mod tests{
             "retryAttempts": 2,
             "infinite": false,
             "executorTurns": 64,
-            "autopilotExecutorIterations": 16
+            "autopilotExecutorIterations": 16,
+            "goalPasses": 10,
+            "goalStalledPasses": 3,
+            "goalVerificationMinutes": 30,
+            "backgroundWaitMinutes": 120,
+            "usageLimitWaitMinutes": 10080,
+            "questionTimeoutMinutes": 10
         });
         let invoke = |value| valid_device_settings_invocation(
             "save_user_agent_limits_settings", &json!({"settings": value}),

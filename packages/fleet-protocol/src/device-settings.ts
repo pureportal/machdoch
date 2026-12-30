@@ -77,6 +77,12 @@ const agentLimits = z.strictObject({
   infinite: z.boolean(),
   executorTurns: integer,
   autopilotExecutorIterations: integer,
+  goalPasses: integer,
+  goalStalledPasses: integer,
+  goalVerificationMinutes: integer,
+  backgroundWaitMinutes: integer,
+  usageLimitWaitMinutes: integer,
+  questionTimeoutMinutes: integer,
 });
 const workspaceRunSettings = z.strictObject({
   startupDelayMs: integer,
@@ -89,6 +95,7 @@ const reviewModel = z.strictObject({
   mode: z.enum(["base", "dedicated"]),
   provider: provider.optional(),
   model: text.optional(),
+  reasoning: provider.optional(),
 });
 const internalTaskModel = z.strictObject({
   provider: provider.optional(),

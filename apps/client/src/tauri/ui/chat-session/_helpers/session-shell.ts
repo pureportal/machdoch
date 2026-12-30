@@ -634,6 +634,9 @@ export const createConversationContextFromSession = (
 
   return {
     sessionId: session.id,
+    ...(session.branchedFromSessionId
+      ? { branchedFromSessionId: session.branchedFromSessionId }
+      : {}),
     ...(session.contextWindow !== undefined
       ? { contextWindow: session.contextWindow }
       : {}),

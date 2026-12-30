@@ -1,5 +1,6 @@
 import { linkRunCancellation } from "../_helpers/run-cancellation.js";
 import { resolveGoalLimits } from "../_helpers/agent-runtime-types.js";
+import { combineAgentLive } from "../_helpers/combine-agent-live.js";
 import type { RuntimeConfig } from "../runtime-contract.generated.js";
 import type {
   AgentLiveState,
@@ -10,24 +11,30 @@ import type {
 import { getActiveTaskModelUsageRecorder } from "../model-usage.js";
 import {
   getAvailableGoalModes,
-  MAX_GOAL_OBJECTIVE_CHARS,
+  getNativeGoalLimit,
+  type GoalRequirement,
   type SessionGoal,
 } from "../../shared/goals.js";
+import {
+  describeUsageLimitWait,
+  findUsageLimitReset,
+  formatResetTime,
+  MAX_USAGE_LIMIT_WAITS,
+  waitForUsageLimitReset,
+} from "../_helpers/usage-limit-wait.js";
 import {
   appendGoalVerdict,
   readGoalRecord,
   updateGoalRecord,
   type GoalRecord,
-  type GoalRequirement,
 } from "./goal-store.js";
 import { commandResult, describeGoal } from "./goal-result.js";
-import { evaluateGoal } from "./goal-evaluation.js";
-import { combineGoalTurnLive } from "./goal-live-state.js";
+import { checkGoal } from "./goal-check.js";
 import {
   countVerifiedRequirements,
   createGoalNextStep,
-  parseGoalChecklist,
 } from "./goal-checklist.js";
+import { createNativeObjective } from "./native-objective.js";
 
 export type GoalTurnExecutor = (
   task: string,
@@ -35,30 +42,10 @@ export type GoalTurnExecutor = (
   options: TaskExecutionOptions,
 ) => Promise<TaskExecutionResult>;
 
-const MAX_USAGE_LIMIT_WAITS_PER_RUN = 5;
-const USAGE_LIMIT_RESET_GRACE_MS = 30_000;
-const USAGE_LIMIT_ACTIVITY_INTERVAL_MS = 60_000;
 const MAX_SAVED_GUIDANCE = 20;
 
 const resultText = (result: TaskExecutionResult): string =>
   result.response?.markdown.trim() || result.summary;
-
-const nativeObjective = (
-  objective: string,
-  guidance: readonly string[],
-  nextStep: string | undefined,
-): string =>
-  [
-    objective,
-    ...(guidance.length > 0
-      ? [
-          `Messages from the user since, which override the goal where they change it:\n${guidance.map((entry) => `- ${entry}`).join("\n")}`,
-        ]
-      : []),
-    ...(nextStep ? [`Next step from the last check: ${nextStep}`] : []),
-  ]
-    .join("\n\n")
-    .slice(0, MAX_GOAL_OBJECTIVE_CHARS);
 
 /** Cached input costs a fraction of new tokens, so it does not count. */
 const liveUncachedTokens = (live: AgentLiveState | undefined): number => {
@@ -68,18 +55,6 @@ const liveUncachedTokens = (live: AgentLiveState | undefined): number => {
     Math.max(0, (usage.inputTokens ?? 0) - (usage.cachedInputTokens ?? 0)) +
     (usage.outputTokens ?? 0)
   );
-};
-
-/** When the plan limit that stopped this turn lifts, if the provider said. */
-const findUsageLimitReset = (
-  live: AgentLiveState | undefined,
-): number | undefined => {
-  const resets = (live?.limits ?? []).flatMap((limit) =>
-    limit.limited && limit.resetsAt && limit.resetsAt > Date.now()
-      ? [limit.resetsAt]
-      : [],
-  );
-  return resets.length > 0 ? Math.max(...resets) : undefined;
 };
 
 export const executeGoalRun = async (
@@ -283,48 +258,40 @@ export const executeGoalRun = async (
     );
     goal = record.goal;
   };
-  const waitForUsageLimitReset = async (resetsAt: number): Promise<boolean> => {
-    const waitMs = resetsAt - Date.now() + USAGE_LIMIT_RESET_GRACE_MS;
-    const resetTime = new Date(resetsAt).toLocaleString();
+  const waitForUsageLimit = async (resetsAt: number): Promise<boolean> => {
     usageLimitWaits += 1;
     if (
-      waitMs > limits.usageWaitMs ||
-      usageLimitWaits > MAX_USAGE_LIMIT_WAITS_PER_RUN
+      resetsAt - Date.now() > limits.usageWaitMs ||
+      usageLimitWaits > MAX_USAGE_LIMIT_WAITS
     ) {
       await checkpoint(
         "paused",
-        `Plan usage limit reached. It resets at ${resetTime}. Resume after that.`,
+        `Plan limit reached. It resets at ${formatResetTime(resetsAt)}. Resume after that.`,
       );
       return false;
     }
-    await checkpoint("active", `Waiting for the plan limit to reset at ${resetTime}.`);
-    const waitUntil = Date.now() + waitMs;
+    const message = describeUsageLimitWait(resetsAt);
+    await checkpoint("active", message);
     await options.onStateChange?.({
       task,
       mode: config.mode,
       state: "executing",
-      message: `Waiting for the plan limit to reset at ${resetTime}.`,
+      message,
       executedTools: lastResult.executedTools,
       outputSections: [],
       cancellable: true,
       goal,
     });
-    while (!signal.aborted && Date.now() < waitUntil) {
-      await new Promise<void>((resolve) => {
-        const finish = (): void => {
-          clearTimeout(timer);
-          signal.removeEventListener("abort", finish);
-          resolve();
-        };
-        const timer = setTimeout(
-          finish,
-          Math.min(USAGE_LIMIT_ACTIVITY_INTERVAL_MS, waitUntil - Date.now()),
-        );
-        signal.addEventListener("abort", finish, { once: true });
-      });
-      options.onStreamActivity?.();
-    }
-    return !signal.aborted;
+    const lifted = await waitForUsageLimitReset(
+      resetsAt,
+      signal,
+      options.onStreamActivity,
+    );
+    if (!lifted) return false;
+    checkRunLimit();
+    if (signal.aborted) return false;
+    await checkpoint("active", "");
+    return goal?.id === goalId && goal.status === "active";
   };
   const reportProgress: NonNullable<
     TaskExecutionOptions["onStateChange"]
@@ -338,7 +305,7 @@ export const executeGoalRun = async (
     ].includes(progress.state);
     if (progress.agentLive) {
       turnLive = progress.agentLive;
-      latestLive = combineGoalTurnLive(earlierTurnsLive, progress.agentLive);
+      latestLive = combineAgentLive(earlierTurnsLive, progress.agentLive);
     }
     checkRunLimit();
     await options.onStateChange?.({
@@ -368,11 +335,7 @@ export const executeGoalRun = async (
         if (usageLimitReset !== undefined) {
           const resetsAt = usageLimitReset;
           usageLimitReset = undefined;
-          if (!(await waitForUsageLimitReset(resetsAt))) break;
-          checkRunLimit();
-          if (signal.aborted) break;
-          await checkpoint("active", "");
-          if (!goal || goal.id !== goalId || goal.status !== "active") break;
+          if (!(await waitForUsageLimit(resetsAt))) break;
         }
         if (goal.turnBudget && goal.turns >= goal.turnBudget) {
           await checkpoint("budget-limited", "Turn limit reached.");
@@ -390,7 +353,7 @@ export const executeGoalRun = async (
         turnLive = undefined;
         turnInProgress = true;
         const guidance = userGuidance();
-        const goalBackgroundWaitMs = goal.timeBudgetMs
+        const backgroundWaitMs = goal.timeBudgetMs
           ? Math.max(
               0,
               goal.timeBudgetMs -
@@ -406,7 +369,10 @@ export const executeGoalRun = async (
               turnInstructions = instructions;
             },
             captureGoalEvidence: true,
-            goalBackgroundWaitMs,
+            backgroundWaitMs,
+            ...(goal.costBudgetUsd
+              ? { maxCostUsd: Math.max(0.01, goal.costBudgetUsd - costSpent()) }
+              : {}),
             conversationContext: {
               ...options.conversationContext,
               history: [...history],
@@ -428,11 +394,12 @@ export const executeGoalRun = async (
             ],
             ...(goal.mode === "native"
               ? {
-                  nativeGoal: nativeObjective(
-                    goal.objective,
+                  nativeGoal: createNativeObjective({
+                    objective: goal.objective,
                     guidance,
-                    record.nextStep,
-                  ),
+                    nextStep: record.nextStep,
+                    limit: getNativeGoalLimit(config.provider),
+                  }),
                 }
               : {}),
           });
@@ -477,16 +444,14 @@ export const executeGoalRun = async (
           );
           break;
         }
-        let evaluationCostUsd = 0;
-        const evaluation = await evaluateGoal(
+        const check = await checkGoal({
           goal,
           history,
-          lastResult,
+          result: lastResult,
           config,
-          {
+          options: {
             ...options,
             signal,
-            onStateChange: reportProgress,
             // Resolving again can take minutes in a large workspace, which
             // would use up the verification deadline before the model starts.
             ...(turnInstructions
@@ -494,25 +459,21 @@ export const executeGoalRun = async (
               : {}),
           },
           execute,
-          {
-            timeoutMs: limits.verificationMs,
-            guidance: userGuidance(),
-            ...(record.verdicts?.length
-              ? {
-                  previousRequirements:
-                    record.verdicts[record.verdicts.length - 1]!.requirements,
-                }
-              : {}),
-            ...(latestLive ? { live: latestLive } : {}),
-            onLive: (live) => {
-              evaluationCostUsd = live.usage?.costUsd ?? evaluationCostUsd;
-            },
+          timeoutMs: limits.verificationMs,
+          previousRequirements: record.verdicts?.at(-1)?.requirements,
+          guidance: userGuidance(),
+          live: latestLive,
+          onLive: (live) => {
+            latestLive = live;
+            earlierTurnsLive = live;
           },
-        );
-        verificationCostUsd += evaluationCostUsd;
-        const verdict = evaluation.control;
-        checkRunLimit();
-        if (signal.aborted) break;
+          onAttemptCost: (costUsd) => {
+            verificationCostUsd += costUsd;
+            checkRunLimit();
+          },
+          waitForUsageLimit,
+        });
+        if (check.kind === "stopped" || signal.aborted) break;
         if (
           goal.tokenBudget &&
           (!recorder ||
@@ -525,34 +486,38 @@ export const executeGoalRun = async (
           );
           break;
         }
-        if (evaluation.failure?.retryable === false) {
-          const reason = evaluation.reason ?? evaluation.summary;
-          lastResult = {
-            ...lastResult,
-            failure: evaluation.failure,
-            reason,
-          };
-          await checkpoint("blocked", reason);
+        if (check.kind === "failed") {
+          if (check.failure) {
+            lastResult = {
+              ...lastResult,
+              failure: check.failure,
+              reason: check.reason,
+            };
+            await checkpoint("blocked", check.reason);
+          } else {
+            await checkpoint(
+              "paused",
+              `Goal verification failed: ${check.reason}`,
+            );
+          }
           break;
         }
-        if (
-          verdict?.kind !== "goal-evaluation" ||
-          !["executed", "planned"].includes(evaluation.status)
-        ) {
+        if (check.kind === "steered") {
+          automaticPasses = 0;
+          stalledPasses = 0;
           await checkpoint(
-            "paused",
-            `Goal verification failed: ${evaluation.reason ?? evaluation.summary}`,
+            "active",
+            "",
+            `The user sent this message, handle it first: ${check.message}`,
           );
-          break;
+          continue;
         }
-        const { requirements, summary } = parseGoalChecklist(
-          resultText(evaluation),
-        );
+        const { requirements, summary } = check;
         const verified = countVerifiedRequirements(requirements);
         const decision =
-          verdict.decision === "complete" && verified < requirements.length
+          check.decision === "complete" && verified < requirements.length
             ? "continue"
-            : verdict.decision;
+            : check.decision;
         await saveVerdict(decision, summary, requirements);
         blockedAssessments =
           decision === "blocked" ? blockedAssessments + 1 : 0;

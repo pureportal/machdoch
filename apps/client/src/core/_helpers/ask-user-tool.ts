@@ -1,20 +1,11 @@
-import type {
-  AgentControlEndpoint,
-  AgentLiveQuestion,
-  AgentLiveState,
-} from "@machdoch/fleet-protocol/task-thinking";
-import type { RuntimeProvider } from "@machdoch/fleet-protocol/runtime-options";
-import { AgentLiveTracker } from "./agent-live-tracker.js";
+import type { AgentLiveQuestion } from "@machdoch/fleet-protocol/task-thinking";
+import type { AgentLiveTracker } from "./agent-live-tracker.js";
 import {
   QuestionTimeout,
   settleLiveQuestion,
   staleQuestionError,
 } from "./agent-interactive-session.js";
-import {
-  AgentControlRequestError,
-  startAgentTaskControlServer,
-  type AgentTaskControlServer,
-} from "./agent-task-control-server.js";
+import { AgentControlRequestError } from "./agent-task-control-server.js";
 import {
   createToolErrorResult,
   type AgentToolDefinition,
@@ -39,10 +30,11 @@ interface PendingQuestion {
   settle(outcome: QuestionOutcome): void;
 }
 
-export interface AskUserToolSession {
+export interface AskUserTool {
   readonly definition: AgentToolDefinition;
   readonly elicit: McpElicitationHandler;
-  close(): Promise<void>;
+  answer(questionId: string, answers: Record<string, string>): void;
+  close(): void;
 }
 
 const readQuestionItems = (
@@ -118,28 +110,16 @@ const createOutcomeResult = (
   };
 };
 
-interface AskUserChannel {
-  live: AgentLiveTracker;
-  server: AgentTaskControlServer;
-}
-
 /**
  * Lets Machdoch's own agent ask the user during a run. The question appears as
- * the live question card the CLI agents use and is answered through a local
- * control endpoint, or expires after the question timeout.
+ * the live question card the CLI agents use, or expires after the question
+ * timeout.
  */
-export const createAskUserToolSession = (options: {
-  provider: RuntimeProvider;
-  model: string;
-  questionTimeoutMs: number | undefined;
-  publish(extras: {
-    agentLive?: AgentLiveState;
-    agentControl?: AgentControlEndpoint | null;
-  }): void;
-}): AskUserToolSession => {
-  const questionTimeout = new QuestionTimeout(options.questionTimeoutMs);
-  let channel: Promise<AskUserChannel> | undefined;
-  let live: AgentLiveTracker | undefined;
+export const createAskUserTool = (
+  live: AgentLiveTracker,
+  questionTimeoutMs: number | undefined,
+): AskUserTool => {
+  const questionTimeout = new QuestionTimeout(questionTimeoutMs);
   let pending: PendingQuestion | undefined;
   let asking = false;
   let nextQuestion = 1;
@@ -150,48 +130,18 @@ export const createAskUserToolSession = (options: {
     if (!question) return;
     pending = undefined;
     questionTimeout.clear();
-    if (live) {
-      settleLiveQuestion(
-        live,
-        outcome.kind,
-        outcome.kind === "answered" ? outcome.answers : undefined,
-      );
-    }
-    question.settle(outcome);
-  };
-
-  const openChannel = async (): Promise<AskUserChannel> => {
-    const server = await startAgentTaskControlServer({
-      answer: (questionId, answers) => {
-        if (!pending || pending.id !== questionId) throw staleQuestionError();
-        if (pending.items.some((item) => !answers[item.id]?.trim())) {
-          throw new AgentControlRequestError(
-            "Answer every question first.",
-            400,
-          );
-        }
-        settlePending({ kind: "answered", answers });
-      },
-    });
-    live = new AgentLiveTracker(
-      {
-        provider: options.provider,
-        transport: "api",
-        capabilities: server.endpoint.capabilities,
-        model: options.model,
-      },
-      (agentLive) => options.publish({ agentLive }),
+    settleLiveQuestion(
+      live,
+      outcome.kind,
+      outcome.kind === "answered" ? outcome.answers : undefined,
     );
-    options.publish({ agentControl: server.endpoint });
-    return { live, server };
+    question.settle(outcome);
   };
 
   const ask = async (
     items: AgentLiveQuestion["items"],
     signal: AbortSignal | undefined,
   ): Promise<QuestionOutcome> => {
-    channel ??= openChannel();
-    const { live: tracker } = await channel;
     if (closed || signal?.aborted) return { kind: "cancelled" };
     const questionId = `native-${nextQuestion++}`;
     return new Promise<QuestionOutcome>((resolve) => {
@@ -208,7 +158,7 @@ export const createAskUserToolSession = (options: {
       const expiresAt = questionTimeout.start((note) =>
         settlePending({ kind: "expired", note }),
       );
-      tracker.setQuestion({
+      live.setQuestion({
         id: questionId,
         items,
         status: "pending",
@@ -221,7 +171,7 @@ export const createAskUserToolSession = (options: {
     spec: {
       name: ASK_USER_TOOL_NAME,
       strict: false,
-      description: createDescription(options.questionTimeoutMs),
+      description: createDescription(questionTimeoutMs),
       inputSchema: {
         type: "object",
         additionalProperties: false,
@@ -293,15 +243,16 @@ export const createAskUserToolSession = (options: {
   return {
     definition,
     elicit,
-    close: async () => {
+    answer: (questionId, answers) => {
+      if (!pending || pending.id !== questionId) throw staleQuestionError();
+      if (pending.items.some((item) => !answers[item.id]?.trim())) {
+        throw new AgentControlRequestError("Answer every question first.", 400);
+      }
+      settlePending({ kind: "answered", answers });
+    },
+    close: () => {
       closed = true;
       settlePending({ kind: "cancelled" });
-      const opened = await channel?.catch(() => undefined);
-      if (!opened) return;
-      const { live: tracker, server } = opened;
-      tracker.close();
-      options.publish({ agentControl: null });
-      await server.close();
     },
   };
 };

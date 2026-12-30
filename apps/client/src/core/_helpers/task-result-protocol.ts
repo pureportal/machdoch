@@ -1,4 +1,8 @@
 import type { TaskExecutionControl, TaskResultProtocol } from "../types.js";
+import {
+  GOAL_REQUIREMENTS_SCHEMA,
+  readGoalRequirements,
+} from "../goals/goal-checklist.js";
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
@@ -75,8 +79,9 @@ export const createTaskResultControlSchema = (
             type: "string",
             enum: ["complete", "continue", "blocked"],
           },
+          requirements: GOAL_REQUIREMENTS_SCHEMA,
         },
-        required: ["kind", "decision"],
+        required: ["kind", "decision", "requirements"],
       };
     case "ralph-iteration":
       return {
@@ -125,9 +130,9 @@ export const createTaskResultControlOptions = (
   switch (protocol.kind) {
     case "goal-evaluation":
       return [
-        { kind: "goal-evaluation", decision: "complete" },
-        { kind: "goal-evaluation", decision: "continue" },
-        { kind: "goal-evaluation", decision: "blocked" },
+        { kind: "goal-evaluation", decision: "complete", requirements: [] },
+        { kind: "goal-evaluation", decision: "continue", requirements: [] },
+        { kind: "goal-evaluation", decision: "blocked", requirements: [] },
       ];
     case "ralph-iteration":
       return [
@@ -163,12 +168,16 @@ export const parseTaskExecutionControl = (
 
   switch (protocol.kind) {
     case "goal-evaluation":
-      return hasExactKeys(value, ["decision", "kind"]) &&
+      return hasExactKeys(value, ["decision", "kind", "requirements"]) &&
         value.kind === "goal-evaluation" &&
         (value.decision === "complete" ||
           value.decision === "continue" ||
           value.decision === "blocked")
-        ? { kind: "goal-evaluation", decision: value.decision }
+        ? {
+            kind: "goal-evaluation",
+            decision: value.decision,
+            requirements: readGoalRequirements(value.requirements),
+          }
         : undefined;
     case "ralph-iteration":
       return hasExactKeys(value, ["decision", "kind"]) &&

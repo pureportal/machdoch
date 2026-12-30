@@ -38,6 +38,7 @@ import { speechRequestSchema, speechResponseSchema } from "@machdoch/fleet-proto
 export * from "@machdoch/fleet-protocol/speech";
 import { taskTimeoutSchema } from "@machdoch/fleet-protocol/task-thinking";
 import {
+  MAX_GOAL_OBJECTIVE_CHARS,
   modelProviderSchema,
   runModeSchema,
   reasoningModeSchema,
@@ -1130,7 +1131,12 @@ export const productCommandSchema = z
       ...composerSubmitOptionsShape,
       kind: z.literal("submit-message"),
       prompt: composerCommandText,
-      goalObjective: z.string().trim().min(1).max(4_000).optional(),
+      goalObjective: z
+        .string()
+        .trim()
+        .min(1)
+        .max(MAX_GOAL_OBJECTIVE_CHARS)
+        .optional(),
       promptEnhancementMode: promptEnhancementModeSchema,
       interviewEnabled: z.boolean(),
     }),
@@ -1433,7 +1439,7 @@ export type ProductMemoryEntry = z.infer<typeof productMemoryEntrySchema>;
 
 export const productGoalSchema = z.strictObject({
   id: identifier,
-  objective: z.string().trim().min(1).max(4_000),
+  objective: z.string().trim().min(1).max(MAX_GOAL_OBJECTIVE_CHARS),
   mode: z.enum(["machdoch", "native"]),
   status: z.enum(["active", "paused", "blocked", "budget-limited", "complete"]),
   turns: z.number().int().nonnegative(),

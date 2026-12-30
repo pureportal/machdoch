@@ -610,6 +610,7 @@ describe("session duplication and import", () => {
       });
       const copied = duplicateSessionRecord(source, mode);
       expect(copied.id).not.toBe(source.id);
+      expect(copied.branchedFromSessionId).toBe(source.id);
       expect(copied.goalMode).toBe("native");
       expect(copied.goal).toBeUndefined();
       expect(source.goal).toEqual(goal);

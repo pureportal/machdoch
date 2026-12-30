@@ -8500,17 +8500,19 @@ export const useChatSessionController = (
                   : {}),
                 contextAttachments: submission.contextAttachments,
               };
-              // Goal commands, attachments and enhanced prompts need a turn of their own.
-              if (
-                !taskId ||
-                isGoalCommand(task) ||
-                getAgentControlEndpoint(taskId)?.capabilities.includes(
-                  "steer",
-                ) !== true ||
-                submission.contextAttachments.length > 0 ||
-                promptEnhancement ||
-                promptEnhancementRequest
-              ) {
+              const queueReason = isGoalCommand(task)
+                ? "Goal commands start their own turn."
+                : submission.contextAttachments.length > 0
+                  ? "Messages with attachments start their own turn."
+                  : promptEnhancement || promptEnhancementRequest
+                    ? "Enhanced prompts start their own turn."
+                    : taskId &&
+                        getAgentControlEndpoint(taskId)?.capabilities.includes(
+                          "steer",
+                        )
+                      ? null
+                      : "This run can't take messages right now.";
+              if (!taskId || queueReason) {
                 queueActiveSessionMessage("back", {
                   ...queueInput,
                   ...(promptEnhancement ? { promptEnhancement } : {}),
@@ -8519,6 +8521,13 @@ export const useChatSessionController = (
                     : {}),
                   composerClearGuard: submission.composerClearGuard,
                 });
+                if (queueReason) {
+                  setPromptEnhancementStatus({
+                    sessionId,
+                    tone: "info",
+                    text: `Message queued. ${queueReason}`,
+                  });
+                }
                 return;
               }
               clearSessionComposerInput(

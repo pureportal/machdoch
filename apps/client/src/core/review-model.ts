@@ -15,5 +15,6 @@ export const resolveReviewModelRuntimeConfig = (
     ...config,
     provider,
     model,
+    ...(reviewModel.reasoning ? { reasoning: reviewModel.reasoning } : {}),
   };
 };

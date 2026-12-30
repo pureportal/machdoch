@@ -19,6 +19,10 @@ import {
 } from "../../../model-catalog";
 import { getProviderLabel } from "@machdoch/product-ui/provider-labels";
 import {
+  getReasoningModesForProvider,
+  REASONING_LABELS,
+} from "../../../reasoning-options";
+import {
   loadProviderModelCatalog,
   type UserAgentLimitsSettings,
   type UserReviewModelSettings,
@@ -67,6 +71,7 @@ export const normalizeReviewModelDraft = (
     mode: "dedicated",
     provider,
     model,
+    ...(settings.reasoning ? { reasoning: settings.reasoning } : {}),
   };
 };
 
@@ -77,7 +82,8 @@ export const hasReviewModelDraftChanges = (
   return (
     left.mode !== right.mode ||
     left.provider !== right.provider ||
-    left.model !== right.model
+    left.model !== right.model ||
+    left.reasoning !== right.reasoning
   );
 };
 
@@ -124,17 +130,17 @@ export const normalizeAgentLimitsDraft = (
       AGENT_LIMIT_BOUNDS.goalVerificationMinutes.max,
       DEFAULT_USER_AGENT_LIMITS_SETTINGS.goalVerificationMinutes,
     ),
-    goalBackgroundWaitMinutes: clampIntegerSetting(
-      settings.goalBackgroundWaitMinutes,
-      AGENT_LIMIT_BOUNDS.goalBackgroundWaitMinutes.min,
-      AGENT_LIMIT_BOUNDS.goalBackgroundWaitMinutes.max,
-      DEFAULT_USER_AGENT_LIMITS_SETTINGS.goalBackgroundWaitMinutes,
+    backgroundWaitMinutes: clampIntegerSetting(
+      settings.backgroundWaitMinutes,
+      AGENT_LIMIT_BOUNDS.backgroundWaitMinutes.min,
+      AGENT_LIMIT_BOUNDS.backgroundWaitMinutes.max,
+      DEFAULT_USER_AGENT_LIMITS_SETTINGS.backgroundWaitMinutes,
     ),
-    goalUsageWaitMinutes: clampIntegerSetting(
-      settings.goalUsageWaitMinutes,
-      AGENT_LIMIT_BOUNDS.goalUsageWaitMinutes.min,
-      AGENT_LIMIT_BOUNDS.goalUsageWaitMinutes.max,
-      DEFAULT_USER_AGENT_LIMITS_SETTINGS.goalUsageWaitMinutes,
+    usageLimitWaitMinutes: clampIntegerSetting(
+      settings.usageLimitWaitMinutes,
+      AGENT_LIMIT_BOUNDS.usageLimitWaitMinutes.min,
+      AGENT_LIMIT_BOUNDS.usageLimitWaitMinutes.max,
+      DEFAULT_USER_AGENT_LIMITS_SETTINGS.usageLimitWaitMinutes,
     ),
     questionTimeoutMinutes: clampIntegerSetting(
       settings.questionTimeoutMinutes,
@@ -159,8 +165,8 @@ export const hasAgentLimitsDraftChanges = (
     left.goalPasses !== right.goalPasses ||
     left.goalStalledPasses !== right.goalStalledPasses ||
     left.goalVerificationMinutes !== right.goalVerificationMinutes ||
-    left.goalBackgroundWaitMinutes !== right.goalBackgroundWaitMinutes ||
-    left.goalUsageWaitMinutes !== right.goalUsageWaitMinutes ||
+    left.backgroundWaitMinutes !== right.backgroundWaitMinutes ||
+    left.usageLimitWaitMinutes !== right.usageLimitWaitMinutes ||
     left.questionTimeoutMinutes !== right.questionTimeoutMinutes
   );
 };
@@ -173,11 +179,11 @@ const GOAL_LIMIT_FIELDS = [
     "Passes without new progress before pausing.",
   ],
   ["goalVerificationMinutes", "Goal check minutes", undefined],
-  ["goalBackgroundWaitMinutes", "Background job wait minutes", undefined],
+  ["backgroundWaitMinutes", "Background job wait minutes", undefined],
   [
-    "goalUsageWaitMinutes",
-    "Usage limit wait minutes",
-    "0 pauses the goal instead of waiting.",
+    "usageLimitWaitMinutes",
+    "Plan limit wait minutes",
+    "0 stops instead of waiting.",
   ],
 ] as const;
 
@@ -225,6 +231,13 @@ export const AgentLimitsSettingsPanel = ({
   );
   const reviewModelInCatalog = reviewProviderModels.some(
     (model) => model.id === reviewModel,
+  );
+  const reviewReasoning = normalizedReviewDraft.reasoning;
+  const reviewReasoningModes = getReasoningModesForProvider(
+    reviewProvider,
+    reviewModel,
+    reviewProviderModels.find((model) => model.id === reviewModel)
+      ?.capabilities,
   );
   const reviewProviderConfigured =
     setup.providerAvailability.find(
@@ -708,7 +721,7 @@ export const AgentLimitsSettingsPanel = ({
       >
         <SettingPanel
           label="Review model"
-          detail="Applies to validator passes."
+          detail="Applies to goal checks and validator passes."
         >
           <ChoiceButtons
             label="Review model mode"
@@ -809,6 +822,39 @@ export const AgentLimitsSettingsPanel = ({
                 {reviewProviderModels.map((model) => (
                   <option key={model.id} value={model.id}>
                     {model.label}
+                  </option>
+                ))}
+              </select>
+            </SettingPanel>
+
+            <SettingPanel label="Review reasoning">
+              <select
+                aria-label="Review reasoning"
+                value={reviewReasoning ?? ""}
+                disabled={setup.saving || !reviewProviderConfigured}
+                onChange={(event) => {
+                  const reasoning = reviewReasoningModes.find(
+                    (mode) => mode === event.target.value,
+                  );
+                  setReviewDraft({
+                    mode: "dedicated",
+                    provider: reviewProvider,
+                    model: reviewModel,
+                    ...(reasoning ? { reasoning } : {}),
+                  });
+                }}
+                className="h-10 w-full rounded-lg border border-slate-800 bg-slate-950 px-3 text-sm text-slate-100 outline-none transition-colors focus:border-sky-500/40 disabled:opacity-50"
+              >
+                <option value="">Same as chat</option>
+                {reviewReasoning &&
+                !reviewReasoningModes.includes(reviewReasoning) ? (
+                  <option value={reviewReasoning}>
+                    {REASONING_LABELS[reviewReasoning]}
+                  </option>
+                ) : null}
+                {reviewReasoningModes.map((mode) => (
+                  <option key={mode} value={mode}>
+                    {REASONING_LABELS[mode]}
                   </option>
                 ))}
               </select>

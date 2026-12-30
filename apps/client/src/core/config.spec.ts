@@ -20,8 +20,8 @@ const CARRIED_LIMIT_DEFAULTS = {
   goalPasses: 10,
   goalStalledPasses: 3,
   goalVerificationMinutes: 30,
-  goalBackgroundWaitMinutes: 120,
-  goalUsageWaitMinutes: 360,
+  backgroundWaitMinutes: 120,
+  usageLimitWaitMinutes: 10_080,
   questionTimeoutMinutes: 10,
 };
 

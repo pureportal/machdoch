@@ -276,6 +276,7 @@ import {
   isContextWindow,
   isReasoningExecutionMode,
 } from "../../core/runtime-contract.generated.js";
+import { MAX_GOAL_OBJECTIVE_CHARS } from "@machdoch/fleet-protocol/runtime-options";
 import { MAX_TASK_INPUT_BYTES } from "../../shared/task-input-limits.js";
 import type {
   WorkspaceRunConfigurationDocument,
@@ -1493,7 +1494,7 @@ const isFleetControlCommandEvent = (
     (value.goalObjective === undefined ||
       (typeof value.goalObjective === "string" &&
         value.goalObjective.trim().length > 0 &&
-        value.goalObjective.trim().length <= 4_000)) &&
+        value.goalObjective.trim().length <= MAX_GOAL_OBJECTIVE_CHARS)) &&
     (value.iterationCount === undefined ||
       (Number.isInteger(value.iterationCount) &&
         Number(value.iterationCount) >= 1 &&
@@ -2708,17 +2709,17 @@ const normalizeUserAgentLimitsSettings = (
       AGENT_LIMIT_BOUNDS.goalVerificationMinutes.max,
       DEFAULT_USER_AGENT_LIMITS_SETTINGS.goalVerificationMinutes,
     ),
-    goalBackgroundWaitMinutes: clampIntegerSetting(
-      settings.goalBackgroundWaitMinutes,
-      AGENT_LIMIT_BOUNDS.goalBackgroundWaitMinutes.min,
-      AGENT_LIMIT_BOUNDS.goalBackgroundWaitMinutes.max,
-      DEFAULT_USER_AGENT_LIMITS_SETTINGS.goalBackgroundWaitMinutes,
+    backgroundWaitMinutes: clampIntegerSetting(
+      settings.backgroundWaitMinutes,
+      AGENT_LIMIT_BOUNDS.backgroundWaitMinutes.min,
+      AGENT_LIMIT_BOUNDS.backgroundWaitMinutes.max,
+      DEFAULT_USER_AGENT_LIMITS_SETTINGS.backgroundWaitMinutes,
     ),
-    goalUsageWaitMinutes: clampIntegerSetting(
-      settings.goalUsageWaitMinutes,
-      AGENT_LIMIT_BOUNDS.goalUsageWaitMinutes.min,
-      AGENT_LIMIT_BOUNDS.goalUsageWaitMinutes.max,
-      DEFAULT_USER_AGENT_LIMITS_SETTINGS.goalUsageWaitMinutes,
+    usageLimitWaitMinutes: clampIntegerSetting(
+      settings.usageLimitWaitMinutes,
+      AGENT_LIMIT_BOUNDS.usageLimitWaitMinutes.min,
+      AGENT_LIMIT_BOUNDS.usageLimitWaitMinutes.max,
+      DEFAULT_USER_AGENT_LIMITS_SETTINGS.usageLimitWaitMinutes,
     ),
     questionTimeoutMinutes: clampIntegerSetting(
       settings.questionTimeoutMinutes,
@@ -2750,6 +2751,7 @@ const normalizeUserReviewModelSettings = (
     mode: "dedicated",
     provider: provider as (typeof VALID_MODEL_PROVIDERS)[number],
     model,
+    ...(settings.reasoning ? { reasoning: settings.reasoning } : {}),
   };
 };
 

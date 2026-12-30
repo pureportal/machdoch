@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from "node:crypto";
-import { mkdir, readdir, readFile, rm, stat } from "node:fs/promises";
+import { cp, mkdir, readdir, readFile, rm, stat } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { getUserConfigPath } from "../env.js";
 import type { AgentCliProvider } from "../runtime-contract.generated.js";
@@ -19,6 +19,8 @@ const MAX_NEW_ENTRIES_SINCE_LAST_RUN = 2;
 export interface ProviderSessionTarget {
   chatSessionId: string;
   workspaceRoot: string;
+  /** The chat this one was copied from, whose conversation it can continue. */
+  branchedFromSessionId?: string | undefined;
 }
 
 /** Which provider conversation holds a chat, and what it has already seen. */
@@ -29,6 +31,8 @@ export interface ProviderSessionBinding {
   instructionDigest: string;
   historyLength: number;
   historyDigest: string;
+  /** What the conversation had cost when the provider last reported it. */
+  costUsd?: number;
   updatedAt: number;
 }
 
@@ -37,7 +41,9 @@ export interface ProviderSessionPlan {
   /** The provider conversation to continue; a new one starts without it. */
   resumeId?: string;
   newSessionId: string;
-  save(sessionId: string): Promise<void>;
+  /** What earlier runs of the resumed conversation cost. */
+  earlierCostUsd: number;
+  save(sessionId: string, costUsd?: number): Promise<void>;
   clear(): Promise<void>;
 }
 
@@ -78,7 +84,8 @@ const readBinding = async (
       value.sessionId.length > 0 &&
       typeof value.instructionDigest === "string" &&
       typeof value.historyDigest === "string" &&
-      typeof value.historyLength === "number"
+      typeof value.historyLength === "number" &&
+      (value.costUsd === undefined || typeof value.costUsd === "number")
       ? (value as ProviderSessionBinding)
       : undefined;
   } catch (error) {
@@ -111,6 +118,52 @@ const isHistoryAligned = (
   );
 };
 
+/**
+ * The chat whose conversation a branch takes over on its first run. Later runs
+ * have their own transcripts, so they never go back to it.
+ */
+const getBranchSource = async ({
+  chatSessionId,
+  workspaceRoot,
+  branchedFromSessionId,
+}: ProviderSessionTarget): Promise<ProviderSessionTarget | undefined> => {
+  if (!branchedFromSessionId) return undefined;
+  const storePath = join(
+    getSessionDirectory({ chatSessionId, workspaceRoot }),
+    TRANSCRIPTS_DIRECTORY,
+  );
+  const hasRun = await stat(storePath).then(
+    () => true,
+    (error: unknown) => {
+      if ((error as NodeJS.ErrnoException).code === "ENOENT") return false;
+      throw error;
+    },
+  );
+  return hasRun
+    ? undefined
+    : { chatSessionId: branchedFromSessionId, workspaceRoot };
+};
+
+/** Copies the source chat's conversation unless that chat is running. */
+const copyBranchedConversation = (
+  source: ProviderSessionTarget,
+  storePath: string,
+  canContinue: (binding: ProviderSessionBinding) => boolean,
+): Promise<ProviderSessionBinding | undefined> =>
+  withProviderSessionLock(
+    source,
+    async () => {
+      const directory = getSessionDirectory(source);
+      const binding = await readBinding(directory);
+      if (!binding || !canContinue(binding)) return undefined;
+      await cp(join(directory, TRANSCRIPTS_DIRECTORY), storePath, {
+        recursive: true,
+      });
+      return binding;
+    },
+    async () => undefined,
+  );
+
 /** Whether the next run will probably not need the chat history in its prompt. */
 export const hasAlignedProviderSession = async (
   target: ProviderSessionTarget,
@@ -118,7 +171,9 @@ export const hasAlignedProviderSession = async (
   model: string,
   rawHistory: readonly ConversationHistoryEntry[],
 ): Promise<boolean> => {
-  const binding = await readBinding(getSessionDirectory(target));
+  const binding = await readBinding(
+    getSessionDirectory((await getBranchSource(target)) ?? target),
+  );
   return (
     binding?.provider === provider &&
     binding.model === model &&
@@ -146,25 +201,30 @@ export const planProviderSessionRun = async (
   const directory = getSessionDirectory(target);
   const storePath = join(directory, TRANSCRIPTS_DIRECTORY);
   const history = visibleHistory(rawHistory);
-  const binding = await readBinding(directory);
+  const branchSource = await getBranchSource(target);
+  const canContinue = (candidate: ProviderSessionBinding): boolean =>
+    candidate.provider === provider &&
+    candidate.model === model &&
+    candidate.instructionDigest === instructionDigest &&
+    ((continuing && !branchSource) || isHistoryAligned(candidate, history));
+  const binding = branchSource
+    ? await copyBranchedConversation(branchSource, storePath, canContinue)
+    : await readBinding(directory);
   const resumeId =
-    binding?.provider === provider &&
-    binding.model === model &&
-    binding.instructionDigest === instructionDigest &&
-    (continuing || isHistoryAligned(binding, history))
-      ? binding.sessionId
-      : undefined;
+    binding && canContinue(binding) ? binding.sessionId : undefined;
   if (!resumeId) await rm(storePath, { recursive: true, force: true });
   await mkdir(storePath, { recursive: true, mode: 0o700 });
   const historyLength =
     resumeId && continuing ? binding!.historyLength : history.length;
   const historyDigest =
     resumeId && continuing ? binding!.historyDigest : digestHistory(history);
+  const earlierCostUsd = resumeId ? (binding!.costUsd ?? 0) : 0;
   return {
     storePath,
     ...(resumeId ? { resumeId } : {}),
     newSessionId: randomUUID(),
-    save: async (sessionId) => {
+    earlierCostUsd,
+    save: async (sessionId, costUsd = earlierCostUsd) => {
       await writeJsonAtomically(
         join(directory, BINDING_FILE),
         {
@@ -174,6 +234,7 @@ export const planProviderSessionRun = async (
           instructionDigest,
           historyLength,
           historyDigest,
+          costUsd,
           updatedAt: Date.now(),
         } satisfies ProviderSessionBinding,
         { mode: 0o600 },

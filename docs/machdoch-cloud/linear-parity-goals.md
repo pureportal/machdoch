@@ -2,7 +2,7 @@
 
 Paste one goal at a time into machdoch goal mode, in order (W1 → W9). Start the next goal only when the previous one is complete.
 
-- Each goal is under the 4,000-character limit (`MAX_GOAL_OBJECTIVE_CHARS`).
+- Each goal is under the 8,000-character limit (`MAX_GOAL_OBJECTIVE_CHARS`).
 - Each goal points to `docs/machdoch-cloud/linear-parity.md` for detail.
 - Each requirement can be checked by the evaluator within its 5-minute window: targeted tests, not a full suite.
 - Each goal starts with a time and turn budget (`--minutes`, `--turns`): 3 h / 150 turns, or 6 h / 300 turns for W4 and W5. Change them as you like; add `--cost <USD>` for a spending cap.

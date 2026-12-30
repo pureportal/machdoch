@@ -257,10 +257,10 @@ const getReviewModelSettingsSavedMessage = (
   settings: UserReviewModelSettings,
 ): string => {
   if (settings.mode !== "dedicated" || !settings.provider || !settings.model) {
-    return "Review model saved. Validator passes will use the base request model.";
+    return "Review model saved. Goal checks and validator passes will use the chat's model.";
   }
 
-  return `Review model saved. Validator passes will use ${getProviderLabel(settings.provider)} / ${settings.model}.`;
+  return `Review model saved. Goal checks and validator passes will use ${getProviderLabel(settings.provider)} / ${settings.model}.`;
 };
 
 const createRuntimeSnapshotRequestKey = (

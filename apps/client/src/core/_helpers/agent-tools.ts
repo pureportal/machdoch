@@ -42,7 +42,7 @@ import { createSpeechToolDefinitions } from "./speech-tool-definitions.js";
 import { createWorkspaceLibraryToolDefinitions } from "./workspace-library-tool-definitions.js";
 import { createManagedSkillToolDefinitions } from "./managed-skill-tool-definitions.js";
 import { isAgentToolGranted } from "./agent-tool-policy.js";
-import { LOCAL_MODEL_TOOLS } from "./local-model.js";
+import { CORE_AGENT_TOOLS } from "./core-agent-tools.js";
 
 const READ_ONLY_EFFECTS: ReadonlySet<ToolCallEffect> = new Set([
   "read",
@@ -131,7 +131,7 @@ export const createToolDefinitions = (
   ];
   const offeredDefinitions = [
     ...(config.provider === "local"
-      ? definitions.filter((definition) => LOCAL_MODEL_TOOLS.has(definition.spec.name))
+      ? definitions.filter((definition) => CORE_AGENT_TOOLS.has(definition.spec.name))
       : definitions),
     ...createDesktopUiToolDefinitions(uiControl),
   ];
@@ -147,14 +147,14 @@ export const executeToolCall = async (
   config: RuntimeConfig,
   memory: ConversationMemoryRuntime,
   uiControl: UiControlRuntimeInfo | undefined,
-  toolDefinitions: Map<string, AgentToolDefinition>,
+  toolDefinitions: ReadonlyMap<string, AgentToolDefinition>,
   call: AgentModelToolCall,
   onActionOutput?: TaskActionOutputHandler,
   runId?: string,
   signal?: AbortSignal,
   elicit?: McpElicitationHandler,
 ): Promise<{
-  result?: AgentToolExecutionResult;
+  result: AgentToolExecutionResult;
 }> => {
   signal?.throwIfAborted();
   const toolDefinition = toolDefinitions.get(call.name);

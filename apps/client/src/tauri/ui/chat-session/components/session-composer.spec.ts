@@ -847,13 +847,17 @@ describe("SessionComposer enhancement", () => {
       runningTaskMessageAction: "steer",
     });
     const view = render(createElement(SessionComposer, props));
-    expect(screen.queryByText("Steer")).toBeNull();
+    const steer = screen.getByRole<HTMLButtonElement>("button", {
+      name: "Steer",
+    });
+    expect(steer.disabled).toBe(true);
+    expect(steer.title).toBe("This run can't take messages right now.");
     expect(screen.getByRole("button", { name: "Queue message" })).toBeTruthy();
 
     view.rerender(
       createElement(SessionComposer, { ...props, canSteerRunningTask: true }),
     );
-    expect(screen.getByText("Steer")).toBeTruthy();
+    expect(steer.disabled).toBe(false);
     expect(
       screen.getByRole("button", { name: "Send into the running task" }),
     ).toBeTruthy();

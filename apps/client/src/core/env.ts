@@ -165,15 +165,15 @@ const normalizeUserAgentLimitsSettings = (
       DEFAULT_USER_AGENT_LIMITS_SETTINGS.goalVerificationMinutes,
       AGENT_LIMIT_BOUNDS.goalVerificationMinutes,
     ),
-    goalBackgroundWaitMinutes: normalizeBoundedIntegerSetting(
-      settings?.goalBackgroundWaitMinutes,
-      DEFAULT_USER_AGENT_LIMITS_SETTINGS.goalBackgroundWaitMinutes,
-      AGENT_LIMIT_BOUNDS.goalBackgroundWaitMinutes,
+    backgroundWaitMinutes: normalizeBoundedIntegerSetting(
+      settings?.backgroundWaitMinutes,
+      DEFAULT_USER_AGENT_LIMITS_SETTINGS.backgroundWaitMinutes,
+      AGENT_LIMIT_BOUNDS.backgroundWaitMinutes,
     ),
-    goalUsageWaitMinutes: normalizeBoundedIntegerSetting(
-      settings?.goalUsageWaitMinutes,
-      DEFAULT_USER_AGENT_LIMITS_SETTINGS.goalUsageWaitMinutes,
-      AGENT_LIMIT_BOUNDS.goalUsageWaitMinutes,
+    usageLimitWaitMinutes: normalizeBoundedIntegerSetting(
+      settings?.usageLimitWaitMinutes,
+      DEFAULT_USER_AGENT_LIMITS_SETTINGS.usageLimitWaitMinutes,
+      AGENT_LIMIT_BOUNDS.usageLimitWaitMinutes,
     ),
     questionTimeoutMinutes: normalizeBoundedIntegerSetting(
       settings?.questionTimeoutMinutes,
@@ -261,6 +261,9 @@ const normalizeUserReviewModelSettings = (
     mode: "dedicated",
     provider: provider as ConfiguredModelProvider,
     model,
+    ...(isReasoningMode(settings?.reasoning)
+      ? { reasoning: settings.reasoning }
+      : {}),
   };
 };
 

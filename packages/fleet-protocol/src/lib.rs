@@ -1895,7 +1895,7 @@ impl ProductCommand {
                     && self
                         .goal_objective
                         .as_deref()
-                        .is_none_or(|objective| valid_trimmed_text(Some(objective), 4_000))
+                        .is_none_or(|objective| valid_trimmed_text(Some(objective), 8_000))
                     && valid_prompt_enhancement_mode(self.prompt_enhancement_mode.as_deref())
                     && self
                         .iteration_count

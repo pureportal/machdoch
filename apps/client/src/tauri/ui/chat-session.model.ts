@@ -13,6 +13,7 @@ import {
 import { contextPackLimits } from "@machdoch/fleet-protocol/context-pack-contract";
 import { parseContextWindow } from "../../core/context-windows.js";
 import type { ContextWindow } from "@machdoch/fleet-protocol/context-window";
+import { MAX_GOAL_OBJECTIVE_CHARS } from "@machdoch/fleet-protocol/runtime-options";
 import {
   MAX_REQUEST_ITERATIONS,
   type ChatSessionContextAttachmentKind,
@@ -288,6 +289,7 @@ export interface ChatSessionRecord {
   queueResumedAfterTaskId?: string;
   timeResetAt?: number;
   movedToTopAt?: number;
+  branchedFromSessionId?: string;
   specialSession?: ChatSessionSpecialKind;
   poseScene?: MediaPoseMap;
   workspace: string | null;
@@ -1601,6 +1603,9 @@ export const createSession = (
     ...(typeof overrides.movedToTopAt === "number"
       ? { movedToTopAt: overrides.movedToTopAt }
       : {}),
+    ...(overrides.branchedFromSessionId
+      ? { branchedFromSessionId: overrides.branchedFromSessionId }
+      : {}),
     ...(specialSession ? { specialSession } : {}),
     ...(specialSession === "pose" && isMediaPoseMap(overrides.poseScene)
       ? { poseScene: overrides.poseScene }
@@ -2517,7 +2522,7 @@ const normalizeMessageSettings = (
     ),
     ...(typeof value.goalObjective === "string" &&
     value.goalObjective.trim().length > 0 &&
-    value.goalObjective.trim().length <= 4_000
+    value.goalObjective.trim().length <= MAX_GOAL_OBJECTIVE_CHARS
       ? { goalObjective: value.goalObjective.trim() }
       : {}),
     adaptiveControllerOverride:
@@ -2871,6 +2876,9 @@ const normalizeSessionRecord = (
       typeof session.movedToTopAt === "number"
         ? session.movedToTopAt
         : undefined,
+    branchedFromSessionId: normalizeChatSessionOptionalString(
+      session.branchedFromSessionId,
+    ),
     tags: normalizeSessionTags(session.tags),
   });
 };
@@ -3021,7 +3029,7 @@ const normalizeQueuedSessionMessages = (
       task,
       ...(typeof entry.goalObjective === "string" &&
       entry.goalObjective.trim().length > 0 &&
-      entry.goalObjective.trim().length <= 4_000
+      entry.goalObjective.trim().length <= MAX_GOAL_OBJECTIVE_CHARS
         ? { goalObjective: entry.goalObjective.trim() }
         : {}),
       ...(visibleMessageContent ? { visibleMessageContent } : {}),

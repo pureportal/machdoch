@@ -14,7 +14,8 @@ use super::{
         normalize_user_workspace_run_settings, normalize_user_workspace_run_settings_input,
     },
     settings_types::{
-        UserAgentLimitsSettings, UserInternalTaskModelSettings, UserMemorySettings,
+        UserAgentLimitsConfigFile, UserAgentLimitsSettings, UserInternalTaskModelSettings,
+        UserMemorySettings,
         UserReviewModelSettings, UserSpeechToTextSettings, UserVoiceSettings,
         UserWebSearchSettings, UserWorkspaceRunSettings,
     },
@@ -504,14 +505,7 @@ pub(super) fn save_user_agent_limits_settings_value(
     let normalized_settings = normalize_user_agent_limits_settings_input(settings);
 
     update_user_config_file(|config| {
-        config.agent_limits.infinite = Some(normalized_settings.infinite);
-        config.agent_limits.automatic_retries = Some(normalized_settings.automatic_retries);
-        config.agent_limits.retry_attempts = Some(normalized_settings.retry_attempts);
-        config.agent_limits.stop_queue_on_failure =
-            Some(normalized_settings.stop_queue_on_failure);
-        config.agent_limits.executor_turns = Some(normalized_settings.executor_turns);
-        config.agent_limits.autopilot_executor_iterations =
-            Some(normalized_settings.autopilot_executor_iterations);
+        config.agent_limits = UserAgentLimitsConfigFile::from(&normalized_settings);
     })
 }
 
@@ -524,6 +518,7 @@ pub(super) fn save_user_review_model_settings_value(
         config.review_model.mode = Some(normalized_settings.mode.clone());
         config.review_model.provider = normalized_settings.provider.clone();
         config.review_model.model = normalized_settings.model.clone();
+        config.review_model.reasoning = normalized_settings.reasoning.clone();
     })
 }
 

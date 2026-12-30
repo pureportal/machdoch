@@ -210,8 +210,8 @@ export const DEFAULT_USER_AGENT_LIMITS_SETTINGS = {
   goalPasses: 10,
   goalStalledPasses: 3,
   goalVerificationMinutes: 30,
-  goalBackgroundWaitMinutes: 120,
-  goalUsageWaitMinutes: 360,
+  backgroundWaitMinutes: 120,
+  usageLimitWaitMinutes: 10080,
   questionTimeoutMinutes: 10,
 } as const satisfies UserAgentLimitsSettings;
 export const AGENT_LIMIT_BOUNDS = {
@@ -239,11 +239,11 @@ export const AGENT_LIMIT_BOUNDS = {
     min: 1,
     max: 1440,
   },
-  goalBackgroundWaitMinutes: {
+  backgroundWaitMinutes: {
     min: 10,
     max: 10080,
   },
-  goalUsageWaitMinutes: {
+  usageLimitWaitMinutes: {
     min: 0,
     max: 10080,
   },
@@ -410,8 +410,8 @@ export interface RuntimeAgentLimitOverrides {
   goalPasses?: number;
   goalStalledPasses?: number;
   goalVerificationMinutes?: number;
-  goalBackgroundWaitMinutes?: number;
-  goalUsageWaitMinutes?: number;
+  backgroundWaitMinutes?: number;
+  usageLimitWaitMinutes?: number;
   questionTimeoutMinutes?: number;
 }
 
@@ -421,8 +421,8 @@ export interface RuntimeAgentLimits {
   goalPasses?: number | null;
   goalStalledPasses?: number;
   goalVerificationMinutes?: number;
-  goalBackgroundWaitMinutes?: number;
-  goalUsageWaitMinutes?: number;
+  backgroundWaitMinutes?: number;
+  usageLimitWaitMinutes?: number;
   questionTimeoutMinutes?: number;
 }
 
@@ -473,6 +473,7 @@ export interface RuntimeReviewModelConfig {
   mode: UserReviewModelMode;
   provider?: ConfiguredModelProvider;
   model?: string;
+  reasoning?: ReasoningMode;
 }
 
 export interface RuntimeInternalTaskModelConfig {
@@ -600,6 +601,7 @@ export interface UserReviewModelConfigFile {
   mode?: UserReviewModelMode;
   provider?: ConfiguredModelProvider;
   model?: string;
+  reasoning?: ReasoningMode;
 }
 
 export interface ProviderEnrollmentMcpConfigFile {
@@ -649,8 +651,8 @@ export interface UserAgentLimitsSettings {
   goalPasses: number;
   goalStalledPasses: number;
   goalVerificationMinutes: number;
-  goalBackgroundWaitMinutes: number;
-  goalUsageWaitMinutes: number;
+  backgroundWaitMinutes: number;
+  usageLimitWaitMinutes: number;
   questionTimeoutMinutes: number;
 }
 
@@ -666,6 +668,7 @@ export interface UserReviewModelSettings {
   mode: UserReviewModelMode;
   provider?: ConfiguredModelProvider;
   model?: string;
+  reasoning?: ReasoningMode;
 }
 
 export interface UserInternalTaskModelConfigFile {

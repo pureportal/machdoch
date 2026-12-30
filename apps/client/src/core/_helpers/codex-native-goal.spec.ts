@@ -93,6 +93,7 @@ describe("native Codex goals", () => {
       threadId: "thread-1",
       objective: "Verify intake",
       status: "paused",
+      origin: "user",
     });
     expect(messages[4]?.params).toMatchObject({
       input: [
@@ -103,6 +104,7 @@ describe("native Codex goals", () => {
     expect(messages[5]?.params).toEqual({
       threadId: "thread-1",
       status: "active",
+      origin: "user",
     });
     expect(close).not.toHaveBeenCalled();
   });

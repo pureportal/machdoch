@@ -20,7 +20,7 @@ export class AgentControlRequestError extends Error {
 
 /** What an interactive provider session can do while its turn runs. */
 export interface AgentTaskControlHandlers {
-  steer?(text: string): Promise<void> | void;
+  steer?(text: string, options?: { urgent?: boolean }): Promise<void> | void;
   interrupt?(): Promise<void> | void;
   answer?(questionId: string, answers: Record<string, string>): Promise<void> | void;
   stopTask?(taskId: string): Promise<void> | void;

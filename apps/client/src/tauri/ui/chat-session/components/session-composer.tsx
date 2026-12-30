@@ -19,6 +19,7 @@ import {
   useGoalDraft,
   GOAL_ADAPTIVE_CONTROLLER_DISABLED_REASON,
 } from "@machdoch/product-ui";
+import { reportsGoalCost } from "@machdoch/fleet-protocol/runtime-options";
 import {
   getAvailableGoalModes,
   isGoalCommand,
@@ -956,6 +957,7 @@ export const SessionComposer = ({
                 useWithMessage={Boolean(goalDraft.submissionObjective)}
                 onUseWithMessageChange={setUseGoalWithMessage}
                 running={isExecuting}
+                costLimit={reportsGoalCost(activeSession.provider)}
                 disabled={Boolean(editingMessageId)}
                 onClose={() => setGoalOpen(false)}
                 onModeChange={onGoalModeSelection}

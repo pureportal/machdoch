@@ -85,7 +85,6 @@ export const createLocalToolRuntime = (options: LocalToolRuntimeOptions) => {
           elicit,
         );
         combinedSignal.throwIfAborted();
-        if (!result) throw new Error(`Tool ${name} did not return a result.`);
         options.onToolResult?.(name, result);
         const definition = tools.get(name);
         if (definition) await options.onResult?.(definition, result);

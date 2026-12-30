@@ -68,6 +68,12 @@ await test("agent limits require an explicit queue failure policy", () => {
     infinite: false,
     executorTurns: 64,
     autopilotExecutorIterations: 16,
+    goalPasses: 10,
+    goalStalledPasses: 3,
+    goalVerificationMinutes: 30,
+    backgroundWaitMinutes: 120,
+    usageLimitWaitMinutes: 10_080,
+    questionTimeoutMinutes: 10,
   };
   const invoke = (value: unknown) =>
     deviceSettingsRequestSchema.safeParse({

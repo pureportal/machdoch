@@ -1,4 +1,5 @@
 import type { ProductGoal } from "@machdoch/fleet-protocol";
+import { MAX_GOAL_OBJECTIVE_CHARS } from "@machdoch/fleet-protocol/runtime-options";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 interface SavedGoalDraft {
@@ -18,7 +19,7 @@ function parseGoalDraft(raw: string): SavedGoalDraft {
     typeof draft.goalObjective !== "string" ||
     !("objective" in draft) ||
     typeof draft.objective !== "string" ||
-    draft.objective.length > 4_000
+    draft.objective.length > MAX_GOAL_OBJECTIVE_CHARS
   ) {
     throw new Error("Invalid saved goal draft");
   }

@@ -363,6 +363,92 @@ describe("goal control", () => {
     expect(screen.getByRole("button", { name: "Clear goal" })).toBeDefined();
   });
 
+  it("starts a goal with the entered limits", () => {
+    const onCommand = vi.fn();
+    render(
+      <GoalControl
+        id="goal-input"
+        open
+        costLimit
+        mode="machdoch"
+        modes={["machdoch"]}
+        running={false}
+        onClose={vi.fn()}
+        onModeChange={vi.fn()}
+        onCommand={onCommand}
+        onPause={vi.fn()}
+        onUseWithMessageChange={vi.fn()}
+      />,
+    );
+    fireEvent.change(screen.getByRole("textbox", { name: "Goal objective" }), {
+      target: { value: "Fix auth" },
+    });
+    expect(screen.getByRole("checkbox")).toBeDefined();
+    fireEvent.click(screen.getByText("Limits"));
+    fireEvent.change(screen.getByLabelText("Turns"), {
+      target: { value: "10" },
+    });
+    fireEvent.change(screen.getByLabelText("Cost ($)"), {
+      target: { value: "2.5" },
+    });
+    expect(screen.queryByRole("checkbox")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Start goal" }));
+    expect(onCommand).toHaveBeenCalledExactlyOnceWith(
+      "/goal --turns 10 --cost 2.5 -- Fix auth",
+    );
+  });
+
+  it("shows progress against each limit and resumes with a raised one", () => {
+    const onCommand = vi.fn();
+    render(
+      <GoalControl
+        id="goal-input"
+        open
+        mode="machdoch"
+        modes={["machdoch"]}
+        goal={{
+          id: "goal",
+          objective: "Fix auth",
+          mode: "machdoch",
+          status: "budget-limited",
+          turns: 5,
+          turnBudget: 5,
+          tokensUsed: 1_234_567,
+          tokenBudget: 2_000_000,
+          elapsedMs: 12.5 * 60_000,
+          timeBudgetMs: 60 * 60_000,
+          costUsd: 1.2,
+          verifiedRequirements: 2,
+          totalRequirements: 4,
+          reason: "Turn limit reached.",
+          createdAt: 1,
+          updatedAt: 1,
+        }}
+        running={false}
+        onClose={vi.fn()}
+        onModeChange={vi.fn()}
+        onCommand={onCommand}
+        onPause={vi.fn()}
+      />,
+    );
+    expect(
+      screen.getByText(
+        "5 of 5 turns · 12 of 60 min · 1.2M of 2M tokens · $1.20 · 2 of 4 verified",
+      ),
+    ).toBeDefined();
+    expect(screen.queryByLabelText("Cost ($)")).toBeNull();
+    fireEvent.change(screen.getByLabelText("Turns"), {
+      target: { value: "8" },
+    });
+    fireEvent.change(screen.getByLabelText("Minutes"), {
+      target: { value: "" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Resume goal" }));
+    expect(onCommand).toHaveBeenCalledExactlyOnceWith(
+      "/goal resume --turns 8 --minutes 0",
+    );
+  });
+
   it("keeps a multiline draft when hidden and reopened", () => {
     const props = {
       id: "goal-input",

@@ -1,7 +1,13 @@
 import type { ProductGoal } from "@machdoch/fleet-protocol";
+import { MAX_GOAL_OBJECTIVE_CHARS } from "@machdoch/fleet-protocol/runtime-options";
 import { Check, ChevronDown, X } from "lucide-react";
 import { Select } from "radix-ui";
 import { GoalIcon } from "./composer-icons";
+import {
+  describeGoalProgress,
+  GoalLimitFields,
+  useGoalLimits,
+} from "./goal-limits";
 import { HighlightedTextarea } from "./highlighted-textarea";
 import { useEffect, useId, useRef, type ReactElement } from "react";
 
@@ -46,6 +52,7 @@ export function GoalControl({
   objective,
   error,
   running,
+  costLimit = false,
   disabled = false,
   onClose,
   onModeChange,
@@ -63,6 +70,8 @@ export function GoalControl({
   objective: string;
   error?: string | null;
   running: boolean;
+  /** The provider reports what a run costs. */
+  costLimit?: boolean;
   disabled?: boolean;
   onClose: () => void;
   onModeChange: (mode: "machdoch" | "native") => void;
@@ -79,11 +88,14 @@ export function GoalControl({
   const changed =
     objective.trim() !== (goal?.objective ?? "") ||
     Boolean(goal && goal.mode !== mode);
+  const limits = useGoalLimits(changed ? null : goal);
+  const limitReached = goal?.status === "budget-limited";
   const canResume =
     goal &&
     !changed &&
     goal.status !== "complete" &&
-    goal.status !== "budget-limited";
+    (!limitReached || limits.resumeOptions !== "");
+  const editedLimits = canResume ? limits.resumeOptions : limits.startOptions;
   const status = active
     ? "Active"
     : goal && !changed
@@ -150,7 +162,9 @@ export function GoalControl({
           event.preventDefault();
           if (!disabled && !running && objective.trim()) {
             onCommand(
-              canResume ? "/goal resume" : `/goal -- ${objective.trim()}`,
+              canResume
+                ? `/goal resume${limits.resumeOptions}`
+                : `/goal ${limits.startOptions}-- ${objective.trim()}`,
             );
           }
         }}
@@ -235,7 +249,7 @@ export function GoalControl({
             aria-label="Goal objective"
             value={objective}
             rows={2}
-            maxLength={4_000}
+            maxLength={MAX_GOAL_OBJECTIVE_CHARS}
             required
             readOnly={running}
             disabled={disabled}
@@ -249,18 +263,23 @@ export function GoalControl({
           {goal?.reason && !changed ? (
             <p className="m-goal-reason">{goal.reason}</p>
           ) : null}
+          {running || useWithMessage ? null : (
+            <GoalLimitFields
+              limits={limits}
+              costLimit={costLimit}
+              open={limitReached && !changed}
+              disabled={disabled}
+            />
+          )}
           <div className="m-goal-footer">
             {goal && !changed ? (
               <span className="m-goal-progress">
-                {goal.turns} turns · {goal.tokensUsed} tokens
-                {goal.costUsd ? ` · $${goal.costUsd.toFixed(2)}` : ""}
-                {goal.totalRequirements
-                  ? ` · ${goal.verifiedRequirements ?? 0} of ${goal.totalRequirements} verified`
-                  : ""}
+                {describeGoalProgress(goal)}
               </span>
             ) : null}
             {onUseWithMessageChange &&
             !running &&
+            !editedLimits &&
             (!goal || changed || canResume) ? (
               <label className="m-goal-use-message">
                 <input

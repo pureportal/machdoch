@@ -30,7 +30,7 @@ import type {
   InstructionSourceKind,
 } from "./instruction-system/types.js";
 import type { WorkspaceRunSnapshot } from "../shared/workspace-run.js";
-import type { GoalMode, SessionGoal } from "../shared/goals.js";
+import type { GoalMode, GoalRequirement, SessionGoal } from "../shared/goals.js";
 
 export type ToolRiskLevel = "low" | "medium" | "high";
 
@@ -125,7 +125,11 @@ export type TaskResultProtocol =
   | { kind: "ralph-route"; labels: string[] };
 
 export type TaskExecutionControl =
-  | { kind: "goal-evaluation"; decision: "complete" | "continue" | "blocked" }
+  | {
+      kind: "goal-evaluation";
+      decision: "complete" | "continue" | "blocked";
+      requirements: GoalRequirement[];
+    }
   | { kind: "ralph-iteration"; decision: "DONE" | "CONTINUE" }
   | {
       kind: "ralph-validator";
@@ -191,6 +195,8 @@ export interface TaskConversationContext {
   /** Per-message provider features chosen in the composer. */
   agentFeatures?: TaskAgentFeatures;
   sessionId?: string;
+  /** The chat this one was copied from. */
+  branchedFromSessionId?: string;
   /** A later turn of one goal run, so its provider session has the history. */
   continueProviderSession?: boolean;
   adaptiveControllerOverride?: boolean | null;
@@ -508,11 +514,22 @@ export interface TaskExecutionNarrative {
   followUps: string[];
 }
 
+/** A message Machdoch sends into a running turn at a set time. */
+export interface TaskReminder {
+  at: number;
+  text: string;
+  /** Interrupts what the agent is doing instead of waiting for its next step. */
+  urgent?: boolean;
+}
+
 export interface TaskExecutionOptions {
   nativeGoal?: string | undefined;
   captureGoalEvidence?: boolean;
+  reminders?: readonly TaskReminder[] | undefined;
+  /** Stops the agent CLI once this run alone has cost this much. */
+  maxCostUsd?: number | undefined;
   /** How long a goal turn waits for background jobs before ending. */
-  goalBackgroundWaitMs?: number | undefined;
+  backgroundWaitMs?: number | undefined;
   signal?: AbortSignal;
   runId?: string;
   skipUnreachableMcpServers?: boolean;

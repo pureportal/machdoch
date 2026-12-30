@@ -222,8 +222,8 @@ fn merge_typed_user_config(original: Value, typed: &UserConfigFile) -> Result<Va
             "goalPasses",
             "goalStalledPasses",
             "goalVerificationMinutes",
-            "goalBackgroundWaitMinutes",
-            "goalUsageWaitMinutes",
+            "backgroundWaitMinutes",
+            "usageLimitWaitMinutes",
             "questionTimeoutMinutes",
         ],
     );

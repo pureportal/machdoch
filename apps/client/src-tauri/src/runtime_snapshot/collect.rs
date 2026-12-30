@@ -507,6 +507,7 @@ pub(super) fn collect_runtime_snapshot(workspace_root: &str) -> Result<RuntimeSn
             mode: review_model.mode,
             provider: review_model.provider,
             model: review_model.model,
+            reasoning: review_model.reasoning,
         },
         ui_control: crate::ui_control::detect_ui_control_availability(),
     })

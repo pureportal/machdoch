@@ -1,8 +1,9 @@
 import { randomUUID } from "node:crypto";
 import type { RuntimeConfig } from "../runtime-contract.generated.js";
 import type { TaskExecutionOptions, TaskExecutionResult } from "../types.js";
+import { reportsGoalCost } from "@machdoch/fleet-protocol/runtime-options";
 import { getAvailableGoalModes } from "../../shared/goals.js";
-import { parseGoalCommand } from "./goal-command.js";
+import { parseGoalCommand, withGoalLimits } from "./goal-command.js";
 import {
   clearGoalRecord,
   getGoalPath,
@@ -10,6 +11,7 @@ import {
   readGoalRecord,
   updateGoalRecord,
 } from "./goal-store.js";
+import { executeThroughUsageLimits } from "../_helpers/execute-through-usage-limits.js";
 import { commandResult, describeGoal } from "./goal-result.js";
 import { executeGoalRun, type GoalTurnExecutor } from "./run-goal.js";
 import { withCooperativeFileLock } from "../_helpers/with-cooperative-file-lock.helper.js";
@@ -17,23 +19,16 @@ import { withCooperativeFileLock } from "../_helpers/with-cooperative-file-lock.
 const COST_LIMIT_UNAVAILABLE =
   "Only Claude CLI reports cost. Select it, or set a goal without --cost.";
 
-const reportsGoalCost = (provider: string): boolean =>
-  provider === "claude-cli";
-
 export const executeWithSessionGoal = async (
   task: string,
   config: RuntimeConfig,
   options: TaskExecutionOptions,
   execute: GoalTurnExecutor,
 ): Promise<TaskExecutionResult> => {
-  if (
-    options.resultProtocol ||
-    options.executionRole === "validator" ||
-    options.executionRole === "generator" ||
-    options.deterministicAction
-  ) {
+  if (options.executionRole === "generator" || options.deterministicAction)
     return execute(task, config, options);
-  }
+  if (options.resultProtocol || options.executionRole === "validator")
+    return executeThroughUsageLimits(task, config, options, execute);
   const explicitCommand = parseGoalCommand(task);
   let command = explicitCommand;
   const requestedObjective = options.conversationContext?.goalObjective;
@@ -44,7 +39,8 @@ export const executeWithSessionGoal = async (
     options = { ...options, conversationContext };
   }
   const sessionId = options.conversationContext?.sessionId;
-  if (!command) return execute(task, config, options);
+  if (!command)
+    return executeThroughUsageLimits(task, config, options, execute);
   const path = getGoalPath(config.workspaceRoot, sessionId ?? "command-line");
   const selectedMode = options.conversationContext?.goalMode;
   if (command?.kind === "clear") {
@@ -140,10 +136,10 @@ export const executeWithSessionGoal = async (
         record.goal?.objective === command.objective &&
         record.goal.mode === (selectedMode ?? record.mode);
       if (matchingGoal && record.goal?.status === "complete")
-        return execute(task, config, options);
+        return executeThroughUsageLimits(task, config, options, execute);
       const runCommand = matchingGoal ? { kind: "resume" as const } : command;
       if (runCommand?.kind === "set") {
-        const command = runCommand;
+        const { kind: _kind, objective, ...limits } = runCommand;
         if (options.conversationContext?.chatType === "pose")
           throw new Error("Goals require an agent chat.");
         const mode = options.conversationContext?.goalMode ?? record.mode;
@@ -151,19 +147,19 @@ export const executeWithSessionGoal = async (
           throw new Error(
             "Native goals are unavailable for this provider. Choose Machdoch mode.",
           );
-        if (command.costBudgetUsd && !reportsGoalCost(config.provider)) {
+        if (limits.costBudgetUsd && !reportsGoalCost(config.provider)) {
           throw new Error(COST_LIMIT_UNAVAILABLE);
         }
         record = await updateGoalRecord(path, (current) => {
           if (
             current.goal &&
             ["active", "paused", "blocked"].includes(current.goal.status) &&
-            current.goal.objective === command.objective &&
+            current.goal.objective === objective &&
             current.goal.mode === mode &&
-            current.goal.tokenBudget === command.tokenBudget &&
-            current.goal.turnBudget === command.turnBudget &&
-            current.goal.timeBudgetMs === command.timeBudgetMs &&
-            current.goal.costBudgetUsd === command.costBudgetUsd
+            current.goal.tokenBudget === limits.tokenBudget &&
+            current.goal.turnBudget === limits.turnBudget &&
+            current.goal.timeBudgetMs === limits.timeBudgetMs &&
+            current.goal.costBudgetUsd === limits.costBudgetUsd
           ) {
             return {
               ...current,
@@ -182,7 +178,7 @@ export const executeWithSessionGoal = async (
             mode,
             goal: {
               id: randomUUID(),
-              objective: command.objective,
+              objective,
               mode,
               status: "active",
               turns: 0,
@@ -191,21 +187,13 @@ export const executeWithSessionGoal = async (
               reason: "",
               createdAt: timestamp,
               updatedAt: timestamp,
-              ...(command.tokenBudget
-                ? { tokenBudget: command.tokenBudget }
-                : {}),
-              ...(command.turnBudget ? { turnBudget: command.turnBudget } : {}),
-              ...(command.timeBudgetMs
-                ? { timeBudgetMs: command.timeBudgetMs }
-                : {}),
-              ...(command.costBudgetUsd
-                ? { costBudgetUsd: command.costBudgetUsd }
-                : {}),
+              ...limits,
             },
           };
         });
       }
       if (runCommand?.kind === "resume") {
+        const { kind: _kind, ...limits } = runCommand;
         record = await updateGoalRecord(path, (current) => {
           if (!current.goal)
             throw new Error("No goal set. Use /goal <objective>.");
@@ -215,21 +203,22 @@ export const executeWithSessionGoal = async (
             throw new Error(
               "This goal uses an unavailable native provider. Select its provider or clear the goal.",
             );
-          if (
-            current.goal.costBudgetUsd &&
-            !reportsGoalCost(config.provider)
-          )
+          const goal = withGoalLimits(current.goal, limits);
+          if (goal.costBudgetUsd && !reportsGoalCost(config.provider))
             throw new Error(COST_LIMIT_UNAVAILABLE);
           if (current.goal.status === "complete")
             throw new Error("This goal is complete. Set a new goal.");
-          if (current.goal.status === "budget-limited")
+          if (
+            current.goal.status === "budget-limited" &&
+            Object.keys(limits).length === 0
+          )
             throw new Error(
-              "This goal reached its limit. Set a new goal with a larger limit.",
+              "This goal reached its limit. Resume it with a larger limit, for example /goal resume --turns 20.",
             );
           return {
             ...current,
             goal: {
-              ...current.goal,
+              ...goal,
               status: "active",
               reason: "",
               updatedAt: Date.now(),

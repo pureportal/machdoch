@@ -123,6 +123,12 @@ export type AgentModelStreamEvent =
       provider?: ModelProvider;
     }
   | {
+      /** The answer broke off and is asked for again; drops its text. */
+      type: "text-retracted";
+      characters: number;
+      provider?: ModelProvider;
+    }
+  | {
       type: "reasoning-delta";
       delta: string;
       provider?: ModelProvider;
@@ -201,6 +207,8 @@ export interface AgentModelStartParams {
 
 export interface AgentModelContinueParams {
   toolResults: AgentModelToolResult[];
+  /** Messages that arrived while the last turn ran, delivered after its tool results. */
+  userMessages?: readonly string[];
   signal?: AbortSignal | undefined;
   onStreamEvent?: AgentModelStreamEventHandler;
   onRequestAttempt?: AgentModelRequestAttemptHandler;

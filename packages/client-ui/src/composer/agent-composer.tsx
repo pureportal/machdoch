@@ -297,6 +297,7 @@ const RUNNING_TASK_MESSAGE_ACTIONS = [
 }>;
 
 const QUEUE_ACTION = RUNNING_TASK_MESSAGE_ACTIONS[2];
+const STEER_UNAVAILABLE_REASON = "This run can't take messages right now.";
 
 const getRunningTaskMessageActionMeta = (
   action: RunningTaskMessageAction | undefined,
@@ -514,9 +515,8 @@ export const AgentComposer = ({
   const canSubmit = canSend && Boolean(bufferedDraft.value.trim());
   const showCancelButton =
     isExecuting && canCancel && (variant === "quick" || !canSubmit);
-  const runningActions = RUNNING_TASK_MESSAGE_ACTIONS.filter(
-    (action) => action.id !== "steer" || canSteerRunningTask,
-  );
+  const isRunningActionAvailable = (action: RunningTaskMessageAction): boolean =>
+    action !== "steer" || canSteerRunningTask;
   const selectedRunningAction =
     runningTaskMessageAction === "steer" && !canSteerRunningTask
       ? QUEUE_ACTION.id
@@ -675,8 +675,9 @@ export const AgentComposer = ({
               className="m-composer-status-actions"
               role="group"
             >
-              {runningActions.map((action) => {
+              {RUNNING_TASK_MESSAGE_ACTIONS.map((action) => {
                 const Icon = action.icon;
+                const available = isRunningActionAvailable(action.id);
 
                 return (
                   <button
@@ -684,8 +685,10 @@ export const AgentComposer = ({
                     type="button"
                     aria-label={action.label}
                     aria-pressed={action.id === selectedRunningAction}
-                    title={action.sendLabel}
-                    disabled={inputBlocked}
+                    title={
+                      available ? action.sendLabel : STEER_UNAVAILABLE_REASON
+                    }
+                    disabled={inputBlocked || !available}
                     onClick={() => {
                       onRunningTaskMessageActionChange?.(action.id);
                     }}
@@ -1071,11 +1074,14 @@ export const AgentComposer = ({
           groups: [
             {
               id: "actions",
-              items: runningActions.map(
+              items: RUNNING_TASK_MESSAGE_ACTIONS.map(
                 (action, index): CommandPageItem => ({
                   id: action.id,
                   title: action.label,
                   current: action.id === selectedRunningAction,
+                  availability: isRunningActionAvailable(action.id)
+                    ? { state: "enabled" }
+                    : { state: "disabled", reason: STEER_UNAVAILABLE_REASON },
                   numericKey: String(
                     index + 1,
                   ) as CommandPageItem["numericKey"],

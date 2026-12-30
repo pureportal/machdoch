@@ -453,7 +453,7 @@ describe("CLI provider enrollment materializer", () => {
       })
       .mockResolvedValueOnce({
         ...expectedProbe,
-        version: "transient-version-output",
+        available: false,
       })
       .mockResolvedValueOnce(expectedProbe);
 
@@ -478,10 +478,37 @@ describe("CLI provider enrollment materializer", () => {
     await enrollment.dispose();
   });
 
-  it("blocks after repeated capability probes disagree with preflight", async () => {
+  it("starts with the plan of a CLI that updated since the first check", async () => {
+    const updatedProbe = {
+      ...createProbe("codex-cli"),
+      version: "changed-cli 2.0.0",
+    };
+    probeProviderCliMock
+      .mockResolvedValueOnce(updatedProbe)
+      .mockResolvedValueOnce(updatedProbe);
+
+    const enrollment = await createCodexEnrollment("test-updated-cli");
+
+    expect(probeProviderCliMock).toHaveBeenLastCalledWith(
+      "codex-cli",
+      process.execPath,
+      { force: true },
+    );
+    expect(enrollment.deliveryPlan.capability.version).toBe(
+      "changed-cli 2.0.0",
+    );
+    expect(enrollment.instructionDelivery.planId).toBe(
+      enrollment.deliveryPlan.planId,
+    );
+    expect(enrollment.manifest.providerVersion).toBe("changed-cli 2.0.0");
+    await enrollment.dispose();
+  });
+
+  it("names the version change when the updated CLI cannot deliver the instructions", async () => {
     const changedProbe = {
       ...createProbe("codex-cli"),
       version: "changed-cli 2.0.0",
+      features: [],
     };
     probeProviderCliMock
       .mockResolvedValueOnce(changedProbe)
@@ -489,10 +516,8 @@ describe("CLI provider enrollment materializer", () => {
       .mockResolvedValueOnce(changedProbe);
 
     await expect(
-      createCodexEnrollment("test-persistent-capability-change"),
-    ).rejects.toThrow(
-      "provider capability probe changed after instruction preflight",
-    );
+      createCodexEnrollment("test-incapable-update"),
+    ).rejects.toThrow(/The CLI changed from .+ to changed-cli 2\.0\.0 while/u);
     expect(probeProviderCliMock).toHaveBeenCalledTimes(3);
   });
 

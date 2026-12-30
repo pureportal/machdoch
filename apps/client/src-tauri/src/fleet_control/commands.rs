@@ -273,9 +273,9 @@ fn normalize_command_fields(
         && (kind != "submit-message"
             || goal_objective
                 .as_ref()
-                .is_none_or(|objective| objective.encode_utf16().count() > 4_000))
+                .is_none_or(|objective| objective.encode_utf16().count() > 8_000))
     {
-        return Err("Enter a goal between 1 and 4,000 characters.".to_string());
+        return Err("Enter a goal between 1 and 8,000 characters.".to_string());
     }
     if matches!(kind, "submit-message" | "edit-message" | "generate-media") && prompt.is_none() {
         return Err(if kind == "generate-media" {

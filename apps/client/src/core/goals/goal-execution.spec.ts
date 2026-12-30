@@ -44,7 +44,7 @@ const evaluation = (
         : decision === "blocked"
           ? "A required credential is missing."
           : "Run the remaining tests.",
-    control: { kind: "goal-evaluation", decision },
+    control: { kind: "goal-evaluation", decision, requirements: [] },
   });
 const run = (
   task: string,
@@ -90,6 +90,15 @@ describe("goal commands", () => {
       turnBudget: 5,
       timeBudgetMs: 120_000,
     });
+    expect(parseGoalCommand("/goal resume --turns 20 --cost 0")).toEqual({
+      kind: "resume",
+      turnBudget: 20,
+      costBudgetUsd: 0,
+    });
+    expect(parseGoalCommand("/goal resume work on auth")).toEqual({
+      kind: "set",
+      objective: "resume work on auth",
+    });
     expect(parseGoalCommand("/goals something")).toBeUndefined();
     expect(parseGoalCommand("Explain /goal")).toBeUndefined();
   });
@@ -116,8 +125,10 @@ describe("goal commands", () => {
     "/goal --turns 1",
     "/goal --",
     "/goal --turns 1 --",
+    "/goal resume --turns 3 Fix auth",
+    "/goal resume --turns 3 --turns 4",
     "/goal mode other",
-    `/goal ${"x".repeat(4_001)}`,
+    `/goal ${"x".repeat(8_001)}`,
   ])("rejects invalid command %s", (task) => {
     expect(() => parseGoalCommand(task)).toThrow();
   });
@@ -361,6 +372,13 @@ describe("goal lifecycle", () => {
       turns: 2,
     });
     await expect(run("/goal resume", execute)).rejects.toThrow("larger limit");
+    await run("/goal resume --turns 3 --minutes 60", execute);
+    expect((await read()).goal).toMatchObject({
+      status: "budget-limited",
+      turns: 3,
+      turnBudget: 3,
+      timeBudgetMs: 3_600_000,
+    });
   });
   it("can finish exactly at the turn limit", async () => {
     await run("/goal --turns 1 Fix auth");
@@ -535,7 +553,7 @@ describe("goal lifecycle", () => {
       expect(execute).toHaveBeenCalledExactlyOnceWith(
         "Explain the failure",
         config,
-        options,
+        expect.objectContaining(options),
       );
       expect((await read()).goal).toEqual(savedGoal);
     },
@@ -951,8 +969,8 @@ describe("native goals", () => {
       });
     },
   );
-  it("keeps a native goal with its next step within the objective limit", async () => {
-    config.provider = "claude-cli";
+  it("keeps a native goal with its next step within the provider's limit", async () => {
+    config.provider = "codex-cli";
     options.conversationContext!.goalMode = "native";
     const objective = "o".repeat(3_990);
     const nativeGoals: Array<string | undefined> = [];
@@ -967,7 +985,7 @@ describe("native goals", () => {
     await run("/goal resume", execute);
     expect(nativeGoals[0]).toBe(objective);
     expect(nativeGoals[1]).toHaveLength(4_000);
-    expect(nativeGoals[1]!.startsWith(objective)).toBe(true);
+    expect(nativeGoals[1]).toContain("Next step from the last check:");
   });
   it.each(["machdoch", "native"] as const)(
     "carries steering in %s mode into the check, later passes and a resumed goal",

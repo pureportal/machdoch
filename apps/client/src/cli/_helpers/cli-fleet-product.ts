@@ -1187,6 +1187,7 @@ export class FleetCliProductRuntime {
         if (!copy)
           throw new FleetProductError("internal", "Session copy failed.");
         copy.id = this.dependencies.createId();
+        copy.branchedFromSessionId = session.id;
         delete copy.goal;
         if (session.specialKind === "pose") {
           const currentScene = await readPoseScene(session);
@@ -1300,6 +1301,9 @@ export class FleetCliProductRuntime {
         conversationContext: {
           ...(session.contextWindow !== undefined ? { contextWindow: session.contextWindow } : {}),
           sessionId: session.id,
+          ...(session.branchedFromSessionId
+            ? { branchedFromSessionId: session.branchedFromSessionId }
+            : {}),
           parallelAgentMode: session.parallelAgentMode,
           goalMode: resolveGoalMode(session.provider, session.goalMode),
           ...(goalObjective ? { goalObjective } : {}),

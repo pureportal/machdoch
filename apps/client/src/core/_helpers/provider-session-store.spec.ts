@@ -1,4 +1,12 @@
-import { mkdir, mkdtemp, readdir, rm, utimes, writeFile } from "node:fs/promises";
+import {
+  mkdir,
+  mkdtemp,
+  readdir,
+  readFile,
+  rm,
+  utimes,
+  writeFile,
+} from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -45,6 +53,70 @@ beforeEach(async () => {
 afterEach(async () => {
   vi.unstubAllEnvs();
   await rm(directory, { recursive: true, force: true });
+});
+
+describe("branched chats", () => {
+  const branch = () => ({
+    chatSessionId: "branch",
+    workspaceRoot: directory,
+    branchedFromSessionId: "chat",
+  });
+  const planBranch = (history = nextMessages) =>
+    planProviderSessionRun(branch(), {
+      provider: "claude-cli",
+      model: "opus",
+      instructionDigest: "instructions",
+      history,
+      continuing: false,
+    });
+  const runParent = async (): Promise<string> => {
+    const parent = await plan();
+    const transcript = join(parent.storePath, "transcript.jsonl");
+    await writeFile(transcript, "parent");
+    await parent.save("session-1", 2);
+    return transcript;
+  };
+
+  it("continue a copy of the conversation they were branched from", async () => {
+    const parentTranscript = await runParent();
+    expect(
+      await hasAlignedProviderSession(
+        branch(),
+        "claude-cli",
+        "opus",
+        nextMessages,
+      ),
+    ).toBe(true);
+    const branched = await planBranch();
+    expect(branched.resumeId).toBe("session-1");
+    expect(branched.earlierCostUsd).toBe(2);
+    await writeFile(join(branched.storePath, "transcript.jsonl"), "branch");
+    expect(await readFile(parentTranscript, "utf8")).toBe("parent");
+  });
+
+  it("start their own conversation when the original went on without them", async () => {
+    await runParent();
+    const branched = await planBranch([entry("user", "edited")]);
+    expect(branched.resumeId).toBeUndefined();
+    expect(await readdir(branched.storePath)).toEqual([]);
+  });
+
+  it("start their own conversation while the original is running", async () => {
+    await runParent();
+    const branched = await withProviderSessionLock(
+      target(),
+      () => planBranch(),
+      () => planBranch(),
+    );
+    expect(branched.resumeId).toBeUndefined();
+  });
+
+  it("do not go back to the original after a failed resume", async () => {
+    await runParent();
+    const branched = await planBranch();
+    await branched.clear();
+    expect((await planBranch()).resumeId).toBeUndefined();
+  });
 });
 
 describe("provider session continuity", () => {

@@ -2,15 +2,30 @@ import {
   GOAL_REQUIREMENT_STATUSES,
   type GoalRequirement,
   type GoalRequirementStatus,
-} from "./goal-store.js";
+} from "../../shared/goals.js";
 
 const MAX_REQUIREMENTS = 100;
 const MAX_TEXT_CHARS = 500;
 const MAX_EVIDENCE_CHARS = 1_000;
 const CHECKLIST_BLOCK = /<goal_checklist>([\s\S]*?)<\/goal_checklist>/u;
 
-export const GOAL_CHECKLIST_INSTRUCTIONS =
-  'List every requirement of the goal in a checklist, in the answer before the control record: <goal_checklist>[{"text":"requirement","status":"verified|missing|failed","evidence":"what you checked and saw"}]</goal_checklist>. Use verified only for what you confirmed yourself in this check. Then state in one or two sentences what remains.';
+export const GOAL_CHECKLIST_BLOCK_INSTRUCTIONS =
+  'Write the checklist in the answer, before the control record, as <goal_checklist>[{"text":"requirement","status":"verified|missing|failed","evidence":"what you checked and saw"}]</goal_checklist>.';
+
+export const GOAL_REQUIREMENTS_SCHEMA = {
+  type: "array",
+  description: "Checklist of every requirement of the goal.",
+  items: {
+    type: "object",
+    additionalProperties: false,
+    properties: {
+      text: { type: "string", description: "The requirement." },
+      status: { type: "string", enum: [...GOAL_REQUIREMENT_STATUSES] },
+      evidence: { type: "string", description: "What you checked and saw." },
+    },
+    required: ["text", "status", "evidence"],
+  },
+} as const;
 
 const toRequirement = (value: unknown): GoalRequirement | undefined => {
   if (typeof value !== "object" || value === null) return undefined;
@@ -31,6 +46,13 @@ const toRequirement = (value: unknown): GoalRequirement | undefined => {
   };
 };
 
+export const readGoalRequirements = (value: unknown): GoalRequirement[] =>
+  Array.isArray(value)
+    ? value
+        .slice(0, MAX_REQUIREMENTS)
+        .flatMap((entry) => toRequirement(entry) ?? [])
+    : [];
+
 /** Splits a check's answer into its checklist and the text around it. */
 export const parseGoalChecklist = (
   answer: string,
@@ -39,13 +61,8 @@ export const parseGoalChecklist = (
   if (!match) return { requirements: [], summary: answer.trim() };
   const summary = answer.replace(match[0], "").trim();
   try {
-    const value: unknown = JSON.parse(match[1] ?? "");
     return {
-      requirements: Array.isArray(value)
-        ? value
-            .slice(0, MAX_REQUIREMENTS)
-            .flatMap((entry) => toRequirement(entry) ?? [])
-        : [],
+      requirements: readGoalRequirements(JSON.parse(match[1] ?? "")),
       summary,
     };
   } catch {

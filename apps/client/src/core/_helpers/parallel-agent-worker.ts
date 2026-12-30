@@ -414,10 +414,6 @@ export const runWorker = async (
         reportWorkerProgress(options, workerToolEvent(worker, call, "failed"));
         throw error;
       });
-      if (!outcome.result) {
-        reportWorkerProgress(options, workerToolEvent(worker, call, "failed"));
-        throw new Error(`Worker ${worker.id} produced no tool result.`);
-      }
       if (signal.aborted)
         throw signal.reason ?? new Error("Parallel work was cancelled.");
       reportWorkerProgress(

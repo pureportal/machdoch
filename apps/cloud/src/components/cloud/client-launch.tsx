@@ -12,6 +12,7 @@ import { useRouter } from "next/navigation";
 import { Popover } from "radix-ui";
 import { useEffect, useState, type ReactNode } from "react";
 import { workspaceRequestSchema } from "@machdoch/fleet-protocol";
+import { MAX_GOAL_OBJECTIVE_CHARS } from "@machdoch/fleet-protocol/runtime-options";
 import type {
   WorkspaceGitOverview,
   WorkspaceGitRepositoryDiscovery,
@@ -63,7 +64,9 @@ async function openSession(
           prompt: draft.prompt,
           promptEnhancementMode: "off",
           interviewEnabled: false,
-          ...(mode.goal ? { goalObjective: draft.prompt.slice(0, 4_000) } : {}),
+          ...(mode.goal
+            ? { goalObjective: draft.prompt.slice(0, MAX_GOAL_OBJECTIVE_CHARS) }
+            : {}),
         }
       : {
           kind: "update-draft",

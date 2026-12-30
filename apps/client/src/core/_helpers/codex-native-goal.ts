@@ -176,6 +176,7 @@ export class CodexNativeGoalSession implements InteractiveAgentSession {
     this.request("thread/goal/set", {
       threadId: this.threadId,
       status: "paused",
+      origin: "user",
     });
     if (this.activeTurnId)
       this.request("turn/interrupt", {
@@ -321,6 +322,7 @@ export class CodexNativeGoalSession implements InteractiveAgentSession {
           threadId: this.threadId,
           objective: this.input.objective,
           status: "paused",
+          origin: "user",
         });
       } else if (method === "thread/goal/set" && !this.goalActivated) {
         this.request("turn/start", {
@@ -341,6 +343,7 @@ export class CodexNativeGoalSession implements InteractiveAgentSession {
         this.request("thread/goal/set", {
           threadId: this.threadId,
           status: "active",
+          origin: "user",
         });
         this.request("account/rateLimits/read", {});
       } else if (method === "thread/goal/set" && this.goalActivated) {

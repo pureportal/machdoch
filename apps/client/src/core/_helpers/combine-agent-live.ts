@@ -35,10 +35,10 @@ const mergeById = <Item>(
 };
 
 /**
- * Each goal turn starts a new provider process that reports only its own work.
- * Adds what earlier turns reported, so the run shows the goal as a whole.
+ * Each provider process reports only its own work. Adds what earlier processes
+ * of the same run reported, so the run shows as a whole.
  */
-export const combineGoalTurnLive = (
+export const combineAgentLive = (
   earlier: AgentLiveState | undefined,
   turn: AgentLiveState,
 ): AgentLiveState => {

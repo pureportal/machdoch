@@ -11,26 +11,33 @@ use super::settings_types::{
 };
 use super::{is_valid_model_provider, normalize_optional_string};
 use crate::runtime_contract_generated::{
-    DEFAULT_DESKTOP_SETTING_QUICK_VOICE_SHORTCUT,
-    DEFAULT_DESKTOP_SETTING_QUICK_VOICE_SILENCE_SECONDS, DEFAULT_MAX_AUTOPILOT_EXECUTOR_ITERATIONS,
-    DEFAULT_MAX_EXECUTOR_TURNS, DEFAULT_USER_AGENT_LIMITS_INFINITE,
-    DEFAULT_USER_INTERNAL_TASK_MODEL_REASONING, DEFAULT_USER_REVIEW_MODEL_MODE,
-    DEFAULT_WORKSPACE_RUN_HEALTH_CHECK_FAILURE_THRESHOLD,
+    DEFAULT_BACKGROUND_WAIT_MINUTES, DEFAULT_DESKTOP_SETTING_QUICK_VOICE_SHORTCUT,
+    DEFAULT_DESKTOP_SETTING_QUICK_VOICE_SILENCE_SECONDS, DEFAULT_GOAL_PASSES,
+    DEFAULT_GOAL_STALLED_PASSES, DEFAULT_GOAL_VERIFICATION_MINUTES,
+    DEFAULT_MAX_AUTOPILOT_EXECUTOR_ITERATIONS, DEFAULT_MAX_EXECUTOR_TURNS,
+    DEFAULT_QUESTION_TIMEOUT_MINUTES, DEFAULT_USAGE_LIMIT_WAIT_MINUTES,
+    DEFAULT_USER_AGENT_LIMITS_INFINITE, DEFAULT_USER_INTERNAL_TASK_MODEL_REASONING,
+    DEFAULT_USER_REVIEW_MODEL_MODE, DEFAULT_WORKSPACE_RUN_HEALTH_CHECK_FAILURE_THRESHOLD,
     DEFAULT_WORKSPACE_RUN_HEALTH_CHECK_INTERVAL_MS, DEFAULT_WORKSPACE_RUN_HEALTH_CHECK_TIMEOUT_MS,
     DEFAULT_WORKSPACE_RUN_SEQUENTIAL_READINESS_TIMEOUT_MS, DEFAULT_WORKSPACE_RUN_STARTUP_DELAY_MS,
-    MAX_CONFIGURED_AUTOPILOT_ITERATIONS, MAX_CONFIGURED_EXECUTOR_TURNS,
-    MAX_DESKTOP_SETTING_AI_CONTEXT_MAX_MESSAGES,
+    MAX_BACKGROUND_WAIT_MINUTES, MAX_CONFIGURED_AUTOPILOT_ITERATIONS,
+    MAX_CONFIGURED_EXECUTOR_TURNS, MAX_DESKTOP_SETTING_AI_CONTEXT_MAX_MESSAGES,
     MAX_DESKTOP_SETTING_ARCHIVED_SESSION_RETENTION_DAYS,
     MAX_DESKTOP_SETTING_CHAT_IDLE_TIMEOUT_MINUTES,
     MAX_DESKTOP_SETTING_INACTIVE_SESSION_ARCHIVE_DAYS,
     MAX_DESKTOP_SETTING_QUICK_VOICE_MAX_MESSAGES, MAX_DESKTOP_SETTING_QUICK_VOICE_SILENCE_SECONDS,
+    MAX_GOAL_PASSES, MAX_GOAL_STALLED_PASSES, MAX_GOAL_VERIFICATION_MINUTES,
+    MAX_QUESTION_TIMEOUT_MINUTES, MAX_USAGE_LIMIT_WAIT_MINUTES,
     MAX_WORKSPACE_RUN_HEALTH_CHECK_FAILURE_THRESHOLD, MAX_WORKSPACE_RUN_HEALTH_CHECK_INTERVAL_MS,
     MAX_WORKSPACE_RUN_HEALTH_CHECK_TIMEOUT_MS, MAX_WORKSPACE_RUN_SEQUENTIAL_READINESS_TIMEOUT_MS,
-    MAX_WORKSPACE_RUN_STARTUP_DELAY_MS, MIN_DESKTOP_SETTING_AI_CONTEXT_MAX_MESSAGES,
+    MAX_WORKSPACE_RUN_STARTUP_DELAY_MS, MIN_BACKGROUND_WAIT_MINUTES,
+    MIN_DESKTOP_SETTING_AI_CONTEXT_MAX_MESSAGES,
     MIN_DESKTOP_SETTING_ARCHIVED_SESSION_RETENTION_DAYS,
     MIN_DESKTOP_SETTING_CHAT_IDLE_TIMEOUT_MINUTES,
     MIN_DESKTOP_SETTING_INACTIVE_SESSION_ARCHIVE_DAYS,
     MIN_DESKTOP_SETTING_QUICK_VOICE_MAX_MESSAGES, MIN_DESKTOP_SETTING_QUICK_VOICE_SILENCE_SECONDS,
+    MIN_GOAL_PASSES, MIN_GOAL_STALLED_PASSES, MIN_GOAL_VERIFICATION_MINUTES,
+    MIN_QUESTION_TIMEOUT_MINUTES, MIN_USAGE_LIMIT_WAIT_MINUTES,
     MIN_WORKSPACE_RUN_HEALTH_CHECK_FAILURE_THRESHOLD, MIN_WORKSPACE_RUN_HEALTH_CHECK_INTERVAL_MS,
     MIN_WORKSPACE_RUN_HEALTH_CHECK_TIMEOUT_MS, MIN_WORKSPACE_RUN_SEQUENTIAL_READINESS_TIMEOUT_MS,
     MIN_WORKSPACE_RUN_STARTUP_DELAY_MS, REASONING_MODES, USER_REVIEW_MODEL_MODES,
@@ -114,29 +121,59 @@ pub(super) fn normalize_user_agent_limits_settings(
             .autopilot_executor_iterations
             .map(clamp_autopilot_iteration_limit)
             .unwrap_or(DEFAULT_MAX_AUTOPILOT_EXECUTOR_ITERATIONS),
+        goal_passes: settings
+            .goal_passes
+            .unwrap_or(DEFAULT_GOAL_PASSES)
+            .clamp(MIN_GOAL_PASSES, MAX_GOAL_PASSES),
+        goal_stalled_passes: settings
+            .goal_stalled_passes
+            .unwrap_or(DEFAULT_GOAL_STALLED_PASSES)
+            .clamp(MIN_GOAL_STALLED_PASSES, MAX_GOAL_STALLED_PASSES),
+        goal_verification_minutes: settings
+            .goal_verification_minutes
+            .unwrap_or(DEFAULT_GOAL_VERIFICATION_MINUTES)
+            .clamp(MIN_GOAL_VERIFICATION_MINUTES, MAX_GOAL_VERIFICATION_MINUTES),
+        background_wait_minutes: settings
+            .background_wait_minutes
+            .unwrap_or(DEFAULT_BACKGROUND_WAIT_MINUTES)
+            .clamp(MIN_BACKGROUND_WAIT_MINUTES, MAX_BACKGROUND_WAIT_MINUTES),
+        usage_limit_wait_minutes: settings
+            .usage_limit_wait_minutes
+            .unwrap_or(DEFAULT_USAGE_LIMIT_WAIT_MINUTES)
+            .clamp(MIN_USAGE_LIMIT_WAIT_MINUTES, MAX_USAGE_LIMIT_WAIT_MINUTES),
+        question_timeout_minutes: settings
+            .question_timeout_minutes
+            .unwrap_or(DEFAULT_QUESTION_TIMEOUT_MINUTES)
+            .clamp(MIN_QUESTION_TIMEOUT_MINUTES, MAX_QUESTION_TIMEOUT_MINUTES),
     }
 }
 
 pub(super) fn normalize_user_agent_limits_settings_input(
     settings: &UserAgentLimitsSettings,
 ) -> UserAgentLimitsSettings {
-    UserAgentLimitsSettings {
-        automatic_retries: settings.automatic_retries,
-        retry_attempts: settings
-            .retry_attempts
-            .min(crate::runtime_contract_generated::MAX_RETRY_ATTEMPTS),
-        stop_queue_on_failure: settings.stop_queue_on_failure,
-        infinite: settings.infinite,
-        executor_turns: clamp_executor_turn_limit(settings.executor_turns),
-        autopilot_executor_iterations: clamp_autopilot_iteration_limit(
-            settings.autopilot_executor_iterations,
-        ),
-    }
+    normalize_user_agent_limits_settings(&UserAgentLimitsConfigFile::from(settings))
 }
 
 #[cfg(test)]
-mod retry_settings_tests {
+mod agent_limits_settings_tests {
     use super::*;
+
+    #[test]
+    fn saved_goal_limits_survive_a_round_trip() {
+        let mut settings =
+            normalize_user_agent_limits_settings(&UserAgentLimitsConfigFile::default());
+        settings.goal_passes = 25;
+        settings.goal_verification_minutes = 90;
+        settings.usage_limit_wait_minutes = 0;
+        settings.question_timeout_minutes = u32::MAX;
+        let saved = normalize_user_agent_limits_settings(&UserAgentLimitsConfigFile::from(
+            &normalize_user_agent_limits_settings_input(&settings),
+        ));
+        assert_eq!(saved.goal_passes, 25);
+        assert_eq!(saved.goal_verification_minutes, 90);
+        assert_eq!(saved.usage_limit_wait_minutes, 0);
+        assert_eq!(saved.question_timeout_minutes, MAX_QUESTION_TIMEOUT_MINUTES);
+    }
 
     #[test]
     fn retry_settings_use_global_defaults_and_bound_retry_count() {
@@ -250,6 +287,7 @@ pub(super) fn normalize_user_review_model_settings(
             mode: "base".to_string(),
             provider: None,
             model: None,
+            reasoning: None,
         };
     }
 
@@ -259,12 +297,15 @@ pub(super) fn normalize_user_review_model_settings(
                 mode: "dedicated".to_string(),
                 provider: Some(provider),
                 model: Some(model),
+                reasoning: normalize_optional_string(settings.reasoning.as_deref())
+                    .filter(|reasoning| REASONING_MODES.contains(&reasoning.as_str())),
             }
         }
         _ => UserReviewModelSettings {
             mode: "base".to_string(),
             provider: None,
             model: None,
+            reasoning: None,
         },
     }
 }
@@ -276,6 +317,7 @@ pub(super) fn normalize_user_review_model_settings_input(
         mode: Some(settings.mode.clone()),
         provider: settings.provider.clone(),
         model: settings.model.clone(),
+        reasoning: settings.reasoning.clone(),
     })
 }
 

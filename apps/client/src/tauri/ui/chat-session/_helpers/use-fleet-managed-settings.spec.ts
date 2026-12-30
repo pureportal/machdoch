@@ -200,8 +200,8 @@ const limits = {
   goalPasses: 10,
   goalStalledPasses: 3,
   goalVerificationMinutes: 30,
-  goalBackgroundWaitMinutes: 120,
-  goalUsageWaitMinutes: 360,
+  backgroundWaitMinutes: 120,
+  usageLimitWaitMinutes: 360,
   questionTimeoutMinutes: 10,
 };
 

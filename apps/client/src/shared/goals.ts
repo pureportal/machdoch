@@ -1,8 +1,11 @@
+import { MAX_GOAL_OBJECTIVE_CHARS } from "@machdoch/fleet-protocol/runtime-options";
 import { getDiscoveredProviderFeature } from "@machdoch/model-runtime/model-capabilities";
 
 export type GoalMode = "machdoch" | "native";
 
-export const MAX_GOAL_OBJECTIVE_CHARS = 4_000;
+/** Codex accepts shorter goals than Claude Code. */
+export const getNativeGoalLimit = (provider: string): number =>
+  provider === "codex-cli" ? 4_000 : MAX_GOAL_OBJECTIVE_CHARS;
 
 export const isGoalCommand = (task: string): boolean =>
   /^\/goal(?:\s|$)/u.test(task.trim());
@@ -13,6 +16,19 @@ export type GoalStatus =
   | "blocked"
   | "budget-limited"
   | "complete";
+
+export const GOAL_REQUIREMENT_STATUSES = [
+  "verified",
+  "missing",
+  "failed",
+] as const;
+export type GoalRequirementStatus = (typeof GOAL_REQUIREMENT_STATUSES)[number];
+
+export interface GoalRequirement {
+  text: string;
+  status: GoalRequirementStatus;
+  evidence: string;
+}
 
 export interface SessionGoal {
   id: string;

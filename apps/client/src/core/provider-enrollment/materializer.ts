@@ -24,7 +24,11 @@ import type {
   FrozenInstructionSet,
   InstructionDeliveryPlan,
 } from "../instruction-system/types.js";
-import { createInstructionDeliveryPlan } from "../instruction-system/delivery.js";
+import {
+  assertNativeSubagentInstructionDelivery,
+  createInstructionDeliveryPlan,
+} from "../instruction-system/delivery.js";
+import { supportsNativeSubagentInstructionDelivery } from "../instruction-system/subagents.js";
 import { renderInstructionTransportPayload } from "../mcp/initialization-instructions.js";
 import {
   writeFileAtomically,
@@ -90,6 +94,7 @@ interface MaterializeCliEnrollmentParams {
   workspaceRoot: string;
   resolution: FrozenInstructionSet;
   deliveryPlan: InstructionDeliveryPlan;
+  nativeSubagents?: boolean;
   runtimeSystemInstructions: string;
   machdochCliLaunch: MachdochCliLaunch;
   localMcp?: LocalMcpEndpoint;
@@ -905,16 +910,17 @@ const createMcpCoverage = (
 
 const createMaterializedInstructionDelivery = (
   params: MaterializeCliEnrollmentParams,
+  deliveryPlan: InstructionDeliveryPlan,
   transportRoute: RenderedEnrollmentFiles["route"],
   instructionPayloadBytes: number,
   instructionPayloadIncludedInRequest: boolean,
 ): MaterializedInstructionDelivery => ({
   resolutionId: params.resolution.resolutionId,
-  planId: params.deliveryPlan.planId,
+  planId: deliveryPlan.planId,
   canonicalDigest: params.resolution.canonicalDigest,
   environmentDigest: params.resolution.environmentDigest,
-  grade: params.deliveryPlan.grade,
-  planRoute: params.deliveryPlan.route,
+  grade: deliveryPlan.grade,
+  planRoute: deliveryPlan.route,
   transportRoute,
   envelopeBytes: params.resolution.budget.envelopeBytes,
   instructionPayloadBytes,
@@ -938,7 +944,7 @@ const createMaterializedInstructionDelivery = (
     byteLength: source.byteLength,
     lineCount: source.lineCount,
   })),
-  dimensions: params.deliveryPlan.dimensions.map((dimension) => ({
+  dimensions: deliveryPlan.dimensions.map((dimension) => ({
     ...dimension,
   })),
 });
@@ -954,26 +960,28 @@ const describeBlockedCliDelivery = (plan: InstructionDeliveryPlan): string =>
     : undefined) ??
   `The selected CLI cannot satisfy the native instruction contract: ${plan.blockingReasons.join(" ") || "the delivery plan is unsupported."}`;
 
-const probeMatchingCliDeliveryPlan = async (
+const describeProbeChange = (
+  before: InstructionDeliveryPlan,
+  after: InstructionDeliveryPlan,
+): string =>
+  before.capability.version !== after.capability.version
+    ? `The CLI changed from ${before.capability.version ?? "an unknown version"} to ${after.capability.version ?? "an unknown version"} while this run started. `
+    : "The CLI reports different features than when this run started. ";
+
+/**
+ * Checks the CLI again right before launch. It can update itself between the
+ * first check and now, so a plan that a fresh probe confirms is fine while it
+ * passes every check.
+ */
+const probeCliDeliveryPlan = async (
   params: MaterializeCliEnrollmentParams,
 ): Promise<{
   probe: ProviderProbeResult;
   plan: InstructionDeliveryPlan;
 }> => {
-  let latest:
-    | {
-        probe: ProviderProbeResult;
-        plan: InstructionDeliveryPlan;
-      }
-    | undefined;
-
-  for (
-    let attempt = 0;
-    attempt < PROVIDER_CAPABILITY_PROBE_ATTEMPTS;
-    attempt += 1
-  ) {
+  for (let attempt = 1; ; attempt += 1) {
     const probe = await probeProviderCli(params.provider, params.executable, {
-      force: attempt > 0,
+      force: attempt > 1,
     });
     const capability = createCliInstructionCapabilityFromProbe(
       params.resolution,
@@ -982,29 +990,24 @@ const probeMatchingCliDeliveryPlan = async (
     const plan = createInstructionDeliveryPlan(params.resolution, {
       capability,
     });
-    latest = { probe, plan };
-
+    const deliverable =
+      plan.grade !== "unsupported" && plan.blockingReasons.length === 0;
+    const confirmed =
+      attempt > 1 || plan.planId === params.deliveryPlan.planId;
     if (
-      plan.grade !== "unsupported" &&
-      plan.blockingReasons.length === 0 &&
-      plan.planId === params.deliveryPlan.planId
+      deliverable &&
+      confirmed &&
+      (!params.nativeSubagents ||
+        supportsNativeSubagentInstructionDelivery(plan.capability))
     ) {
-      return latest;
+      return { probe, plan };
     }
+    if (attempt < PROVIDER_CAPABILITY_PROBE_ATTEMPTS) continue;
+    if (deliverable) assertNativeSubagentInstructionDelivery(plan);
+    throw new Error(
+      `${describeProbeChange(params.deliveryPlan, plan)}${describeBlockedCliDelivery(plan)}`,
+    );
   }
-
-  if (!latest) {
-    throw new Error("The selected CLI could not be probed before launch.");
-  }
-  if (
-    latest.plan.grade === "unsupported" ||
-    latest.plan.blockingReasons.length > 0
-  ) {
-    throw new Error(describeBlockedCliDelivery(latest.plan));
-  }
-  throw new Error(
-    "The provider capability probe changed after instruction preflight; Machdoch blocked the invocation instead of using an unreviewed delivery route.",
-  );
 };
 
 export const materializeCliEnrollment = async (
@@ -1047,8 +1050,8 @@ export const materializeCliEnrollment = async (
   });
 
   try {
-    const [{ probe, plan: probedPlan }, projection] = await Promise.all([
-      probeMatchingCliDeliveryPlan(params),
+    const [{ probe, plan: deliveryPlan }, projection] = await Promise.all([
+      probeCliDeliveryPlan(params),
       projectMcpForProvider(params.provider, params.workspaceRoot, {
         appRun: { id: params.runId, readOnly: params.appReadOnly !== false },
         machdochCliLaunch: params.machdochCliLaunch,
@@ -1106,6 +1109,7 @@ export const materializeCliEnrollment = async (
     };
     const instructionDelivery = createMaterializedInstructionDelivery(
       params,
+      deliveryPlan,
       rendered.route,
       Buffer.byteLength(instructionPayload, "utf8"),
       true,
@@ -1165,7 +1169,7 @@ export const materializeCliEnrollment = async (
         ...params.resolution.budget.advisories,
         ...projection.warnings,
         ...probe.warnings,
-        ...probedPlan.dimensions
+        ...deliveryPlan.dimensions
           .filter((entry) => entry.status !== "satisfied")
           .map((entry) => `${entry.name}: ${entry.detail}`),
       ],
@@ -1176,6 +1180,7 @@ export const materializeCliEnrollment = async (
     return {
       provider: params.provider,
       rootPath,
+      deliveryPlan,
       instructionDelivery,
       instructionRoute: rendered.route,
       mcpProjection: projection,

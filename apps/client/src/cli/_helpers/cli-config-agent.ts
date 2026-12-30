@@ -110,13 +110,13 @@ const GOAL_LIMIT_SETTINGS = {
     key: "goalVerificationMinutes",
     description: "Maximum minutes for one goal check.",
   },
-  "agent-limits.goal-background-wait-minutes": {
-    key: "goalBackgroundWaitMinutes",
-    description: "Minutes a goal waits for background jobs.",
+  "agent-limits.background-wait-minutes": {
+    key: "backgroundWaitMinutes",
+    description: "Minutes a run waits for background jobs.",
   },
-  "agent-limits.goal-usage-wait-minutes": {
-    key: "goalUsageWaitMinutes",
-    description: "Minutes a goal waits for a plan limit to reset; 0 pauses it.",
+  "agent-limits.usage-limit-wait-minutes": {
+    key: "usageLimitWaitMinutes",
+    description: "Minutes a run waits for a plan limit to reset; 0 stops it.",
   },
 } as const;
 

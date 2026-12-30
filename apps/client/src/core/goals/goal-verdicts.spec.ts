@@ -15,6 +15,7 @@ import type {
   TaskExecutionOptions,
   TaskExecutionResult,
 } from "../types.js";
+import type { GoalRequirement } from "../../shared/goals.js";
 import { parseGoalCommand } from "./goal-command.js";
 import { executeWithSessionGoal } from "./goal-execution.js";
 import { parseGoalChecklist } from "./goal-checklist.js";
@@ -50,12 +51,21 @@ const work = (overrides: Partial<TaskExecutionResult> = {}): TaskExecutionResult
 
 const check = (
   decision: "complete" | "continue" | "blocked",
-  requirements: { text: string; status: string; evidence?: string }[] = [],
+  requirements: Array<
+    Omit<GoalRequirement, "evidence"> & { evidence?: string }
+  > = [],
 ): TaskExecutionResult =>
   work({
-    control: { kind: "goal-evaluation", decision },
+    control: {
+      kind: "goal-evaluation",
+      decision,
+      requirements: requirements.map((requirement) => ({
+        evidence: "",
+        ...requirement,
+      })),
+    },
     response: {
-      markdown: `${requirements.length ? `<goal_checklist>${JSON.stringify(requirements)}</goal_checklist>\n` : ""}Finish the rest.`,
+      markdown: "Finish the rest.",
       highlights: [],
       relatedFiles: [],
       verification: [],
@@ -191,7 +201,8 @@ describe("goal checklist", () => {
         verified += 1;
         const requirements = Array.from({ length: 6 }, (_, index) => ({
           text: `R${index}`,
-          status: index < verified ? "verified" : "missing",
+          status:
+            index < verified ? ("verified" as const) : ("missing" as const),
         }));
         return check(verified === 6 ? "complete" : "continue", requirements);
       },
@@ -286,7 +297,7 @@ describe("goal limits", () => {
       stalledPasses: 3,
       verificationMs: 30 * 60_000,
       backgroundWaitMs: 120 * 60_000,
-      usageWaitMs: 360 * 60_000,
+      usageWaitMs: 10_080 * 60_000,
     });
   });
 
@@ -308,7 +319,7 @@ describe("goal limits", () => {
       "/goal --minutes 300 Ship it",
       vi.fn<GoalTurnExecutor>(async (_task, _config, turnOptions) => {
         if (turnOptions.resultProtocol) return check("complete");
-        waits.push(turnOptions.goalBackgroundWaitMs);
+        waits.push(turnOptions.backgroundWaitMs);
         return work();
       }),
     );
@@ -322,7 +333,7 @@ describe("goal limits", () => {
       "/goal Ship it",
       vi.fn<GoalTurnExecutor>(async (_task, _config, turnOptions) => {
         if (turnOptions.resultProtocol) return check("complete");
-        waits.push(turnOptions.goalBackgroundWaitMs);
+        waits.push(turnOptions.backgroundWaitMs);
         return work();
       }),
     );
@@ -457,7 +468,7 @@ describe("plan usage limits", () => {
     config.agentLimits = {
       executorTurns: 64,
       autopilotExecutorIterations: 16,
-      goalUsageWaitMinutes: 0,
+      usageLimitWaitMinutes: 0,
     };
     await run(
       "/goal Ship it",
@@ -468,7 +479,7 @@ describe("plan usage limits", () => {
     );
     const goal = (await readGoalRecord(goalPath())).goal;
     expect(goal?.status).toBe("paused");
-    expect(goal?.reason).toContain("Plan usage limit reached");
+    expect(goal?.reason).toContain("Plan limit reached. It resets at");
   });
 
   it("does not wait for a failure without a plan limit", async () => {

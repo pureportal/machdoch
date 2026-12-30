@@ -262,7 +262,7 @@ describe("goal draft persistence", () => {
     JSON.stringify({
       goalId: null,
       goalObjective: "",
-      objective: "x".repeat(4_001),
+      objective: "x".repeat(8_001),
     }),
   ])("reports invalid stored drafts", (raw) => {
     const consoleError = vi

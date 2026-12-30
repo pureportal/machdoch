@@ -42,6 +42,7 @@ const createHarness = (
       fastMode,
       unattended,
       questionTimeoutMs,
+      sessionCost: { earlierUsd: 0 },
     },
   );
   const receive = (event: Record<string, unknown>) =>

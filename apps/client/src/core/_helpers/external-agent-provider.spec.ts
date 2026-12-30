@@ -125,6 +125,19 @@ const writeStructuredAnswer = (call: SpawnCall, content: string): void => {
   writeCopilotAssistantMessage(call.child, content);
   writeCopilotResult(call.child);
 };
+/** Claude's answer to a run with `--json-schema`. */
+const writeStructuredOutput = (call: SpawnCall, output: unknown): void => {
+  call.child.stdout.write(
+    `${JSON.stringify({
+      type: "result",
+      subtype: "success",
+      is_error: false,
+      num_turns: 1,
+      result: "",
+      structured_output: output,
+    })}\n`,
+  );
+};
 const waitForCondition = async (callback: () => unknown): Promise<void> => {
   await vi.waitFor(callback, { timeout: 15_000 });
 };
@@ -160,6 +173,7 @@ vi.mock("node:child_process", async (importOriginal) => ({
           "--append-system-prompt-file",
           "--append-subagent-system-prompt-file",
           "--autocompact",
+          "--json-schema",
           "--mcp-config",
           "--setting-sources",
           "--strict-mcp-config",
@@ -387,6 +401,7 @@ const createExternalInstructionPlan = (
                 : []),
               "--autocompact",
               "--effort",
+              "--json-schema",
               "--mcp-config",
               "--output-format",
               "--setting-sources",
@@ -719,7 +734,7 @@ describe("maybeExecuteExternalAgentProviderTask", () => {
           status: 0,
           stdout: args.includes("--help")
             ? `${String(help)}\n--bare\n--input-format`
-            : "Claude Code 2.1.269",
+            : "Claude Code 2.1.354",
           stderr: "",
         }) as ReturnType<typeof spawnSync>,
     );
@@ -744,7 +759,7 @@ describe("maybeExecuteExternalAgentProviderTask", () => {
     };
     params.instructionDeliveryPlan = createExternalInstructionPlan(
       params.taskContext.instructionResolution!,
-      "Claude Code 2.1.269",
+      "Claude Code 2.1.354",
       ["--bare", "--input-format"],
     );
     const pending = maybeExecuteExternalAgentProviderTask(params);
@@ -876,7 +891,7 @@ describe("maybeExecuteExternalAgentProviderTask", () => {
           return;
         }
 
-        await vi.advanceTimersByTimeAsync(55 * 60 * 1_000);
+        await vi.advanceTimersByTimeAsync(115 * 60 * 1_000);
         if (process.platform === "win32") {
           expect(spawnCalls[1]).toMatchObject({ executable: "taskkill" });
           spawnCalls[1]?.child.emit("close", 0, null);
@@ -887,7 +902,7 @@ describe("maybeExecuteExternalAgentProviderTask", () => {
         await expect(pending).resolves.toMatchObject({
           status: "blocked",
           summary: expect.stringContaining(
-            "still waiting for background jobs after an hour",
+            "still waiting for background jobs after 2 hours",
           ),
           response: { markdown: "Still in progress." },
         });
@@ -909,7 +924,7 @@ describe("maybeExecuteExternalAgentProviderTask", () => {
       maybeExecuteExternalAgentProviderTask(params),
     ).resolves.toMatchObject({
       status: "blocked",
-      reason: expect.stringContaining("2.1.139"),
+      reason: expect.stringContaining("2.1.354"),
     });
     expect(spawnCalls).toHaveLength(0);
   });
@@ -1433,8 +1448,10 @@ describe("maybeExecuteExternalAgentProviderTask", () => {
         expect(call.args).toContain("features.multi_agent=false");
         expect(call.args).toContain("agents.enabled=false");
       }
-      if (provider === "claude-cli")
+      if (provider === "claude-cli") {
         expect(call.args).toContain("--disallowedTools");
+        expect(call.args).toContain("--json-schema");
+      }
       if (provider === "copilot-cli")
         expect(call.args).toContain(
           "--excluded-tools=task,read_agent,write_agent,list_agents",
@@ -1443,14 +1460,21 @@ describe("maybeExecuteExternalAgentProviderTask", () => {
         provider,
         call,
       );
-      expect(systemInstructions).toContain(
-        "exactly one Machdoch control record",
-      );
+      expect(
+        systemInstructions.includes("exactly one Machdoch control record"),
+      ).toBe(provider !== "claude-cli");
       expect(systemInstructions).toContain(
         'Write your final answer to the user in "English"',
       );
 
-      writeStructuredAnswer(call, `Completed delegated work.\n${doneLine}`);
+      if (provider === "claude-cli") {
+        writeStructuredOutput(call, {
+          answer: "Completed delegated work.",
+          control: { kind: "ralph-iteration", decision: "DONE" },
+        });
+      } else {
+        writeStructuredAnswer(call, `Completed delegated work.\n${doneLine}`);
+      }
       call.child.emit("close", 0, null);
 
       const result = await resultPromise;

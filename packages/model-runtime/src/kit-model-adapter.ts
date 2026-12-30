@@ -21,6 +21,7 @@ import { normalizeModelId } from "./normalize-model-id.ts";
 import { resolveProviderPromptCacheKey } from "./provider-prompt-cache.ts";
 import { assertReasoningExecutionModeSupportedForProviderModel } from "./reasoning-execution-modes.ts";
 import { assertReasoningModeSupportedForProviderModel } from "./reasoning-modes.ts";
+import { retryLostAnswer } from "./retry-lost-answer.ts";
 import type {
   AgentModelAdapter,
   AgentModelContinueParams,
@@ -46,6 +47,7 @@ const KIT_PROVIDERS = {
   local: "compatible",
 } as const satisfies Record<AdapterProvider, AiProvider>;
 const NATIVE_SUBAGENT_LIMIT = 4;
+const RETRY_DELAY_MS = 2_000;
 const ADAPTIVE_THINKING_MODEL =
   /^claude-(?:(?:fable|mythos|opus|sonnet|haiku)-5|5-(?:fable|mythos|opus|sonnet|haiku)|opus-4-[678]|4-[678]-opus|sonnet-4-6|4-6-sonnet|mythos-preview)(?:-|$)/u;
 
@@ -68,18 +70,18 @@ function effortOf(
   return reasoning === "ultra" ? "max" : reasoning;
 }
 
+const usesClaudeApi = (provider: AdapterProvider, model: string): boolean =>
+  provider === "anthropic" ||
+  (provider === "langdock" && model.trim().toLowerCase().startsWith("claude-"));
+
 function toolChoiceOf(
   connection: AdapterConnection,
   start: AgentModelStartParams,
 ): AiToolChoice | undefined {
   if (!start.tools.length) return undefined;
   const choice = start.toolChoice ?? "required";
-  const anthropicRoute =
-    connection.provider === "anthropic" ||
-    (connection.provider === "langdock" &&
-      start.model.trim().toLowerCase().startsWith("claude-"));
   return choice === "required" &&
-    anthropicRoute &&
+    usesClaudeApi(connection.provider, start.model) &&
     ADAPTIVE_THINKING_MODEL.test(normalizeModelId(start.model))
     ? "auto"
     : choice;
@@ -180,6 +182,7 @@ export class KitModelAdapter implements AgentModelAdapter {
   ): Promise<AgentModelTurn> {
     if (!this.start || !this.history.length)
       throw new Error("The model adapter cannot continue before it starts.");
+    const { model } = this.start;
     for (const result of params.toolResults)
       send(params.onStreamEvent, {
         type: "tool-result",
@@ -190,21 +193,28 @@ export class KitModelAdapter implements AgentModelAdapter {
         ...(result.isError ? { isError: true } : {}),
         ...(result.content ? { content: result.content } : {}),
       });
-    this.history = this.historyWith(
-      this.start.model,
-      params.toolResults.map(toolMessage),
-    );
+    this.history = this.historyWith(model, [
+      ...params.toolResults.map(toolMessage),
+      ...(params.userMessages ?? []).map(
+        (content): AiMessage => ({
+          role: "user",
+          content,
+        }),
+      ),
+    ]);
     return this.turn(this.start, {}, { ...params, operation: "continueTurn" });
   }
 
-  private historyWith(model: string, results: AiMessage[]): AiMessage[] {
-    const contextTokens =
-      this.connection.provider === "local"
-        ? getModelContextWindowTokens(this.connection.provider, model)
-        : null;
+  private historyWith(model: string, added: AiMessage[]): AiMessage[] {
+    const { provider } = this.connection;
+    const contextTokens = getModelContextWindowTokens(provider, model);
     return contextTokens === null
-      ? [...this.history, ...results]
-      : limitChatHistory(this.history, results, this.usedTokens, contextTokens);
+      ? [...this.history, ...added]
+      : limitChatHistory(this.history, added, {
+          usedTokens: this.usedTokens,
+          contextTokens,
+          replayNeedsWholeHistory: usesClaudeApi(provider, model),
+        });
   }
 
   private request(start: AgentModelStartParams): AiRequest {
@@ -254,9 +264,13 @@ export class KitModelAdapter implements AgentModelAdapter {
         name: tool.name,
         description: tool.description,
         inputSchema: tool.inputSchema,
-        ...(tool.strict === false ? { strict: false } : {}),
+        // Claude rejects requests with many strict tools or with schemas that
+        // set number limits. Machdoch checks every call's arguments itself.
+        ...(tool.strict === false || usesClaudeApi(provider, model)
+          ? { strict: false }
+          : {}),
       })),
-      ...(toolChoice ? { toolChoice, parallelToolCalls: false } : {}),
+      ...(toolChoice ? { toolChoice } : {}),
       ...(start.structuredOutput
         ? {
             outputSchema: start.structuredOutput.schema as Record<
@@ -279,12 +293,19 @@ export class KitModelAdapter implements AgentModelAdapter {
   ): Promise<AgentModelTurn> {
     const provider = this.connection.provider;
     const stream = call.onStreamEvent;
-    const answer = new FinalAnswerSnapshots();
+    let answer = new FinalAnswerSnapshots();
+    let streamedCharacters = 0;
     let attempt = 1;
     let attemptStartedAt = Date.now();
+    const retractAnswer = (): void => {
+      const retracted = answer.retract();
+      if (retracted)
+        send(stream, { type: "final-answer", provider, snapshot: retracted });
+    };
     const onEvent = (event: AiEvent): void => {
       switch (event.type) {
         case "text":
+          streamedCharacters += event.delta.length;
           send(stream, { type: "text-delta", provider, delta: event.delta });
           if (event.phase === "final") {
             const snapshot = answer.append(event.delta);
@@ -326,8 +347,17 @@ export class KitModelAdapter implements AgentModelAdapter {
             ok: false,
             errorName: event.code,
           });
-          attempt = event.attempt + 1;
+          attempt += 1;
           attemptStartedAt = Date.now() + event.delayMs;
+          retractAnswer();
+          answer = new FinalAnswerSnapshots();
+          if (streamedCharacters > 0)
+            send(stream, {
+              type: "text-retracted",
+              provider,
+              characters: streamedCharacters,
+            });
+          streamedCharacters = 0;
           return;
         default:
           return;
@@ -344,7 +374,7 @@ export class KitModelAdapter implements AgentModelAdapter {
       };
       result = await (this.connection.provider === "local"
         ? runLocalModel(this.connection, request)
-        : run(request));
+        : retryLostAnswer(request, RETRY_DELAY_MS, () => run(request)));
     } catch (error) {
       call.onRequestAttempt?.({
         provider,
@@ -356,9 +386,7 @@ export class KitModelAdapter implements AgentModelAdapter {
           ? { errorName: error.name, errorMessage: error.message }
           : {}),
       });
-      const retracted = answer.retract();
-      if (retracted)
-        send(stream, { type: "final-answer", provider, snapshot: retracted });
+      retractAnswer();
       send(stream, {
         type: "error",
         provider,

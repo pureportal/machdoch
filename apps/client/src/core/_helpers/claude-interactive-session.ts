@@ -32,7 +32,10 @@ import {
   type AgentTaskControlHandlers,
 } from "./agent-task-control-server.js";
 import { isClaudeLoginRefreshBusy } from "./claude-authentication-failure.js";
-import { ClaudeLiveEventReader } from "./claude-live-events.js";
+import {
+  ClaudeLiveEventReader,
+  type ClaudeSessionCost,
+} from "./claude-live-events.js";
 import {
   ClaudeCliOutputDecoder,
   UNCHANGED_ANSWER_MARKER,
@@ -121,6 +124,7 @@ export class ClaudeInteractiveSession implements InteractiveAgentSession {
   private readonly jobsAskedToStop = new Set<string>();
   private carriedModelCalls = 0;
   private carriedUsage: AgentModelStreamUsage | undefined;
+  private readonly unreadUrgentSteers = new Set<string>();
   private readonly requestedFastMode: boolean;
   private readonly answersQuestions: boolean;
   private readonly questionTimeout: QuestionTimeout;
@@ -136,6 +140,7 @@ export class ClaudeInteractiveSession implements InteractiveAgentSession {
       unattended?: boolean;
       backgroundWaitMs?: number | undefined;
       questionTimeoutMs?: number | undefined;
+      sessionCost: ClaudeSessionCost;
     },
   ) {
     this.output = new ClaudeCliOutputDecoder(
@@ -165,9 +170,9 @@ export class ClaudeInteractiveSession implements InteractiveAgentSession {
       },
       publish,
     );
-    this.events = new ClaudeLiveEventReader(this.live);
+    this.events = new ClaudeLiveEventReader(this.live, options.sessionCost);
     this.controls = {
-      steer: (text) => this.steer(text),
+      steer: (text, options) => this.steer(text, options?.urgent === true),
       interrupt: () => {
         if (!this.interrupt()) {
           throw new AgentControlRequestError("The turn has already finished.");
@@ -237,13 +242,14 @@ export class ClaudeInteractiveSession implements InteractiveAgentSession {
     this.loginRefreshRetryTimer = undefined;
   }
 
-  private steer(text: string): void {
+  private steer(text: string, urgent: boolean): void {
     if (this.turnFinished || this.inputClosed) throw turnFinishedError();
     this.cancelLoginRefreshRetry();
     const id = randomUUID();
     // Claude echoes the message once the turn takes it in (--replay-user-messages).
     this.live.recordSteer(id, text, "pending");
-    this.sendUser(text, "next");
+    if (urgent) this.unreadUrgentSteers.add(text);
+    this.sendUser(text, urgent ? "now" : "next");
   }
 
   private answer(questionId: string, answers: Record<string, string>): void {
@@ -370,8 +376,10 @@ export class ClaudeInteractiveSession implements InteractiveAgentSession {
     if (type === "user" && event.isReplay === true) {
       // An echoed steering message or job notice: the turn has now read it.
       const message = isRecord(event.message) ? event.message : {};
-      if (typeof message.content === "string")
+      if (typeof message.content === "string") {
+        this.unreadUrgentSteers.delete(message.content);
         this.live.confirmSteer(message.content);
+      }
       mergeOutputUpdate(update, this.output.pushEvent(event));
       return;
     }
@@ -384,7 +392,8 @@ export class ClaudeInteractiveSession implements InteractiveAgentSession {
     }
     if (
       type === "result" &&
-      (this.continueAfterTurnLimit(event) ||
+      (this.continueWithUrgentSteer(event) ||
+        this.continueAfterTurnLimit(event) ||
         this.retryAfterLoginRefreshBusy(event))
     )
       return;
@@ -582,6 +591,21 @@ export class ClaudeInteractiveSession implements InteractiveAgentSession {
     }
   }
 
+  private carryUsage(event: Record<string, unknown>): void {
+    this.carriedModelCalls += readNumber(event, "num_turns") ?? 0;
+    this.carriedUsage = addUsage(
+      this.carriedUsage,
+      normalizeAnthropicUsage(event.usage),
+    );
+  }
+
+  /** An urgent message ends the turn it interrupts; its own turn follows. */
+  private continueWithUrgentSteer(event: Record<string, unknown>): boolean {
+    if (this.unreadUrgentSteers.size === 0 || this.interrupted) return false;
+    this.carryUsage(event);
+    return true;
+  }
+
   /**
    * `--max-turns` ends a prompt with the work unfinished, but the session
    * keeps its context, so another prompt resumes it with a fresh turn budget.
@@ -596,11 +620,7 @@ export class ClaudeInteractiveSession implements InteractiveAgentSession {
     )
       return false;
     this.continuations += 1;
-    this.carriedModelCalls += readNumber(event, "num_turns") ?? 0;
-    this.carriedUsage = addUsage(
-      this.carriedUsage,
-      normalizeAnthropicUsage(event.usage),
-    );
+    this.carryUsage(event);
     this.live.addNotice(
       "info",
       `Claude used its turns for this step; continuing where it stopped (${limit === null ? this.continuations : `${this.continuations} of ${limit}`}).`,

@@ -1,3 +1,4 @@
+import { MAX_GOAL_OBJECTIVE_CHARS } from "@machdoch/fleet-protocol/runtime-options";
 import type { CloudActor } from "../../../lib/cloud-contract";
 import { issueInputSchema } from "../../../lib/cloud-contract";
 import type {
@@ -1063,7 +1064,9 @@ export class CloudAutomationExecutor {
                 ),
               ].join("\n\n")
             : prompt,
-        goalObjective: action.goal ? prompt.slice(0, 4_000) : null,
+        goalObjective: action.goal
+          ? prompt.slice(0, MAX_GOAL_OBJECTIVE_CHARS)
+          : null,
       },
       AbortSignal.timeout(60_000),
     );

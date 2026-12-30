@@ -110,6 +110,7 @@ export function resetTemporaryFleetPackSettings(
 
 export interface FleetCliSession {
   id: string;
+  branchedFromSessionId?: string;
   title: string;
   specialKind?: "pose";
   poseScene?: MediaPoseMap;
@@ -320,6 +321,7 @@ const parseSession = (value: unknown): FleetCliSession => {
   if (
     !isRecord(value) ||
     !hasOnlyKeys(value, required, [
+      "branchedFromSessionId",
       "specialKind",
       "poseScene",
       "archivedAt",
@@ -333,6 +335,8 @@ const parseSession = (value: unknown): FleetCliSession => {
       "temporaryPackSettings",
     ]) ||
     !boundedString(value.id, 240) ||
+    (value.branchedFromSessionId !== undefined &&
+      !boundedString(value.branchedFromSessionId, 240)) ||
     !boundedString(value.title, 12_000) ||
     (value.specialKind !== undefined && value.specialKind !== "pose") ||
     (value.poseScene !== undefined &&
@@ -386,6 +390,9 @@ const parseSession = (value: unknown): FleetCliSession => {
   }
   return {
     id: value.id,
+    ...(value.branchedFromSessionId !== undefined
+      ? { branchedFromSessionId: value.branchedFromSessionId }
+      : {}),
     title: value.title,
     ...(value.specialKind === "pose" ? { specialKind: "pose" as const } : {}),
     ...(value.specialKind === "pose" && isMediaPoseMap(value.poseScene)

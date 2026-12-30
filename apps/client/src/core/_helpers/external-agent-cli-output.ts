@@ -1,5 +1,6 @@
 import type { AgentModelStreamUsage } from "@machdoch/model-runtime/types";
 import { normalizeAnthropicUsage } from "@machdoch/model-runtime/anthropic-usage";
+import { redactSecrets } from "./redact-secrets.js";
 
 const MAX_JSON_LINE_CHARS = 2_000_000;
 const MAX_DIAGNOSTIC_LINES = 20;
@@ -20,6 +21,7 @@ const isUnchangedAnswer = (text: string): boolean =>
 export const CLAUDE_FINAL_ANSWER_INSTRUCTIONS = [
   "Only your last message reaches the user as your answer.",
   "Before your final answer, stop background tasks and monitors you no longer need with TaskStop; the run stays open until they finish, and ending their processes another way can leave them running.",
+  "Background tasks end with the run. Start anything that must keep running after your answer, such as an app or a server, with the Machdoch start_detached_command tool.",
   `When a background task notification or a stop hook such as the goal check prompts you after your final answer and that answer still stands, reply with only ${UNCHANGED_ANSWER_MARKER}. Otherwise write the complete final answer again with what changed, because it replaces the earlier one.`,
 ].join("\n");
 
@@ -184,7 +186,7 @@ abstract class JsonLineOutputDecoder {
   private recordToolEvidence(event: unknown): void {
     if (this.captureToolEvidence)
       this.toolEvidence =
-        `${this.toolEvidence}\n${JSON.stringify(event).slice(-12_000)}`.slice(
+        `${this.toolEvidence}\n${redactSecrets(JSON.stringify(event)).slice(-12_000)}`.slice(
           -32_000,
         );
   }

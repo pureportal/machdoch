@@ -1,3 +1,4 @@
+import { MAX_GOAL_OBJECTIVE_CHARS } from "@machdoch/fleet-protocol/runtime-options";
 import { ToolUnavailableError } from "@pureportal/host";
 import { automationMarker } from "../../../lib/git-events";
 import {
@@ -169,7 +170,9 @@ export class CloudAgentActions {
         workspace: action.workspace,
         title: action.sessionTitle,
         prompt,
-        goalObjective: action.goal ? action.prompt.slice(0, 4_000) : null,
+        goalObjective: action.goal
+          ? action.prompt.slice(0, MAX_GOAL_OBJECTIVE_CHARS)
+          : null,
       },
       AbortSignal.timeout(60_000),
     );

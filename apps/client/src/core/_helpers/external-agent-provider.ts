@@ -26,6 +26,8 @@ import type {
   TaskExecutionProgress,
   TaskExecutionResult,
   TaskExecutionSection,
+  TaskReminder,
+  TaskResultProtocol,
 } from "../types.js";
 import { getDiscoveredModelCapabilities } from "@machdoch/model-runtime/model-capabilities";
 import {
@@ -38,7 +40,10 @@ import {
   createInteractiveAgentSession,
   type InteractiveCommandSpec,
 } from "./agent-interactive-sessions.js";
-import { startAgentTaskControlServer } from "./agent-task-control-server.js";
+import {
+  AgentControlRequestError,
+  startAgentTaskControlServer,
+} from "./agent-task-control-server.js";
 import { requestRunCancellation } from "./run-cancellation.js";
 import {
   FOLLOW_UP_SUGGESTION_INSTRUCTIONS,
@@ -57,6 +62,7 @@ import {
   normalizeFinalSummary,
 } from "./agent-runtime-shared.js";
 import {
+  resolveGoalLimits,
   resolveQuestionTimeoutMs,
   type AgentLoopState,
   type ModelDrivenExecutionParams,
@@ -65,14 +71,15 @@ import type { PreparedConversationPromptContext } from "./conversation-prompt-co
 import { describeMomentBeforeDelivery } from "./delivery-timing.js";
 import { createReleaseStagePromptSection } from "../release-stages.js";
 import {
+  createStructuredResultSchema,
   createExternalAgentResultProtocolInstructions,
+  parseStructuredResult,
   parseExternalAgentProtocolResult,
 } from "./external-agent-result-protocol.js";
 import { normalizeLocalCommandCwd } from "./process-execution.js";
 import { createTextSection, limitText } from "./runtime-text.js";
 import {
   assertInstructionDeliveryReceiptCertain,
-  assertNativeSubagentInstructionDelivery,
   createInstructionDeliveryReceipt,
 } from "../instruction-system/delivery.js";
 import { canonicalDigest } from "../instruction-system/normalization.js";
@@ -91,7 +98,6 @@ import {
   CLAUDE_FINAL_ANSWER_INSTRUCTIONS,
   ClaudeCliOutputDecoder,
   CodexCliOutputDecoder,
-  DEFAULT_BACKGROUND_WAIT_MS,
   type ExternalAgentCliOutputDecoder,
   type ExternalAgentCliOutputUpdate,
 } from "./external-agent-cli-output.js";
@@ -112,6 +118,7 @@ import { MACHDOCH_AGENT_SESSION_GUIDANCE } from "./machdoch-session-tool-definit
 import { isRunControlAvailable } from "./run-tool-definitions.js";
 import { startLocalMcpHost, type LocalMcpEndpoint } from "../local-mcp/http.js";
 import { upsertMemoryUpdate } from "./agent-runtime-shared.js";
+import { scheduleReminders } from "./turn-inbox.js";
 
 export interface SpawnedAgentResult {
   exitCode: number | null;
@@ -414,7 +421,7 @@ const createExternalAgentOperatingInstructions = (
 
 const createExternalAgentCompletionContract = (
   delegationMode: ExternalAgentDelegationMode,
-  resultProtocol: ModelDrivenExecutionParams["resultProtocol"],
+  textResultProtocol: TaskResultProtocol | undefined,
   poseChat = false,
 ): string[] => {
   const completionInstructions = poseChat
@@ -437,8 +444,8 @@ const createExternalAgentCompletionContract = (
 
   return [
     ...completionInstructions,
-    ...(resultProtocol
-      ? createExternalAgentResultProtocolInstructions(resultProtocol)
+    ...(textResultProtocol
+      ? createExternalAgentResultProtocolInstructions(textResultProtocol)
       : []),
   ];
 };
@@ -448,7 +455,7 @@ const createExternalAgentSystemInstructions = (
   runtimeSystemPromptSections: readonly string[],
   providerLabel: string,
   delegationMode: ExternalAgentDelegationMode,
-  resultProtocol: ModelDrivenExecutionParams["resultProtocol"],
+  textResultProtocol: TaskResultProtocol | undefined,
   workspacePresenceAvailable: boolean,
   questions: ExternalAgentQuestionPolicy,
   poseChat = false,
@@ -478,7 +485,7 @@ const createExternalAgentSystemInstructions = (
     "Completion contract:",
     ...createExternalAgentCompletionContract(
       delegationMode,
-      resultProtocol,
+      textResultProtocol,
       poseChat,
     ).map((line) => `- ${line}`),
   ]
@@ -600,6 +607,12 @@ export const assertWindowsCommandLineLength = (
     `The delegated provider invocation needs ${commandLength} Windows command-line characters, exceeding Machdoch's portable ${limit}-character ${usesCommandShell ? "cmd.exe wrapper" : "CreateProcess"} bound. Reduce the number or path length of attachments.`,
   );
 };
+
+/** `cmd.exe` joins arguments with spaces and drops quotes that are not escaped. */
+const quoteWindowsCommandShellArgument = (argument: string): string =>
+  /[\s"]/u.test(argument) || argument === ""
+    ? `"${argument.replace(/(\\*)"/gu, '$1$1\\"').replace(/\\+$/u, "$&$&")}"`
+    : argument;
 
 const assertSafeWindowsCommandShellInvocation = (
   executable: string,
@@ -1061,6 +1074,7 @@ const createActionOutputBatcher = (
 
 export interface InteractiveRunOptions {
   create(io: InteractiveSessionIo): InteractiveAgentSession;
+  reminders?: readonly TaskReminder[] | undefined;
   /** Receives the run's control endpoint, then `null` once the turn has ended. */
   onControlEndpoint?(endpoint: AgentControlEndpoint | null): void;
 }
@@ -1093,6 +1107,7 @@ export const runExternalAgentCommand = async (
     );
   }
   let interactiveSession: InteractiveAgentSession | undefined;
+  let stopReminders: (() => void) | undefined;
   // Only an attended run, whose host listens for the endpoint, takes input.
   const controlServer = interactive?.onControlEndpoint
     ? await startAgentTaskControlServer({
@@ -1118,6 +1133,7 @@ export const runExternalAgentCommand = async (
   try {
     return await runExternalAgentProcess();
   } finally {
+    stopReminders?.();
     interactiveSession?.dispose();
     releaseControl();
   }
@@ -1128,14 +1144,19 @@ export const runExternalAgentCommand = async (
       const childEnv = createChildEnv(provider, enrollmentEnv);
       assertSafeWindowsCommandShellInvocation(executable, args);
 
-      const child = spawn(executable, args, {
-        cwd,
-        env: childEnv,
-        detached: process.platform !== "win32",
-        shell: shouldUseShellForExecutable(executable),
-        stdio: ["pipe", "pipe", "pipe"],
-        windowsHide: true,
-      });
+      const shell = shouldUseShellForExecutable(executable);
+      const child = spawn(
+        shell ? quoteWindowsCommandShellArgument(executable) : executable,
+        shell ? args.map(quoteWindowsCommandShellArgument) : args,
+        {
+          cwd,
+          env: childEnv,
+          detached: process.platform !== "win32",
+          shell,
+          stdio: ["pipe", "pipe", "pipe"],
+          windowsHide: true,
+        },
+      );
       const stderr: BoundedOutputBuffer = { text: "", truncated: false };
       interactiveSession = interactive?.create({
         write: (message) => {
@@ -1673,6 +1694,21 @@ export const runExternalAgentCommand = async (
       if (interactiveSession && !abortError) {
         try {
           interactiveSession.start();
+          const { controls } = interactiveSession;
+          const remind = async ({
+            text,
+            urgent = false,
+          }: TaskReminder): Promise<void> => {
+            try {
+              await controls.steer?.(text, { urgent });
+            } catch (error) {
+              if (!(error instanceof AgentControlRequestError)) throw error;
+            }
+          };
+          stopReminders = scheduleReminders(
+            interactive?.reminders ?? [],
+            (reminder) => void remind(reminder),
+          );
           if (controlServer) {
             // Advertise what this session accepts (a Codex review cannot be steered).
             interactive?.onControlEndpoint?.({
@@ -1711,9 +1747,10 @@ export const runExternalAgentCommand = async (
   }
 };
 
-const formatBackgroundWait = (waitMs: number | undefined): string => {
-  const minutes = Math.round((waitMs ?? DEFAULT_BACKGROUND_WAIT_MS) / 60_000);
-  return minutes === 60 ? "an hour" : `${minutes} minutes`;
+const formatBackgroundWait = (waitMs: number): string => {
+  const minutes = Math.round(waitMs / 60_000);
+  if (minutes === 60) return "an hour";
+  return minutes % 60 === 0 ? `${minutes / 60} hours` : `${minutes} minutes`;
 };
 
 interface ExternalAgentCommand {
@@ -1750,6 +1787,8 @@ interface ExternalAgentCommandFactoryParams {
   };
   /** Keeps this conversation so the chat's next run can continue it. */
   providerSession?: { resumeId?: string; newSessionId: string };
+  resultProtocol?: TaskResultProtocol;
+  maxCostUsd?: number;
 }
 
 type ExternalAgentDelegationMode =
@@ -2133,6 +2172,25 @@ const createCodexCommand = ({
   return { ...command, input: prompt };
 };
 
+const isVersionAtLeast = (
+  text: string | undefined,
+  required: readonly [number, number, number],
+): boolean => {
+  const version = /\b(\d+)\.(\d+)\.(\d+)\b/u.exec(text ?? "");
+  if (!version) return false;
+  for (const [index, part] of required.entries()) {
+    const actual = Number(version[index + 1]);
+    if (actual !== part) return actual > part;
+  }
+  return true;
+};
+
+/** Models Claude Code may use for a turn while the chosen one is overloaded. */
+const getClaudeFallbackModels = (model: string): string | undefined => {
+  if (/fable/iu.test(model)) return "opus,sonnet";
+  return /opus/iu.test(model) ? "sonnet" : undefined;
+};
+
 const createClaudeCommand = ({
   config,
   prompt,
@@ -2146,20 +2204,18 @@ const createClaudeCommand = ({
   agentFeatures,
   delegationMode,
   providerSession,
+  resultProtocol,
+  maxCostUsd,
 }: ExternalAgentCommandFactoryParams): ExternalAgentCommand => {
-  if (nativeGoal) {
-    const version = /\b(\d+)\.(\d+)\.(\d+)\b/u.exec(providerVersion ?? "");
-    if (
-      !version ||
-      Number(version[1]) < 2 ||
-      (Number(version[1]) === 2 &&
-        (Number(version[2]) < 1 ||
-          (Number(version[2]) === 1 && Number(version[3]) < 139)))
-    ) {
-      throw new Error(
-        "Native goals require Claude Code 2.1.139 or later. Upgrade Claude Code or choose Machdoch mode.",
-      );
-    }
+  if (nativeGoal && !isVersionAtLeast(providerVersion, [2, 1, 354])) {
+    throw new Error(
+      "Native goals require Claude Code 2.1.354 or later. Upgrade Claude Code or choose Machdoch mode.",
+    );
+  }
+  if (resultProtocol && !providerFeatures.includes("--json-schema")) {
+    throw new Error(
+      "The selected Claude CLI does not expose --json-schema. Upgrade Claude Code.",
+    );
   }
   const model = resolveClaudeCliModelForContextWindow(
     config.model,
@@ -2171,6 +2227,13 @@ const createClaudeCommand = ({
     config.model,
   )?.tokens;
   const effort = mapReasoningToClaudeCliEffort(config.model, config.reasoning);
+  const fallbackModels = providerFeatures.includes("--fallback-model")
+    ? getClaudeFallbackModels(config.model)
+    : undefined;
+  const budgetUsd =
+    maxCostUsd !== undefined && providerFeatures.includes("--max-budget-usd")
+      ? maxCostUsd
+      : undefined;
   if (
     !providerFeatures.includes("--output-format") ||
     !providerFeatures.includes("--verbose")
@@ -2228,6 +2291,16 @@ const createClaudeCommand = ({
       ? enrollmentArgs.filter((argument) => argument !== "--bare")
       : enrollmentArgs),
     ...(fastMode ? ["--settings", JSON.stringify({ fastMode: true })] : []),
+    ...(fallbackModels ? ["--fallback-model", fallbackModels] : []),
+    ...(budgetUsd !== undefined
+      ? ["--max-budget-usd", budgetUsd.toFixed(4)]
+      : []),
+    ...(resultProtocol
+      ? [
+          "--json-schema",
+          JSON.stringify(createStructuredResultSchema(resultProtocol)),
+        ]
+      : []),
   ];
   // A native goal runs its whole loop in this one invocation, so the
   // per-task turn cap would cut it off; the goal's own budgets bound it.
@@ -2301,6 +2374,10 @@ const createClaudeCommand = ({
         ? [`auto-compact window: ${autoCompactTokens} tokens`]
         : []),
       ...(maxTurns !== undefined ? [`max turns: ${maxTurns}`] : []),
+      ...(fallbackModels ? [`fallback models: ${fallbackModels}`] : []),
+      ...(budgetUsd !== undefined
+        ? [`cost limit: $${budgetUsd.toFixed(2)}`]
+        : []),
       ...(turnLimitContinuations !== 0
         ? [
             `turn limit continuations: ${turnLimitContinuations ?? "unlimited"}`,
@@ -2674,7 +2751,12 @@ const getProviderSessionTarget = (
     (params.taskContext.executionRole ?? "executor") === "executor" &&
     !params.conversationContext?.agentFeatures?.reviewChanges &&
     getExternalAgentDelegationMode(params) === "full-access"
-    ? { chatSessionId, workspaceRoot: normalizeLocalCommandCwd(params.config.workspaceRoot) }
+    ? {
+        chatSessionId,
+        workspaceRoot: normalizeLocalCommandCwd(params.config.workspaceRoot),
+        branchedFromSessionId:
+          params.conversationContext?.branchedFromSessionId,
+      }
     : undefined;
 };
 
@@ -2757,6 +2839,9 @@ const executeExternalAgentCliTask = async (
   const attended =
     params.conversationContext?.agentFeatures?.liveControl === true;
   const questionTimeoutMs = resolveQuestionTimeoutMs(executionConfig);
+  const backgroundWaitMs =
+    params.backgroundWaitMs ??
+    resolveGoalLimits(executionConfig).backgroundWaitMs;
   const runtimeSystemInstructions = createExternalAgentSystemInstructions(
     executionConfig,
     [
@@ -2812,7 +2897,8 @@ const executeExternalAgentCliTask = async (
     ],
     providerLabel,
     delegationMode,
-    params.resultProtocol,
+    // Claude Code enforces the result schema itself.
+    provider === "claude-cli" ? undefined : params.resultProtocol,
     workspacePresence !== undefined,
     {
       answerable: attended && !params.nativeGoal,
@@ -2824,11 +2910,11 @@ const executeExternalAgentCliTask = async (
     params.scopedWorkerToolDefinitions !== undefined,
   );
   const resolution = params.taskContext.instructionResolution;
-  const instructionPlan = params.instructionDeliveryPlan;
+  const requestedPlan = params.instructionDeliveryPlan;
   if (
     !resolution ||
-    !instructionPlan ||
-    instructionPlan.resolutionId !== resolution.resolutionId
+    !requestedPlan ||
+    requestedPlan.resolutionId !== resolution.resolutionId
   ) {
     return createExecutionResult(
       {
@@ -2845,9 +2931,6 @@ const executeExternalAgentCliTask = async (
   }
   let enrollment: MaterializedCliEnrollment;
   try {
-    if (params.preparedConversationContext.parallelAgentMode === "native") {
-      assertNativeSubagentInstructionDelivery(instructionPlan);
-    }
     enrollment = await materializeCliEnrollment({
       appReadOnly: params.config.mode !== "machdoch",
       provider,
@@ -2855,7 +2938,9 @@ const executeExternalAgentCliTask = async (
       runId: params.runId ?? `external-${Date.now()}-${process.pid}`,
       workspaceRoot: executionConfig.workspaceRoot,
       resolution,
-      deliveryPlan: instructionPlan,
+      deliveryPlan: requestedPlan,
+      nativeSubagents:
+        params.preparedConversationContext.parallelAgentMode === "native",
       runtimeSystemInstructions,
       machdochCliLaunch: resolveMachdochCliLaunch(),
       localMcp,
@@ -2879,8 +2964,8 @@ const executeExternalAgentCliTask = async (
         metadata: {
           instructionResolutionId: resolution.resolutionId,
           instructionCanonicalDigest: resolution.canonicalDigest,
-          instructionDeliveryPlanId: instructionPlan.planId,
-          instructionDeliveryGrade: instructionPlan.grade,
+          instructionDeliveryPlanId: requestedPlan.planId,
+          instructionDeliveryGrade: requestedPlan.grade,
         },
         outputSections: [
           ...params.contextSections,
@@ -2895,6 +2980,7 @@ const executeExternalAgentCliTask = async (
     );
   }
 
+  const instructionPlan = enrollment.deliveryPlan;
   const copilotTelemetryPath =
     provider === "copilot-cli"
       ? join(enrollment.rootPath, "copilot-otel.jsonl")
@@ -2949,6 +3035,12 @@ const executeExternalAgentCliTask = async (
       nativeSubagents:
         params.preparedConversationContext.parallelAgentMode === "native",
       ...(params.nativeGoal ? { nativeGoal: params.nativeGoal } : {}),
+      ...(params.resultProtocol
+        ? { resultProtocol: params.resultProtocol }
+        : {}),
+      ...(params.maxCostUsd !== undefined
+        ? { maxCostUsd: params.maxCostUsd }
+        : {}),
       ...(enrollment.manifest.providerVersion
         ? { providerVersion: enrollment.manifest.providerVersion }
         : {}),
@@ -3136,16 +3228,18 @@ const executeExternalAgentCliTask = async (
   };
   let lastLive: AgentLiveState | undefined;
   let sessionSave: Promise<void> = Promise.resolve();
-  const saveProviderSession = (sessionId: string): void => {
+  let providerSessionId = sessionPlan?.resumeId ?? sessionPlan?.newSessionId;
+  const saveProviderSession = (sessionId: string, costUsd?: number): void => {
     if (!sessionPlan) return;
+    providerSessionId = sessionId;
     sessionSave = sessionSave
-      .then(() => sessionPlan.save(sessionId))
+      .then(() => sessionPlan.save(sessionId, costUsd))
       .catch((error: unknown) => {
         console.error("Could not save the provider session", error);
       });
   };
-  if (sessionPlan && provider === "claude-cli") {
-    saveProviderSession(sessionPlan.resumeId ?? sessionPlan.newSessionId);
+  if (providerSessionId && provider === "claude-cli") {
+    saveProviderSession(providerSessionId);
   }
   const interactiveOptions: InteractiveRunOptions | undefined = interactiveSpec
     ? {
@@ -3161,11 +3255,20 @@ const executeExternalAgentCliTask = async (
               model: executionConfig.model,
               captureEvidence: params.captureGoalEvidence === true,
               unattended: !attended,
-              backgroundWaitMs: params.goalBackgroundWaitMs,
+              backgroundWaitMs,
               questionTimeoutMs,
-              onProviderSessionId: saveProviderSession,
+              onProviderSessionId: (sessionId) =>
+                saveProviderSession(sessionId),
+              sessionCost: {
+                earlierUsd: sessionPlan?.earlierCostUsd ?? 0,
+                onReported: (totalUsd) => {
+                  if (providerSessionId)
+                    saveProviderSession(providerSessionId, totalUsd);
+                },
+              },
             },
           ),
+        reminders: params.reminders,
         ...(attended
           ? {
               onControlEndpoint: (agentControl: AgentControlEndpoint | null) =>
@@ -3186,7 +3289,7 @@ const executeExternalAgentCliTask = async (
       params.onActionOutput,
       params.captureGoalEvidence === true,
       interactiveOptions,
-      params.goalBackgroundWaitMs,
+      backgroundWaitMs,
     );
     if (copilotTelemetryPath) {
       copilotTelemetry = await readCopilotCliTelemetry(copilotTelemetryPath);
@@ -3475,7 +3578,7 @@ const executeExternalAgentCliTask = async (
     const continuations = command.metadata.turnLimitContinuations;
     const turnLimitLabel = `${typeof turnLimit === "number" ? `${turnLimit}-turn ` : "turn "}limit`;
     const summary = result.backgroundWaitExpired
-      ? `${providerLabel} was still waiting for background jobs after ${formatBackgroundWait(params.goalBackgroundWaitMs)}, and they stopped with the run before it finished. Continue the run to start them again.`
+      ? `${providerLabel} was still waiting for background jobs after ${formatBackgroundWait(backgroundWaitMs)}, and they stopped with the run before it finished. Continue the run to start them again.`
       : typeof continuations === "number" && continuations > 0
         ? `${providerLabel} hit its ${turnLimitLabel} again after ${continuations} automatic continuation${continuations === 1 ? "" : "s"} and stopped before it finished. Continue the run, or raise Executor turns or Machdoch continuations in Settings › Agent limits.`
         : `${providerLabel} hit its ${turnLimitLabel} and stopped before it finished. Continue the run, or raise Executor turns in Settings › Agent limits.`;
@@ -3618,7 +3721,9 @@ const executeExternalAgentCliTask = async (
   }
 
   const protocolResult = params.resultProtocol
-    ? parseExternalAgentProtocolResult(stdout, params.resultProtocol)
+    ? (provider === "claude-cli"
+        ? parseStructuredResult
+        : parseExternalAgentProtocolResult)(stdout, params.resultProtocol)
     : undefined;
   if (params.resultProtocol && !protocolResult) {
     const reason = `${providerLabel} completed without a valid Machdoch control record.`;

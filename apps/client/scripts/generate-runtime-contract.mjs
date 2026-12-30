@@ -302,8 +302,8 @@ export interface RuntimeAgentLimitOverrides {
   goalPasses?: number;
   goalStalledPasses?: number;
   goalVerificationMinutes?: number;
-  goalBackgroundWaitMinutes?: number;
-  goalUsageWaitMinutes?: number;
+  backgroundWaitMinutes?: number;
+  usageLimitWaitMinutes?: number;
   questionTimeoutMinutes?: number;
 }
 
@@ -313,8 +313,8 @@ export interface RuntimeAgentLimits {
   goalPasses?: number | null;
   goalStalledPasses?: number;
   goalVerificationMinutes?: number;
-  goalBackgroundWaitMinutes?: number;
-  goalUsageWaitMinutes?: number;
+  backgroundWaitMinutes?: number;
+  usageLimitWaitMinutes?: number;
   questionTimeoutMinutes?: number;
 }
 
@@ -365,6 +365,7 @@ export interface RuntimeReviewModelConfig {
   mode: UserReviewModelMode;
   provider?: ConfiguredModelProvider;
   model?: string;
+  reasoning?: ReasoningMode;
 }
 
 export interface RuntimeInternalTaskModelConfig {
@@ -487,6 +488,7 @@ export interface UserReviewModelConfigFile {
   mode?: UserReviewModelMode;
   provider?: ConfiguredModelProvider;
   model?: string;
+  reasoning?: ReasoningMode;
 }
 
 export interface ProviderEnrollmentMcpConfigFile {
@@ -536,8 +538,8 @@ export interface UserAgentLimitsSettings {
   goalPasses: number;
   goalStalledPasses: number;
   goalVerificationMinutes: number;
-  goalBackgroundWaitMinutes: number;
-  goalUsageWaitMinutes: number;
+  backgroundWaitMinutes: number;
+  usageLimitWaitMinutes: number;
   questionTimeoutMinutes: number;
 }
 
@@ -553,6 +555,7 @@ export interface UserReviewModelSettings {
   mode: UserReviewModelMode;
   provider?: ConfiguredModelProvider;
   model?: string;
+  reasoning?: ReasoningMode;
 }
 
 export interface UserInternalTaskModelConfigFile {
@@ -686,12 +689,15 @@ pub const MAX_GOAL_STALLED_PASSES: u32 = ${agentLimitBounds.goalStalledPasses.ma
 pub const DEFAULT_GOAL_VERIFICATION_MINUTES: u32 = ${defaultAgentLimits.goalVerificationMinutes};
 pub const MIN_GOAL_VERIFICATION_MINUTES: u32 = ${agentLimitBounds.goalVerificationMinutes.min};
 pub const MAX_GOAL_VERIFICATION_MINUTES: u32 = ${agentLimitBounds.goalVerificationMinutes.max};
-pub const DEFAULT_GOAL_BACKGROUND_WAIT_MINUTES: u32 = ${defaultAgentLimits.goalBackgroundWaitMinutes};
-pub const MIN_GOAL_BACKGROUND_WAIT_MINUTES: u32 = ${agentLimitBounds.goalBackgroundWaitMinutes.min};
-pub const MAX_GOAL_BACKGROUND_WAIT_MINUTES: u32 = ${agentLimitBounds.goalBackgroundWaitMinutes.max};
-pub const DEFAULT_GOAL_USAGE_WAIT_MINUTES: u32 = ${defaultAgentLimits.goalUsageWaitMinutes};
-pub const MIN_GOAL_USAGE_WAIT_MINUTES: u32 = ${agentLimitBounds.goalUsageWaitMinutes.min};
-pub const MAX_GOAL_USAGE_WAIT_MINUTES: u32 = ${agentLimitBounds.goalUsageWaitMinutes.max};
+pub const DEFAULT_BACKGROUND_WAIT_MINUTES: u32 = ${defaultAgentLimits.backgroundWaitMinutes};
+pub const MIN_BACKGROUND_WAIT_MINUTES: u32 = ${agentLimitBounds.backgroundWaitMinutes.min};
+pub const MAX_BACKGROUND_WAIT_MINUTES: u32 = ${agentLimitBounds.backgroundWaitMinutes.max};
+pub const DEFAULT_USAGE_LIMIT_WAIT_MINUTES: u32 = ${defaultAgentLimits.usageLimitWaitMinutes};
+pub const MIN_USAGE_LIMIT_WAIT_MINUTES: u32 = ${agentLimitBounds.usageLimitWaitMinutes.min};
+pub const MAX_USAGE_LIMIT_WAIT_MINUTES: u32 = ${agentLimitBounds.usageLimitWaitMinutes.max};
+pub const DEFAULT_QUESTION_TIMEOUT_MINUTES: u32 = ${defaultAgentLimits.questionTimeoutMinutes};
+pub const MIN_QUESTION_TIMEOUT_MINUTES: u32 = ${agentLimitBounds.questionTimeoutMinutes.min};
+pub const MAX_QUESTION_TIMEOUT_MINUTES: u32 = ${agentLimitBounds.questionTimeoutMinutes.max};
 
 pub const DEFAULT_WORKSPACE_RUN_STARTUP_DELAY_MS: u64 = ${defaultWorkspaceRunSettings.startupDelayMs};
 pub const MIN_WORKSPACE_RUN_STARTUP_DELAY_MS: u64 = ${workspaceRunSettingBounds.startupDelayMs.min};

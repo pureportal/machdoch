@@ -7,6 +7,7 @@ import {
   ClaudeInteractiveSession,
   type ClaudeInteractiveTurnInput,
 } from "./claude-interactive-session.js";
+import type { ClaudeSessionCost } from "./claude-live-events.js";
 import {
   CodexAppServerSession,
   type CodexAppServerTurnInput,
@@ -42,6 +43,7 @@ export const createInteractiveAgentSession = (
     questionTimeoutMs?: number | undefined;
     /** Reports the provider's id for this conversation once it has one. */
     onProviderSessionId?: ((sessionId: string) => void) | undefined;
+    sessionCost: ClaudeSessionCost;
   },
 ): InteractiveAgentSession => {
   switch (spec.kind) {
