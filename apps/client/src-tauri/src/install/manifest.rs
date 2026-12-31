@@ -5,9 +5,14 @@ use serde::{Deserialize, Serialize};
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub(crate) enum Group {
-    Speech,
+    Audio,
+    Chat,
+    Image,
+    Video,
+    #[serde(rename = "3d")]
+    ThreeD,
+    Parts,
     Runtimes,
-    Models,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -96,6 +101,7 @@ pub(crate) struct ComponentSpec {
     pub(crate) id: String,
     pub(crate) group: Group,
     pub(crate) name: String,
+    pub(crate) purpose: String,
     pub(crate) license: License,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub(crate) platforms: Vec<String>,

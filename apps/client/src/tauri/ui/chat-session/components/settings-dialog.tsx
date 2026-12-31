@@ -44,7 +44,7 @@ import {
   type SettingsSection,
 } from "../_helpers/session-shell";
 import { AssetStorageSettingsPanel } from "./settings-dialog-panels/asset-storage-settings-panel";
-import { ComponentsPanel } from "../../install/components-panel";
+import { ComponentsSettings } from "../../install/components-settings";
 import { AgentLimitsSettingsPanel } from "./settings-dialog-panels/agent-limits-settings-panel";
 import { AppearanceSettingsPanel } from "./settings-dialog-panels/appearance-settings-panel";
 import type { ChatZoomController } from "../_helpers/use-chat-zoom";
@@ -174,9 +174,7 @@ const renderSettingsPanel = ({
     case "components":
       return (
         <SettingsCard title="Components">
-          <div className="py-5">
-            <ComponentsPanel />
-          </div>
+          <ComponentsSettings />
         </SettingsCard>
       );
     case "civitai":

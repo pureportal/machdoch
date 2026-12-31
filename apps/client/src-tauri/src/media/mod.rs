@@ -524,6 +524,7 @@ pub(crate) struct ImportMediaLocalModelRequest {
     source_url: Option<String>,
     license_name: Option<String>,
     commercial_use: Option<String>,
+    accept_license: bool,
 }
 
 #[derive(Debug, Clone, Serialize)]

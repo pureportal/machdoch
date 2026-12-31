@@ -650,6 +650,7 @@ fn flux2_publisher_packages_detect_width_and_distillation_and_reject_wrong_varia
             source_url: None,
             license_name: None,
             commercial_use: None,
+            accept_license: true,
         };
         let error = super::import_reviewed(&paths, &request).err().unwrap();
         assert!(
@@ -892,6 +893,7 @@ fn flux_training_exports_detect_guidance_variants_and_reject_mismatched_imports(
             source_url: None,
             license_name: None,
             commercial_use: None,
+            accept_license: true,
         };
         assert!(super::import_reviewed(&paths, &request)
             .err()
@@ -963,6 +965,7 @@ fn krea_packages_distinguish_raw_and_turbo_and_reject_incorrect_import_types() {
             source_url: None,
             license_name: None,
             commercial_use: None,
+            accept_license: true,
         };
         assert!(super::import_reviewed(&paths, &request)
             .err()
@@ -1027,6 +1030,7 @@ fn a_reviewed_package_is_published_registered_and_checked_on_reimport() {
         source_url: None,
         license_name: None,
         commercial_use: None,
+        accept_license: true,
     };
     let result = super::import_reviewed(&paths, &request).unwrap();
     assert!(!result.already_installed);
@@ -1092,6 +1096,7 @@ fn trained_z_image_packages_preserve_the_variant_and_reject_another_variant() {
             source_url: None,
             license_name: None,
             commercial_use: None,
+            accept_license: true,
         };
         assert!(super::import_reviewed(&paths, &request)
             .unwrap_err()
@@ -1188,6 +1193,7 @@ fn verify_training_export(
         source_url: None,
         license_name: None,
         commercial_use: None,
+        accept_license: true,
     };
     let imported = super::import_reviewed(paths, &request).unwrap();
     assert!(!imported.already_installed);

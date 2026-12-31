@@ -3,8 +3,9 @@
  "components": [
   {
    "id": "speech-whisper-base",
-   "group": "speech",
+   "group": "audio",
    "name": "Whisper Base",
+   "purpose": "Speech to text",
    "license": {
     "name": "MIT",
     "file": "speech/whisper/LICENSE"
@@ -36,8 +37,9 @@
   },
   {
    "id": "speech-whisper-tiny",
-   "group": "speech",
+   "group": "audio",
    "name": "Whisper Tiny",
+   "purpose": "Speech to text, faster and less accurate",
    "license": {
     "name": "MIT",
     "file": "speech/whisper/LICENSE"
@@ -69,8 +71,9 @@
   },
   {
    "id": "speech-whistle",
-   "group": "speech",
+   "group": "audio",
    "name": "Whistle",
+   "purpose": "Speech to text in seven languages",
    "license": {
     "name": "Apache-2.0",
     "file": "speech/legal/LICENSE-whistle.txt"
@@ -151,8 +154,9 @@
   },
   {
    "id": "speech-python",
-   "group": "speech",
+   "group": "runtimes",
    "name": "Speech Python",
+   "purpose": "Runs Phonon-2",
    "license": {
     "name": "PSF-2.0",
     "file": "speech/legal/python-build/LICENSE.cpython.txt"
@@ -1908,8 +1912,9 @@
   },
   {
    "id": "speech-phonon2",
-   "group": "speech",
+   "group": "audio",
    "name": "Phonon-2",
+   "purpose": "Speech to text in English",
    "license": {
     "name": "CC-BY-4.0 and Apache-2.0",
     "file": "speech/legal/phonon2/LICENSE-WEIGHTS-CC-BY-4.0.txt"
@@ -1991,8 +1996,9 @@
   },
   {
    "id": "speech-drama3",
-   "group": "speech",
+   "group": "audio",
    "name": "Drama 3",
+   "purpose": "Text to speech",
    "license": {
     "name": "Fish Audio Community License",
     "file": "speech/drama3/model-LICENSE",
@@ -2256,8 +2262,9 @@
   },
   {
    "id": "speech-qwen3-tts",
-   "group": "speech",
+   "group": "audio",
    "name": "Qwen3-TTS",
+   "purpose": "Text to speech",
    "license": {
     "name": "Apache-2.0",
     "file": "speech/qwen3-tts/model-LICENSE"
@@ -2682,6 +2689,7 @@
    "id": "runtime-onnx-directml",
    "group": "runtimes",
    "name": "ONNX Runtime DirectML",
+   "purpose": "Runs local models on any GPU",
    "license": {
     "name": "MIT and Microsoft DirectML License",
     "file": "runtimes/onnxruntime-directml/LICENSE-DirectML.txt"
@@ -2786,6 +2794,7 @@
    "id": "runtime-onnx-cpu",
    "group": "runtimes",
    "name": "ONNX Runtime CPU",
+   "purpose": "Runs local models without a GPU",
    "license": {
     "name": "MIT",
     "file": "runtimes/onnxruntime-cpu/LICENSE-onnxruntime.txt"
@@ -2877,6 +2886,7 @@
    "id": "runtime-onnx-cuda",
    "group": "runtimes",
    "name": "ONNX Runtime CUDA",
+   "purpose": "Runs local models on NVIDIA GPUs",
    "license": {
     "name": "MIT",
     "file": "runtimes/onnxruntime-cuda/LICENSE-onnxruntime.txt"
@@ -3037,6 +3047,7 @@
    "id": "runtime-cuda",
    "group": "runtimes",
    "name": "NVIDIA CUDA 12 and cuDNN 9",
+   "purpose": "Needed for ONNX Runtime CUDA",
    "license": {
     "name": "NVIDIA Software License Agreement",
     "file": "runtimes/cuda/legal/nvidia-cudnn-cu12.txt",
@@ -3522,6 +3533,7 @@
    "id": "runtime-media-python",
    "group": "runtimes",
    "name": "Media Studio Python",
+   "purpose": "Runs local Media Studio models",
    "license": {
     "name": "MIT and package licenses",
     "file": "runtimes/media-python/LICENSE-uv.txt"
@@ -3613,8 +3625,9 @@
   },
   {
    "id": "model-hy-mt3-1.8b",
-   "group": "models",
+   "group": "audio",
    "name": "Hy-MT3 1.8B",
+   "purpose": "Translation for dictation and speech",
    "license": {
     "name": "Apache-2.0",
     "file": "models/hy-mt3-1.8b/LICENSE.txt"
@@ -3695,8 +3708,9 @@
   },
   {
    "id": "model-hy-mt3-7b",
-   "group": "models",
+   "group": "audio",
    "name": "Hy-MT3 7B",
+   "purpose": "Translation for dictation and speech, higher quality",
    "license": {
     "name": "Apache-2.0",
     "file": "models/hy-mt3-7b/LICENSE.txt"
@@ -3807,8 +3821,9 @@
   },
   {
    "id": "model-omnievie-4b",
-   "group": "models",
+   "group": "chat",
    "name": "OmniEVIE 4B",
+   "purpose": "Search media and workspaces by meaning",
    "license": {
     "name": "Apache-2.0",
     "file": "models/omnievie-4b/LICENSE.txt"
@@ -3897,8 +3912,9 @@
   },
   {
    "id": "model-steppe-flux2",
-   "group": "models",
+   "group": "image",
    "name": "Steppe",
+   "purpose": "Image upscaling",
    "license": {
     "name": "MIT and Apache-2.0",
     "file": "models/steppe-flux2/LICENSE"
@@ -4000,8 +4016,9 @@
   },
   {
    "id": "model-steppe-wan",
-   "group": "models",
+   "group": "video",
    "name": "Steppe Wan",
+   "purpose": "Video upscaling and smoother motion",
    "license": {
     "name": "MIT and Apache-2.0",
     "file": "models/steppe-wan/LICENSE"
@@ -4108,6 +4125,7 @@
    "id": "runtime-ffmpeg",
    "group": "runtimes",
    "name": "FFmpeg",
+   "purpose": "Reads and writes video files",
    "license": {
     "name": "LGPL-2.1-or-later",
     "file": "runtimes/ffmpeg/LICENSE.txt"
@@ -4226,8 +4244,9 @@
   },
   {
    "id": "model-kandinsky-image-sr",
-   "group": "models",
+   "group": "image",
    "name": "Kandinsky ImageSR 2.0",
+   "purpose": "Image upscaling with added detail",
    "license": {
     "name": "MIT and Apache-2.0",
     "file": "models/kandinsky-image-sr/LICENSE"
@@ -4330,8 +4349,9 @@
   },
   {
    "id": "model-kandinsky-vsr",
-   "group": "models",
+   "group": "video",
    "name": "Kandinsky 6.0 VSR 2.0",
+   "purpose": "Video upscaling",
    "license": {
     "name": "MIT",
     "file": "models/kandinsky-vsr/LICENSE"
@@ -4484,6 +4504,7 @@
    "id": "runtime-vulkan-loader",
    "group": "runtimes",
    "name": "Vulkan Runtime",
+   "purpose": "Runs Whisper on the GPU",
    "license": {
     "name": "MIT and Apache-2.0",
     "file": "runtimes/vulkan/LICENSE.txt"
@@ -4527,6 +4548,7 @@
    "id": "runtime-llama-cpp",
    "group": "runtimes",
    "name": "llama.cpp",
+   "purpose": "Runs Qwen4 and Unlimited SVG",
    "license": {
     "name": "MIT",
     "file": "runtimes/llama-cpp/LICENSE"
@@ -5045,8 +5067,9 @@
   },
   {
    "id": "model-flux-2-klein-4b",
-   "group": "models",
+   "group": "image",
    "name": "FLUX.2 klein 4B",
+   "purpose": "Image generation and editing",
    "license": {
     "name": "Apache License 2.0",
     "file": "models/flux-2-klein-4b/LICENSE.md",
@@ -5229,8 +5252,9 @@
   },
   {
    "id": "model-birefnet-matting",
-   "group": "models",
+   "group": "image",
    "name": "BiRefNet Matting",
+   "purpose": "Image background removal",
    "license": {
     "name": "MIT License",
     "file": "models/birefnet-matting/LICENSE",
@@ -5260,8 +5284,9 @@
   },
   {
    "id": "model-ben3",
-   "group": "models",
+   "group": "video",
    "name": "BEN3",
+   "purpose": "Video background removal",
    "license": {
     "name": "MIT License and DINOv3 License",
     "file": "models/ben3/dinov3/LICENSE.md",
@@ -5303,8 +5328,9 @@
   },
   {
    "id": "model-kiwi-edit-5b",
-   "group": "models",
+   "group": "video",
    "name": "Kiwi-Edit 5B",
+   "purpose": "Video editing from instructions",
    "license": {
     "name": "MIT License and Qwen Research License",
     "file": "models/kiwi-edit-5b/mllm_encoder/LICENSE",
@@ -5523,8 +5549,9 @@
   },
   {
    "id": "model-wan2.2-ti2v-5b",
-   "group": "models",
+   "group": "video",
    "name": "Wan2.2 TI2V 5B",
+   "purpose": "Video from text or images",
    "license": {
     "name": "Apache License 2.0",
     "file": "models/wan2.2-ti2v-5b/README.md"
@@ -5724,8 +5751,9 @@
   },
   {
    "id": "model-unlimited-svg",
-   "group": "models",
+   "group": "image",
    "name": "Unlimited SVG",
+   "purpose": "Images to SVG",
    "license": {
     "name": "MIT License",
     "file": "models/unlimited-svg/LICENSE"
@@ -5780,8 +5808,9 @@
   },
   {
    "id": "model-flux-3-image-klein",
-   "group": "models",
+   "group": "image",
    "name": "FLUX 3 Image Klein",
+   "purpose": "Image generation and editing",
    "license": {
     "name": "FLUX Non-Commercial License",
     "file": "models/flux-3-image-klein/LICENSE.md",
@@ -5966,8 +5995,9 @@
   },
   {
    "id": "model-moss-image-sft",
-   "group": "models",
+   "group": "image",
    "name": "MOSS-Image SFT",
+   "purpose": "Image generation",
    "license": {
     "name": "Apache License 2.0",
     "file": "models/moss-image-sft/LICENSE"
@@ -6149,8 +6179,9 @@
   },
   {
    "id": "model-moss-image-base",
-   "group": "models",
+   "group": "image",
    "name": "MOSS-Image Base",
+   "purpose": "Image generation",
    "license": {
     "name": "Apache License 2.0",
     "file": "models/moss-image-base/LICENSE"
@@ -6332,8 +6363,9 @@
   },
   {
    "id": "model-z-image-turbo",
-   "group": "models",
+   "group": "image",
    "name": "Z-Image-Turbo",
+   "purpose": "Image generation",
    "license": {
     "name": "Apache License 2.0",
     "file": "models/z-image-turbo/README.md"
@@ -6524,8 +6556,9 @@
   },
   {
    "id": "model-z-image",
-   "group": "models",
+   "group": "image",
    "name": "Z-Image Base",
+   "purpose": "Image generation",
    "license": {
     "name": "Apache License 2.0",
     "file": "models/z-image/README.md"
@@ -6707,8 +6740,9 @@
   },
   {
    "id": "model-qwen-image",
-   "group": "models",
+   "group": "image",
    "name": "Qwen-Image",
+   "purpose": "Image generation",
    "license": {
     "name": "Apache License 2.0",
     "file": "models/qwen-image/LICENSE"
@@ -6980,8 +7014,9 @@
   },
   {
    "id": "model-qwen-image-2512",
-   "group": "models",
+   "group": "image",
    "name": "Qwen-Image-2512",
+   "purpose": "Image generation",
    "license": {
     "name": "Apache License 2.0",
     "file": "models/qwen-image-2512/README.md"
@@ -7253,8 +7288,9 @@
   },
   {
    "id": "model-qwen-image-edit-2511",
-   "group": "models",
+   "group": "image",
    "name": "Qwen-Image-Edit-2511",
+   "purpose": "Image editing",
    "license": {
     "name": "Apache License 2.0",
     "file": "models/qwen-image-edit-2511/README.md"
@@ -7571,8 +7607,9 @@
   },
   {
    "id": "model-sana",
-   "group": "models",
+   "group": "image",
    "name": "SANA 1.6B",
+   "purpose": "Image generation",
    "license": {
     "name": "Apache License 2.0",
     "file": "models/sana/LICENSE"
@@ -7763,8 +7800,9 @@
   },
   {
    "id": "model-sana-sprint",
-   "group": "models",
+   "group": "image",
    "name": "SANA-Sprint 1.6B",
+   "purpose": "Image generation",
    "license": {
     "name": "Apache License 2.0",
     "file": "models/sana-sprint/LICENSE"
@@ -7910,8 +7948,9 @@
   },
   {
    "id": "model-glm-image",
-   "group": "models",
+   "group": "image",
    "name": "GLM-Image",
+   "purpose": "Image generation and editing",
    "license": {
     "name": "MIT License",
     "file": "models/glm-image/README.md"
@@ -8156,8 +8195,9 @@
   },
   {
    "id": "model-flux-2-klein-base-4b",
-   "group": "models",
+   "group": "image",
    "name": "FLUX.2 klein Base 4B",
+   "purpose": "Image generation and editing",
    "license": {
     "name": "Apache License 2.0",
     "file": "models/flux-2-klein-base-4b/LICENSE.md"
@@ -8339,8 +8379,9 @@
   },
   {
    "id": "model-wan-2.2-t2v-a14b",
-   "group": "models",
+   "group": "video",
    "name": "Wan 2.2 T2V A14B",
+   "purpose": "Video from text",
    "license": {
     "name": "Apache License 2.0",
     "file": "models/wan-2.2-t2v-a14b/README.md"
@@ -8729,8 +8770,9 @@
   },
   {
    "id": "model-wan-2.2-i2v-a14b",
-   "group": "models",
+   "group": "video",
    "name": "Wan 2.2 I2V A14B",
+   "purpose": "Video from images",
    "license": {
     "name": "Apache License 2.0",
     "file": "models/wan-2.2-i2v-a14b/README.md"
@@ -9119,8 +9161,9 @@
   },
   {
    "id": "model-wan-2.1-t2v-1.3b",
-   "group": "models",
+   "group": "video",
    "name": "Wan 2.1 T2V 1.3B",
+   "purpose": "Video from text",
    "license": {
     "name": "Apache License 2.0",
     "file": "models/wan-2.1-t2v-1.3b/README.md"
@@ -9311,8 +9354,9 @@
   },
   {
    "id": "model-hunyuan-video-1.5-t2v",
-   "group": "models",
+   "group": "video",
    "name": "HunyuanVideo 1.5 T2V",
+   "purpose": "Video from text",
    "license": {
     "name": "HunyuanVideo 1.5 T2V model license",
     "file": "models/hunyuan-video-1.5-t2v/README.md",
@@ -9630,8 +9674,9 @@
   },
   {
    "id": "model-cogvideox-2b",
-   "group": "models",
+   "group": "video",
    "name": "CogVideoX 2B",
+   "purpose": "Video from text",
    "license": {
     "name": "Apache License 2.0",
     "file": "models/cogvideox-2b/LICENSE"
@@ -9777,8 +9822,9 @@
   },
   {
    "id": "model-cogvideox-1.5-5b",
-   "group": "models",
+   "group": "video",
    "name": "CogVideoX 1.5 5B",
+   "purpose": "Video from text",
    "license": {
     "name": "CogVideoX 1.5 5B model license",
     "file": "models/cogvideox-1.5-5b/LICENSE",
@@ -9970,8 +10016,9 @@
   },
   {
    "id": "model-cogvideox-1.5-5b-i2v",
-   "group": "models",
+   "group": "video",
    "name": "CogVideoX 1.5 5B I2V",
+   "purpose": "Video from images",
    "license": {
     "name": "CogVideoX 1.5 5B I2V model license",
     "file": "models/cogvideox-1.5-5b-i2v/LICENSE",
@@ -10163,8 +10210,9 @@
   },
   {
    "id": "model-mochi-1",
-   "group": "models",
+   "group": "video",
    "name": "Mochi 1",
+   "purpose": "Video from text",
    "license": {
     "name": "Apache License 2.0",
     "file": "models/mochi-1/README.md"
@@ -10436,8 +10484,9 @@
   },
   {
    "id": "model-helios",
-   "group": "models",
+   "group": "video",
    "name": "Helios Base",
+   "purpose": "Video from text or images",
    "license": {
     "name": "Apache License 2.0",
     "file": "models/helios/README.md"
@@ -10664,8 +10713,9 @@
   },
   {
    "id": "model-stable-video-diffusion",
-   "group": "models",
+   "group": "video",
    "name": "Stable Video Diffusion XT",
+   "purpose": "Video from images",
    "license": {
     "name": "Stable Video Diffusion XT model license",
     "file": "models/stable-video-diffusion/LICENSE.md",
@@ -10767,8 +10817,9 @@
   },
   {
    "id": "model-audioldm2",
-   "group": "models",
+   "group": "audio",
    "name": "AudioLDM 2",
+   "purpose": "Audio from text",
    "license": {
     "name": "Creative Commons Attribution Non Commercial Share Alike 4.0",
     "file": "models/audioldm2/README.md",
@@ -11023,8 +11074,9 @@
   },
   {
    "id": "model-stable-diffusion-xl-dmad-4step",
-   "group": "models",
+   "group": "image",
    "name": "SDXL DMAD 4-step",
+   "purpose": "Image generation",
    "license": {
     "name": "CreativeML Open RAIL++-M",
     "file": "models/stable-diffusion-xl-dmad-4step/LICENSE.md",
@@ -11216,8 +11268,9 @@
   },
   {
    "id": "model-stable-diffusion-xl-dmad-1step",
-   "group": "models",
+   "group": "image",
    "name": "SDXL DMAD 1-step",
+   "purpose": "Image generation",
    "license": {
     "name": "CreativeML Open RAIL++-M",
     "file": "models/stable-diffusion-xl-dmad-1step/LICENSE.md",
@@ -11409,8 +11462,9 @@
   },
   {
    "id": "model-idol",
-   "group": "models",
+   "group": "3d",
    "name": "Idol",
+   "purpose": "3D from one image",
    "license": {
     "name": "Apache License 2.0 and DINOv3 License",
     "file": "models/idol/dinov3/LICENSE.md",
@@ -11532,8 +11586,9 @@
   },
   {
    "id": "model-hunyuan3d-2mv",
-   "group": "models",
+   "group": "3d",
    "name": "Hunyuan3D-2mv",
+   "purpose": "3D from several views",
    "license": {
     "name": "Tencent Hunyuan 3D 2.0 Community License",
     "file": "models/hunyuan3d-2mv/LICENSE",
@@ -11590,8 +11645,9 @@
   },
   {
    "id": "model-hunyuan3d-2mv-turbo",
-   "group": "models",
+   "group": "3d",
    "name": "Hunyuan3D-2mv Turbo",
+   "purpose": "3D from several views, faster",
    "license": {
     "name": "Tencent Hunyuan 3D 2.0 Community License",
     "file": "models/hunyuan3d-2mv-turbo/LICENSE",
@@ -11675,8 +11731,9 @@
   },
   {
    "id": "model-parts-krea",
-   "group": "models",
+   "group": "parts",
    "name": "Krea components",
+   "purpose": "For imported Krea 2 models",
    "license": {
     "name": "Apache-2.0",
     "file": "models/parts/krea/README.md"
@@ -11812,8 +11869,9 @@
   },
   {
    "id": "model-parts-sd15",
-   "group": "models",
+   "group": "parts",
    "name": "Stable Diffusion 1.5 components",
+   "purpose": "For imported Stable Diffusion 1.5 models",
    "license": {
     "name": "CreativeML Open RAIL-M",
     "file": "models/parts/sd15/README.md"
@@ -11940,8 +11998,9 @@
   },
   {
    "id": "model-parts-sdxl",
-   "group": "models",
+   "group": "parts",
    "name": "SDXL components",
+   "purpose": "For imported SDXL models",
    "license": {
     "name": "CreativeML Open RAIL++-M",
     "file": "models/parts/sdxl/LICENSE.md"
@@ -12086,8 +12145,9 @@
   },
   {
    "id": "model-parts-qwen-image-2.1",
-   "group": "models",
+   "group": "parts",
    "name": "Qwen-Image 2.1 components",
+   "purpose": "For imported Qwen-Image 2.1 models",
    "license": {
     "name": "Qwen Research License",
     "file": "models/parts/qwen-image-2.1/LICENSE",
@@ -12296,8 +12356,9 @@
   },
   {
    "id": "model-parts-sd-turbo",
-   "group": "models",
+   "group": "parts",
    "name": "SD-Turbo components",
+   "purpose": "For imported SD-Turbo models",
    "license": {
     "name": "Stability AI Non-Commercial Research Community License",
     "file": "models/parts/sd-turbo/LICENSE.md",
@@ -12398,8 +12459,9 @@
   },
   {
    "id": "model-parts-wan2.2-ti2v",
-   "group": "models",
+   "group": "parts",
    "name": "Wan2.2 TI2V components",
+   "purpose": "For imported Wan2.2 TI2V models",
    "license": {
     "name": "Apache-2.0",
     "file": "models/parts/wan2.2-ti2v/README.md"
@@ -12544,8 +12606,9 @@
   },
   {
    "id": "model-parts-ip-adapter-encoder",
-   "group": "models",
+   "group": "parts",
    "name": "IP-Adapter image encoder",
+   "purpose": "Needed for IP-Adapter",
    "license": {
     "name": "Apache-2.0",
     "file": "models/parts/ip-adapter/README.md"
@@ -12582,8 +12645,9 @@
   },
   {
    "id": "model-parts-ip-adapter-sd15",
-   "group": "models",
+   "group": "parts",
    "name": "IP-Adapter SD 1.5",
+   "purpose": "Reference images for Stable Diffusion 1.5",
    "license": {
     "name": "Apache-2.0",
     "file": "models/parts/ip-adapter/README-sd15.md"
@@ -12614,8 +12678,9 @@
   },
   {
    "id": "model-parts-ip-adapter-sdxl",
-   "group": "models",
+   "group": "parts",
    "name": "IP-Adapter SDXL",
+   "purpose": "Reference images for SDXL",
    "license": {
     "name": "Apache-2.0",
     "file": "models/parts/ip-adapter/README-sdxl.md"
@@ -12646,8 +12711,9 @@
   },
   {
    "id": "model-parts-controlnet-sd15-canny",
-   "group": "models",
+   "group": "parts",
    "name": "ControlNet SD 1.5 Canny",
+   "purpose": "Follow outlines with Stable Diffusion 1.5",
    "license": {
     "name": "CreativeML OpenRAIL-M",
     "file": "models/parts/controlnet-sd15-canny/README.md"
@@ -12684,8 +12750,9 @@
   },
   {
    "id": "model-parts-controlnet-sd15-depth",
-   "group": "models",
+   "group": "parts",
    "name": "ControlNet SD 1.5 Depth",
+   "purpose": "Follow depth with Stable Diffusion 1.5",
    "license": {
     "name": "CreativeML OpenRAIL-M",
     "file": "models/parts/controlnet-sd15-depth/README.md"
@@ -12722,8 +12789,9 @@
   },
   {
    "id": "model-parts-depth-anything-v2-small",
-   "group": "models",
+   "group": "parts",
    "name": "Depth Anything V2 Small",
+   "purpose": "Depth from images",
    "license": {
     "name": "Apache-2.0",
     "file": "models/parts/depth-anything-v2-small/README.md"
@@ -12769,8 +12837,9 @@
   },
   {
    "id": "model-parts-openpose-sd15",
-   "group": "models",
+   "group": "parts",
    "name": "ControlNet OpenPose SD15",
+   "purpose": "Follow poses with Stable Diffusion 1.5",
    "license": {
     "name": "CreativeML OpenRAIL-M",
     "file": "models/parts/openpose-sd15/README.md"
@@ -12807,8 +12876,9 @@
   },
   {
    "id": "model-parts-openpose-sdxl",
-   "group": "models",
+   "group": "parts",
    "name": "ControlNet OpenPose SDXL",
+   "purpose": "Follow poses with SDXL",
    "license": {
     "name": "Apache-2.0",
     "file": "models/parts/openpose-sdxl/README.md"
@@ -12845,8 +12915,9 @@
   },
   {
    "id": "model-qwen4-35b-a3b",
-   "group": "models",
+   "group": "chat",
    "name": "Qwen4 35B-A3B",
+   "purpose": "Local chat model",
    "license": {
     "name": "Apache-2.0",
     "file": "models/qwen4-35b-a3b/README.md"
@@ -12913,8 +12984,9 @@
   },
   {
    "id": "model-workflow-prompt",
-   "group": "models",
+   "group": "image",
    "name": "Prompt helper",
+   "purpose": "Improves image prompts",
    "license": {
     "name": "Apache-2.0",
     "file": "models/workflow/prompt/LICENSE"
@@ -12996,8 +13068,9 @@
   },
   {
    "id": "model-workflow-segment",
-   "group": "models",
+   "group": "image",
    "name": "Molmo 3 4B",
+   "purpose": "Selects objects by description",
    "license": {
     "name": "Apache-2.0",
     "file": "models/workflow/segment/README.md"
@@ -13115,8 +13188,9 @@
   },
   {
    "id": "model-workflow-upscale",
-   "group": "models",
+   "group": "image",
    "name": "Real-ESRGAN 4×",
+   "purpose": "Image upscaling",
    "license": {
     "name": "BSD-3-Clause",
     "file": "models/workflow/upscale/LICENSE.txt"
@@ -13144,8 +13218,9 @@
   },
   {
    "id": "model-workflow-vision",
-   "group": "models",
+   "group": "image",
    "name": "Image describer",
+   "purpose": "Describes images",
    "license": {
     "name": "Apache-2.0",
     "file": "models/workflow/vision/README.md"
@@ -13254,8 +13329,9 @@
   },
   {
    "id": "model-workflow-upscale-span",
-   "group": "models",
+   "group": "image",
    "name": "SPAN 4×",
+   "purpose": "Image upscaling",
    "license": {
     "name": "Apache-2.0",
     "file": "models/workflow/upscale-span/LICENSE.txt"
@@ -13283,8 +13359,9 @@
   },
   {
    "id": "model-workflow-lip-sync",
-   "group": "models",
+   "group": "video",
    "name": "Lip sync",
+   "purpose": "Matches lips to speech",
    "license": {
     "name": "MIT",
     "file": "models/workflow/lip-sync/LICENSE.txt"
@@ -13384,8 +13461,9 @@
   },
   {
    "id": "model-workflow-upscale-swinir",
-   "group": "models",
+   "group": "image",
    "name": "SwinIR 4×",
+   "purpose": "Image upscaling",
    "license": {
     "name": "Apache-2.0",
     "file": "models/workflow/upscale-swinir/LICENSE.txt"

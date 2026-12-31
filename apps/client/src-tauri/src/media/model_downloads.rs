@@ -68,7 +68,7 @@ pub(crate) fn media_plan_model_install(model_id: String) -> MediaCommandResult<M
 #[tauri::command]
 pub(crate) fn media_start_model_install(model_id: String) -> MediaCommandResult<MediaModelDownload> {
     let result = spec(&model_id).and_then(|spec| {
-        crate::install::start(&spec.id)?;
+        crate::install::start(&spec.id, true)?;
         download(spec)
     });
     command_result("media_start_model_install", result)

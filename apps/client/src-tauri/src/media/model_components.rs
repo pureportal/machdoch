@@ -30,9 +30,16 @@ pub(super) fn missing_config_bytes(architecture: &str) -> u64 {
         .map_or(0, |spec| spec.disk_bytes())
 }
 
-pub(super) fn start_config(architecture: &str) -> MediaResult<()> {
+pub(super) fn ensure_config_license_accepted(architecture: &str) -> MediaResult<()> {
+    match config_parts(architecture) {
+        Some((component, _)) => crate::install::ensure_license_accepted(component),
+        None => Ok(()),
+    }
+}
+
+pub(super) fn start_config(architecture: &str, license_accepted: bool) -> MediaResult<()> {
     if let Some((component, _)) = config_parts(architecture) {
-        crate::install::start(component)?;
+        crate::install::start(component, license_accepted)?;
     }
     Ok(())
 }

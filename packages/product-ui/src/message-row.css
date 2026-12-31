@@ -1,0 +1,30 @@
+.m-message-row {
+  box-sizing: border-box;
+  min-width: 0;
+  margin: 0;
+  block-size: calc(var(--m-message-lines) * 1lh);
+  overflow-x: hidden;
+  overflow-y: auto;
+  color: var(--app-text-muted);
+  font-size: 0.75rem;
+  line-height: 1.125rem;
+  overflow-wrap: anywhere;
+  scrollbar-width: thin;
+}
+
+.m-message-row[data-tone="error"] {
+  color: var(--app-error);
+}
+
+.m-message-row[data-tone="success"] {
+  color: var(--app-success);
+}
+
+.m-message-row[data-tone="warning"] {
+  color: var(--app-warning);
+}
+
+.m-message-row[data-fill] {
+  flex: 1 1 12rem;
+  align-self: center;
+}

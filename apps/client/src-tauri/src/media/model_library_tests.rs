@@ -70,6 +70,7 @@ fn configure(
             source_url: None,
             license_name: None,
             commercial_use: None,
+            accept_license: true,
         },
     )
     .unwrap()

@@ -1167,6 +1167,7 @@ mod tests {
                     source_url: Some(resolved.public.source_url),
                     license_name: None,
                     commercial_use: None,
+                    accept_license: true,
                 },
             )
         })

@@ -764,6 +764,7 @@ export interface ImportMediaLocalModelRequest {
   sourceUrl: string | null;
   licenseName: string | null;
   commercialUse: "allowed" | "review-required" | null;
+  acceptLicense: boolean;
 }
 
 export interface UpdateMediaModelResourceRequest {

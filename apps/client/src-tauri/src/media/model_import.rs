@@ -930,6 +930,9 @@ pub(crate) fn import_reviewed(
     validated_text("displayName", &request.display_name, 120)?;
     validated_optional_text("licenseName", request.license_name.as_deref(), 256)?;
     validated_source_url(request.source_url.as_deref())?;
+    if !request.accept_license {
+        super::model_components::ensure_config_license_accepted(&request.architecture)?;
+    }
 
     let inspection = inspect(&request.source_path)?;
     if request.architecture == "wan-2.2-ti2v"
@@ -983,7 +986,7 @@ pub(crate) fn import_reviewed(
             }
             repair?;
         }
-        super::model_components::start_config(&request.architecture)?;
+        super::model_components::start_config(&request.architecture, request.accept_license)?;
         let imported_at = database::now();
         let model_id = format!("{USER_MODEL_ID_PREFIX}{source_digest}");
         let already_installed = stored_installation_exists(paths, &model_id)?;
@@ -1091,7 +1094,9 @@ pub(crate) fn import_reviewed(
             );
         }
     }
-    if let Err(error) = super::model_components::start_config(&request.architecture) {
+    if let Err(error) =
+        super::model_components::start_config(&request.architecture, request.accept_license)
+    {
         fs::remove_dir_all(&stage_root)
             .map_err(|cleanup| format!("{error}; failed to clean model import: {cleanup}"))?;
         return Err(error);
@@ -1236,6 +1241,7 @@ mod tests {
                 ),
                 license_name: Some("Krea 2 Community License".into()),
                 commercial_use: Some("review-required".into()),
+                accept_license: true,
             },
         )
         .unwrap();
@@ -1394,6 +1400,7 @@ mod tests {
                 source_url: Some("https://example.com/student".to_string()),
                 license_name: Some("Apache-2.0".to_string()),
                 commercial_use: Some("allowed".to_string()),
+                accept_license: true,
             };
             persist_import(
                 &paths,
@@ -1494,6 +1501,7 @@ mod tests {
                 source_url: Some("https://civitai.com/models/1".to_string()),
                 license_name: Some("Apache-2.0".to_string()),
                 commercial_use: Some("allowed".to_string()),
+                accept_license: true,
             };
             persist_import(
                 &paths,
@@ -1659,6 +1667,7 @@ mod tests {
                 source_url: Some("https://example.com/original".to_string()),
                 license_name: None,
                 commercial_use: None,
+                accept_license: true,
             },
         )
         .unwrap();
@@ -1741,6 +1750,7 @@ mod tests {
                 source_url: Some("https://civitai.com/models/123".to_string()),
                 license_name: None,
                 commercial_use: None,
+                accept_license: true,
             },
         )
         .expect("model should import");
@@ -1769,6 +1779,7 @@ mod tests {
                 source_url: Some("https://civitai.com/models/123".to_string()),
                 license_name: None,
                 commercial_use: None,
+                accept_license: true,
             },
         )
         .unwrap();
