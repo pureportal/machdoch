@@ -17,6 +17,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "../../components/ui/dialog";
+import { FloatingNotification } from "../../components/ui/notification";
 import { CivitaiSearchResults } from "../civitai-search-results";
 import { civitaiRuntime } from "../civitai-runtime";
 import {
@@ -280,6 +281,18 @@ export function CivitaiBrowserDialog({
 
   const mature = filters.contentMode !== "normal";
   const firstPage = loading && items.length === 0;
+  const failedResults = !loading && !selected && items.length === 0;
+  const retryButton = (
+    <Button
+      type="button"
+      size="sm"
+      variant="outline"
+      onClick={() => setRefresh((value) => value + 1)}
+      disabled={loading}
+    >
+      Retry
+    </Button>
+  );
 
   return (
     <Dialog
@@ -345,23 +358,12 @@ export function CivitaiBrowserDialog({
           className="min-h-0 flex-1 overflow-y-auto p-4 sm:p-5"
           aria-busy={loading || opening !== null}
         >
-          {error && (
-            <div
-              role="alert"
-              className="mb-4 flex flex-wrap items-center gap-3 rounded-lg border border-rose-500/25 bg-rose-500/5 p-3 text-sm text-rose-200"
-            >
-              <p className="min-w-0 flex-1">{error}</p>
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                onClick={() => setRefresh((value) => value + 1)}
-                disabled={loading}
-              >
-                Retry
-              </Button>
-            </div>
-          )}
+          {error && !failedResults ? (
+            <FloatingNotification tone="error" onDismiss={() => setError(null)}>
+              <p>{error}</p>
+              <div className="mt-2">{retryButton}</div>
+            </FloatingNotification>
+          ) : null}
           {selected ? (
             <CivitaiModelDetail
               key={selected.id}
@@ -403,17 +405,20 @@ export function CivitaiBrowserDialog({
                     <CivitaiResultSkeleton key={index} />
                   ))}
               </div>
-              {loading && (
+              {firstPage && (
                 <div
                   role="status"
                   aria-label="Loading Civitai models"
-                  className={
-                    firstPage
-                      ? "sr-only"
-                      : "flex items-center justify-center py-6 text-slate-400"
-                  }
+                  className="sr-only"
+                />
+              )}
+              {error && failedResults && (
+                <div
+                  role="alert"
+                  className="flex min-h-56 flex-col items-center justify-center gap-3 text-center text-sm text-rose-200"
                 >
-                  <LoaderCircle className="h-5 w-5 animate-spin" />
+                  <p>{error}</p>
+                  {retryButton}
                 </div>
               )}
               {!loading && !error && !hasMore && items.length === 0 && (
@@ -432,15 +437,28 @@ export function CivitaiBrowserDialog({
                   )}
                 </div>
               )}
-              {hasMore && !loading && !error && (
-                <div ref={loadMore} className="flex justify-center pt-5">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    onClick={() => void load(filters, true)}
-                  >
-                    Load more
-                  </Button>
+              {hasMore && (
+                <div
+                  ref={loadMore}
+                  className="flex h-14 items-end justify-center"
+                >
+                  {loading ? (
+                    <div
+                      role="status"
+                      aria-label="Loading Civitai models"
+                      className="flex h-9 items-center text-slate-400"
+                    >
+                      <LoaderCircle className="h-5 w-5 animate-spin" />
+                    </div>
+                  ) : (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() => void load(filters, true)}
+                    >
+                      Load more
+                    </Button>
+                  )}
                 </div>
               )}
             </>

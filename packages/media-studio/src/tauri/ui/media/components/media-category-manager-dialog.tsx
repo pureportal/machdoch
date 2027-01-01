@@ -1,4 +1,5 @@
 import { Dialog, DialogContent, DialogTitle } from "../../components/ui/dialog";
+import { FloatingNotification } from "../../components/ui/notification";
 import { Check, Pencil, Plus, Trash2 } from "lucide-react";
 import { useState, type JSX } from "react";
 import {
@@ -250,9 +251,9 @@ export const MediaCategoryManagerDialog = ({
           })}
         </div>
         {error ? (
-          <p className="border-t border-slate-800 px-4 py-3 text-xs text-rose-300">
+          <FloatingNotification tone="error" onDismiss={() => setError(null)}>
             {error}
-          </p>
+          </FloatingNotification>
         ) : null}
       </DialogContent>
     </Dialog>

@@ -322,6 +322,7 @@ const PaletteBody = ({
       onValueChange={setSelected}
       onKeyDown={handleKeyDown}
       data-command-owner="command-palette"
+      className="relative"
     >
       {page ? (
         <div className="flex h-10 items-center border-b border-slate-200 px-2 dark:border-slate-800">
@@ -394,7 +395,7 @@ const PaletteBody = ({
       </CommandList>
       {error ? (
         <div
-          className="border-t border-red-900/60 px-3 py-2 text-sm text-red-400"
+          className="absolute inset-x-0 bottom-0 border-t border-red-900/60 bg-white px-3 py-2 text-sm text-red-600 dark:bg-slate-950 dark:text-red-400"
           role="alert"
         >
           {error}
@@ -472,7 +473,7 @@ export const CommandPalette = (
     >
       <DialogContent
         showCloseButton={false}
-        className="overflow-hidden p-0 sm:max-w-xl"
+        className="top-[max(1rem,15dvh)] translate-y-0 overflow-hidden p-0 sm:max-w-xl"
         aria-describedby={undefined}
         onEscapeKeyDown={(event) => {
           if (event.isComposing || event.keyCode === 229) {

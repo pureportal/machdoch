@@ -5,6 +5,7 @@ import { Dialog as DialogPrimitive } from "radix-ui";
 import { cn } from "../../lib/utils";
 import { useCommandOverlay } from "../../commands/use-command-overlay";
 import { isFindBarTarget } from "../../find/find-dom";
+import { MessageRow } from "@machdoch/product-ui/message-row";
 import { Button } from "./button";
 
 interface DialogInteractOutsideConfirmationOptions {
@@ -257,10 +258,14 @@ function DialogHeader({ className, ...props }: React.ComponentProps<"div">) {
 function DialogFooter({
   className,
   showCloseButton = false,
+  message,
+  messageLines = 2,
   children,
   ...props
 }: React.ComponentProps<"div"> & {
   showCloseButton?: boolean;
+  message?: React.ReactNode;
+  messageLines?: number;
 }) {
   return (
     <div
@@ -271,6 +276,14 @@ function DialogFooter({
       )}
       {...props}
     >
+      {message === undefined ? null : (
+        <MessageRow
+          lines={messageLines}
+          className="max-sm:order-1 sm:min-w-0 sm:flex-1 sm:self-center"
+        >
+          {message}
+        </MessageRow>
+      )}
       {children}
       {showCloseButton && (
         <DialogPrimitive.Close asChild>

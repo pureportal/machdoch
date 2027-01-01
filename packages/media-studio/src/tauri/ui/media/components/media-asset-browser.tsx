@@ -60,6 +60,8 @@ export const MediaAssetBrowser = ({
   const pageCount = Math.ceil(matching.length / PAGE_SIZE);
   const currentPage = Math.min(page, Math.max(1, pageCount));
   const offset = (currentPage - 1) * PAGE_SIZE;
+  const visibleAssets = matching.slice(offset, offset + PAGE_SIZE);
+  const emptyTiles = pageCount > 1 ? PAGE_SIZE - visibleAssets.length : 0;
   return (
     <div className="space-y-3">
       {compact ? (
@@ -86,11 +88,12 @@ export const MediaAssetBrowser = ({
           allowNewest
         />
       )}
-      {!compact && selectedIds.length > 0 ? (
-        <label className="flex items-center gap-2 text-xs text-slate-300">
+      {!compact ? (
+        <label className="flex items-center gap-2 text-xs text-slate-300 has-disabled:opacity-50">
           <input
             type="checkbox"
             checked={selectedOnly}
+            disabled={selectedIds.length === 0 && !selectedOnly}
             onChange={(event) => {
               setSelectedOnly(event.target.checked);
               setPage(1);
@@ -101,13 +104,13 @@ export const MediaAssetBrowser = ({
       ) : null}
       <div
         className={cn(
-          "grid overflow-y-auto",
+          "grid auto-rows-fr overflow-y-auto",
           compact
             ? "max-h-[32rem] grid-cols-[repeat(auto-fill,minmax(8rem,1fr))] gap-3"
             : "max-h-96 grid-cols-2 gap-2 sm:grid-cols-3",
         )}
       >
-        {matching.slice(offset, offset + PAGE_SIZE).map((asset) => {
+        {visibleAssets.map((asset) => {
           const selected = selectedIds.includes(asset.id);
           const reason = disabledReason?.(asset);
           const name = mediaAssetLabel(asset);
@@ -145,6 +148,9 @@ export const MediaAssetBrowser = ({
             </button>
           );
         })}
+        {Array.from({ length: emptyTiles }, (_, index) => (
+          <span key={`empty-${index}`} aria-hidden="true" />
+        ))}
       </div>
       {matching.length === 0 ? (
         <p role="status" className="py-4 text-center text-xs text-slate-500">

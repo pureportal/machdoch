@@ -8,10 +8,12 @@ import {
   createMediaFlowAgentRequest,
   type MediaFlowAgentResult,
 } from "../../../../core/media/flow-agent.js";
+import { BusyLabel } from "@machdoch/product-ui/stable-label";
 import { Button } from "../../components/ui/button";
 import {
   Dialog,
   DialogContent,
+  DialogFooter,
   DialogHeader,
   DialogTitle,
 } from "../../components/ui/dialog";
@@ -144,19 +146,18 @@ export function MediaBasicAssistant(props: MediaBasicAssistantProps) {
               onChange={(event) => setPrompt(event.target.value)}
               rows={5}
             />
-            {message ? (
-              <p role="alert" className="text-sm text-slate-300">
-                {message}
-              </p>
-            ) : null}
-            <Button type="submit" disabled={pending || !prompt.trim()}>
-              {pending ? (
-                <LoaderCircle className="h-4 w-4 animate-spin" />
-              ) : (
-                <Sparkles className="h-4 w-4" />
-              )}
-              {pending ? "Filling settings…" : "Fill settings"}
-            </Button>
+            <DialogFooter message={message}>
+              <Button type="submit" disabled={pending || !prompt.trim()}>
+                {pending ? (
+                  <LoaderCircle className="h-4 w-4 animate-spin" />
+                ) : (
+                  <Sparkles className="h-4 w-4" />
+                )}
+                <BusyLabel busy={pending} busyLabel="Filling settings…">
+                  Fill settings
+                </BusyLabel>
+              </Button>
+            </DialogFooter>
           </form>
         </DialogContent>
       </Dialog>

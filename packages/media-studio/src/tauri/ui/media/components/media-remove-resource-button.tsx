@@ -13,9 +13,11 @@ import { Button } from "../../components/ui/button";
 import {
   Dialog,
   DialogContent,
+  DialogFooter,
   DialogHeader,
   DialogTitle,
 } from "../../components/ui/dialog";
+import { FloatingNotification } from "../../components/ui/notification";
 
 export const MediaRemoveResourceButton = ({
   id,
@@ -90,10 +92,10 @@ export const MediaRemoveResourceButton = ({
       >
         Remove {kind === "model" ? "model" : "add-on"}
       </Button>
-      {error ? (
-        <p role="alert" className="text-xs text-rose-300">
+      {error && !plan ? (
+        <FloatingNotification tone="error" onDismiss={() => setError(null)}>
           {error}
-        </p>
+        </FloatingNotification>
       ) : null}
       {plan ? (
         <Dialog
@@ -109,15 +111,14 @@ export const MediaRemoveResourceButton = ({
             <p className="text-sm text-slate-300">
               Its installed files will be deleted. Saved results will remain.
             </p>
-            {!plan.canRemove ? (
-              <p role="alert">Wait for generation or installation to finish.</p>
-            ) : null}
-            {error ? (
-              <p role="alert" className="text-sm text-rose-300">
-                {error}
-              </p>
-            ) : null}
-            <div className="flex justify-end gap-2">
+            <DialogFooter
+              message={
+                error ??
+                (plan.canRemove
+                  ? null
+                  : "Wait for generation or installation to finish.")
+              }
+            >
               <Button
                 variant="outline"
                 disabled={busy}
@@ -131,7 +132,7 @@ export const MediaRemoveResourceButton = ({
               >
                 Remove
               </Button>
-            </div>
+            </DialogFooter>
           </DialogContent>
         </Dialog>
       ) : null}

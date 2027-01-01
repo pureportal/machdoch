@@ -12,6 +12,7 @@ import {
   X,
 } from "lucide-react";
 import type { MediaModelDownload } from "../../../../core/media/contracts.js";
+import { MessageRow } from "@machdoch/product-ui/message-row";
 import { Button } from "../../components/ui/button";
 import {
   Dialog,
@@ -294,39 +295,59 @@ const DownloadRow = ({ entry }: { entry: DownloadEntry }): JSX.Element => {
             ) : null}
           </div>
         </div>
-        {running || entry.state === "queued" ? (
-          <ProgressBar
-            label={`${entry.name} progress`}
-            value={entry.state === "active" && entry.total ? entry.received : null}
-            max={entry.total ?? 0}
-          />
-        ) : null}
-        <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-400">
-          <span
-            role="status"
-            className={cn(
-              "inline-flex items-center gap-1",
-              entry.state === "done" && "text-emerald-300",
-              entry.state === "failed" && "text-rose-300",
-            )}
-          >
-            {running ? <LoaderCircle className="size-3 animate-spin" /> : null}
-            {entry.state === "done" ? <CheckCircle2 className="size-3" /> : null}
-            {entry.state === "failed" ? <TriangleAlert className="size-3" /> : null}
-            {entry.status}
-          </span>
-          {summary.map((part) => (
-            <span key={part} className="tabular-nums">
-              · {part}
+        <div className="flex h-15 flex-col gap-1.5">
+          <p className="flex h-4 items-center gap-2 overflow-hidden whitespace-nowrap text-xs text-slate-400">
+            <span
+              role="status"
+              className={cn(
+                "inline-flex shrink-0 items-center gap-1",
+                entry.state === "done" && "text-emerald-300",
+                entry.state === "failed" && "text-rose-300",
+              )}
+            >
+              {running ? (
+                <LoaderCircle className="size-3 animate-spin" />
+              ) : null}
+              {entry.state === "done" ? (
+                <CheckCircle2 className="size-3" />
+              ) : null}
+              {entry.state === "failed" ? (
+                <TriangleAlert className="size-3" />
+              ) : null}
+              {entry.status}
             </span>
-          ))}
-        </p>
-        {entry.detail ? <p className="truncate text-xs text-slate-500">{entry.detail}</p> : null}
-        {entry.error ? (
-          <p role="alert" className="text-xs text-rose-300">
-            {entry.error}
+            {summary.map((part) => (
+              <span key={part} className="tabular-nums">
+                · {part}
+              </span>
+            ))}
           </p>
-        ) : null}
+          {entry.error ? (
+            <MessageRow lines={2}>{entry.error}</MessageRow>
+          ) : (
+            <>
+              <ProgressBar
+                label={`${entry.name} progress`}
+                value={
+                  entry.state === "done"
+                    ? 1
+                    : entry.state === "active" && entry.total
+                      ? entry.received
+                      : running
+                        ? null
+                        : 0
+                }
+                max={entry.state === "done" ? 1 : (entry.total ?? 1)}
+                className="shrink-0"
+              />
+              {entry.detail ? (
+                <p className="truncate text-xs text-slate-500">
+                  {entry.detail}
+                </p>
+              ) : null}
+            </>
+          )}
+        </div>
       </div>
     </li>
   );
@@ -343,6 +364,7 @@ const STATE_ORDER: Record<DownloadState, number> = {
 
 export const MediaDownloadCenter = (): JSX.Element | null => {
   const [open, setOpen] = useState(false);
+  const [openOrder, setOpenOrder] = useState<readonly string[]>([]);
   const [, setDismissals] = useState(0);
   const [retryJob, setRetryJob] = useState<MediaModelDownload | null>(null);
   const monitor = useSyncExternalStore(mediaDownloadMonitor.subscribe, mediaDownloadMonitor.getSnapshot);
@@ -366,7 +388,14 @@ export const MediaDownloadCenter = (): JSX.Element | null => {
           }
         : entry,
     )
-    .sort((left, right) => STATE_ORDER[left.state] - STATE_ORDER[right.state]);
+    .sort((left, right) => {
+      if (!open) return STATE_ORDER[left.state] - STATE_ORDER[right.state];
+      const position = (entry: DownloadEntry): number => {
+        const index = openOrder.indexOf(entry.key);
+        return index < 0 ? openOrder.length : index;
+      };
+      return position(left) - position(right);
+    });
   if (entries.length === 0 && !retryJob) return null;
   const activeEntries = entries.filter((entry) => ["active", "finishing", "queued"].includes(entry.state));
   const failedCount = entries.filter((entry) => entry.state === "failed").length;
@@ -388,7 +417,10 @@ export const MediaDownloadCenter = (): JSX.Element | null => {
         <button
           type="button"
           aria-label={`Downloads, ${activeEntries.length} active${failedCount ? `, ${failedCount} failed` : ""}`}
-          onClick={() => setOpen(true)}
+          onClick={() => {
+            setOpenOrder(entries.map((entry) => entry.key));
+            setOpen(true);
+          }}
           className="pointer-events-auto relative inline-flex h-7 w-7 items-center justify-center rounded-lg text-slate-300 transition-colors hover:bg-slate-800 hover:text-slate-100"
           data-tauri-no-drag
         >
@@ -422,17 +454,22 @@ export const MediaDownloadCenter = (): JSX.Element | null => {
         <DialogContent
           aria-describedby={undefined}
           onOpenAutoFocus={(event) => event.preventDefault()}
-          className="flex max-h-[min(760px,calc(100dvh-2rem))] w-[calc(100vw-2rem)] flex-col gap-0 overflow-hidden border-slate-700 bg-slate-950 p-0 text-slate-100 sm:max-w-2xl"
+          className="top-[max(1rem,10dvh)] flex max-h-[min(760px,calc(100dvh-2*max(1rem,10dvh)))] w-[calc(100vw-2rem)] translate-y-0 flex-col gap-0 overflow-hidden border-slate-700 bg-slate-950 p-0 text-slate-100 sm:max-w-2xl"
         >
-          <DialogHeader className="border-b border-slate-800 px-5 py-4 pr-12">
+          <DialogHeader className="relative flex-row items-baseline gap-3 border-b border-slate-800 px-5 py-4 pr-12">
             <DialogTitle>Downloads</DialogTitle>
             {totalBytes > 0 ? (
-              <div className="space-y-1.5 pt-2">
-                <ProgressBar label="All downloads" value={receivedBytes} max={totalBytes} />
-                <p className="text-xs tabular-nums text-slate-400">
+              <>
+                <p className="text-xs leading-none tabular-nums text-slate-400">
                   {formatBytes(receivedBytes)} of {formatBytes(totalBytes)}
                 </p>
-              </div>
+                <ProgressBar
+                  label="All downloads"
+                  value={receivedBytes}
+                  max={totalBytes}
+                  className="absolute inset-x-0 -bottom-px h-0.5 rounded-none"
+                />
+              </>
             ) : null}
           </DialogHeader>
           <ul aria-label="Downloads" className="min-h-0 flex-1 space-y-3 overflow-y-auto p-5">
@@ -440,19 +477,18 @@ export const MediaDownloadCenter = (): JSX.Element | null => {
               <DownloadRow key={entry.key} entry={entry} />
             ))}
           </ul>
-          {finished.length > 1 ? (
-            <div className="flex justify-end border-t border-slate-800 px-5 py-3">
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => {
-                  for (const entry of finished) entry.onDismiss?.();
-                }}
-              >
-                Clear finished
-              </Button>
-            </div>
-          ) : null}
+          <div className="flex justify-end border-t border-slate-800 px-5 py-3">
+            <Button
+              variant="ghost"
+              size="sm"
+              disabled={finished.length === 0}
+              onClick={() => {
+                for (const entry of finished) entry.onDismiss?.();
+              }}
+            >
+              Clear finished
+            </Button>
+          </div>
         </DialogContent>
       </Dialog>
       {retryJob ? (

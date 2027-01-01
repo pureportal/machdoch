@@ -24,10 +24,10 @@ export const MediaAddonTriggerWarnings = ({
     ({ addon, trigger }) => (
       <div
         key={addon.id}
-        className="flex items-center gap-2 rounded-lg border border-amber-400/20 bg-amber-400/5 px-3 py-2"
+        className="flex h-8 max-w-full shrink-0 items-center gap-2 rounded-lg border border-amber-400/20 bg-amber-950/95 px-3"
       >
         <CircleAlert className="h-4 w-4 shrink-0 text-amber-300" />
-        <span className="min-w-0 flex-1 text-xs text-amber-100">
+        <span className="min-w-0 flex-1 truncate text-xs text-amber-100">
           Missing “{trigger}”
         </span>
         <button

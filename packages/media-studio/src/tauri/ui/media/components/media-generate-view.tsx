@@ -69,7 +69,9 @@ import type {
   MediaVideoRecipeSettings,
 } from "../../../../core/media/contracts.js";
 import { Button } from "../../components/ui/button";
-import { AppNotification } from "../../components/ui/notification";
+import { MessageRow } from "@machdoch/product-ui/message-row";
+import { BusyLabel, StableLabel } from "@machdoch/product-ui/stable-label";
+import { FloatingNotification } from "../../components/ui/notification";
 import {
   SUBMIT_SHORTCUT_ACTION_PROPS,
   SubmitShortcut,
@@ -105,6 +107,7 @@ import type {
 
 interface MediaGenerateViewProps {
   workspaceRoot?: string;
+  modelOptionsSettled?: boolean;
   assistant?: JSX.Element;
   target: MediaGenerationTarget;
   settings: ImageRecipeSettings;
@@ -181,6 +184,7 @@ const TARGETS: ReadonlyArray<{
 
 export const MediaGenerateView = ({
   workspaceRoot = "",
+  modelOptionsSettled = true,
   assistant,
   target,
   settings,
@@ -795,40 +799,41 @@ export const MediaGenerateView = ({
       >
         Model
       </label>
-      <MediaModelPicker
-        id="media-quick-model"
-        models={models}
-        value={selectedModel?.id ?? null}
-        placeholder={selectedModel?.displayName ?? "Choose model"}
-        disabledReasons={modelDisabledReasons}
-        assets={referenceAssets}
-        metadata={assetMetadata}
-        categories={categories}
-        onChange={(modelId) => {
-          if (modelId) selectModel(modelId);
-        }}
-        className="w-full"
-      />
-      {modelSettingsNotice ? (
-        <AppNotification
-          tone="info"
-          title="Model settings updated"
-          onDismiss={() => setModelSettingsNotice(null)}
-        >
-          {modelSettingsNotice}
-        </AppNotification>
-      ) : null}
       {models.length === 0 ? (
         <Button
           type="button"
           variant="outline"
-          size="sm"
           onClick={() => onOpenAssets(setupModel?.id)}
+          className="h-11 w-full"
         >
           {setupModel
             ? `${setupModel.installed ? "Set up" : "Install"} ${setupModel.displayName}`
             : "Manage models"}
         </Button>
+      ) : (
+        <MediaModelPicker
+          id="media-quick-model"
+          models={models}
+          value={selectedModel?.id ?? null}
+          placeholder={selectedModel?.displayName ?? "Choose model"}
+          disabledReasons={modelDisabledReasons}
+          assets={referenceAssets}
+          metadata={assetMetadata}
+          categories={categories}
+          onChange={(modelId) => {
+            if (modelId) selectModel(modelId);
+          }}
+          className="w-full"
+        />
+      )}
+      {modelSettingsNotice ? (
+        <FloatingNotification
+          tone="info"
+          title="Model settings updated"
+          onDismiss={() => setModelSettingsNotice(null)}
+        >
+          {modelSettingsNotice}
+        </FloatingNotification>
       ) : null}
       {svgImageModels ? (
         <>
@@ -856,8 +861,8 @@ export const MediaGenerateView = ({
             <Button
               type="button"
               variant="outline"
-              size="sm"
               onClick={() => onOpenAssets()}
+              className="h-11 w-full"
             >
               Manage models
             </Button>
@@ -904,7 +909,9 @@ export const MediaGenerateView = ({
           ) : (
             <Workflow className="h-4 w-4" />
           )}
-          {flowOpening ? "Loading workflow" : "Convert to Advanced"}
+          <BusyLabel busy={flowOpening} busyLabel="Loading workflow">
+            Convert to Advanced
+          </BusyLabel>
         </Button>
       </div>
     </header>
@@ -1068,576 +1075,671 @@ export const MediaGenerateView = ({
                 </div>
               ) : null}
 
-              {target === "image" &&
-              (baseImageSupported || settings.baseImageAssetId) ? (
-                <MediaBasicBaseImage
-                  settings={settings}
-                  visualReferenceAssets={visualReferenceAssets}
-                  metadata={assetMetadata}
-                  categories={categories}
-                  baseImageSupported={baseImageSupported}
-                  maskSupported={maskSupported}
-                  referenceImportSupported={referenceImportSupported}
-                  referenceImportPending={referenceImportPending}
-                  assetPickerOpen={assetPicker === "base"}
-                  onAssetPickerChange={(open) =>
-                    setAssetPicker(open ? "base" : null)
-                  }
-                  onAddBaseImage={onAddBaseImage}
-                  onChange={onChange}
-                  onMaskContentChange={setMaskHasPixels}
-                />
-              ) : null}
+              <div
+                className={cn("space-y-6", !modelOptionsSettled && "invisible")}
+              >
+                {target === "image" &&
+                (baseImageSupported || settings.baseImageAssetId) ? (
+                  <MediaBasicBaseImage
+                    settings={settings}
+                    visualReferenceAssets={visualReferenceAssets}
+                    metadata={assetMetadata}
+                    categories={categories}
+                    baseImageSupported={baseImageSupported}
+                    maskSupported={maskSupported}
+                    referenceImportSupported={referenceImportSupported}
+                    referenceImportPending={referenceImportPending}
+                    assetPickerOpen={assetPicker === "base"}
+                    onAssetPickerChange={(open) =>
+                      setAssetPicker(open ? "base" : null)
+                    }
+                    onAddBaseImage={onAddBaseImage}
+                    onChange={onChange}
+                    onMaskContentChange={setMaskHasPixels}
+                  />
+                ) : null}
 
-              {referenceLimit > 0 || selectedReferences.length > 0 ? (
-                <section className="space-y-2">
-                  <div className="flex items-center justify-between gap-3">
-                    <h2 className="text-sm font-medium text-slate-200">
-                      {referenceHeading}
-                    </h2>
-                    {visualReferenceAssets.length > 0 ? (
-                      <button
-                        type="button"
-                        aria-expanded={assetPicker === "reference"}
-                        onClick={() =>
-                          setAssetPicker((current) =>
-                            current === "reference" ? null : "reference",
-                          )
-                        }
-                        className="shrink-0 rounded-lg border border-slate-700 px-3 py-2 text-sm font-medium text-sky-300 hover:bg-slate-800 hover:text-sky-200"
-                      >
-                        {assetPicker === "reference"
-                          ? "Close"
-                          : "Choose from Assets"}
-                      </button>
-                    ) : null}
-                  </div>
-                  <div className="flex min-h-11 gap-2 overflow-x-auto pb-1">
-                    {selectedReferences.map(({ asset, reference }, index) => (
-                      <div
-                        key={reference.assetId}
-                        className="w-32 shrink-0 space-y-2"
-                      >
-                        <div className="group relative aspect-square overflow-hidden rounded-xl border border-slate-700">
-                          {asset ? (
-                            <MediaAssetPreview
-                              asset={asset}
-                              className="h-full w-full"
-                            />
-                          ) : (
-                            <span className="text-xs text-slate-400">
-                              Image unavailable
-                            </span>
-                          )}
-                          <ControlTooltip
-                            content={`Remove reference ${index + 1}`}
-                          >
-                            <button
-                              type="button"
-                              aria-label={`Remove reference ${index + 1}`}
-                              onClick={() =>
-                                changeReferences(
-                                  settings.referenceImages.filter(
-                                    (candidate) =>
-                                      candidate.assetId !== reference.assetId,
-                                  ),
-                                )
-                              }
-                              className="absolute top-1 right-1 rounded-md bg-slate-950/85 p-1.5 text-slate-200 opacity-80 transition-opacity hover:opacity-100"
+                {referenceLimit > 0 || selectedReferences.length > 0 ? (
+                  <section className="space-y-2">
+                    <div className="flex min-h-9.5 items-center justify-between gap-3">
+                      <h2 className="text-sm font-medium text-slate-200">
+                        {referenceHeading}
+                      </h2>
+                      {visualReferenceAssets.length > 0 ? (
+                        <button
+                          type="button"
+                          aria-expanded={assetPicker === "reference"}
+                          onClick={() =>
+                            setAssetPicker((current) =>
+                              current === "reference" ? null : "reference",
+                            )
+                          }
+                          className="shrink-0 rounded-lg border border-slate-700 px-3 py-2 text-sm font-medium text-sky-300 hover:bg-slate-800 hover:text-sky-200"
+                        >
+                          {assetPicker === "reference"
+                            ? "Close"
+                            : "Choose from Assets"}
+                        </button>
+                      ) : null}
+                    </div>
+                    <div className="flex min-h-11 gap-2 overflow-x-auto pb-1">
+                      {selectedReferences.map(({ asset, reference }, index) => (
+                        <div
+                          key={reference.assetId}
+                          className="w-32 shrink-0 space-y-2"
+                        >
+                          <div className="group relative aspect-square overflow-hidden rounded-xl border border-slate-700">
+                            {asset ? (
+                              <MediaAssetPreview
+                                asset={asset}
+                                className="h-full w-full"
+                              />
+                            ) : (
+                              <span className="text-xs text-slate-400">
+                                Image unavailable
+                              </span>
+                            )}
+                            <ControlTooltip
+                              content={`Remove reference ${index + 1}`}
                             >
-                              <X className="h-4 w-4" />
-                            </button>
-                          </ControlTooltip>
-                        </div>
-                        {target === "image" ? (
-                          <select
-                            aria-label={`Reference ${index + 1} role`}
-                            value={reference.role}
-                            onChange={(event) =>
-                              changeReferences(
-                                settings.referenceImages.map((candidate) =>
-                                  candidate.assetId === reference.assetId
-                                    ? {
-                                        ...candidate,
-                                        role: event.target
-                                          .value as typeof candidate.role,
-                                      }
-                                    : candidate,
-                                ),
-                              )
-                            }
-                            className="h-9 w-full rounded-lg border border-slate-700 bg-slate-950 px-2 text-sm text-slate-300"
-                          >
-                            {referenceCapabilities.roles.map((role) => (
-                              <option key={role} value={role}>
-                                {role[0]?.toLocaleUpperCase()}
-                                {role.slice(1)}
-                              </option>
-                            ))}
-                          </select>
-                        ) : null}
-                        {target === "image" &&
-                        referenceCapabilities.adjustableInfluence ? (
-                          <label className="block text-xs text-slate-400">
-                            <span>
-                              Influence {reference.influence.toFixed(2)}
-                            </span>
-                            <input
-                              aria-label={`Reference ${index + 1} influence`}
-                              type="range"
-                              min={0.1}
-                              max={2}
-                              step={0.05}
-                              value={reference.influence}
+                              <button
+                                type="button"
+                                aria-label={`Remove reference ${index + 1}`}
+                                onClick={() =>
+                                  changeReferences(
+                                    settings.referenceImages.filter(
+                                      (candidate) =>
+                                        candidate.assetId !== reference.assetId,
+                                    ),
+                                  )
+                                }
+                                className="absolute top-1 right-1 rounded-md bg-slate-950/85 p-1.5 text-slate-200 opacity-80 transition-opacity hover:opacity-100"
+                              >
+                                <X className="h-4 w-4" />
+                              </button>
+                            </ControlTooltip>
+                          </div>
+                          {target === "image" ? (
+                            <select
+                              aria-label={`Reference ${index + 1} role`}
+                              value={reference.role}
                               onChange={(event) =>
                                 changeReferences(
                                   settings.referenceImages.map((candidate) =>
                                     candidate.assetId === reference.assetId
                                       ? {
                                           ...candidate,
-                                          influence: Number(event.target.value),
+                                          role: event.target
+                                            .value as typeof candidate.role,
                                         }
                                       : candidate,
                                   ),
                                 )
                               }
-                              className="block w-full accent-sky-400"
-                            />
-                          </label>
-                        ) : null}
-                      </div>
-                    ))}
-                    {settings.referenceImages.length < referenceLimit ? (
-                      <ControlTooltip
-                        content={
-                          referenceImportSupported
-                            ? `Add ${referenceHeading.toLocaleLowerCase()}`
-                            : "Add images in the desktop app"
+                              className="h-9 w-full rounded-lg border border-slate-700 bg-slate-950 px-2 text-sm text-slate-300"
+                            >
+                              {referenceCapabilities.roles.map((role) => (
+                                <option key={role} value={role}>
+                                  {role[0]?.toLocaleUpperCase()}
+                                  {role.slice(1)}
+                                </option>
+                              ))}
+                            </select>
+                          ) : null}
+                          {target === "image" &&
+                          referenceCapabilities.adjustableInfluence ? (
+                            <label className="block text-xs text-slate-400">
+                              <span>
+                                Influence {reference.influence.toFixed(2)}
+                              </span>
+                              <input
+                                aria-label={`Reference ${index + 1} influence`}
+                                type="range"
+                                min={0.1}
+                                max={2}
+                                step={0.05}
+                                value={reference.influence}
+                                onChange={(event) =>
+                                  changeReferences(
+                                    settings.referenceImages.map((candidate) =>
+                                      candidate.assetId === reference.assetId
+                                        ? {
+                                            ...candidate,
+                                            influence: Number(
+                                              event.target.value,
+                                            ),
+                                          }
+                                        : candidate,
+                                    ),
+                                  )
+                                }
+                                className="block w-full accent-sky-400"
+                              />
+                            </label>
+                          ) : null}
+                        </div>
+                      ))}
+                      {settings.referenceImages.length < referenceLimit ? (
+                        <ControlTooltip
+                          content={
+                            referenceImportSupported
+                              ? `Add ${referenceHeading.toLocaleLowerCase()}`
+                              : "Add images in the desktop app"
+                          }
+                        >
+                          <span className="inline-flex">
+                            <button
+                              type="button"
+                              aria-label={`Add ${referenceHeading.toLocaleLowerCase()}`}
+                              onClick={onAddReferenceImages}
+                              disabled={
+                                !referenceImportSupported ||
+                                referenceImportPending
+                              }
+                              className="flex h-24 w-24 shrink-0 flex-col items-center justify-center gap-1 rounded-xl border border-dashed border-slate-700 text-slate-400 transition-colors hover:border-sky-500 hover:text-sky-300 disabled:cursor-not-allowed disabled:opacity-40"
+                            >
+                              {referenceImportPending ? (
+                                <LoaderCircle className="h-5 w-5 animate-spin" />
+                              ) : (
+                                <ImagePlus className="h-5 w-5" />
+                              )}
+                              <span className="text-xs">
+                                {referenceImportPending
+                                  ? "Adding"
+                                  : "Add image"}
+                              </span>
+                            </button>
+                          </span>
+                        </ControlTooltip>
+                      ) : null}
+                    </div>
+                    {assetPicker === "reference" ? (
+                      <MediaAssetBrowser
+                        assets={visualReferenceAssets}
+                        metadata={assetMetadata}
+                        categories={categories}
+                        selectedIds={[...selectedReferenceIds]}
+                        disabledReason={(asset) =>
+                          selectedReferenceIds.has(asset.id)
+                            ? undefined
+                            : asset.id === settings.baseImageAssetId
+                              ? "Already used as the base image"
+                              : asset.id === settings.poseImageAssetId
+                                ? "Already used as the pose image"
+                                : settings.referenceImages.length >=
+                                    referenceLimit
+                                  ? "Reference limit reached"
+                                  : undefined
                         }
-                      >
-                        <span className="inline-flex">
-                          <button
-                            type="button"
-                            aria-label={`Add ${referenceHeading.toLocaleLowerCase()}`}
-                            onClick={onAddReferenceImages}
-                            disabled={
-                              !referenceImportSupported ||
-                              referenceImportPending
-                            }
-                            className="flex h-24 w-24 shrink-0 flex-col items-center justify-center gap-1 rounded-xl border border-dashed border-slate-700 text-slate-400 transition-colors hover:border-sky-500 hover:text-sky-300 disabled:cursor-not-allowed disabled:opacity-40"
-                          >
-                            {referenceImportPending ? (
-                              <LoaderCircle className="h-5 w-5 animate-spin" />
-                            ) : (
-                              <ImagePlus className="h-5 w-5" />
-                            )}
-                            <span className="text-xs">
-                              {referenceImportPending ? "Adding" : "Add image"}
-                            </span>
-                          </button>
-                        </span>
-                      </ControlTooltip>
+                        onSelect={(asset) =>
+                          selectedReferenceIds.has(asset.id)
+                            ? changeReferences(
+                                settings.referenceImages.filter(
+                                  (reference) => reference.assetId !== asset.id,
+                                ),
+                              )
+                            : addReference(asset)
+                        }
+                      />
                     ) : null}
-                  </div>
-                  {assetPicker === "reference" ? (
-                    <MediaAssetBrowser
-                      assets={visualReferenceAssets}
-                      metadata={assetMetadata}
-                      categories={categories}
-                      selectedIds={[...selectedReferenceIds]}
-                      disabledReason={(asset) =>
-                        selectedReferenceIds.has(asset.id)
-                          ? undefined
-                          : asset.id === settings.baseImageAssetId
-                            ? "Already used as the base image"
-                            : asset.id === settings.poseImageAssetId
-                              ? "Already used as the pose image"
-                              : settings.referenceImages.length >=
-                                  referenceLimit
-                                ? "Reference limit reached"
-                                : undefined
-                      }
-                      onSelect={(asset) =>
-                        selectedReferenceIds.has(asset.id)
-                          ? changeReferences(
-                              settings.referenceImages.filter(
-                                (reference) => reference.assetId !== asset.id,
-                              ),
-                            )
-                          : addReference(asset)
-                      }
-                    />
-                  ) : null}
-                </section>
-              ) : null}
+                  </section>
+                ) : null}
 
-              {target === "image" ? (
-                <section className="space-y-2">
-                  <div className="flex items-center justify-between gap-3">
-                    <h2 className="text-sm font-medium text-slate-200">
-                      Pose map
-                    </h2>
-                    {poseMapAssets.length > 0 ? (
-                      <button
-                        type="button"
-                        aria-expanded={assetPicker === "pose"}
-                        onClick={() =>
-                          setAssetPicker((current) =>
-                            current === "pose" ? null : "pose",
-                          )
+                {target === "image" ? (
+                  <section className="space-y-2">
+                    <div className="flex items-center justify-between gap-3">
+                      <h2 className="text-sm font-medium text-slate-200">
+                        Pose map
+                      </h2>
+                      {poseMapAssets.length > 0 ? (
+                        <button
+                          type="button"
+                          aria-expanded={assetPicker === "pose"}
+                          onClick={() =>
+                            setAssetPicker((current) =>
+                              current === "pose" ? null : "pose",
+                            )
+                          }
+                          className="shrink-0 rounded-lg border border-slate-700 px-3 py-2 text-sm font-medium text-sky-300 hover:bg-slate-800 hover:text-sky-200"
+                        >
+                          {assetPicker === "pose"
+                            ? "Show poses"
+                            : "Choose pose image"}
+                        </button>
+                      ) : null}
+                    </div>
+                    {assetPicker === "pose" ? (
+                      <MediaAssetBrowser
+                        assets={poseMapAssets}
+                        label="pose maps"
+                        compact
+                        metadata={assetMetadata}
+                        categories={categories}
+                        selectedIds={
+                          settings.poseImageAssetId
+                            ? [settings.poseImageAssetId]
+                            : []
                         }
-                        className="shrink-0 rounded-lg border border-slate-700 px-3 py-2 text-sm font-medium text-sky-300 hover:bg-slate-800 hover:text-sky-200"
-                      >
-                        {assetPicker === "pose"
-                          ? "Show poses"
-                          : "Choose pose image"}
-                      </button>
+                        onSelect={(asset) => {
+                          onChange({
+                            ...settings,
+                            poseImageAssetId: asset.id,
+                            baseImageAssetId:
+                              settings.baseImageAssetId === asset.id
+                                ? null
+                                : settings.baseImageAssetId,
+                            editMask:
+                              settings.baseImageAssetId === asset.id
+                                ? null
+                                : settings.editMask,
+                            referenceImages: settings.referenceImages.filter(
+                              (reference) => reference.assetId !== asset.id,
+                            ),
+                          });
+                          setAssetPicker(null);
+                        }}
+                      />
                     ) : null}
-                  </div>
-                  {assetPicker === "pose" ? (
-                    <MediaAssetBrowser
-                      assets={poseMapAssets}
-                      label="pose maps"
-                      compact
-                      metadata={assetMetadata}
-                      categories={categories}
-                      selectedIds={
-                        settings.poseImageAssetId
-                          ? [settings.poseImageAssetId]
-                          : []
-                      }
-                      onSelect={(asset) => {
+                    <MediaPoseWorkspace
+                      aspectRatio={settings.aspectRatio}
+                      savedScenes={savedPoseScenes}
+                      onRenamePoseScene={onRenamePoseScene}
+                      onLoadScene={(scene, guidance) =>
                         onChange({
                           ...settings,
-                          poseImageAssetId: asset.id,
-                          baseImageAssetId:
-                            settings.baseImageAssetId === asset.id
-                              ? null
-                              : settings.baseImageAssetId,
-                          editMask:
-                            settings.baseImageAssetId === asset.id
-                              ? null
-                              : settings.editMask,
-                          referenceImages: settings.referenceImages.filter(
-                            (reference) => reference.assetId !== asset.id,
-                          ),
-                        });
-                        setAssetPicker(null);
+                          aspectRatio: scene.aspectRatio,
+                          ...(guidance
+                            ? {
+                                poseStrength: guidance.strength,
+                                poseStart: guidance.start,
+                                poseEnd: guidance.end,
+                              }
+                            : {}),
+                        })
+                      }
+                      disabled={referenceImportPending}
+                      externalPoseSelected={Boolean(poseImageAsset)}
+                      appliedPreview={
+                        poseImageAsset ? (
+                          <MediaAssetPreview
+                            asset={poseImageAsset}
+                            fit="contain"
+                            className="h-full w-full"
+                          />
+                        ) : undefined
+                      }
+                      onRemoveApplied={() =>
+                        onChange({ ...settings, poseImageAssetId: null })
+                      }
+                      guidance={{
+                        strength: settings.poseStrength,
+                        start: settings.poseStart ?? 0,
+                        end: settings.poseEnd ?? 1,
                       }}
+                      onGuidanceChange={(guidance) =>
+                        onChange({
+                          ...settings,
+                          poseStrength: guidance.strength,
+                          poseStart: guidance.start,
+                          poseEnd: guidance.end,
+                        })
+                      }
+                      onGenerate={onGeneratePoseChat}
+                      onApply={onSelectPosePreset}
                     />
-                  ) : null}
-                  <MediaPoseWorkspace
-                    aspectRatio={settings.aspectRatio}
-                    savedScenes={savedPoseScenes}
-                    onRenamePoseScene={onRenamePoseScene}
-                    onLoadScene={(scene, guidance) =>
-                      onChange({
-                        ...settings,
-                        aspectRatio: scene.aspectRatio,
-                        ...(guidance
-                          ? {
-                              poseStrength: guidance.strength,
-                              poseStart: guidance.start,
-                              poseEnd: guidance.end,
+                    {poseImageAsset ? (
+                      <div className="flex min-h-9 items-center">
+                        {selectedModel &&
+                        [
+                          "stable-diffusion-1",
+                          "stable-diffusion-xl",
+                          "pony",
+                        ].includes(selectedModel.architecture ?? "") &&
+                        directPoseModelIds !== null &&
+                        !poseModelReady &&
+                        selectedModel.runtimeReadiness === "ready" ? (
+                          <button
+                            type="button"
+                            disabled={poseInstallPending}
+                            onClick={() =>
+                              onInstallPoseControl(selectedModel.architecture!)
                             }
-                          : {}),
-                      })
+                            className="h-9 rounded-md border border-sky-700 px-4 text-sm font-medium text-sky-300 disabled:opacity-50"
+                          >
+                            <BusyLabel
+                              busy={poseInstallPending}
+                              busyLabel="Installing OpenPose…"
+                            >
+                              {`Install OpenPose (${selectedModel.architecture === "stable-diffusion-1" ? "1.5" : "2.5"} GB)`}
+                            </BusyLabel>
+                          </button>
+                        ) : (
+                          <MessageRow tone="warning" lines={2} fill>
+                            {poseSetupMessage}
+                          </MessageRow>
+                        )}
+                      </div>
+                    ) : null}
+                  </section>
+                ) : null}
+
+                {target !== "image" ? modelField : null}
+
+                {target === "video" && minimaxH3 && (
+                  <MediaRefModControls
+                    key={workspaceRoot}
+                    workspaceRoot={workspaceRoot}
+                    settings={videoSettings}
+                    imageCount={settings.referenceImages.length ? 1 : 0}
+                    onChange={(references) =>
+                      onVideoSettingsChange({ ...videoSettings, ...references })
                     }
-                    disabled={referenceImportPending}
-                    externalPoseSelected={Boolean(poseImageAsset)}
-                    appliedPreview={
-                      poseImageAsset ? (
-                        <MediaAssetPreview
-                          asset={poseImageAsset}
-                          fit="contain"
-                          className="h-full w-full"
-                        />
-                      ) : undefined
-                    }
-                    onRemoveApplied={() =>
-                      onChange({ ...settings, poseImageAssetId: null })
-                    }
-                    guidance={{
-                      strength: settings.poseStrength,
-                      start: settings.poseStart ?? 0,
-                      end: settings.poseEnd ?? 1,
-                    }}
-                    onGuidanceChange={(guidance) =>
+                    onInsertLabel={(label) =>
                       onChange({
                         ...settings,
-                        poseStrength: guidance.strength,
-                        poseStart: guidance.start,
-                        poseEnd: guidance.end,
+                        prompt: `${settings.prompt}${settings.prompt ? " " : ""}${label}`,
                       })
                     }
-                    onGenerate={onGeneratePoseChat}
-                    onApply={onSelectPosePreset}
                   />
-                  {poseImageAsset && poseSetupMessage ? (
-                    <p className="text-xs text-amber-300">{poseSetupMessage}</p>
-                  ) : null}
-                  {poseImageAsset &&
-                  selectedModel &&
-                  [
-                    "stable-diffusion-1",
-                    "stable-diffusion-xl",
-                    "pony",
-                  ].includes(selectedModel.architecture ?? "") &&
-                  directPoseModelIds !== null &&
-                  !poseModelReady &&
-                  selectedModel.runtimeReadiness === "ready" ? (
-                    <button
-                      type="button"
-                      disabled={poseInstallPending}
-                      onClick={() =>
-                        onInstallPoseControl(selectedModel.architecture!)
-                      }
-                      className="rounded-md border border-sky-700 px-4 py-2 text-sm font-medium text-sky-300 disabled:opacity-50"
-                    >
-                      {poseInstallPending
-                        ? "Installing OpenPose…"
-                        : `Install OpenPose (${selectedModel.architecture === "stable-diffusion-1" ? "1.5" : "2.5"} GB)`}
-                    </button>
-                  ) : null}
-                </section>
-              ) : null}
+                )}
 
-              {target !== "image" ? modelField : null}
-
-              {target === "video" && minimaxH3 && (
-                <MediaRefModControls
-                  key={workspaceRoot}
-                  workspaceRoot={workspaceRoot}
-                  settings={videoSettings}
-                  imageCount={settings.referenceImages.length ? 1 : 0}
-                  onChange={(references) =>
-                    onVideoSettingsChange({ ...videoSettings, ...references })
-                  }
-                  onInsertLabel={(label) =>
-                    onChange({
-                      ...settings,
-                      prompt: `${settings.prompt}${settings.prompt ? " " : ""}${label}`,
-                    })
-                  }
-                />
-              )}
-
-              {target === "video" && !minimaxH3 && workspaceRoot && (
-                <MediaRefModLibraryAction
-                  key={workspaceRoot}
-                  workspaceRoot={workspaceRoot}
-                />
-              )}
-
-              {target !== "video" || settings.referenceImages.length === 0 ? (
-                <MediaAddonTriggerWarnings
-                  prompt={settings.prompt}
-                  addons={compatibleAddons}
-                  selections={reconciledModelAddons}
-                  onPromptChange={(prompt) => onChange({ ...settings, prompt })}
-                />
-              ) : null}
-
-              {target === "video" && videoAddonModel ? (
-                <section className="space-y-2 border-t border-slate-800 pt-4">
-                  <h2 className="text-xs font-medium text-slate-300">
-                    Video LoRAs
-                  </h2>
-                  <MediaAddonTriggerWarnings
-                    prompt={settings.prompt}
-                    addons={catalog.addons}
-                    selections={videoAddons}
-                    onPromptChange={(prompt) =>
-                      onChange({ ...settings, prompt })
-                    }
+                {target === "video" && !minimaxH3 && workspaceRoot && (
+                  <MediaRefModLibraryAction
+                    key={workspaceRoot}
+                    workspaceRoot={workspaceRoot}
                   />
-                  <MediaAddonDialog
-                    model={videoAddonModel}
-                    addons={catalog.addons}
-                    assets={referenceAssets}
-                    metadata={assetMetadata}
-                    categories={categories}
-                    selections={videoAddons}
-                    onChange={(modelAddons) =>
-                      onVideoSettingsChange({ ...videoSettings, modelAddons })
-                    }
-                  />
-                </section>
-              ) : null}
+                )}
 
-              {(target !== "video" || settings.referenceImages.length === 0) &&
-              addonModel &&
-              compatibleAddons.length > 0 ? (
-                <section className="space-y-2 border-t border-slate-800 pt-4">
-                  <h2 className="text-xs font-medium text-slate-300">
-                    {target === "video"
-                      ? "Starting image add-ons"
-                      : addonModel.addonCapabilities.some(
-                            (capability) =>
-                              capability.kind === "textual-inversion",
-                          )
-                        ? "LoRAs and embeddings"
-                        : "LoRAs"}
-                  </h2>
-                  <MediaAddonDialog
-                    model={addonModel}
-                    addons={compatibleAddons}
-                    selections={reconciledModelAddons}
-                    assets={referenceAssets}
-                    metadata={assetMetadata}
-                    categories={categories}
-                    onChange={(modelAddons) =>
-                      onChange({ ...settings, modelAddons })
-                    }
-                  />
-                </section>
-              ) : null}
-
-              <section className="rounded-xl border border-slate-800 bg-slate-900/40">
-                <button
-                  type="button"
-                  aria-expanded={advancedOpen}
-                  aria-controls="media-basic-options"
-                  onClick={() => setAdvancedOpen((open) => !open)}
-                  className="flex w-full items-center justify-between gap-3 rounded-xl px-4 py-3.5 text-left transition-colors hover:bg-slate-800/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-sky-400/60"
-                >
-                  <span className="flex items-center gap-2 text-sm font-medium text-slate-300">
-                    <SlidersHorizontal className="h-4 w-4" /> More options
-                  </span>
-                  <span className="flex min-w-0 items-center gap-2">
-                    {!advancedOpen ? (
-                      <span className="truncate text-xs text-slate-400">
-                        {settingsSummary}
-                      </span>
-                    ) : null}
-                    <ChevronDown
-                      className={cn(
-                        "h-4 w-4 shrink-0 text-slate-500 transition-transform",
-                        advancedOpen && "rotate-180",
-                      )}
-                    />
-                  </span>
-                </button>
-                {advancedOpen ? (
-                  <div
-                    id="media-basic-options"
-                    className="@container/options space-y-5 border-t border-slate-800 p-4"
-                  >
-                    <div
-                      className={
-                        target === "image"
-                          ? "grid items-start gap-6 @min-[42rem]/options:has-[[data-sampling-options]]:grid-cols-2"
-                          : "space-y-4"
-                      }
-                    >
-                      {target === "image" ? (
-                        <MediaBasicImageOutputOptions
-                          settings={settings}
-                          baseImageAsset={baseImageAsset ?? null}
-                          onChange={onChange}
+                {target === "video" && videoAddonModel ? (
+                  <section className="space-y-2 border-t border-slate-800 pt-4">
+                    <div className="flex h-8 items-center gap-3">
+                      <h2 className="shrink-0 text-xs font-medium text-slate-300">
+                        Video LoRAs
+                      </h2>
+                      <div className="flex min-w-0 flex-1 gap-2 overflow-x-auto">
+                        <MediaAddonTriggerWarnings
+                          prompt={settings.prompt}
+                          addons={catalog.addons}
+                          selections={videoAddons}
+                          onPromptChange={(prompt) =>
+                            onChange({ ...settings, prompt })
+                          }
                         />
-                      ) : (
-                        <div className="grid gap-4 sm:grid-cols-2">
-                          {target === "video" ? (
-                            <>
-                              <label className="space-y-1 text-xs text-slate-400">
-                                <span>Aspect ratio</span>
-                                <select
-                                  value={videoSettings.aspectRatio}
-                                  disabled={
-                                    videoSettings.width != null ||
-                                    videoSettings.height != null
-                                  }
-                                  onChange={(event) =>
-                                    onVideoSettingsChange({
-                                      ...videoSettings,
-                                      aspectRatio: event.target
-                                        .value as MediaVideoRecipeSettings["aspectRatio"],
-                                    })
-                                  }
-                                  className="h-9 w-full rounded-lg border border-slate-700 bg-slate-950 px-2 text-slate-200"
-                                >
-                                  {(
-                                    ["1:1", "16:9", "9:16", "21:9"] as const
-                                  ).map((value) => (
-                                    <option key={value}>{value}</option>
-                                  ))}
-                                </select>
-                              </label>
-                              {!minimaxH3 && !videoProfile?.audio ? (
+                      </div>
+                    </div>
+                    <MediaAddonDialog
+                      model={videoAddonModel}
+                      addons={catalog.addons}
+                      assets={referenceAssets}
+                      metadata={assetMetadata}
+                      categories={categories}
+                      selections={videoAddons}
+                      onChange={(modelAddons) =>
+                        onVideoSettingsChange({ ...videoSettings, modelAddons })
+                      }
+                    />
+                  </section>
+                ) : null}
+
+                {(target !== "video" ||
+                  settings.referenceImages.length === 0) &&
+                addonModel &&
+                compatibleAddons.length > 0 ? (
+                  <section className="space-y-2 border-t border-slate-800 pt-4">
+                    <div className="flex h-8 items-center gap-3">
+                      <h2 className="shrink-0 text-xs font-medium text-slate-300">
+                        {target === "video"
+                          ? "Starting image add-ons"
+                          : addonModel.addonCapabilities.some(
+                                (capability) =>
+                                  capability.kind === "textual-inversion",
+                              )
+                            ? "LoRAs and embeddings"
+                            : "LoRAs"}
+                      </h2>
+                      <div className="flex min-w-0 flex-1 gap-2 overflow-x-auto">
+                        <MediaAddonTriggerWarnings
+                          prompt={settings.prompt}
+                          addons={compatibleAddons}
+                          selections={reconciledModelAddons}
+                          onPromptChange={(prompt) =>
+                            onChange({ ...settings, prompt })
+                          }
+                        />
+                      </div>
+                    </div>
+                    <MediaAddonDialog
+                      model={addonModel}
+                      addons={compatibleAddons}
+                      selections={reconciledModelAddons}
+                      assets={referenceAssets}
+                      metadata={assetMetadata}
+                      categories={categories}
+                      onChange={(modelAddons) =>
+                        onChange({ ...settings, modelAddons })
+                      }
+                    />
+                  </section>
+                ) : null}
+
+                <section className="rounded-xl border border-slate-800 bg-slate-900/40">
+                  <button
+                    type="button"
+                    aria-expanded={advancedOpen}
+                    aria-controls="media-basic-options"
+                    onClick={() => setAdvancedOpen((open) => !open)}
+                    className="flex w-full items-center justify-between gap-3 rounded-xl px-4 py-3.5 text-left transition-colors hover:bg-slate-800/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-sky-400/60"
+                  >
+                    <span className="flex items-center gap-2 text-sm font-medium text-slate-300">
+                      <SlidersHorizontal className="h-4 w-4" /> More options
+                    </span>
+                    <span className="flex min-w-0 items-center gap-2">
+                      {!advancedOpen ? (
+                        <span className="truncate text-xs text-slate-400">
+                          {settingsSummary}
+                        </span>
+                      ) : null}
+                      <ChevronDown
+                        className={cn(
+                          "h-4 w-4 shrink-0 text-slate-500 transition-transform",
+                          advancedOpen && "rotate-180",
+                        )}
+                      />
+                    </span>
+                  </button>
+                  {advancedOpen ? (
+                    <div
+                      id="media-basic-options"
+                      className="@container/options space-y-5 border-t border-slate-800 p-4"
+                    >
+                      <div
+                        className={
+                          target === "image"
+                            ? "grid items-start gap-6 @min-[42rem]/options:has-[[data-sampling-options]]:grid-cols-2"
+                            : "space-y-4"
+                        }
+                      >
+                        {target === "image" ? (
+                          <MediaBasicImageOutputOptions
+                            settings={settings}
+                            baseImageAsset={baseImageAsset ?? null}
+                            onChange={onChange}
+                          />
+                        ) : (
+                          <div className="grid gap-4 sm:grid-cols-2">
+                            {target === "video" ? (
+                              <>
                                 <label className="space-y-1 text-xs text-slate-400">
-                                  <span>Loop</span>
+                                  <span>Aspect ratio</span>
                                   <select
-                                    value={videoSettings.loopMode}
+                                    value={videoSettings.aspectRatio}
+                                    disabled={
+                                      videoSettings.width != null ||
+                                      videoSettings.height != null
+                                    }
                                     onChange={(event) =>
                                       onVideoSettingsChange({
                                         ...videoSettings,
-                                        loopMode: event.target
-                                          .value as MediaVideoRecipeSettings["loopMode"],
+                                        aspectRatio: event.target
+                                          .value as MediaVideoRecipeSettings["aspectRatio"],
                                       })
                                     }
                                     className="h-9 w-full rounded-lg border border-slate-700 bg-slate-950 px-2 text-slate-200"
                                   >
-                                    <option value="none">None</option>
-                                    <option value="crossfade">Crossfade</option>
-                                    <option
-                                      value="seamless"
-                                      disabled={
-                                        !seamlessSupported ||
-                                        Boolean(videoProfile?.video)
-                                      }
-                                    >
-                                      Seamless
-                                    </option>
-                                    <option value="ping-pong">Ping-pong</option>
+                                    {(
+                                      ["1:1", "16:9", "9:16", "21:9"] as const
+                                    ).map((value) => (
+                                      <option key={value}>{value}</option>
+                                    ))}
                                   </select>
                                 </label>
-                              ) : null}
-                              <label className="space-y-1 text-xs text-slate-400">
-                                <span>Quality</span>
-                                <select
-                                  value={selectedVideoPreset?.id ?? "custom"}
-                                  onChange={(event) => {
-                                    const preset =
-                                      MEDIA_VIDEO_QUALITY_PRESETS.find(
-                                        (candidate) =>
-                                          candidate.id === event.target.value,
-                                      );
-                                    if (!preset) return;
-                                    onVideoSettingsChange({
-                                      ...videoSettings,
-                                      width: null,
-                                      height: null,
-                                      ...resolveMediaVideoQualityPresetSettings(
-                                        preset,
-                                        selectedModel?.architecture,
+                                {!minimaxH3 && !videoProfile?.audio ? (
+                                  <label className="space-y-1 text-xs text-slate-400">
+                                    <span>Loop</span>
+                                    <select
+                                      value={videoSettings.loopMode}
+                                      onChange={(event) =>
+                                        onVideoSettingsChange({
+                                          ...videoSettings,
+                                          loopMode: event.target
+                                            .value as MediaVideoRecipeSettings["loopMode"],
+                                        })
+                                      }
+                                      className="h-9 w-full rounded-lg border border-slate-700 bg-slate-950 px-2 text-slate-200"
+                                    >
+                                      <option value="none">None</option>
+                                      <option value="crossfade">
+                                        Crossfade
+                                      </option>
+                                      <option
+                                        value="seamless"
+                                        disabled={
+                                          !seamlessSupported ||
+                                          Boolean(videoProfile?.video)
+                                        }
+                                      >
+                                        Seamless
+                                      </option>
+                                      <option value="ping-pong">
+                                        Ping-pong
+                                      </option>
+                                    </select>
+                                  </label>
+                                ) : null}
+                                <label className="space-y-1 text-xs text-slate-400">
+                                  <span>Quality</span>
+                                  <select
+                                    value={selectedVideoPreset?.id ?? "custom"}
+                                    onChange={(event) => {
+                                      const preset =
+                                        MEDIA_VIDEO_QUALITY_PRESETS.find(
+                                          (candidate) =>
+                                            candidate.id === event.target.value,
+                                        );
+                                      if (!preset) return;
+                                      onVideoSettingsChange({
+                                        ...videoSettings,
+                                        width: null,
+                                        height: null,
+                                        ...resolveMediaVideoQualityPresetSettings(
+                                          preset,
+                                          selectedModel?.architecture,
+                                        ),
+                                      });
+                                    }}
+                                    className="h-9 w-full rounded-lg border border-slate-700 bg-slate-950 px-2 text-slate-200"
+                                  >
+                                    {!selectedVideoPreset ? (
+                                      <option value="custom" disabled>
+                                        Custom
+                                      </option>
+                                    ) : null}
+                                    {MEDIA_VIDEO_QUALITY_PRESETS.map(
+                                      (preset) => (
+                                        <option
+                                          key={preset.id}
+                                          value={preset.id}
+                                        >
+                                          {preset.label}
+                                        </option>
                                       ),
-                                    });
-                                  }}
-                                  className="h-9 w-full rounded-lg border border-slate-700 bg-slate-950 px-2 text-slate-200"
-                                >
-                                  {!selectedVideoPreset ? (
-                                    <option value="custom" disabled>
-                                      Custom
-                                    </option>
-                                  ) : null}
-                                  {MEDIA_VIDEO_QUALITY_PRESETS.map((preset) => (
-                                    <option key={preset.id} value={preset.id}>
-                                      {preset.label}
-                                    </option>
-                                  ))}
-                                </select>
-                              </label>
-                              {!minimaxH3 && !videoProfile?.video ? (
+                                    )}
+                                  </select>
+                                </label>
+                                {!minimaxH3 && !videoProfile?.video ? (
+                                  <label className="flex items-center gap-2 self-end pb-2 text-xs text-slate-300">
+                                    <input
+                                      type="checkbox"
+                                      checked={
+                                        videoSettings.transparentBackground
+                                      }
+                                      onChange={(event) =>
+                                        onVideoSettingsChange({
+                                          ...videoSettings,
+                                          transparentBackground:
+                                            event.target.checked,
+                                        })
+                                      }
+                                    />
+                                    Transparent background
+                                  </label>
+                                ) : null}
+                              </>
+                            ) : target === "svg" ? (
+                              <>
+                                {!isSvgVectorization ? (
+                                  <label className="space-y-1 text-xs text-slate-400">
+                                    <span>Style</span>
+                                    <select
+                                      value={svgStyle}
+                                      onChange={(event) =>
+                                        onChange({
+                                          ...settings,
+                                          svgStyle: event.target
+                                            .value as ImageRecipeSettings["svgStyle"],
+                                        })
+                                      }
+                                      className="h-9 w-full rounded-lg border border-slate-700 bg-slate-950 px-2 text-slate-200"
+                                    >
+                                      <option value="illustration">
+                                        Illustration
+                                      </option>
+                                      <option value="icon">Icon</option>
+                                      <option value="logo">Logo</option>
+                                      <option value="diagram">Diagram</option>
+                                      <option value="technical">
+                                        Technical
+                                      </option>
+                                    </select>
+                                  </label>
+                                ) : null}
+                                <label className="space-y-1 text-xs text-slate-400">
+                                  <span>Aspect ratio</span>
+                                  <select
+                                    value={settings.aspectRatio}
+                                    onChange={(event) =>
+                                      onChange({
+                                        ...settings,
+                                        aspectRatio: event.target
+                                          .value as ImageRecipeSettings["aspectRatio"],
+                                      })
+                                    }
+                                    className="h-9 w-full rounded-lg border border-slate-700 bg-slate-950 px-2 text-slate-200"
+                                  >
+                                    {(
+                                      ["1:1", "4:5", "16:9", "9:16"] as const
+                                    ).map((value) => (
+                                      <option key={value}>{value}</option>
+                                    ))}
+                                  </select>
+                                </label>
                                 <label className="flex items-center gap-2 self-end pb-2 text-xs text-slate-300">
                                   <input
                                     type="checkbox"
-                                    checked={
-                                      videoSettings.transparentBackground
-                                    }
+                                    checked={settings.transparentBackground}
                                     onChange={(event) =>
-                                      onVideoSettingsChange({
-                                        ...videoSettings,
+                                      onChange({
+                                        ...settings,
                                         transparentBackground:
                                           event.target.checked,
                                       })
@@ -1645,200 +1747,199 @@ export const MediaGenerateView = ({
                                   />
                                   Transparent background
                                 </label>
-                              ) : null}
-                            </>
-                          ) : target === "svg" ? (
-                            <>
-                              {!isSvgVectorization ? (
-                                <label className="space-y-1 text-xs text-slate-400">
-                                  <span>Style</span>
+                              </>
+                            ) : null}
+                          </div>
+                        )}
+                        <MediaBasicSamplingOptions
+                          target={target}
+                          settings={settings}
+                          videoSettings={videoSettings}
+                          model={selectedModel}
+                          onChange={onChange}
+                          onVideoChange={onVideoSettingsChange}
+                        />
+                        {target === "image" && (
+                          <details
+                            className="space-y-3"
+                            open={settings.imageLayout ? true : undefined}
+                          >
+                            <summary className="cursor-pointer font-medium">
+                              Layout
+                            </summary>
+                            <label className="flex items-center gap-2">
+                              <input
+                                type="checkbox"
+                                checked={Boolean(settings.imageLayout)}
+                                onChange={(event) => {
+                                  if (event.target.checked)
+                                    onChange({
+                                      ...settings,
+                                      modelId: selectedModel?.id ?? null,
+                                      imageLayout: emptyMediaImageLayout(),
+                                      layoutMethod: "composition",
+                                    });
+                                  else {
+                                    const {
+                                      imageLayout: _,
+                                      layoutMethod: __,
+                                      ...remaining
+                                    } = settings;
+                                    onChange(remaining);
+                                  }
+                                }}
+                              />
+                              Use layout
+                            </label>
+                            {settings.imageLayout && (
+                              <>
+                                <label className="block space-y-1 text-sm">
+                                  Method
                                   <select
-                                    value={svgStyle}
+                                    className="block w-full rounded-md border bg-background px-3 py-2"
+                                    value={settings.layoutMethod ?? ""}
                                     onChange={(event) =>
                                       onChange({
                                         ...settings,
-                                        svgStyle: event.target
-                                          .value as ImageRecipeSettings["svgStyle"],
+                                        layoutMethod: event.target
+                                          .value as MediaImageLayoutMethod,
                                       })
                                     }
-                                    className="h-9 w-full rounded-lg border border-slate-700 bg-slate-950 px-2 text-slate-200"
                                   >
-                                    <option value="illustration">
-                                      Illustration
+                                    <option value="native">Native</option>
+                                    <option value="composition">
+                                      Composition
                                     </option>
-                                    <option value="icon">Icon</option>
-                                    <option value="logo">Logo</option>
-                                    <option value="diagram">Diagram</option>
-                                    <option value="technical">Technical</option>
+                                    <option value="reference">
+                                      Reference guidance
+                                    </option>
+                                    <option value="masked">
+                                      Masked insertion
+                                    </option>
                                   </select>
                                 </label>
-                              ) : null}
-                              <label className="space-y-1 text-xs text-slate-400">
-                                <span>Aspect ratio</span>
-                                <select
-                                  value={settings.aspectRatio}
-                                  onChange={(event) =>
-                                    onChange({
-                                      ...settings,
-                                      aspectRatio: event.target
-                                        .value as ImageRecipeSettings["aspectRatio"],
-                                    })
+                                <MediaImageLayoutEditor
+                                  value={settings.imageLayout}
+                                  onChange={(imageLayout) =>
+                                    onChange({ ...settings, imageLayout })
                                   }
-                                  className="h-9 w-full rounded-lg border border-slate-700 bg-slate-950 px-2 text-slate-200"
-                                >
-                                  {(
-                                    ["1:1", "4:5", "16:9", "9:16"] as const
-                                  ).map((value) => (
-                                    <option key={value}>{value}</option>
-                                  ))}
-                                </select>
-                              </label>
-                              <label className="flex items-center gap-2 self-end pb-2 text-xs text-slate-300">
-                                <input
-                                  type="checkbox"
-                                  checked={settings.transparentBackground}
-                                  onChange={(event) =>
-                                    onChange({
-                                      ...settings,
-                                      transparentBackground:
-                                        event.target.checked,
-                                    })
-                                  }
+                                  assets={referenceAssets
+                                    .filter((asset) => asset.kind === "image")
+                                    .map((asset) => ({
+                                      id: asset.id,
+                                      label: asset.id,
+                                    }))}
                                 />
-                                Transparent background
-                              </label>
-                            </>
-                          ) : null}
-                        </div>
-                      )}
-                      <MediaBasicSamplingOptions
-                        target={target}
-                        settings={settings}
-                        videoSettings={videoSettings}
-                        model={selectedModel}
-                        onChange={onChange}
-                        onVideoChange={onVideoSettingsChange}
-                      />
-                        {target === "image" && <details className="space-y-3" open={settings.imageLayout ? true : undefined}>
-                          <summary className="cursor-pointer font-medium">Layout</summary>
-                          <label className="flex items-center gap-2"><input type="checkbox" checked={Boolean(settings.imageLayout)} onChange={(event) => {
-                          if (event.target.checked) onChange({ ...settings, modelId: selectedModel?.id ?? null, imageLayout: emptyMediaImageLayout(), layoutMethod: "composition" });
-                          else { const { imageLayout: _, layoutMethod: __, ...remaining } = settings; onChange(remaining); }
-                        }} />Use layout</label>
-                        {settings.imageLayout && <>
-                            <label className="block space-y-1 text-sm">Method<select className="block w-full rounded-md border bg-background px-3 py-2" value={settings.layoutMethod ?? ""} onChange={(event) => onChange({ ...settings, layoutMethod: event.target.value as MediaImageLayoutMethod })}>
-                            <option value="native">Native</option><option value="composition">Composition</option><option value="reference">Reference guidance</option><option value="masked">Masked insertion</option>
-                          </select></label>
-                          <MediaImageLayoutEditor value={settings.imageLayout} onChange={(imageLayout) => onChange({ ...settings, imageLayout })} assets={referenceAssets.filter((asset) => asset.kind === "image").map((asset) => ({ id: asset.id, label: asset.id }))} />
-                        </>}
-                      </details>}
-                    </div>
-                    {target === "video" &&
-                    settings.referenceImages.length === 0 ? (
-                      <div className="space-y-2 border-t border-slate-800 pt-4">
-                        <label
-                          htmlFor="media-starting-image-model"
-                          className="block text-xs text-slate-400"
-                        >
-                          Starting image model
-                        </label>
-                        <MediaModelPicker
-                          id="media-starting-image-model"
-                          models={listSelectableMediaModels(catalog.models, {
-                            target: "image",
-                            requiredCapabilities: ["text-to-image"],
-                            allowedModelIds: directGenerationModelIds,
-                          })}
-                          value={addonModel?.id ?? null}
-                          assets={referenceAssets}
-                          metadata={assetMetadata}
-                          categories={categories}
-                          onChange={(modelId) => {
-                            if (modelId)
-                              onChange({
-                                ...settings,
-                                modelId,
-                                modelAddons: reconcileMediaModelAddonSelections(
-                                  models.find(
-                                    (model) => model.id === modelId,
-                                  ) ?? null,
-                                  catalog.addons,
-                                  settings.modelAddons,
-                                ),
-                                sampling: {},
-                              });
-                          }}
-                          className="w-full"
-                        />
+                              </>
+                            )}
+                          </details>
+                        )}
                       </div>
-                    ) : null}
-                    {target === "image" &&
-                    selectedModel !== null &&
-                    selectedModel.target === "local" &&
-                    basicImageUsesEditStrength(settings, selectedModel) ? (
-                      <div className="grid gap-3 border-t border-slate-800 pt-4 sm:grid-cols-2">
-                        <label className="space-y-1 text-xs text-slate-400 sm:col-span-2">
-                          <span>
-                            Edit strength{" "}
-                            {(settings.editStrength ?? 0.65).toFixed(2)}
-                          </span>
-                          <input
-                            type="range"
-                            min={
-                              Math.ceil(
-                                20 /
-                                  (settings.sampling?.numInferenceSteps ??
-                                    defaultMediaImageSteps(
-                                      selectedModel.architecture,
-                                      settings.modelPolicy,
-                                    )),
-                              ) / 20
-                            }
-                            max={1}
-                            step={0.05}
-                            value={settings.editStrength ?? 0.65}
-                            onChange={(event) =>
-                              onChange({
-                                ...settings,
-                                editStrength: Number(event.target.value),
-                              })
-                            }
-                            className="block w-full accent-sky-400"
+                      {target === "video" &&
+                      settings.referenceImages.length === 0 ? (
+                        <div className="space-y-2 border-t border-slate-800 pt-4">
+                          <label
+                            htmlFor="media-starting-image-model"
+                            className="block text-xs text-slate-400"
+                          >
+                            Starting image model
+                          </label>
+                          <MediaModelPicker
+                            id="media-starting-image-model"
+                            models={listSelectableMediaModels(catalog.models, {
+                              target: "image",
+                              requiredCapabilities: ["text-to-image"],
+                              allowedModelIds: directGenerationModelIds,
+                            })}
+                            value={addonModel?.id ?? null}
+                            assets={referenceAssets}
+                            metadata={assetMetadata}
+                            categories={categories}
+                            onChange={(modelId) => {
+                              if (modelId)
+                                onChange({
+                                  ...settings,
+                                  modelId,
+                                  modelAddons:
+                                    reconcileMediaModelAddonSelections(
+                                      models.find(
+                                        (model) => model.id === modelId,
+                                      ) ?? null,
+                                      catalog.addons,
+                                      settings.modelAddons,
+                                    ),
+                                  sampling: {},
+                                });
+                            }}
+                            className="w-full"
                           />
-                        </label>
-                        {settings.editMask !== null ? (
+                        </div>
+                      ) : null}
+                      {target === "image" &&
+                      selectedModel !== null &&
+                      selectedModel.target === "local" &&
+                      basicImageUsesEditStrength(settings, selectedModel) ? (
+                        <div className="grid gap-3 border-t border-slate-800 pt-4 sm:grid-cols-2">
                           <label className="space-y-1 text-xs text-slate-400 sm:col-span-2">
                             <span>
-                              Mask strength{" "}
-                              {(settings.maskStrength ?? 1).toFixed(2)}
+                              Edit strength{" "}
+                              {(settings.editStrength ?? 0.65).toFixed(2)}
                             </span>
                             <input
                               type="range"
-                              min={0.05}
+                              min={
+                                Math.ceil(
+                                  20 /
+                                    (settings.sampling?.numInferenceSteps ??
+                                      defaultMediaImageSteps(
+                                        selectedModel.architecture,
+                                        settings.modelPolicy,
+                                      )),
+                                ) / 20
+                              }
                               max={1}
                               step={0.05}
-                              value={settings.maskStrength ?? 1}
+                              value={settings.editStrength ?? 0.65}
                               onChange={(event) =>
                                 onChange({
                                   ...settings,
-                                  maskStrength: Number(event.target.value),
+                                  editStrength: Number(event.target.value),
                                 })
                               }
                               className="block w-full accent-sky-400"
                             />
                           </label>
-                        ) : null}
-                      </div>
-                    ) : null}
-                  </div>
-                ) : null}
-              </section>
+                          {settings.editMask !== null ? (
+                            <label className="space-y-1 text-xs text-slate-400 sm:col-span-2">
+                              <span>
+                                Mask strength{" "}
+                                {(settings.maskStrength ?? 1).toFixed(2)}
+                              </span>
+                              <input
+                                type="range"
+                                min={0.05}
+                                max={1}
+                                step={0.05}
+                                value={settings.maskStrength ?? 1}
+                                onChange={(event) =>
+                                  onChange({
+                                    ...settings,
+                                    maskStrength: Number(event.target.value),
+                                  })
+                                }
+                                className="block w-full accent-sky-400"
+                              />
+                            </label>
+                          ) : null}
+                        </div>
+                      ) : null}
+                    </div>
+                  ) : null}
+                </section>
+              </div>
             </div>
 
-            <footer className="sticky bottom-0 z-10 shrink-0 space-y-2 border-t border-slate-800/80 bg-slate-950/95 p-4 backdrop-blur lg:static">
-              {persistenceError ? (
-                <p className="text-xs text-rose-300">{persistenceError}</p>
-              ) : null}
+            <footer className="sticky bottom-0 z-10 shrink-0 space-y-2 border-t border-slate-800/80 bg-slate-950/95 px-4 pt-4 pb-2 backdrop-blur lg:static">
               <Button
                 type="button"
                 size="lg"
@@ -1854,19 +1955,31 @@ export const MediaGenerateView = ({
                 ) : (
                   <Sparkles className="h-5 w-5" />
                 )}
-                {generationPending
-                  ? `Preparing ${target}`
-                  : queueBusy
-                    ? `Queue ${target}`
-                    : `Generate ${target}`}
+                <StableLabel
+                  options={[
+                    `Preparing ${target}`,
+                    `Queue ${target}`,
+                    `Generate ${target}`,
+                  ]}
+                >
+                  {generationPending
+                    ? `Preparing ${target}`
+                    : queueBusy
+                      ? `Queue ${target}`
+                      : `Generate ${target}`}
+                </StableLabel>
               </Button>
-              {!generationPending &&
-              generationBlockedReason &&
-              (!advancedOpen || generationBlockedReason !== samplingError) ? (
-                <p className="text-center text-xs text-slate-500">
-                  {generationBlockedReason}
-                </p>
-              ) : null}
+              <MessageRow
+                tone={persistenceError ? "error" : "hint"}
+                lines={2}
+                className="text-center"
+              >
+                {persistenceError ??
+                  (!generationPending &&
+                  (!advancedOpen || generationBlockedReason !== samplingError)
+                    ? generationBlockedReason
+                    : null)}
+              </MessageRow>
             </footer>
           </section>
 
@@ -1881,31 +1994,21 @@ export const MediaGenerateView = ({
               />
             ) : null}
 
-            {generationPending ? (
-              <LoadingState label={`Preparing ${target}`} />
-            ) : null}
-
             {resultAssets.length > 0 ? (
               <>
-                <div className="mb-3 flex items-center justify-between gap-3">
+                <div className="mb-3 flex min-h-9 items-center gap-3">
                   <h2 className="text-sm font-semibold text-slate-100">
                     Results
                   </h2>
-                  <span className="text-xs text-slate-500">
-                    {resultAssets.length}
-                  </span>
-                </div>
-                {runFailed || runNeedsReview ? (
-                  <div className="mb-4 flex items-start justify-between gap-3 rounded-xl border border-amber-400/20 bg-amber-400/5 p-3">
-                    <div className="flex min-w-0 items-start gap-2">
-                      <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-300" />
-                      <p className="text-xs text-amber-100">
-                        {runMessage ??
-                          (runNeedsReview
-                            ? "Review this generation before continuing."
-                            : "Generation stopped after creating partial results.")}
-                      </p>
-                    </div>
+                  <MessageRow tone="warning" lines={2} fill>
+                    {runFailed || runNeedsReview
+                      ? (runMessage ??
+                        (runNeedsReview
+                          ? "Review this generation before continuing."
+                          : "Generation stopped after creating partial results."))
+                      : null}
+                  </MessageRow>
+                  {runFailed || runNeedsReview ? (
                     <Button
                       type="button"
                       variant="ghost"
@@ -1917,8 +2020,11 @@ export const MediaGenerateView = ({
                     >
                       Activity
                     </Button>
-                  </div>
-                ) : null}
+                  ) : null}
+                  <span className="text-xs text-slate-500">
+                    {resultAssets.length}
+                  </span>
+                </div>
                 <div className="grid items-start gap-4 sm:grid-cols-2">
                   {resultAssets.map((asset) => (
                     <ContextActionMenu
@@ -2024,7 +2130,11 @@ export const MediaGenerateView = ({
                   ))}
                 </div>
               </>
-            ) : generationPending || showGenerationProgress ? null : runFailed ||
+            ) : generationPending ? (
+              <div className="flex min-h-80 flex-1 items-center justify-center rounded-2xl border border-dashed border-slate-800 bg-slate-900/20">
+                <LoadingState label={`Preparing ${target}`} />
+              </div>
+            ) : showGenerationProgress ? null : runFailed ||
               runNeedsReview ||
               runCanceled ||
               generationJob?.status === "completed" ? (

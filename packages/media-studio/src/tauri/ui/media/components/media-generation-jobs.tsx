@@ -1,5 +1,6 @@
 import { MediaGenerationEstimate } from "./media-generation-estimate";
 import { generationJobToRunDetail } from "../media-generation-run";
+import { StableLabel } from "@machdoch/product-ui/stable-label";
 import { LoaderCircle } from "lucide-react";
 import type { JSX } from "react";
 import type { MediaGenerationQueueJob } from "../media-generation-queue";
@@ -45,7 +46,7 @@ export const MediaGenerationJobs = ({
               <span className="truncate font-semibold text-slate-100">
                 {job.recipe.modelLabel} · {job.recipe.target === "splat" || job.recipe.target === "mesh" ? "3D" : job.recipe.target}
               </span>
-              <span className="flex shrink-0 items-center gap-1 capitalize text-slate-300">
+              <span className="flex shrink-0 items-center gap-1 capitalize tabular-nums text-slate-300">
                 {active ? (
                   <LoaderCircle className="h-3 w-3 animate-spin" />
                 ) : null}
@@ -56,61 +57,70 @@ export const MediaGenerationJobs = ({
             <span className="block truncate text-xs text-slate-400">
               {job.recipe.prompt}
             </span>
-            <span className="block text-xs text-slate-500">
-              <span>{job.currentStep}</span>
-              {job.startedAt ? (
-                <>
-                  {" "}
-                  ·{" "}
-                  <MediaGenerationElapsed
-                    startedAt={job.startedAt}
-                    completedAt={job.completedAt}
+            <span className="flex h-4 items-center justify-between gap-3 text-xs text-slate-500">
+              <span className="truncate">
+                <span>{job.currentStep}</span>
+                {job.startedAt ? (
+                  <>
+                    {" "}
+                    ·{" "}
+                    <MediaGenerationElapsed
+                      startedAt={job.startedAt}
+                      completedAt={job.completedAt}
+                    />
+                  </>
+                ) : null}
+              </span>
+              {active ? (
+                <span className="shrink-0">
+                  <MediaGenerationEstimate
+                    run={generationJobToRunDetail(job)}
                   />
-                </>
+                </span>
               ) : null}
             </span>
-            {active ? (
-              <MediaGenerationEstimate run={generationJobToRunDetail(job)} />
-            ) : null}
-            {active ? (
+            <span
+              role="progressbar"
+              aria-label={`${job.recipe.modelLabel} progress`}
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={Math.round(job.progress * 100)}
+              className={cn(
+                "block h-1.5 overflow-hidden rounded-full bg-slate-800",
+                !active && "invisible",
+              )}
+            >
               <span
-                role="progressbar"
-                aria-label={`${job.recipe.modelLabel} progress`}
-                aria-valuemin={0}
-                aria-valuemax={100}
-                aria-valuenow={Math.round(job.progress * 100)}
-                className="block h-1.5 overflow-hidden rounded-full bg-slate-800"
-              >
-                <span
-                  className="block h-full rounded-full bg-sky-400"
-                  style={{ width: `${Math.max(4, job.progress * 100)}%` }}
-                />
-              </span>
-            ) : null}
+                className="block h-full rounded-full bg-sky-400"
+                style={{
+                  transform: `translateX(${Math.max(4, job.progress * 100) - 100}%)`,
+                }}
+              />
+            </span>
           </button>
-          {selected || active ? (
-            <div className="flex gap-2 px-3 pb-2">
+          <div className="flex gap-2 px-3 pb-2">
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => onOpenActivity(job.id)}
+            >
+              View activity
+            </Button>
+            {active ? (
               <Button
                 type="button"
                 variant="ghost"
                 size="sm"
-                onClick={() => onOpenActivity(job.id)}
+                disabled={job.status === "canceling"}
+                onClick={() => onCancel(job.id)}
               >
-                View activity
-              </Button>
-              {active ? (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  disabled={job.status === "canceling"}
-                  onClick={() => onCancel(job.id)}
-                >
+                <StableLabel options={["Cancel", "Canceling"]}>
                   {job.status === "canceling" ? "Canceling" : "Cancel"}
-                </Button>
-              ) : null}
-            </div>
-          ) : null}
+                </StableLabel>
+              </Button>
+            ) : null}
+          </div>
         </article>
       );
     })}

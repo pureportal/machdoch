@@ -90,6 +90,7 @@ export const MediaAssetPreview = ({
       </div>
     );
 
+  const audioSize = asset.kind === "audio" && "h-[54px] w-full";
   if (failed) {
     return (
       <div
@@ -98,6 +99,7 @@ export const MediaAssetPreview = ({
         aria-label="Preview unavailable"
         className={cn(
           "flex items-center justify-center bg-rose-950/35 text-rose-300",
+          audioSize,
           className,
         )}
       >
@@ -110,7 +112,7 @@ export const MediaAssetPreview = ({
     return (
       <div
         ref={setPreviewElement}
-        className={cn("animate-pulse bg-slate-900", className)}
+        className={cn("animate-pulse bg-slate-900", audioSize, className)}
       />
     );
   }
@@ -125,7 +127,7 @@ export const MediaAssetPreview = ({
         preload="metadata"
         aria-label={mediaAssetLabel(asset)}
         onError={() => setFailed(true)}
-        className={cn("w-full", className)}
+        className={cn(audioSize, className)}
       />
     );
   const loopMode = resolveMediaAssetVideoLoopMode(asset);

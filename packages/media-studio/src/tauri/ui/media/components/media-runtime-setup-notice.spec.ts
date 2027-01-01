@@ -11,7 +11,6 @@ describe("Media Studio setup notice", () => {
     const onSetup = vi.fn();
     const props = {
       needed: true,
-      supported: true,
       refreshFailed: false,
       statusUnavailable: false,
       onSetup,
@@ -51,7 +50,6 @@ describe("Media Studio setup notice", () => {
   it("shows progress, then completion without another install action", () => {
     const props = {
       needed: false,
-      supported: true,
       refreshFailed: false,
       statusUnavailable: false,
       onSetup: vi.fn(),

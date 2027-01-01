@@ -145,7 +145,14 @@ export const MediaAssetMetadataEditor = ({
       </label>
       {showTriggerWords ? (
         <label className="block space-y-1 text-xs text-slate-400">
-          <span id={`${tokenErrorId}-label`}>{triggerWordsLabel}</span>
+          <span className="flex justify-between gap-3">
+            <span id={`${tokenErrorId}-label`}>{triggerWordsLabel}</span>
+            {tokenError ? (
+              <span id={tokenErrorId} role="alert" className="text-red-300">
+                {tokenError}
+              </span>
+            ) : null}
+          </span>
           <SubmitShortcut
             asChild
             onSubmitShortcut={(event) => event.currentTarget.blur()}
@@ -169,16 +176,22 @@ export const MediaAssetMetadataEditor = ({
               className="h-9 w-full rounded-lg border border-slate-700 bg-slate-900 px-2 text-slate-100 outline-none focus:border-sky-500"
             />
           </SubmitShortcut>
-          {tokenError ? (
-            <span id={tokenErrorId} role="alert" className="block text-red-300">
-              {tokenError}
-            </span>
-          ) : null}
         </label>
       ) : null}
       {showSourceUrl ? (
         <div className="block space-y-1 text-xs text-slate-400">
-          <label htmlFor={sourceInputId}>Source URL</label>
+          <div className="flex justify-between gap-3">
+            <label htmlFor={sourceInputId}>Source URL</label>
+            {sourceUrlError ? (
+              <span
+                id={`${sourceInputId}-error`}
+                role="alert"
+                className="text-rose-300"
+              >
+                {sourceUrlError}
+              </span>
+            ) : null}
+          </div>
           <div className="flex gap-2">
             <SubmitShortcut
               asChild
@@ -188,6 +201,10 @@ export const MediaAssetMetadataEditor = ({
                 id={sourceInputId}
                 type="url"
                 value={sourceUrl}
+                aria-invalid={sourceUrlError !== null}
+                aria-describedby={
+                  sourceUrlError ? `${sourceInputId}-error` : undefined
+                }
                 onChange={(event) => {
                   setSourceUrl(event.target.value);
                   setSourceUrlError(null);
@@ -217,9 +234,6 @@ export const MediaAssetMetadataEditor = ({
               </button>
             </ControlTooltip>
           </div>
-          {sourceUrlError ? (
-            <span className="text-rose-300">{sourceUrlError}</span>
-          ) : null}
         </div>
       ) : null}
     </div>

@@ -4,6 +4,7 @@ import { useState, type JSX } from "react";
 import type { MediaAssetRecord } from "../../../../core/media/contracts.js";
 import { exportMediaAsset } from "../media-runtime";
 import { Button } from "../../components/ui/button";
+import { FloatingNotification } from "../../components/ui/notification";
 
 export const MediaSaveAssetButton = ({
   asset,
@@ -84,9 +85,9 @@ export const MediaSaveAssetButton = ({
         <span aria-live="polite">{saved ? "Saved" : label}</span>
       </Button>
       {error ? (
-        <p role="alert" className="mt-2 text-xs text-rose-300">
+        <FloatingNotification tone="error" onDismiss={() => setError(null)}>
           {error}
-        </p>
+        </FloatingNotification>
       ) : null}
     </div>
   );

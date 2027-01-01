@@ -3,7 +3,8 @@ import {
   SUBMIT_SHORTCUT_ACTION_PROPS,
 } from "../../components/ui/submit-shortcut";
 import { useId, useRef, useState, type JSX } from "react";
-import { LoaderCircle } from "lucide-react";
+import { MessageRow } from "@machdoch/product-ui/message-row";
+import { BusyLabel } from "@machdoch/product-ui/stable-label";
 import {
   createEmptyMediaGenerationAssetMetadata,
   normalizeMediaAssetTags,
@@ -219,216 +220,213 @@ export const MediaModelEditDialog = ({
               void save();
             }}
           >
-            <fieldset
-              disabled={busy}
-              className="min-h-0 space-y-5 overflow-y-auto p-6"
-            >
-              <div className="grid gap-5 sm:grid-cols-[160px_minmax(0,1fr)]">
-                <MediaResourcePreview
-                  resourceId={resource.id}
-                  metadata={{ [resource.id]: draft }}
-                  assets={assets}
-                  className="aspect-square w-full max-w-40 rounded-xl"
-                />
-                <div className="grid content-start gap-4">
+            <div className="min-h-0 overflow-y-auto p-6">
+              <fieldset disabled={busy} className="space-y-5">
+                <div className="grid gap-5 sm:grid-cols-[160px_minmax(0,1fr)]">
+                  <MediaResourcePreview
+                    resourceId={resource.id}
+                    metadata={{ [resource.id]: draft }}
+                    assets={assets}
+                    className="aspect-square w-full max-w-40 rounded-xl"
+                  />
+                  <div className="grid content-start gap-4">
+                    <label className={labelClass}>
+                      <span>Name</span>
+                      <input
+                        autoFocus
+                        value={name}
+                        readOnly={!editable}
+                        maxLength={120}
+                        aria-invalid={fieldError === "name"}
+                        aria-describedby={
+                          fieldError === "name" ? errorId : undefined
+                        }
+                        onChange={(event) => setName(event.target.value)}
+                        className={inputClass}
+                      />
+                    </label>
+                    <label className={labelClass}>
+                      <span>Model type</span>
+                      <select
+                        value={architecture}
+                        disabled={!editable || studentModel}
+                        onChange={(event) =>
+                          setArchitecture(event.target.value)
+                        }
+                        className={inputClass}
+                      >
+                        {!architectures.some(
+                          (item) => item.value === architecture,
+                        ) ? (
+                          <option value={architecture}>
+                            {architecture ||
+                              ("family" in resource
+                                ? resource.family
+                                : "Unknown")}
+                          </option>
+                        ) : null}
+                        {architectures.map((item) => (
+                          <option key={item.value} value={item.value}>
+                            {item.label}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    {!editable ? (
+                      <p className="text-xs text-slate-400">
+                        Name, type, and license are managed by the model
+                        provider.
+                      </p>
+                    ) : null}
+                  </div>
+                </div>
+                <label className={labelClass}>
+                  <span>Source URL</span>
+                  <input
+                    value={sourceUrl}
+                    aria-invalid={fieldError === "source"}
+                    aria-describedby={
+                      fieldError === "source" ? errorId : undefined
+                    }
+                    onChange={(event) => setSourceUrl(event.target.value)}
+                    className={inputClass}
+                  />
+                </label>
+                <div className="grid gap-4 sm:grid-cols-2">
                   <label className={labelClass}>
-                    <span>Name</span>
+                    <span>License</span>
                     <input
-                      autoFocus
-                      value={name}
-                      readOnly={!editable}
-                      maxLength={120}
-                      aria-invalid={fieldError === "name"}
-                      aria-describedby={
-                        fieldError === "name" ? errorId : undefined
-                      }
-                      onChange={(event) => setName(event.target.value)}
+                      value={studentProfile?.license.name ?? license}
+                      maxLength={256}
+                      readOnly={!editable || studentProfile !== null}
+                      onChange={(event) => setLicense(event.target.value)}
                       className={inputClass}
                     />
                   </label>
                   <label className={labelClass}>
-                    <span>Model type</span>
+                    <span>Commercial use</span>
                     <select
-                      value={architecture}
-                      disabled={!editable || studentModel}
-                      onChange={(event) => setArchitecture(event.target.value)}
+                      value={
+                        studentProfile?.license.commercialUse ?? commercialUse
+                      }
+                      disabled={!editable || studentProfile !== null}
+                      onChange={(event) =>
+                        setCommercialUse(
+                          event.target.value as typeof commercialUse,
+                        )
+                      }
                       className={inputClass}
                     >
-                      {!architectures.some(
-                        (item) => item.value === architecture,
-                      ) ? (
-                        <option value={architecture}>
-                          {architecture ||
-                            ("family" in resource
-                              ? resource.family
-                              : "Unknown")}
-                        </option>
+                      <option value="unknown">Not set</option>
+                      <option value="allowed">Allowed</option>
+                      <option value="review-required">Review required</option>
+                      {commercialUse === "provider-terms" ? (
+                        <option value="provider-terms">Provider terms</option>
                       ) : null}
-                      {architectures.map((item) => (
-                        <option key={item.value} value={item.value}>
-                          {item.label}
-                        </option>
-                      ))}
                     </select>
                   </label>
-                  {!editable ? (
-                    <p className="text-xs text-slate-400">
-                      Name, type, and license are managed by the model provider.
-                    </p>
-                  ) : null}
+                  <div className={labelClass}>
+                    <span>Categories</span>
+                    <MediaCategoryPicker
+                      categories={categories}
+                      selectedIds={draft.categoryIds}
+                      onChange={(categoryIds) =>
+                        setDraft((current) => ({ ...current, categoryIds }))
+                      }
+                      onManage={onManageCategories}
+                    />
+                  </div>
+                  <label className={labelClass}>
+                    <span>Tags</span>
+                    <input
+                      value={tags}
+                      onChange={(event) => setTags(event.target.value)}
+                      className={inputClass}
+                    />
+                  </label>
                 </div>
-              </div>
-              <label className={labelClass}>
-                <span>Source URL</span>
-                <input
-                  value={sourceUrl}
-                  aria-invalid={fieldError === "source"}
-                  aria-describedby={
-                    fieldError === "source" ? errorId : undefined
-                  }
-                  onChange={(event) => setSourceUrl(event.target.value)}
-                  className={inputClass}
-                />
-              </label>
-              <div className="grid gap-4 sm:grid-cols-2">
                 <label className={labelClass}>
-                  <span>License</span>
+                  <span>{embedding ? "Token" : "Trigger words"}</span>
                   <input
-                    value={studentProfile?.license.name ?? license}
-                    maxLength={256}
-                    readOnly={!editable || studentProfile !== null}
-                    onChange={(event) => setLicense(event.target.value)}
-                    className={inputClass}
-                  />
-                </label>
-                <label className={labelClass}>
-                  <span>Commercial use</span>
-                  <select
-                    value={
-                      studentProfile?.license.commercialUse ?? commercialUse
+                    value={draft.triggerWords}
+                    maxLength={embedding ? 128 : undefined}
+                    aria-invalid={fieldError === "token"}
+                    aria-describedby={
+                      fieldError === "token" ? errorId : undefined
                     }
-                    disabled={!editable || studentProfile !== null}
                     onChange={(event) =>
-                      setCommercialUse(
-                        event.target.value as typeof commercialUse,
-                      )
+                      setDraft((current) => ({
+                        ...current,
+                        triggerWords: event.target.value,
+                      }))
                     }
-                    className={inputClass}
-                  >
-                    <option value="unknown">Not set</option>
-                    <option value="allowed">Allowed</option>
-                    <option value="review-required">Review required</option>
-                    {commercialUse === "provider-terms" ? (
-                      <option value="provider-terms">Provider terms</option>
-                    ) : null}
-                  </select>
-                </label>
-                <div className={labelClass}>
-                  <span>Categories</span>
-                  <MediaCategoryPicker
-                    categories={categories}
-                    selectedIds={draft.categoryIds}
-                    onChange={(categoryIds) =>
-                      setDraft((current) => ({ ...current, categoryIds }))
-                    }
-                    onManage={onManageCategories}
-                  />
-                </div>
-                <label className={labelClass}>
-                  <span>Tags</span>
-                  <input
-                    value={tags}
-                    onChange={(event) => setTags(event.target.value)}
                     className={inputClass}
                   />
                 </label>
-              </div>
-              <label className={labelClass}>
-                <span>{embedding ? "Token" : "Trigger words"}</span>
-                <input
-                  value={draft.triggerWords}
-                  maxLength={embedding ? 128 : undefined}
-                  aria-invalid={fieldError === "token"}
-                  aria-describedby={
-                    fieldError === "token" ? errorId : undefined
-                  }
-                  onChange={(event) =>
+                <MediaSampleImagesInput
+                  assets={assets}
+                  sampleAssetIds={draft.sampleAssetIds}
+                  sampleImages={draft.sampleImages}
+                  disabled={busy}
+                  onChange={(sampleAssetIds, sampleImages) =>
                     setDraft((current) => ({
                       ...current,
-                      triggerWords: event.target.value,
+                      sampleAssetIds,
+                      sampleImages,
                     }))
                   }
-                  className={inputClass}
-                />
-              </label>
-              <MediaSampleImagesInput
-                assets={assets}
-                sampleAssetIds={draft.sampleAssetIds}
-                sampleImages={draft.sampleImages}
-                disabled={busy}
-                onChange={(sampleAssetIds, sampleImages) =>
-                  setDraft((current) => ({
-                    ...current,
-                    sampleAssetIds,
-                    sampleImages,
-                  }))
-                }
-                onImportPaths={async (paths) => {
-                  setSamplePending(true);
-                  try {
-                    const ids: string[] = [];
-                    for (const path of paths) {
-                      const result = await onImportMedia(
-                        path,
-                        createEmptyMediaGenerationAssetMetadata(),
-                      );
-                      if (!result)
-                        throw new Error(
-                          "The sample image could not be imported.",
+                  onImportPaths={async (paths) => {
+                    setSamplePending(true);
+                    try {
+                      const ids: string[] = [];
+                      for (const path of paths) {
+                        const result = await onImportMedia(
+                          path,
+                          createEmptyMediaGenerationAssetMetadata(),
                         );
-                      ids.push(result.asset.id);
+                        if (!result)
+                          throw new Error(
+                            "The sample image could not be imported.",
+                          );
+                        ids.push(result.asset.id);
+                      }
+                      return ids;
+                    } finally {
+                      setSamplePending(false);
                     }
-                    return ids;
-                  } finally {
-                    setSamplePending(false);
-                  }
-                }}
-                onDownloadUrl={async (url) => {
-                  setSamplePending(true);
-                  try {
-                    return (await onImportSampleUrl(url))?.asset.id ?? null;
-                  } finally {
-                    setSamplePending(false);
-                  }
-                }}
-              />
-            </fieldset>
-            <footer className="space-y-3 border-t border-slate-800 px-6 py-4">
-              {error ? (
-                <p id={errorId} role="alert" className="text-sm text-rose-300">
-                  {error}
-                </p>
-              ) : null}
-              <div className="flex justify-end gap-2">
-                <Button
-                  type="button"
-                  variant="ghost"
-                  disabled={busy}
-                  onClick={onClose}
-                >
-                  Cancel
-                </Button>
-                <Button
-                  type="submit"
-                  disabled={busy || !dirty}
-                  {...SUBMIT_SHORTCUT_ACTION_PROPS}
-                >
-                  {saving ? (
-                    <LoaderCircle className="h-4 w-4 animate-spin" />
-                  ) : null}
-                  {saving ? "Saving…" : "Save changes"}
-                </Button>
-              </div>
+                  }}
+                  onDownloadUrl={async (url) => {
+                    setSamplePending(true);
+                    try {
+                      return (await onImportSampleUrl(url))?.asset.id ?? null;
+                    } finally {
+                      setSamplePending(false);
+                    }
+                  }}
+                />
+              </fieldset>
+            </div>
+            <footer className="flex flex-wrap justify-end gap-2 border-t border-slate-800 px-6 py-4">
+              <MessageRow id={errorId} lines={2} fill>
+                {error}
+              </MessageRow>
+              <Button
+                type="button"
+                variant="ghost"
+                disabled={busy}
+                onClick={onClose}
+              >
+                Cancel
+              </Button>
+              <Button
+                type="submit"
+                disabled={busy || !dirty}
+                {...SUBMIT_SHORTCUT_ACTION_PROPS}
+              >
+                <BusyLabel busy={saving} busyLabel="Saving…">
+                  Save changes
+                </BusyLabel>
+              </Button>
             </footer>
           </form>
         </SubmitShortcut>

@@ -2,7 +2,9 @@ import { MEDIA_UPSCALERS } from "../../../../core/media/upscale.js";
 import { useEffect, useRef, useState } from "react";
 import { open } from "../media-platform";
 import { invoke } from "../media-platform";
+import { BusyLabel } from "@machdoch/product-ui/stable-label";
 import { Button } from "../../components/ui/button";
+import { FloatingNotification } from "../../components/ui/notification";
 import { Input } from "../../components/ui/input";
 
 type ModelKind = "prompt" | "upscale" | "segment" | "vision" | "lip-sync";
@@ -121,14 +123,16 @@ export function MediaWorkflowModelField({
             disabled={installing}
             onClick={() => void install()}
           >
-            {installing ? "Downloading model…" : DOWNLOAD_LABELS[modelKind]}
+            <BusyLabel busy={installing} busyLabel="Downloading model…">
+              {DOWNLOAD_LABELS[modelKind]}
+            </BusyLabel>
           </Button>
         </div>
       ) : null}
       {error ? (
-        <p role="alert" className="text-xs text-rose-300">
+        <FloatingNotification tone="error" onDismiss={() => setError(null)}>
           {error}
-        </p>
+        </FloatingNotification>
       ) : null}
     </div>
   );

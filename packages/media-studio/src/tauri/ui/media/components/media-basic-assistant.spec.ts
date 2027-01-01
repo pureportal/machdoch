@@ -49,6 +49,19 @@ vi.mock("../../components/ui/dialog", () => ({
     createElement("div", null, children),
   DialogTitle: ({ children }: { children: React.ReactNode }) =>
     createElement("h2", null, children),
+  DialogFooter: ({
+    children,
+    message,
+  }: {
+    children: React.ReactNode;
+    message: string | null;
+  }) =>
+    createElement(
+      "div",
+      null,
+      message && createElement("p", { role: "alert" }, message),
+      children,
+    ),
 }));
 afterEach(cleanup);
 beforeEach(() => {

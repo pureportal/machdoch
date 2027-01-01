@@ -90,6 +90,7 @@ import { ControlTooltip } from "../../components/ui/tooltip";
 import {
   Dialog,
   DialogContent,
+  DialogFooter,
   DialogHeader,
   DialogTitle,
 } from "../../components/ui/dialog";
@@ -97,6 +98,7 @@ import {
   ContextActionMenu,
   openContextMenuFromButton,
 } from "../../components/ui/context-action-menu";
+import { FloatingNotification } from "../../components/ui/notification";
 import { copyText } from "../../lib/clipboard";
 import { cn } from "../../lib/utils";
 import { MediaAssetImportDialog } from "./media-asset-import-dialog";
@@ -787,7 +789,7 @@ export const MediaAssetsView = ({
           onChange={(event) =>
             setSort(event.target.value as MediaResourceSort | "default")
           }
-          className="h-10 rounded-xl border border-slate-700 bg-slate-950 px-2 text-xs text-slate-200"
+          className="h-10 w-40 rounded-xl border border-slate-700 bg-slate-950 px-2 text-xs text-slate-200"
         >
           <option value="default">
             {filter === "all"
@@ -809,18 +811,19 @@ export const MediaAssetsView = ({
             </>
           ) : null}
         </select>
-        {visibleMedia.some(
-          (asset) => asset.kind === "image" || asset.kind === "vector",
-        ) ? (
-          <Button
-            type="button"
-            variant="outline"
-            onClick={() => setSlideshowOpen(true)}
-          >
-            <Play className="h-4 w-4" />
-            Slideshow
-          </Button>
-        ) : null}
+        <Button
+          type="button"
+          variant="outline"
+          disabled={
+            !visibleMedia.some(
+              (asset) => asset.kind === "image" || asset.kind === "vector",
+            )
+          }
+          onClick={() => setSlideshowOpen(true)}
+        >
+          <Play className="h-4 w-4" />
+          Slideshow
+        </Button>
         <Button
           type="button"
           onClick={() => {
@@ -860,20 +863,17 @@ export const MediaAssetsView = ({
         </Button>
         <MediaImportJobs onOpen={showResource} />
         {persistenceError ? (
-          <div
-            role="alert"
-            className="flex w-full items-center gap-3 text-xs text-rose-300"
-          >
-            <span className="min-w-0 flex-1">{persistenceError}</span>
+          <FloatingNotification tone="error" title={persistenceError}>
             <Button
               type="button"
               variant="outline"
               size="sm"
+              className="mt-2"
               onClick={onRetryPersistence}
             >
               Retry save
             </Button>
-          </div>
+          </FloatingNotification>
         ) : null}
       </header>
       <div className="flex gap-2 overflow-x-auto border-b border-slate-800/70 px-5 py-2">
@@ -1029,7 +1029,9 @@ export const MediaAssetsView = ({
                         >
                           {setupLabel}
                         </Button>
-                      ) : null}
+                      ) : (
+                        <div className="h-8" />
+                      )}
                     </div>
                   </article>
                 </ContextActionMenu>
@@ -1709,15 +1711,14 @@ export const MediaAssetsView = ({
               {deletionImpact.exportCount > 0 ? " Exported copies remain." : ""}
             </p>
           ) : null}
-          {deletionImpact?.activeExportCount ? (
-            <p className="text-sm text-rose-300">
-              Deletion is blocked until the active export finishes.
-            </p>
-          ) : null}
-          {deletionError ? (
-            <p className="text-sm text-rose-300">{deletionError}</p>
-          ) : null}
-          <div className="flex justify-end gap-2">
+          <DialogFooter
+            message={
+              deletionError ??
+              (deletionImpact?.activeExportCount
+                ? "Deletion is blocked until the active export finishes."
+                : null)
+            }
+          >
             <Button
               type="button"
               variant="outline"
@@ -1741,7 +1742,7 @@ export const MediaAssetsView = ({
                 Delete asset
               </Button>
             ) : null}
-          </div>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
     </div>

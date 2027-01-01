@@ -192,7 +192,7 @@ export function MediaFlowAgentPanel(props: MediaFlowAgentPanelProps) {
         <div ref={end} />
       </div>
       <form
-        className="space-y-3 border-t border-slate-800 p-4"
+        className="relative space-y-3 border-t border-slate-800 p-4"
         onSubmit={(event) => {
           event.preventDefault();
           void submit();
@@ -204,7 +204,10 @@ export function MediaFlowAgentPanel(props: MediaFlowAgentPanelProps) {
           </p>
         ) : null}
         {error ? (
-          <p role="alert" className="whitespace-pre-wrap text-xs text-rose-300">
+          <p
+            role="alert"
+            className="absolute inset-x-4 bottom-full mb-2 max-h-40 overflow-y-auto whitespace-pre-wrap rounded-lg border border-rose-400/25 bg-rose-950 px-3 py-2 text-xs text-rose-100"
+          >
             {error}
           </p>
         ) : null}

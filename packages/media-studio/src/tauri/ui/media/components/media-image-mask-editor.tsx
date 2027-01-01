@@ -447,24 +447,23 @@ export const MediaImageMaskEditor = ({
         </Button>
       </div>
 
-      {previewError ? (
-        <div
-          role="alert"
-          className="flex items-center justify-between text-xs text-slate-300"
-        >
-          <span>Image preview could not be loaded.</span>
-          <Button
-            type="button"
-            size="sm"
-            variant="outline"
-            onClick={() => setPreviewAttempt((value) => value + 1)}
-          >
-            Retry preview
-          </Button>
-        </div>
-      ) : null}
-
       <div className="relative">
+        {previewError ? (
+          <div
+            role="alert"
+            className="absolute inset-0 flex flex-col items-center justify-center gap-3 text-xs text-slate-300"
+          >
+            <span>Image preview could not be loaded.</span>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              onClick={() => setPreviewAttempt((value) => value + 1)}
+            >
+              Retry preview
+            </Button>
+          </div>
+        ) : null}
         {!imageReady && !previewError ? (
           <div
             role="status"

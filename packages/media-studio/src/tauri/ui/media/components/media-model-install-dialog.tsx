@@ -9,6 +9,7 @@ import {
   cancelMediaModelInstall,
 } from "../media-runtime";
 import { Button } from "../../components/ui/button";
+import { ProgressBar } from "../../components/ui/progress-bar";
 import {
   isMediaModelInstallJobActive,
   mediaDownloadMonitor,
@@ -16,6 +17,7 @@ import {
 import {
   Dialog,
   DialogContent,
+  DialogFooter,
   DialogHeader,
   DialogTitle,
 } from "../../components/ui/dialog";
@@ -145,43 +147,43 @@ export const MediaModelInstallDialog = ({
         <DialogHeader>
           <DialogTitle>{model.displayName}</DialogTitle>
         </DialogHeader>
-        {plan ? (
-          <>
-            <p className="text-sm text-slate-300">
-              {gigabytes(plan.downloadBytes)} download ·{" "}
-              {gigabytes(plan.diskBytes)} on disk
-            </p>
-            {!running && !installed && plan.licenseRequiresAcceptance ? (
-              <label className="flex items-center gap-2 text-sm">
-                <input
-                  type="checkbox"
-                  checked={accepted}
-                  onChange={(event) => setAccepted(event.target.checked)}
-                />
-                I accept {plan.licenseName}
-              </label>
-            ) : null}
-            {lacksSpace ? (
-              <p role="alert">Free up space, then reopen this download.</p>
-            ) : null}
-          </>
-        ) : !error ? (
-          <p role="status">Preparing download…</p>
-        ) : null}
-        {running && job ? (
-          <div className="space-y-2">
-            <p role="status" className="capitalize">
-              {job.state} · {Math.round(progress * 100)}%
-            </p>
-            <progress className="w-full" value={progress} max={1} />
-          </div>
-        ) : null}
-        {error || failure ? (
-          <p role="alert" className="text-sm text-rose-300">
-            {error ?? failure}
-          </p>
-        ) : null}
-        <div className="flex justify-end gap-2">
+        <p role="status" className="min-h-5 text-sm text-slate-300">
+          {plan
+            ? `${gigabytes(plan.downloadBytes)} download · ${gigabytes(plan.diskBytes)} on disk`
+            : error
+              ? null
+              : "Preparing download…"}
+        </p>
+        <div className="flex h-9 flex-col justify-center gap-2 text-sm">
+          {running && job ? (
+            <>
+              <p role="status" className="capitalize tabular-nums">
+                {job.state} · {Math.round(progress * 100)}%
+              </p>
+              <ProgressBar
+                label="Download progress"
+                value={job.bytesReceived}
+                max={job.bytesTotal}
+              />
+            </>
+          ) : plan?.licenseRequiresAcceptance && !installed ? (
+            <label className="flex items-center gap-2">
+              <input
+                type="checkbox"
+                checked={accepted}
+                onChange={(event) => setAccepted(event.target.checked)}
+              />
+              I accept {plan.licenseName}
+            </label>
+          ) : null}
+        </div>
+        <DialogFooter
+          message={
+            error ??
+            failure ??
+            (lacksSpace ? "Free up space, then reopen this download." : null)
+          }
+        >
           {running ? (
             <Button
               variant="outline"
@@ -213,7 +215,7 @@ export const MediaModelInstallDialog = ({
               {failure ? "Retry download" : "Download model"}
             </Button>
           )}
-        </div>
+        </DialogFooter>
       </DialogContent>
     </Dialog>
   );

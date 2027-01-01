@@ -1,4 +1,6 @@
 import { FlowHistoryControls } from "@machdoch/product-ui/flow/flow-toolbar";
+import { MessageRow } from "@machdoch/product-ui/message-row";
+import { BusyLabel, StableLabel } from "@machdoch/product-ui/stable-label";
 import { MediaFlowAgentPanel } from "./media-flow-agent-panel";
 import { mediaImageLayoutInputPorts } from "../../../../core/media/image-layout-nodes.js";
 import { MediaAssetBrowser } from "./media-asset-browser";
@@ -741,7 +743,7 @@ const MediaFlowNodeCard = ({
         <ControlTooltip content={data.runOverlay.detail}>
           <div
             className={cn(
-              "mt-2 flex items-center justify-between gap-2 rounded-md border px-2 py-1 text-[9px]",
+              "absolute inset-x-0 top-full mt-1.5 flex items-center justify-between gap-2 rounded-md border px-2 py-1 text-[9px]",
               RUN_OVERLAY_BADGE_STYLES[data.runOverlay.state],
             )}
           >
@@ -1753,8 +1755,8 @@ const NodeFieldEditor = ({
   }
 
   return (
-    <div className="py-1">
-      <div className="flex items-center justify-between gap-2">
+    <div className="pt-1">
+      <div className="flex min-h-6 items-center justify-between gap-2">
         <span className="flex min-w-0 items-center gap-1">
           <label
             id={`${controlId}-label`}
@@ -1841,15 +1843,9 @@ const NodeFieldEditor = ({
       <p id={descriptionId} className="sr-only">
         {selectedOption?.description ?? field.description}
       </p>
-      {issue ? (
-        <p
-          id={issueId}
-          role="alert"
-          className="mt-2 text-[10px] leading-4 text-rose-300"
-        >
-          {issue.message}
-        </p>
-      ) : null}
+      <MessageRow id={issueId} className="mt-0.5 -mb-4">
+        {issue?.message}
+      </MessageRow>
     </div>
   );
 };
@@ -2503,10 +2499,11 @@ const VideoQualityPresetPanel = ({
   const delivery = summarizeMediaVideoDelivery(config, architecture);
   const execution = resolveMediaVideoExecutionSettings(config, architecture);
   const frameContract = resolveMediaVideoFrameContract(architecture);
-  const frameCountValid = isMediaVideoFrameCountValid(
-    config.numFrames,
-    architecture,
-  );
+  const problem =
+    unsupportedLoopReason ??
+    (isMediaVideoFrameCountValid(config.numFrames, architecture)
+      ? null
+      : `Choose ${frameContract.minimum}–${frameContract.maximum} frames in increments of ${frameContract.stride}.`);
   const durationFits = ([2, 3, 4] as const).map((targetSeconds) => ({
     targetSeconds,
     fit:
@@ -2570,105 +2567,96 @@ const VideoQualityPresetPanel = ({
           </ControlTooltip>
         ))}
       </div>
-      {unsupportedLoopReason ? (
-        <div
-          role="alert"
-          className="mt-2 flex items-center justify-between gap-2 rounded-lg border border-amber-400/25 bg-amber-400/8 px-2.5 py-2 text-[9px] leading-4 text-amber-100/75"
-        >
-          <span>{unsupportedLoopReason}</span>
-          <button
-            type="button"
-            onClick={() =>
-              onApply({
-                modelId: "local:wan2.2-ti2v-5b",
-              })
-            }
-            className="shrink-0 rounded-md border border-amber-300/30 bg-amber-300/10 px-2 py-1 font-medium text-amber-100 outline-none hover:bg-amber-300/15 focus-visible:ring-2 focus-visible:ring-amber-300/40"
-          >
-            Use WAN
-          </button>
-        </div>
-      ) : null}
-      {durationFits.some(({ fit }) => fit?.exact) ||
-      smoothDurationFit?.exact ? (
-        <div className="mt-2 flex flex-wrap items-center gap-1.5">
+      <div className="mt-2 flex min-h-7 flex-wrap items-center gap-1.5">
+        {durationFits.some(({ fit }) => fit?.exact) ||
+        smoothDurationFit?.exact ? (
           <span className="mr-0.5 text-[9px] font-medium text-slate-500">
             Fit playback:
           </span>
-          {durationFits.map(({ targetSeconds, fit }) => {
-            if (!fit?.exact) return null;
-            const durationTooltip = `${fit.sourceFrameCount} source frames produce ${fit.outputFrameCount} frames (${fit.durationSeconds.toFixed(2)} seconds)`;
+        ) : null}
+        {durationFits.map(({ targetSeconds, fit }) => {
+          if (!fit?.exact) return null;
+          const durationTooltip = `${fit.sourceFrameCount} source frames produce ${fit.outputFrameCount} frames (${fit.durationSeconds.toFixed(2)} seconds)`;
 
-            return (
-              <ControlTooltip key={targetSeconds} content={durationTooltip}>
-                <span className="inline-flex">
-                  <button
-                    type="button"
-                    aria-pressed={config.numFrames === fit.sourceFrameCount}
-                    onClick={() => onApply({ numFrames: fit.sourceFrameCount })}
-                    className={cn(
-                      "rounded-md border px-2 py-1 text-[9px] font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-violet-300/40 disabled:cursor-not-allowed disabled:opacity-40",
-                      config.numFrames === fit.sourceFrameCount
-                        ? "border-emerald-400/35 bg-emerald-400/10 text-emerald-200"
-                        : "border-slate-800 bg-slate-950/55 text-slate-500 hover:border-violet-300/25 hover:text-slate-300",
-                    )}
-                  >
-                    {targetSeconds}s
-                  </button>
-                </span>
-              </ControlTooltip>
-            );
-          })}
-          {smoothDurationFit?.exact ? (
-            <ControlTooltip
-              content={`${smoothDurationFit.sourceFrameCount} source frames produce ${smoothDurationFit.outputFrameCount} frames in 3 seconds at 24 fps`}
-            >
-              <button
-                type="button"
-                aria-pressed={
-                  config.fps === 24 &&
-                  config.numFrames === smoothDurationFit.sourceFrameCount
-                }
-                onClick={() =>
-                  onApply({
-                    fps: 24,
-                    numFrames: smoothDurationFit.sourceFrameCount,
-                  })
-                }
-                className={cn(
-                  "rounded-md border px-2 py-1 text-[9px] font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-violet-300/40",
-                  config.fps === 24 &&
-                    config.numFrames === smoothDurationFit.sourceFrameCount
-                    ? "border-sky-400/35 bg-sky-400/10 text-sky-200"
-                    : "border-slate-800 bg-slate-950/55 text-slate-500 hover:border-sky-300/25 hover:text-slate-300",
-                )}
-              >
-                3s · 24 fps
-              </button>
+          return (
+            <ControlTooltip key={targetSeconds} content={durationTooltip}>
+              <span className="inline-flex">
+                <button
+                  type="button"
+                  aria-pressed={config.numFrames === fit.sourceFrameCount}
+                  onClick={() => onApply({ numFrames: fit.sourceFrameCount })}
+                  className={cn(
+                    "rounded-md border px-2 py-1 text-[9px] font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-violet-300/40 disabled:cursor-not-allowed disabled:opacity-40",
+                    config.numFrames === fit.sourceFrameCount
+                      ? "border-emerald-400/35 bg-emerald-400/10 text-emerald-200"
+                      : "border-slate-800 bg-slate-950/55 text-slate-500 hover:border-violet-300/25 hover:text-slate-300",
+                  )}
+                >
+                  {targetSeconds}s
+                </button>
+              </span>
             </ControlTooltip>
+          );
+        })}
+        {smoothDurationFit?.exact ? (
+          <ControlTooltip
+            content={`${smoothDurationFit.sourceFrameCount} source frames produce ${smoothDurationFit.outputFrameCount} frames in 3 seconds at 24 fps`}
+          >
+            <button
+              type="button"
+              aria-pressed={
+                config.fps === 24 &&
+                config.numFrames === smoothDurationFit.sourceFrameCount
+              }
+              onClick={() =>
+                onApply({
+                  fps: 24,
+                  numFrames: smoothDurationFit.sourceFrameCount,
+                })
+              }
+              className={cn(
+                "rounded-md border px-2 py-1 text-[9px] font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-violet-300/40",
+                config.fps === 24 &&
+                  config.numFrames === smoothDurationFit.sourceFrameCount
+                  ? "border-sky-400/35 bg-sky-400/10 text-sky-200"
+                  : "border-slate-800 bg-slate-950/55 text-slate-500 hover:border-sky-300/25 hover:text-slate-300",
+              )}
+            >
+              3s · 24 fps
+            </button>
+          </ControlTooltip>
+        ) : null}
+      </div>
+      {model ? (
+        <div className="mt-2 flex items-center gap-2">
+          <MessageRow
+            tone={problem ? "error" : "hint"}
+            lines={2}
+            className="flex-1"
+          >
+            {problem ??
+              `${model.displayName}: ${execution.numInferenceSteps} sampling steps, ${execution.guidanceScale} guidance.`}
+          </MessageRow>
+          {unsupportedLoopReason ? (
+            <button
+              type="button"
+              onClick={() =>
+                onApply({
+                  modelId: "local:wan2.2-ti2v-5b",
+                })
+              }
+              className="shrink-0 rounded-md border border-amber-300/30 bg-amber-300/10 px-2 py-1 text-[9px] leading-4 font-medium text-amber-100 outline-none hover:bg-amber-300/15 focus-visible:ring-2 focus-visible:ring-amber-300/40"
+            >
+              Use WAN
+            </button>
           ) : null}
         </div>
       ) : null}
-      {model ? (
-        <>
-          <p className="mt-2 text-[9px] leading-4 text-violet-200/70">
-            {model.displayName}: {execution.numInferenceSteps} sampling steps,{" "}
-            {execution.guidanceScale} guidance.
-          </p>
-          {!frameCountValid ? (
-            <p role="alert" className="mt-1 text-xs text-amber-200">
-              Choose {frameContract.minimum}–{frameContract.maximum} frames in
-              increments of {frameContract.stride}.
-            </p>
-          ) : null}
-        </>
-      ) : null}
-      {delivery ? (
-        <p className="mt-2 rounded-lg border border-slate-800/80 bg-slate-950/55 px-2.5 py-2 text-[9px] leading-4 text-slate-400">
-          {delivery.width} × {delivery.height} ·{" "}
-          {delivery.durationSeconds.toFixed(2)}s · {delivery.fps} fps
-        </p>
-      ) : null}
+      <p className="mt-2 min-h-8.5 rounded-lg border border-slate-800/80 bg-slate-950/55 px-2.5 py-2 text-[9px] leading-4 tabular-nums text-slate-400">
+        {delivery
+          ? `${delivery.width} × ${delivery.height} · ${delivery.durationSeconds.toFixed(2)}s · ${delivery.fps} fps`
+          : null}
+      </p>
     </section>
   );
 };
@@ -3478,11 +3466,11 @@ const NodeInspector = ({
                                   <span className="block truncate">
                                     {sourceNode.label} · {outputPort.label}
                                   </span>
-                                  {!checked && !check.valid ? (
-                                    <span className="block text-[8px] leading-3 text-amber-400/70">
-                                      {check.reason}
-                                    </span>
-                                  ) : null}
+                                  <span className="block min-h-3 text-[8px] leading-3 text-amber-400/70">
+                                    {!checked && !check.valid
+                                      ? check.reason
+                                      : null}
+                                  </span>
                                 </span>
                               </label>
                             );
@@ -3494,8 +3482,13 @@ const NodeInspector = ({
                           collection.
                         </p>
                       )}
-                      {inputPort.required && currentEdges.length === 0 ? (
-                        <p className="text-[9px] text-amber-300/80">
+                      {inputPort.required ? (
+                        <p
+                          className={cn(
+                            "text-[9px] text-amber-300/80",
+                            currentEdges.length > 0 && "invisible",
+                          )}
+                        >
                           {inputPort.label} requires at least one connection.
                         </p>
                       ) : null}
@@ -3615,51 +3608,146 @@ const RevisionHistoryPanel = ({
   return (
     <aside
       aria-label="Flow revision history"
-      className="app-flow-panel absolute inset-y-0 right-0 z-20 min-h-0 w-[min(390px,calc(100%-2rem))] overflow-y-auto border-l border-slate-800/80 bg-slate-950/95 p-5 shadow-2xl xl:static xl:w-auto xl:bg-slate-950/90 xl:shadow-none"
+      className="app-flow-panel absolute inset-y-0 right-0 z-20 min-h-0 w-[min(390px,calc(100%-2rem))] overflow-hidden border-l border-slate-800/80 bg-slate-950/95 shadow-2xl xl:relative xl:w-auto xl:bg-slate-950/90 xl:shadow-none"
     >
-      <div className="flex items-start justify-between gap-3">
-        <div>
-          <div className="flex items-center gap-2 text-sm font-semibold text-slate-100">
-            <History className="h-4 w-4 text-cyan-300" />
-            Revision history
+      <div
+        inert={comparison !== null}
+        className="absolute inset-0 overflow-y-auto p-5"
+      >
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <div className="flex items-center gap-2 text-sm font-semibold text-slate-100">
+              <History className="h-4 w-4 text-cyan-300" />
+              Revision history
+            </div>
+            <p className="mt-1 text-[10px] leading-4 text-slate-500">
+              Immutable snapshots with execution-aware reproducibility diffs.
+            </p>
           </div>
-          <p className="mt-1 text-[10px] leading-4 text-slate-500">
-            Immutable snapshots with execution-aware reproducibility diffs.
-          </p>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            aria-label="Refresh flow revision history"
+            disabled={loading}
+            onClick={onRefresh}
+            className="text-slate-500 hover:bg-slate-800 hover:text-slate-200"
+          >
+            <RefreshCw
+              className={cn("h-3.5 w-3.5", loading && "animate-spin")}
+            />
+          </Button>
         </div>
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon-sm"
-          aria-label="Refresh flow revision history"
-          disabled={loading}
-          onClick={onRefresh}
-          className="text-slate-500 hover:bg-slate-800 hover:text-slate-200"
-        >
-          <RefreshCw className={cn("h-3.5 w-3.5", loading && "animate-spin")} />
-        </Button>
-      </div>
 
-      {history?.head ? (
-        <div className="mt-4 rounded-xl border border-cyan-400/20 bg-cyan-400/5 p-3">
-          <div className="flex items-center justify-between gap-3 text-[10px]">
-            <span className="font-semibold text-cyan-200">
-              Head revision {history.head.headRevisionNumber}
-            </span>
-            <span className="text-slate-500">
-              {history.revisions.length} retained
-            </span>
+        {history?.head ? (
+          <div className="mt-4 rounded-xl border border-cyan-400/20 bg-cyan-400/5 p-3">
+            <div className="flex items-center justify-between gap-3 text-[10px]">
+              <span className="font-semibold text-cyan-200">
+                Head revision {history.head.headRevisionNumber}
+              </span>
+              <span className="text-slate-500">
+                {history.revisions.length} retained
+              </span>
+            </div>
+            <code className="mt-2 block truncate text-[9px] text-slate-600">
+              {history.head.executionDigest}
+            </code>
           </div>
-          <code className="mt-2 block truncate text-[9px] text-slate-600">
-            {history.head.executionDigest}
-          </code>
+        ) : null}
+
+        <div className="mt-4 space-y-3">
+          {loading && !history ? (
+            <div className="flex items-center gap-2 rounded-xl border border-slate-800 bg-slate-900/35 p-4 text-xs text-slate-500">
+              <LoaderCircle className="h-4 w-4 animate-spin" /> Loading
+              revisions…
+            </div>
+          ) : history?.revisions.length ? (
+            history.revisions.map((revision) => (
+              <article
+                key={revision.revisionId}
+                className={cn(
+                  "rounded-xl border p-3",
+                  revision.isHead
+                    ? "border-cyan-400/25 bg-cyan-400/5"
+                    : "border-slate-800 bg-slate-900/35",
+                )}
+              >
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2">
+                      <span className="text-xs font-semibold text-slate-200">
+                        Revision {revision.revisionNumber}
+                      </span>
+                      {revision.isHead ? (
+                        <Badge className="border-cyan-400/20 bg-cyan-400/10 text-[9px] text-cyan-200">
+                          Current
+                        </Badge>
+                      ) : null}
+                    </div>
+                    <p className="mt-1 text-[10px] text-slate-500">
+                      {formatRevisionTime(revision.createdAt)}
+                    </p>
+                  </div>
+                  {!revision.isHead ? (
+                    <div className="flex gap-1.5">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() =>
+                          setComparisonRevisionId(revision.revisionId)
+                        }
+                        className="h-7 border-violet-400/20 bg-violet-400/5 px-2 text-[10px] text-violet-200 hover:bg-violet-400/10"
+                      >
+                        <FileDiff className="h-3 w-3" /> Compare
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        disabled={loading}
+                        onClick={() => onRestore(revision)}
+                        className="h-7 border-slate-700 bg-slate-950 px-2 text-[10px] text-slate-300 hover:bg-slate-800"
+                      >
+                        <RotateCcw className="h-3 w-3" /> Restore
+                      </Button>
+                    </div>
+                  ) : null}
+                </div>
+                <p className="mt-3 text-[11px] leading-4 text-slate-300">
+                  {revision.changeSummary}
+                </p>
+                <div className="mt-3 flex flex-wrap gap-1.5 text-[9px] text-slate-500">
+                  <span className="rounded border border-slate-800 px-1.5 py-0.5">
+                    {revision.nodeCount} nodes
+                  </span>
+                  <span className="rounded border border-slate-800 px-1.5 py-0.5">
+                    {revision.edgeCount} edges
+                  </span>
+                </div>
+                <code className="mt-3 block truncate text-[9px] text-slate-700">
+                  {revision.revisionId}
+                </code>
+              </article>
+            ))
+          ) : (
+            <div className="rounded-xl border border-dashed border-slate-800 bg-slate-900/20 p-5 text-center">
+              <History className="mx-auto h-5 w-5 text-slate-700" />
+              <p className="mt-2 text-xs font-medium text-slate-400">
+                No saved revisions
+              </p>
+              <p className="mt-1 text-[10px] leading-4 text-slate-600">
+                Save the current flow to create its immutable first revision.
+              </p>
+            </div>
+          )}
         </div>
-      ) : null}
+      </div>
 
       {comparison && comparisonRevision && headRevision ? (
         <section
           aria-label="Revision comparison"
-          className="mt-4 rounded-xl border border-violet-400/20 bg-violet-400/5 p-3"
+          className="absolute inset-0 overflow-y-auto bg-slate-950 p-5"
         >
           <div className="flex items-start justify-between gap-3">
             <div>
@@ -3753,93 +3841,6 @@ const RevisionHistoryPanel = ({
           </div>
         </section>
       ) : null}
-
-      <div className="mt-4 space-y-3">
-        {loading && !history ? (
-          <div className="flex items-center gap-2 rounded-xl border border-slate-800 bg-slate-900/35 p-4 text-xs text-slate-500">
-            <LoaderCircle className="h-4 w-4 animate-spin" /> Loading revisions…
-          </div>
-        ) : history?.revisions.length ? (
-          history.revisions.map((revision) => (
-            <article
-              key={revision.revisionId}
-              className={cn(
-                "rounded-xl border p-3",
-                revision.isHead
-                  ? "border-cyan-400/25 bg-cyan-400/5"
-                  : "border-slate-800 bg-slate-900/35",
-              )}
-            >
-              <div className="flex items-start justify-between gap-3">
-                <div className="min-w-0">
-                  <div className="flex items-center gap-2">
-                    <span className="text-xs font-semibold text-slate-200">
-                      Revision {revision.revisionNumber}
-                    </span>
-                    {revision.isHead ? (
-                      <Badge className="border-cyan-400/20 bg-cyan-400/10 text-[9px] text-cyan-200">
-                        Current
-                      </Badge>
-                    ) : null}
-                  </div>
-                  <p className="mt-1 text-[10px] text-slate-500">
-                    {formatRevisionTime(revision.createdAt)}
-                  </p>
-                </div>
-                {!revision.isHead ? (
-                  <div className="flex gap-1.5">
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      onClick={() =>
-                        setComparisonRevisionId(revision.revisionId)
-                      }
-                      className="h-7 border-violet-400/20 bg-violet-400/5 px-2 text-[10px] text-violet-200 hover:bg-violet-400/10"
-                    >
-                      <FileDiff className="h-3 w-3" /> Compare
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      disabled={loading}
-                      onClick={() => onRestore(revision)}
-                      className="h-7 border-slate-700 bg-slate-950 px-2 text-[10px] text-slate-300 hover:bg-slate-800"
-                    >
-                      <RotateCcw className="h-3 w-3" /> Restore
-                    </Button>
-                  </div>
-                ) : null}
-              </div>
-              <p className="mt-3 text-[11px] leading-4 text-slate-300">
-                {revision.changeSummary}
-              </p>
-              <div className="mt-3 flex flex-wrap gap-1.5 text-[9px] text-slate-500">
-                <span className="rounded border border-slate-800 px-1.5 py-0.5">
-                  {revision.nodeCount} nodes
-                </span>
-                <span className="rounded border border-slate-800 px-1.5 py-0.5">
-                  {revision.edgeCount} edges
-                </span>
-              </div>
-              <code className="mt-3 block truncate text-[9px] text-slate-700">
-                {revision.revisionId}
-              </code>
-            </article>
-          ))
-        ) : (
-          <div className="rounded-xl border border-dashed border-slate-800 bg-slate-900/20 p-5 text-center">
-            <History className="mx-auto h-5 w-5 text-slate-700" />
-            <p className="mt-2 text-xs font-medium text-slate-400">
-              No saved revisions
-            </p>
-            <p className="mt-1 text-[10px] leading-4 text-slate-600">
-              Save the current flow to create its immutable first revision.
-            </p>
-          </div>
-        )}
-      </div>
     </aside>
   );
 };
@@ -4034,7 +4035,9 @@ const FlowPortabilityPanel = ({
               ) : (
                 <FileUp className="h-3.5 w-3.5" />
               )}
-              {loading ? "Importing…" : "Import isolated copy"}
+              <BusyLabel busy={loading} busyLabel="Importing…">
+                Import isolated copy
+              </BusyLabel>
             </Button>
             <Button
               type="button"
@@ -4070,7 +4073,9 @@ const FlowPortabilityPanel = ({
             ) : (
               <FileUp className="h-3.5 w-3.5" />
             )}
-            {loading ? "Inspecting…" : "Choose flow bundle"}
+            <BusyLabel busy={loading} busyLabel="Inspecting…">
+              Choose flow bundle
+            </BusyLabel>
           </Button>
         </div>
       )}
@@ -5537,15 +5542,15 @@ export const MediaFlowView = ({
     <div className="app-media-flow flex h-full min-h-0 flex-col bg-slate-950">
       <header className="flex shrink-0 flex-wrap items-center gap-3 border-b border-slate-800/80 px-3 py-3 sm:px-6">
         <div className="min-w-0 flex-1 basis-72">
-          <div className="flex min-w-0 flex-wrap items-center gap-2 text-sm font-semibold text-slate-100">
-            <GitBranch className="h-4 w-4 text-cyan-300" />
+          <div className="flex min-w-0 items-center gap-2 text-sm font-semibold text-slate-100">
+            <GitBranch className="h-4 w-4 shrink-0 text-cyan-300" />
             <span className="max-w-72 truncate">{flow.name}</span>
             {hasUnsavedChanges ? (
-              <span className="text-[10px] font-medium text-amber-300">
+              <span className="shrink-0 text-[10px] font-medium text-amber-300">
                 Unsaved changes
               </span>
             ) : history?.head ? (
-              <span className="text-[10px] font-normal text-slate-500">
+              <span className="shrink-0 text-[10px] font-normal text-slate-500">
                 Revision {history.head.headRevisionNumber}
               </span>
             ) : null}
@@ -5554,31 +5559,20 @@ export const MediaFlowView = ({
                 type="button"
                 aria-expanded={planPanelOpen}
                 onClick={fixFirstPlanError}
-                className="rounded text-[10px] font-medium text-rose-300 outline-none hover:text-rose-200 focus-visible:ring-2 focus-visible:ring-rose-300/40"
+                className="shrink-0 rounded text-[10px] font-medium text-rose-300 outline-none hover:text-rose-200 focus-visible:ring-2 focus-visible:ring-rose-300/40"
               >
                 Review {planErrors.length || "preflight"} issue
                 {planErrors.length === 1 ? "" : "s"}
               </button>
             ) : null}
           </div>
-          {revisionNotice ? (
-            <p
-              className="mt-1 text-[10px] text-cyan-300"
-              role="status"
-              aria-live="polite"
-            >
-              {revisionNotice}
-            </p>
-          ) : null}
-          {layoutNotice ? (
-            <p
-              className="mt-1 text-[10px] text-cyan-300"
-              role="status"
-              aria-live="polite"
-            >
-              {layoutNotice}
-            </p>
-          ) : null}
+          <p
+            className="mt-1 h-4 truncate text-[10px] leading-4 text-cyan-300"
+            role="status"
+            aria-live="polite"
+          >
+            {[revisionNotice, layoutNotice].filter(Boolean).join(" ")}
+          </p>
         </div>
         <div className="flex max-w-full shrink-0 items-center gap-2 overflow-x-auto pb-1 xl:pb-0">
           <div
@@ -5650,7 +5644,7 @@ export const MediaFlowView = ({
                   setVariablesPanelOpen(false);
                   setSelectionPanelOpen((open) => !open);
                 }}
-                className="rounded-md px-2 py-1 text-[9px] tabular-nums text-violet-300/70 transition-colors hover:bg-violet-400/10 hover:text-violet-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400/30"
+                className="min-w-17 rounded-md px-2 py-1 text-[9px] tabular-nums text-violet-300/70 transition-colors hover:bg-violet-400/10 hover:text-violet-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400/30"
               >
                 Select
                 {selectedNodeIds.length > 0
@@ -5669,41 +5663,37 @@ export const MediaFlowView = ({
             >
               <Box className="h-3.5 w-3.5" />
             </Button>
-            {selectedNodeIds.length > 0 ? (
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-sm"
-                aria-label={`Copy ${selectedNodeIds.length} selected nodes`}
-                aria-keyshortcuts={copyShortcut?.ariaKeyShortcuts}
-                tooltip={`Copy selected semantic nodes and their internal connections${copyShortcut ? ` (${copyShortcut.label})` : ""}`}
-                disabled={selectedNodeIds.length === 0}
-                onClick={() => onNodesCopy(selectedNodeIds)}
-                className="text-violet-300/70 hover:bg-violet-400/10 hover:text-violet-200"
-              >
-                <Copy className="h-3.5 w-3.5" />
-              </Button>
-            ) : null}
-            {selectedNodeIds.length > 0 ? (
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-sm"
-                aria-label={`Group ${selectedNodeIds.length} selected nodes`}
-                tooltip={
-                  selectedGroupConflict
-                    ? "A selected node already belongs to a visual group"
-                    : selectedNodeIds.length < 2
-                      ? "Select at least two nodes"
-                      : "Create a layout-only visual group"
-                }
-                disabled={!canGroupSelection}
-                onClick={groupSelectedNodes}
-                className="text-violet-300/70 hover:bg-violet-400/10 hover:text-violet-200"
-              >
-                <Group className="h-3.5 w-3.5" />
-              </Button>
-            ) : null}
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-sm"
+              aria-label={`Copy ${selectedNodeIds.length} selected nodes`}
+              aria-keyshortcuts={copyShortcut?.ariaKeyShortcuts}
+              tooltip={`Copy selected semantic nodes and their internal connections${copyShortcut ? ` (${copyShortcut.label})` : ""}`}
+              disabled={selectedNodeIds.length === 0}
+              onClick={() => onNodesCopy(selectedNodeIds)}
+              className="text-violet-300/70 hover:bg-violet-400/10 hover:text-violet-200"
+            >
+              <Copy className="h-3.5 w-3.5" />
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-sm"
+              aria-label={`Group ${selectedNodeIds.length} selected nodes`}
+              tooltip={
+                selectedGroupConflict
+                  ? "A selected node already belongs to a visual group"
+                  : selectedNodeIds.length < 2
+                    ? "Select at least two nodes"
+                    : "Create a layout-only visual group"
+              }
+              disabled={!canGroupSelection}
+              onClick={groupSelectedNodes}
+              className="text-violet-300/70 hover:bg-violet-400/10 hover:text-violet-200"
+            >
+              <Group className="h-3.5 w-3.5" />
+            </Button>
             <Button
               type="button"
               variant="ghost"
@@ -5851,45 +5841,50 @@ export const MediaFlowView = ({
             <FileUp className="h-3.5 w-3.5" />
             Import
           </Button>
-          {portabilitySupported && history?.head && !hasUnsavedChanges ? (
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              disabled={portabilityLoading}
-              tooltip="Export the current immutable head revision"
-              onClick={onExportRevision}
-              className="h-8 text-xs text-slate-400 hover:bg-slate-900 hover:text-slate-100"
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            disabled={
+              portabilityLoading ||
+              !portabilitySupported ||
+              !history?.head ||
+              hasUnsavedChanges
+            }
+            tooltip="Export the current immutable head revision"
+            onClick={onExportRevision}
+            className="h-8 text-xs text-slate-400 hover:bg-slate-900 hover:text-slate-100"
+          >
+            {portabilityLoading ? (
+              <LoaderCircle className="h-3.5 w-3.5 animate-spin" />
+            ) : (
+              <FileDown className="h-3.5 w-3.5" />
+            )}
+            Export
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={revisionLoading || !hasUnsavedChanges}
+            onClick={onSaveRevision}
+            className="h-8 border-cyan-400/25 bg-cyan-400/5 text-xs text-cyan-200 hover:bg-cyan-400/10"
+          >
+            {revisionLoading ? (
+              <LoaderCircle className="h-3.5 w-3.5 animate-spin" />
+            ) : (
+              <Save className="h-3.5 w-3.5" />
+            )}
+            <StableLabel
+              options={["Saving…", "Save revision", "Save first revision"]}
             >
-              {portabilityLoading ? (
-                <LoaderCircle className="h-3.5 w-3.5 animate-spin" />
-              ) : (
-                <FileDown className="h-3.5 w-3.5" />
-              )}
-              Export
-            </Button>
-          ) : null}
-          {hasUnsavedChanges || revisionLoading ? (
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              disabled={revisionLoading || !hasUnsavedChanges}
-              onClick={onSaveRevision}
-              className="h-8 border-cyan-400/25 bg-cyan-400/5 text-xs text-cyan-200 hover:bg-cyan-400/10"
-            >
-              {revisionLoading ? (
-                <LoaderCircle className="h-3.5 w-3.5 animate-spin" />
-              ) : (
-                <Save className="h-3.5 w-3.5" />
-              )}
               {revisionLoading
                 ? "Saving…"
                 : history?.head
                   ? "Save revision"
                   : "Save first revision"}
-            </Button>
-          ) : null}
+            </StableLabel>
+          </Button>
           <Button
             type="button"
             size="sm"
@@ -5916,35 +5911,36 @@ export const MediaFlowView = ({
             ) : (
               <CirclePlay className="h-4 w-4" />
             )}
-            {runPending ? "Running…" : "Run"}
+            <BusyLabel busy={runPending} busyLabel="Running…">
+              Run
+            </BusyLabel>
           </Button>
           {!runSupported ? (
             <span id="media-run-description" className="sr-only">
               {runDescription}
             </span>
           ) : null}
-          {(history?.revisions.length ?? 0) > 0 ? (
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              aria-expanded={historyPanelOpen}
-              onClick={() => {
-                setSelectedNodeId(null);
-                setPlanPanelOpen(false);
-                setPortabilityPanelOpen(false);
-                setGroupsPanelOpen(false);
-                setPalettePanelOpen(false);
-                setSelectionPanelOpen(false);
-                setVariablesPanelOpen(false);
-                setHistoryPanelOpen((open) => !open);
-              }}
-              className="h-8 text-xs text-slate-400 hover:bg-slate-900 hover:text-slate-100"
-            >
-              <History className="h-3.5 w-3.5" />
-              History · {history?.revisions.length ?? 0}
-            </Button>
-          ) : null}
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            aria-expanded={historyPanelOpen}
+            disabled={!history?.revisions.length}
+            onClick={() => {
+              setSelectedNodeId(null);
+              setPlanPanelOpen(false);
+              setPortabilityPanelOpen(false);
+              setGroupsPanelOpen(false);
+              setPalettePanelOpen(false);
+              setSelectionPanelOpen(false);
+              setVariablesPanelOpen(false);
+              setHistoryPanelOpen((open) => !open);
+            }}
+            className="h-8 text-xs tabular-nums text-slate-400 hover:bg-slate-900 hover:text-slate-100"
+          >
+            <History className="h-3.5 w-3.5" />
+            History · {history?.revisions.length ?? 0}
+          </Button>
           <Button
             type="button"
             variant="ghost"
@@ -5963,170 +5959,6 @@ export const MediaFlowView = ({
         </div>
       </header>
 
-      {plan.runtimeBindings.map((binding) => {
-        const node = flow.nodes.find((entry) => entry.id === binding.nodeId);
-        if (!node) return null;
-        const resolved = resolveMediaNodePrompt(flow, node.id);
-        if (resolved.prompt === null || !resolved.sourceNodeId) return null;
-        const sourcePrompt = flow.nodes.find(
-          (entry) => entry.id === resolved.sourceNodeId,
-        )?.config.prompt;
-        if (typeof sourcePrompt !== "string") return null;
-        return (
-          <MediaAddonTriggerWarnings
-            key={node.id}
-            prompt={resolved.prompt}
-            sourcePrompt={sourcePrompt}
-            addons={addons}
-            selections={
-              readModelAddonSelections(node.config.modelAddons ?? []) ?? []
-            }
-            disabled={runPending}
-            onPromptChange={(prompt) =>
-              onNodeConfigChange(resolved.sourceNodeId!, "prompt", prompt)
-            }
-          />
-        );
-      })}
-
-      {firstPlanError ? (
-        <section
-          role="alert"
-          className="flex shrink-0 items-center justify-between gap-3 border-b border-rose-400/20 bg-rose-400/5 px-3 py-2 sm:px-6"
-        >
-          <p className="min-w-0 text-xs text-rose-100">
-            {firstPlanError.code === "PROMPT_REQUIRED"
-              ? "Prompt is required."
-              : firstPlanError.message}
-          </p>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={fixFirstPlanError}
-            className="h-8 shrink-0 border-rose-300/30 bg-rose-300/5 text-rose-100 hover:bg-rose-300/10"
-          >
-            Fix
-          </Button>
-        </section>
-      ) : null}
-
-      {runOverlay && runOverlayProjection ? (
-        <section
-          aria-label="Run status"
-          className="shrink-0 border-b border-cyan-400/15 bg-cyan-400/[0.045] px-6 py-3"
-        >
-          <div className="flex flex-wrap items-start justify-between gap-3">
-            <div className="min-w-0">
-              <div className="flex flex-wrap items-center gap-2">
-                <Badge
-                  variant="outline"
-                  className={cn(
-                    "capitalize",
-                    runOverlay.status === "completed"
-                      ? "border-emerald-300/30 text-emerald-200"
-                      : runOverlay.status === "failed"
-                        ? "border-rose-300/35 text-rose-200"
-                        : runOverlay.status === "waiting-for-review"
-                          ? "border-fuchsia-300/35 text-fuchsia-200"
-                          : "border-cyan-300/25 text-cyan-200",
-                  )}
-                >
-                  {runOverlay.status.replaceAll("-", " ")}
-                </Badge>
-                <p className="min-w-0 break-words text-[11px] leading-4 font-semibold text-slate-200">
-                  {runOverlay.flowName}
-                </p>
-              </div>
-              <p className="mt-1 text-[9px] leading-4 text-slate-500">
-                <MediaGenerationEstimate run={runOverlay} />
-                {" · "}
-                {Math.round(runOverlay.progress * 100)}% ·{" "}
-                {countMediaRunOutputs(runOverlay)} output
-                {countMediaRunOutputs(runOverlay) === 1 ? "" : "s"}
-              </p>
-              <p
-                aria-live="polite"
-                className="mt-1 text-[10px] font-medium text-cyan-100/85"
-              >
-                {activeNodeSummary
-                  ? `Current flow: ${activeNodeSummary}`
-                  : runOverlay.status === "completed"
-                    ? "Flow complete"
-                    : `Current flow: ${runOverlay.currentStep}`}
-              </p>
-              {!runOverlayProjection.exactFlowMatch ? (
-                <p
-                  role="status"
-                  className="mt-2 flex items-start gap-1.5 text-[9px] leading-4 text-amber-200/80"
-                >
-                  <CircleAlert className="mt-0.5 h-3 w-3 shrink-0" />
-                  <span>
-                    This run uses a different workflow revision, so only
-                    matching nodes are shown.
-                  </span>
-                </p>
-              ) : null}
-            </div>
-            <div className="flex shrink-0 flex-wrap gap-2">
-              {onOpenRun ? (
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() => onOpenRun(runOverlay.id)}
-                >
-                  {runOverlay.assets.length > 0
-                    ? "View results"
-                    : "View activity"}
-                </Button>
-              ) : null}
-              {onCancelRun &&
-              ["queued", "running", "waiting-for-review", "canceling"].includes(
-                runOverlay.status,
-              ) ? (
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  disabled={runOverlay.status === "canceling"}
-                  onClick={() => onCancelRun(runOverlay.id)}
-                >
-                  {runOverlay.status === "canceling"
-                    ? "Canceling"
-                    : "Cancel run"}
-                </Button>
-              ) : null}
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                aria-pressed={followRun}
-                onClick={() => {
-                  lastFollowedActiveNodes.current = "";
-                  setFollowRun((current) => !current);
-                }}
-                className={cn(
-                  "h-8 border-slate-700 bg-slate-950/50 text-xs hover:bg-slate-900",
-                  followRun ? "text-cyan-200" : "text-slate-400",
-                )}
-              >
-                <LocateFixed className="h-3.5 w-3.5" /> Follow run
-              </Button>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={onRunOverlayClear}
-                className="h-8 border-slate-700 bg-slate-950/50 text-xs text-slate-300 hover:bg-slate-900"
-              >
-                <PanelRightClose className="h-3.5 w-3.5" /> Close
-              </Button>
-            </div>
-          </div>
-        </section>
-      ) : null}
-
       <div
         className={cn(
           "app-media-flow-grid relative grid min-h-0 flex-1",
@@ -6136,6 +5968,183 @@ export const MediaFlowView = ({
         )}
       >
         <div data-command-focus="document" className="relative min-h-0">
+          <div className="pointer-events-none absolute inset-x-0 top-0 z-10 space-y-2 p-3 *:pointer-events-auto">
+            {plan.runtimeBindings.map((binding) => {
+              const node = flow.nodes.find(
+                (entry) => entry.id === binding.nodeId,
+              );
+              if (!node) return null;
+              const resolved = resolveMediaNodePrompt(flow, node.id);
+              if (resolved.prompt === null || !resolved.sourceNodeId)
+                return null;
+              const sourcePrompt = flow.nodes.find(
+                (entry) => entry.id === resolved.sourceNodeId,
+              )?.config.prompt;
+              if (typeof sourcePrompt !== "string") return null;
+              return (
+                <MediaAddonTriggerWarnings
+                  key={node.id}
+                  prompt={resolved.prompt}
+                  sourcePrompt={sourcePrompt}
+                  addons={addons}
+                  selections={
+                    readModelAddonSelections(node.config.modelAddons ?? []) ??
+                    []
+                  }
+                  disabled={runPending}
+                  onPromptChange={(prompt) =>
+                    onNodeConfigChange(resolved.sourceNodeId!, "prompt", prompt)
+                  }
+                />
+              );
+            })}
+            {firstPlanError ? (
+              <section
+                role="alert"
+                className="flex items-center justify-between gap-3 rounded-xl border border-rose-400/25 bg-rose-950/95 px-3 py-2"
+              >
+                <p className="min-w-0 text-xs text-rose-100">
+                  {firstPlanError.code === "PROMPT_REQUIRED"
+                    ? "Prompt is required."
+                    : firstPlanError.message}
+                </p>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={fixFirstPlanError}
+                  className="h-8 shrink-0 border-rose-300/30 bg-rose-300/5 text-rose-100 hover:bg-rose-300/10"
+                >
+                  Fix
+                </Button>
+              </section>
+            ) : null}
+            {runOverlay && runOverlayProjection ? (
+              <section
+                aria-label="Run status"
+                className="rounded-xl border border-cyan-400/20 bg-slate-950/95 px-4 py-3 shadow-2xl"
+              >
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div className="min-w-0 flex-1 basis-60">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Badge
+                        variant="outline"
+                        className={cn(
+                          "capitalize",
+                          runOverlay.status === "completed"
+                            ? "border-emerald-300/30 text-emerald-200"
+                            : runOverlay.status === "failed"
+                              ? "border-rose-300/35 text-rose-200"
+                              : runOverlay.status === "waiting-for-review"
+                                ? "border-fuchsia-300/35 text-fuchsia-200"
+                                : "border-cyan-300/25 text-cyan-200",
+                        )}
+                      >
+                        {runOverlay.status.replaceAll("-", " ")}
+                      </Badge>
+                      <p className="min-w-0 break-words text-[11px] leading-4 font-semibold text-slate-200">
+                        {runOverlay.flowName}
+                      </p>
+                    </div>
+                    <p className="mt-1 text-[9px] leading-4 tabular-nums text-slate-500">
+                      <MediaGenerationEstimate run={runOverlay} />
+                      {" · "}
+                      {Math.round(runOverlay.progress * 100)}% ·{" "}
+                      {countMediaRunOutputs(runOverlay)} output
+                      {countMediaRunOutputs(runOverlay) === 1 ? "" : "s"}
+                    </p>
+                    <p
+                      aria-live="polite"
+                      className="mt-1 text-[10px] font-medium text-cyan-100/85"
+                    >
+                      {activeNodeSummary
+                        ? `Current flow: ${activeNodeSummary}`
+                        : runOverlay.status === "completed"
+                          ? "Flow complete"
+                          : `Current flow: ${runOverlay.currentStep}`}
+                    </p>
+                    {!runOverlayProjection.exactFlowMatch ? (
+                      <p
+                        role="status"
+                        className="mt-2 flex items-start gap-1.5 text-[9px] leading-4 text-amber-200/80"
+                      >
+                        <CircleAlert className="mt-0.5 h-3 w-3 shrink-0" />
+                        <span>
+                          This run uses a different workflow revision, so only
+                          matching nodes are shown.
+                        </span>
+                      </p>
+                    ) : null}
+                  </div>
+                  <div className="flex shrink-0 flex-wrap gap-2">
+                    {onCancelRun &&
+                    [
+                      "queued",
+                      "running",
+                      "waiting-for-review",
+                      "canceling",
+                    ].includes(runOverlay.status) ? (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        disabled={runOverlay.status === "canceling"}
+                        onClick={() => onCancelRun(runOverlay.id)}
+                      >
+                        <BusyLabel
+                          busy={runOverlay.status === "canceling"}
+                          busyLabel="Canceling"
+                        >
+                          Cancel run
+                        </BusyLabel>
+                      </Button>
+                    ) : null}
+                    {onOpenRun ? (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => onOpenRun(runOverlay.id)}
+                      >
+                        <StableLabel
+                          options={["View results", "View activity"]}
+                        >
+                          {runOverlay.assets.length > 0
+                            ? "View results"
+                            : "View activity"}
+                        </StableLabel>
+                      </Button>
+                    ) : null}
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      aria-pressed={followRun}
+                      onClick={() => {
+                        lastFollowedActiveNodes.current = "";
+                        setFollowRun((current) => !current);
+                      }}
+                      className={cn(
+                        "h-8 border-slate-700 bg-slate-950/50 text-xs hover:bg-slate-900",
+                        followRun ? "text-cyan-200" : "text-slate-400",
+                      )}
+                    >
+                      <LocateFixed className="h-3.5 w-3.5" /> Follow run
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={onRunOverlayClear}
+                      className="h-8 border-slate-700 bg-slate-950/50 text-xs text-slate-300 hover:bg-slate-900"
+                    >
+                      <PanelRightClose className="h-3.5 w-3.5" /> Close
+                    </Button>
+                  </div>
+                </div>
+              </section>
+            ) : null}
+          </div>
           <FlowCanvas<MediaCanvasNode, MediaCanvasEdge>
             providerKey={flow.id}
             nodes={canvasNodes}

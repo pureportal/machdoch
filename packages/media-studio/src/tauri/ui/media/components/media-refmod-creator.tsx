@@ -1,5 +1,8 @@
 import { useEffect, useRef, useState } from "react";
+import { MessageRow } from "@machdoch/product-ui/message-row";
+import { BusyLabel } from "@machdoch/product-ui/stable-label";
 import { Button } from "../../components/ui/button";
+import { cn } from "../../lib/utils";
 import { isRemoteMedia, open, pickedFileName, save } from "../media-platform";
 import { refModOperation, type RefModInspection } from "../media-refmods";
 import { useRefModSources, type RefModSource } from "./use-refmod-sources";
@@ -396,24 +399,23 @@ export function MediaRefModCreator({
             </label>
           </div>
         </details>
+      </fieldset>
+      <div className="flex flex-wrap items-center gap-2">
         <Button
           size="sm"
-          disabled={!sources.length || !name.trim() || pending}
+          disabled={!sources.length || !name.trim() || pending || disabled}
           onClick={submit}
         >
-          {pending ? "Creating…" : "Create and save"}
+          <BusyLabel busy={pending} busyLabel="Creating…">
+            Create and save
+          </BusyLabel>
         </Button>
-        {error && (
-          <p role="alert" className="text-sm text-red-300">
-            {error}
-          </p>
-        )}
-      </fieldset>
-      {operationId && (
         <Button
           size="sm"
-          disabled={canceling}
+          className={cn(!operationId && "invisible")}
+          disabled={canceling || !operationId}
           onClick={() => {
+            if (!operationId) return;
             setCanceling(true);
             void refModOperation(workspaceRoot, {
               operation: "cancel",
@@ -426,9 +428,14 @@ export function MediaRefModCreator({
             });
           }}
         >
-          {canceling ? "Canceling…" : "Cancel"}
+          <BusyLabel busy={canceling} busyLabel="Canceling…">
+            Cancel
+          </BusyLabel>
         </Button>
-      )}
+        <MessageRow lines={2} fill>
+          {error}
+        </MessageRow>
+      </div>
     </div>
   );
 }

@@ -68,8 +68,7 @@ describe("saving media", () => {
     );
     expect(exportMediaAsset).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "Save report" }));
-    expect(await screen.findByRole("alert")).toHaveProperty(
-      "textContent",
+    expect((await screen.findByRole("alert")).textContent).toContain(
       "Choose a writable folder.",
     );
     fireEvent.click(screen.getByRole("button", { name: "Save report" }));

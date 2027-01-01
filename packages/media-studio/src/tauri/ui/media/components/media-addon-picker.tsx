@@ -110,41 +110,47 @@ export const MediaAddonBrowser = ({
           />
           Selected only
         </label>
-        <span className="text-xs text-slate-400" aria-live="polite">
+        <span
+          className="text-xs tabular-nums text-slate-400"
+          aria-live="polite"
+        >
           {reconciledSelections.length} selected
         </span>
-        {discovery.filters.query ||
-        discovery.filters.categoryId !== "all" ||
-        discovery.filters.tag !== "all" ||
-        selectedOnly ||
-        type !== "all" ? (
-          <button
-            type="button"
-            className="text-xs text-slate-300 hover:text-white"
-            onClick={() => {
-              discovery.setFilters({
-                ...discovery.filters,
-                query: "",
-                categoryId: "all",
-                tag: "all",
-              });
-              setSelectedOnly(false);
-              setType("all");
-            }}
-          >
-            Reset filters
-          </button>
-        ) : null}
-        {reconciledSelections.length > 0 ? (
-          <button
-            type="button"
-            aria-label="Clear selected add-ons"
-            onClick={onClear}
-            className="text-xs text-sky-300"
-          >
-            Clear
-          </button>
-        ) : null}
+        <button
+          type="button"
+          aria-label="Clear selected add-ons"
+          onClick={onClear}
+          className={cn(
+            "text-xs text-sky-300",
+            reconciledSelections.length === 0 && "invisible",
+          )}
+        >
+          Clear
+        </button>
+        <button
+          type="button"
+          className={cn(
+            "text-xs text-slate-300 hover:text-white",
+            !discovery.filters.query &&
+              discovery.filters.categoryId === "all" &&
+              discovery.filters.tag === "all" &&
+              !selectedOnly &&
+              type === "all" &&
+              "invisible",
+          )}
+          onClick={() => {
+            discovery.setFilters({
+              ...discovery.filters,
+              query: "",
+              categoryId: "all",
+              tag: "all",
+            });
+            setSelectedOnly(false);
+            setType("all");
+          }}
+        >
+          Reset filters
+        </button>
         {showTypeFilter ? (
           <select
             aria-label="Add-on type"

@@ -51,30 +51,33 @@ export const MediaAudioOptions = ({
       </label>
       <label className="block space-y-2 text-sm text-slate-200">
         <span>Model</span>
-        <select
-          aria-label="Audio model"
-          className="w-full rounded-lg border border-slate-700 bg-slate-950 p-2"
-          value={settings.modelId ?? ""}
-          onChange={(event) =>
-            onChange({ ...settings, modelId: event.target.value || null })
-          }
-        >
-          <option value="">Automatic</option>
-          {readyModels.map((model) => (
-            <option key={model.id} value={model.id}>
-              {model.displayName}
-            </option>
-          ))}
-        </select>
+        <span className="flex h-10 gap-2">
+          <select
+            aria-label="Audio model"
+            className="h-full min-w-0 flex-1 rounded-lg border border-slate-700 bg-slate-950 p-2"
+            value={settings.modelId ?? ""}
+            onChange={(event) =>
+              onChange({ ...settings, modelId: event.target.value || null })
+            }
+          >
+            <option value="">Automatic</option>
+            {readyModels.map((model) => (
+              <option key={model.id} value={model.id}>
+                {model.displayName}
+              </option>
+            ))}
+          </select>
+          {readyModels.length === 0 ? (
+            <Button
+              variant="outline"
+              className="h-full"
+              onClick={() => onOpenAssets(audioModels[0]?.id)}
+            >
+              Install audio model
+            </Button>
+          ) : null}
+        </span>
       </label>
-      {readyModels.length === 0 ? (
-        <Button
-          variant="outline"
-          onClick={() => onOpenAssets(audioModels[0]?.id)}
-        >
-          Install audio model
-        </Button>
-      ) : null}
       <MediaParameterFields
         idPrefix="audio"
         fields={NUMERIC_FIELDS}

@@ -1,6 +1,6 @@
 import { CopyContextMenu } from "../../components/ui/copy-context-menu";
 import { RotateCw, Workflow } from "lucide-react";
-import type { JSX } from "react";
+import { useState, type JSX } from "react";
 import type {
   MediaErrorAction,
   MediaRunDetail,
@@ -72,19 +72,21 @@ export const MediaRunInspector = ({
     ["failed", "canceled"].includes(run.status) &&
     run.humanReviews.length === 0;
   const active = ["queued", "running", "canceling"].includes(run.status);
+  const [reservesProgress, setReservesProgress] = useState(active);
+  if (active && !reservesProgress) setReservesProgress(true);
   return (
     <div aria-label="Run inspector" className="min-w-0 px-5 py-5 sm:px-6">
       <div
         className={cn(
           "flex items-start justify-between gap-4",
-          (active || run.failure || run.error) && "min-h-21",
+          reservesProgress && "min-h-16",
         )}
       >
-        <div className={cn("min-w-0 flex-1", active && "max-w-xs")}>
+        <div className={cn("min-w-0 flex-1", active && "max-w-sm")}>
           <MediaRunState run={run} />
           <MediaRunFailure run={run} />
           {active ? (
-            <div className="mt-2">
+            <div className="mt-4">
               <MediaGenerationEstimate run={run} />
             </div>
           ) : null}
@@ -104,16 +106,6 @@ export const MediaRunInspector = ({
         </CopyContextMenu>
       ) : null}
       <div className="mt-5 flex flex-wrap gap-2">
-        {canCancelMediaRun(run) ? (
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => onCancel(run.id)}
-          >
-            Cancel run
-          </Button>
-        ) : null}
         <Button
           type="button"
           variant="outline"
@@ -134,6 +126,16 @@ export const MediaRunInspector = ({
           >
             <Workflow className="size-4" />
             Inspect flow
+          </Button>
+        ) : null}
+        {canCancelMediaRun(run) ? (
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => onCancel(run.id)}
+          >
+            Cancel run
           </Button>
         ) : null}
         {canRetry ? (

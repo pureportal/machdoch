@@ -1,4 +1,5 @@
 import { useState, type JSX, type ReactNode } from "react";
+import { FloatingNotification } from "../../components/ui/notification";
 import { openUrl } from "../media-platform";
 
 export const MediaExternalLink = ({
@@ -27,10 +28,10 @@ export const MediaExternalLink = ({
         {children}
       </a>
       {error ? (
-        <span role="alert" className="block text-xs text-rose-300">
+        <FloatingNotification tone="error" onDismiss={() => setError(false)}>
           The link could not be opened. Copy its address and open it in your
           browser.
-        </span>
+        </FloatingNotification>
       ) : null}
     </>
   );

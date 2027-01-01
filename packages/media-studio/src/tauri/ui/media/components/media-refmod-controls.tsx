@@ -4,7 +4,10 @@ import type {
   MediaVideoRecipeSettings,
 } from "../../../../core/media/contracts.js";
 import { isActiveRefMod } from "../../../../core/media/refmods.js";
+import { MessageRow } from "@machdoch/product-ui/message-row";
+import { StableLabel } from "@machdoch/product-ui/stable-label";
 import { Button } from "../../components/ui/button";
+import { cn } from "../../lib/utils";
 import { isRemoteMedia, open, releaseFile, save } from "../media-platform";
 import {
   refModOperation,
@@ -175,6 +178,12 @@ export function MediaRefModControls({
     );
     total += member.tokens;
   }
+  const problem =
+    error ??
+    (settings.refModMaxTokens !== 0 &&
+    total > (settings.refModMaxTokens ?? 65536)
+      ? "Reduce references or copies, or raise the token limit."
+      : null);
   return (
     <section className="space-y-3 rounded-lg border border-slate-700 p-3">
       <div className="flex flex-wrap items-center gap-2">
@@ -252,32 +261,33 @@ export function MediaRefModControls({
           disabled={busy || (!createOpen && slots.length >= 256)}
           onClick={() => setCreateOpen(!createOpen)}
         >
-          {createOpen ? "Close creator" : "Create RefMod"}
+          <StableLabel options={["Create RefMod", "Close creator"]}>
+            {createOpen ? "Close creator" : "Create RefMod"}
+          </StableLabel>
         </Button>
-        {slots.length > 0 && (
-          <Button
-            size="sm"
-            disabled={busy}
-            onClick={() =>
-              void perform(async () => {
-                const outputPath = await save({
-                  defaultPath: "references.safetensors",
-                  filters: [{ name: "RefMod", extensions: ["safetensors"] }],
+        <Button
+          size="sm"
+          className={cn(slots.length === 0 && "invisible")}
+          disabled={busy}
+          onClick={() =>
+            void perform(async () => {
+              const outputPath = await save({
+                defaultPath: "references.safetensors",
+                filters: [{ name: "RefMod", extensions: ["safetensors"] }],
+              });
+              if (outputPath)
+                await refModOperation(workspaceRoot, {
+                  operation: "save",
+                  slots,
+                  outputPath,
+                  name: "References",
+                  maxTokens: settings.refModMaxTokens ?? 65536,
                 });
-                if (outputPath)
-                  await refModOperation(workspaceRoot, {
-                    operation: "save",
-                    slots,
-                    outputPath,
-                    name: "References",
-                    maxTokens: settings.refModMaxTokens ?? 65536,
-                  });
-              })
-            }
-          >
-            Export bundle
-          </Button>
-        )}
+            })
+          }
+        >
+          Export bundle
+        </Button>
       </div>
       {isRemoteMedia() && (
         <label className="block text-xs">
@@ -500,26 +510,30 @@ export function MediaRefModControls({
               </div>
             </details>
           </fieldset>
-          {inspections[slot.path] && (
-            <details className="text-xs">
-              <summary>Inspect reference</summary>
-              <p className="break-all">{slot.path}</p>
-              {inspections[slot.path]!.members.map((member) => (
-                <p key={member.key}>
-                  {member.name} · {member.kind} · {member.shape.join(" × ")} ·{" "}
-                  {member.tokens.toLocaleString()} tokens
-                </p>
-              ))}
-              <MediaRefModPreview
-                workspaceRoot={workspaceRoot}
-                inspection={inspections[slot.path]!}
-                visualStrength={slot.visualStrength}
-                audioStrength={slot.audioStrength}
-                disabled={busy}
-                onBusyChange={setPreviewing}
-              />
-            </details>
-          )}
+          <details
+            className={cn("text-xs", !inspections[slot.path] && "invisible")}
+          >
+            <summary>Inspect reference</summary>
+            {inspections[slot.path] ? (
+              <>
+                <p className="break-all">{slot.path}</p>
+                {inspections[slot.path]!.members.map((member) => (
+                  <p key={member.key}>
+                    {member.name} · {member.kind} · {member.shape.join(" × ")} ·{" "}
+                    {member.tokens.toLocaleString()} tokens
+                  </p>
+                ))}
+                <MediaRefModPreview
+                  workspaceRoot={workspaceRoot}
+                  inspection={inspections[slot.path]!}
+                  visualStrength={slot.visualStrength}
+                  audioStrength={slot.audioStrength}
+                  disabled={busy}
+                  onBusyChange={setPreviewing}
+                />
+              </>
+            ) : null}
+          </details>
         </div>
       ))}
       {slots.length > 0 && (
@@ -559,18 +573,13 @@ export function MediaRefModControls({
             ))}
         </div>
       )}
-      {settings.refModMaxTokens !== 0 &&
-        total > (settings.refModMaxTokens ?? 65536) && (
-          <p role="alert" className="text-sm text-red-300">
-            Reduce references or copies, or raise the token limit.
-          </p>
-        )}
-      {pending && <p role="status">Loading RefMods…</p>}
-      {error && (
-        <p role="alert" className="whitespace-pre-wrap text-sm text-red-300">
-          {error}
-        </p>
-      )}
+      <MessageRow
+        tone={problem ? "error" : "hint"}
+        lines={2}
+        className="whitespace-pre-wrap"
+      >
+        {problem ?? (pending ? "Loading RefMods…" : null)}
+      </MessageRow>
     </section>
   );
 }

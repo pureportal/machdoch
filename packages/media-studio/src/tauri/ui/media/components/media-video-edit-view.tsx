@@ -12,9 +12,9 @@ import {
   VIDEO_CUTOUT_MODEL_ID,
   VIDEO_EDIT_MODEL_ID,
 } from "../../../../core/media/video-tool-models.js";
+import { MessageRow } from "@machdoch/product-ui/message-row";
 import { Button } from "../../components/ui/button";
 import { EmptyState } from "../../components/ui/empty-state";
-import { AppNotification } from "../../components/ui/notification";
 import { Textarea } from "../../components/ui/textarea";
 import { cn } from "../../lib/utils";
 import type { MediaGenerationQueueJob } from "../media-generation-queue";
@@ -268,11 +268,10 @@ export function MediaVideoEditView({
                 {editing ? "Edit video" : "Remove background"}
               </Button>
             )}
-            {!runnable ? (
-              <p className="text-center text-xs text-slate-500">
-                Set up the media runtime to edit videos.
-              </p>
-            ) : null}
+            <MessageRow tone={problem ? "error" : "hint"} lines={2}>
+              {problem ??
+                (runnable ? null : "Set up the media runtime to edit videos.")}
+            </MessageRow>
             {job ? (
               <MediaGenerationJobs
                 jobs={[job]}
@@ -281,15 +280,6 @@ export function MediaVideoEditView({
                 onOpenActivity={onOpenActivity}
                 onCancel={onCancel}
               />
-            ) : null}
-            {problem ? (
-              <AppNotification
-                tone="error"
-                title={problem}
-                dismissAfterMs={null}
-              >
-                {null}
-              </AppNotification>
             ) : null}
           </footer>
         </section>

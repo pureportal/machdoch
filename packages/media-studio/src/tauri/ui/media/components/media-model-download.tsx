@@ -4,6 +4,7 @@ import type {
   MediaModelDescriptor,
   MediaModelDownload as MediaModelDownloadStatus,
 } from "../../../../core/media/contracts.js";
+import { MessageRow } from "@machdoch/product-ui/message-row";
 import { Button } from "../../components/ui/button";
 import { ProgressBar } from "../../components/ui/progress-bar";
 import { cn } from "../../lib/utils";
@@ -127,63 +128,80 @@ export const MediaModelDownload = ({
     }
   };
 
-  if (active) {
-    return (
-      <div className={cn("flex min-w-0 items-center gap-3", className)}>
-        <div className="min-w-0 flex-1 space-y-1.5">
-          <div className="flex items-center gap-2 text-sm text-slate-200">
-            <LoaderCircle className="h-4 w-4 shrink-0 animate-spin text-sky-300" />
-            <span role="status" className="truncate tabular-nums">
-              {model.displayName} · {progressLabel(running ? job : undefined)}
-            </span>
-          </div>
-          <ProgressBar
-            label="Download progress"
-            value={job?.state === "downloading" && job.bytesTotal > 0 ? job.bytesReceived : null}
-            max={job?.bytesTotal ?? 0}
-          />
-        </div>
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          disabled={!running}
-          onClick={() => void cancel()}
-        >
-          Cancel
-        </Button>
-      </div>
-    );
-  }
-
   const failed = job?.state === "failed" || job?.state === "corrupt";
-  const problem = error ?? (failed ? (job.error ?? "The download failed.") : null);
+  const problem = active
+    ? null
+    : (error ?? (failed ? (job.error ?? "The download failed.") : null));
   return (
     <div className={cn("min-w-0 space-y-2", className)}>
-      {problem ? (
-        <p role="alert" className="text-sm text-rose-300">
-          {problem}
-        </p>
-      ) : null}
-      <Button
-        type="button"
-        variant={variant}
-        size={size}
-        className={size ? undefined : "w-full"}
-        onClick={() => void start()}
-      >
-        {problem ? <RotateCcw className="h-4 w-4" /> : <Download className="h-4 w-4" />}
-        {problem ? "Retry download" : children}
-      </Button>
-      {model.license.requiresAcceptance ? (
-        <p className="text-xs text-slate-400">
-          By downloading, you accept the{" "}
-          <MediaExternalLink href={model.license.sourceUrl} className="text-sky-300 underline">
-            {model.license.name}
-          </MediaExternalLink>
-          .
-        </p>
-      ) : null}
+      <div className="flex min-h-9 min-w-0 items-center gap-3">
+        {active ? (
+          <>
+            <div className="min-w-0 flex-1 space-y-1.5">
+              <div className="flex items-center gap-2 text-sm text-slate-200">
+                <LoaderCircle className="h-4 w-4 shrink-0 animate-spin text-sky-300" />
+                <span role="status" className="truncate tabular-nums">
+                  {model.displayName} ·{" "}
+                  {progressLabel(running ? job : undefined)}
+                </span>
+              </div>
+              <ProgressBar
+                label="Download progress"
+                value={
+                  job?.state === "downloading" && job.bytesTotal > 0
+                    ? job.bytesReceived
+                    : null
+                }
+                max={job?.bytesTotal ?? 0}
+              />
+            </div>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={!running}
+              onClick={() => void cancel()}
+            >
+              Cancel
+            </Button>
+          </>
+        ) : (
+          <Button
+            type="button"
+            variant={variant}
+            size={size}
+            className={size ? undefined : "w-full"}
+            onClick={() => void start()}
+          >
+            {problem ? (
+              <RotateCcw className="h-4 w-4" />
+            ) : (
+              <Download className="h-4 w-4" />
+            )}
+            {problem ? "Retry download" : children}
+          </Button>
+        )}
+      </div>
+      <div className="grid *:[grid-area:1/1]">
+        {model.license.requiresAcceptance ? (
+          <p
+            className={cn(
+              "text-xs text-slate-400",
+              (active || problem) && "invisible",
+            )}
+          >
+            By downloading, you accept the{" "}
+            <MediaExternalLink
+              href={model.license.sourceUrl}
+              className="text-sky-300 underline"
+            >
+              {model.license.name}
+            </MediaExternalLink>
+            .
+          </p>
+        ) : null}
+        <MessageRow lines={2}>{problem}</MessageRow>
+      </div>
     </div>
   );
 };

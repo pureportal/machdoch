@@ -1,3 +1,4 @@
+import { MessageRow } from "@machdoch/product-ui/message-row";
 import { RotateCcw } from "lucide-react";
 import { MediaParameterLabel } from "./media-parameter-controls";
 import { MEDIA_PARAMETER_DESCRIPTIONS } from "../../../../core/media/parameter-descriptions.js";
@@ -509,10 +510,10 @@ export const MediaBasicSamplingOptions = ({
             ) : null}
           </>
         ) : null}
-        {imageError ? (
-          <p role="alert" className="text-xs text-rose-300 col-span-full">
+        {target === "image" || target === "video" ? (
+          <MessageRow lines={2} className="col-span-full">
             {imageError}
-          </p>
+          </MessageRow>
         ) : null}
       </div>
     </section>

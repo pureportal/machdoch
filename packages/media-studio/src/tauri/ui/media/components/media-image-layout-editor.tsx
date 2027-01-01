@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState, type PointerEvent } from "react";
+import { MessageRow } from "@machdoch/product-ui/message-row";
 import { Button } from "../../components/ui/button";
 import { readMediaAssetReferencePreview } from "../media-runtime";
 import {
@@ -189,7 +190,7 @@ export function MediaImageLayoutEditor({ value, onChange, assets = [] }: {
       <label>Opacity<input type="number" min={0} max={1} step={0.05} value={selected.opacity ?? 1} onChange={(event) => update({ ...selected, opacity: Number(event.target.value) })} /></label>
       <div className="flex gap-3"><Button type="button" size="sm" variant="outline" onClick={() => reorder(1)}>Bring forward</Button><Button type="button" size="sm" variant="outline" onClick={() => reorder(-1)}>Send backward</Button><Button type="button" size="sm" variant="outline" onClick={remove}>Delete element</Button></div>
     </div>}
-    {(error || mediaImageLayoutError(value)) && <p role="alert">{error || mediaImageLayoutError(value)}</p>}
+    <MessageRow lines={2}>{error || mediaImageLayoutError(value)}</MessageRow>
   </div>;
 }
 

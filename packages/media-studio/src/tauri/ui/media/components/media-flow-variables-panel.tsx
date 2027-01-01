@@ -3,7 +3,6 @@ import {
   BookmarkPlus,
   Braces,
   Check,
-  CircleAlert,
   Plus,
   Trash2,
   X,
@@ -29,6 +28,7 @@ import {
 import { Badge } from "../../components/ui/badge";
 import { Button } from "../../components/ui/button";
 import { Input } from "../../components/ui/input";
+import { FloatingNotification } from "../../components/ui/notification";
 import {
   SUBMIT_SHORTCUT_ACTION_PROPS,
   SubmitShortcut,
@@ -257,14 +257,9 @@ export const MediaFlowVariablesPanel = ({
       </div>
 
       {notice ? (
-        <div
-          className="mt-4 flex gap-2 rounded-lg border border-cyan-400/20 bg-cyan-400/5 p-2 text-[10px] leading-4 text-cyan-100"
-          role="status"
-          aria-live="polite"
-        >
-          <CircleAlert className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+        <FloatingNotification tone="info" onDismiss={() => setNotice(null)}>
           {notice}
-        </div>
+        </FloatingNotification>
       ) : null}
 
       <section className="mt-5" aria-labelledby="flow-variables-heading">
@@ -361,28 +356,29 @@ export const MediaFlowVariablesPanel = ({
                       />
                     </span>
                   </label>
-                  {hasOverride ? (
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      onClick={() =>
-                        commit(
-                          () =>
-                            setMediaFlowVariableBinding({
-                              flow,
-                              variableId: variable.id,
-                              value: null,
-                              updatedAt: now(),
-                            }),
-                          "Using the declared default.",
-                        )
-                      }
-                      className="h-8 px-2 text-[9px] text-slate-500"
-                    >
-                      Use default
-                    </Button>
-                  ) : null}
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={() =>
+                      commit(
+                        () =>
+                          setMediaFlowVariableBinding({
+                            flow,
+                            variableId: variable.id,
+                            value: null,
+                            updatedAt: now(),
+                          }),
+                        "Using the declared default.",
+                      )
+                    }
+                    className={cn(
+                      "h-8 px-2 text-[9px] text-slate-500",
+                      !hasOverride && "invisible",
+                    )}
+                  >
+                    Use default
+                  </Button>
                 </div>
 
                 <details className="mt-3 rounded-lg border border-slate-800/80 bg-slate-950/35 p-2">
@@ -535,7 +531,7 @@ export const MediaFlowVariablesPanel = ({
                   </div>
                 </details>
 
-                <div className="mt-3 flex flex-wrap items-center gap-1.5">
+                <div className="mt-3 flex min-h-8 flex-wrap items-center gap-1.5">
                   <Button
                     type="button"
                     variant="outline"

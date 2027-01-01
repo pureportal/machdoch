@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState, type JSX } from "react";
-import { ArrowRight, LoaderCircle, Plus, Trash2 } from "lucide-react";
+import { ArrowRight, Plus, Trash2 } from "lucide-react";
+import { MessageRow } from "@machdoch/product-ui/message-row";
+import { BusyLabel } from "@machdoch/product-ui/stable-label";
 import type { MediaModelDescriptor } from "../../../../core/media/contracts.js";
 import type {
   MediaTrainingArchitecture,
@@ -392,8 +394,12 @@ export function MediaTrainView({
     );
   }).length;
 
+  const clipTooShort = imageInspections.some(
+    (sample) => (sample.durationSeconds ?? 0) < video.frames / video.fps,
+  );
+
   return (
-    <div className="h-full overflow-y-auto px-5 py-6 text-slate-100 sm:px-8">
+    <div className="h-full overflow-y-auto px-5 py-6 text-slate-100 [scrollbar-gutter:stable] sm:px-8">
       <div className="mx-auto max-w-3xl space-y-6">
         <h1 className="text-xl font-semibold">Train</h1>
         {!localHost ? (
@@ -404,7 +410,10 @@ export function MediaTrainView({
         {job ? (
           <section className="rounded-xl border border-slate-700 bg-slate-900/70 p-5">
             <h2 className="font-medium">{job.name}</h2>
-            <p role="status" className="mt-2 text-sm text-slate-300">
+            <p
+              role="status"
+              className="mt-2 h-10 overflow-y-auto text-sm text-slate-300"
+            >
               {pending
                 ? "Working…"
                 : status?.state === "running"
@@ -422,26 +431,29 @@ export function MediaTrainView({
                             ? "Training interrupted"
                             : "Checking training…"}
             </p>
-            {status?.progress &&
-            !(status.state === "running" && status.message) ? (
-              <div className="mt-3 space-y-2">
+            <div className="mt-2 h-18">
+              {status?.progress &&
+              !(status.state === "running" && status.message) ? (
                 <progress
                   aria-label="Training progress"
                   max={status.totalSteps}
                   value={status.progress.completedSteps}
-                  className="w-full"
+                  className="block h-4 w-full"
                 />
-                <p className="text-xs text-slate-400">
+              ) : null}
+              {status?.message && status.state !== "running" ? (
+                <p className="mt-2 max-h-12 overflow-y-auto text-xs text-red-200">
+                  {status.message}
+                </p>
+              ) : status?.progress && !status.message ? (
+                <p className="mt-2 text-xs tabular-nums text-slate-400">
                   Loss {status.progress.loss.toFixed(4)} ·{" "}
                   {Math.ceil(status.progress.remainingSeconds / 60)} min
                   remaining
                 </p>
-              </div>
-            ) : null}
-            {status?.message && status.state !== "running" ? (
-              <p className="mt-2 text-sm text-red-200">{status.message}</p>
-            ) : null}
-            <div className="mt-4 flex flex-wrap gap-2">
+              ) : null}
+            </div>
+            <div className="mt-2 flex min-h-9 flex-wrap gap-2">
               {status?.state === "running" || status?.state === "starting" ? (
                 <Button
                   variant="outline"
@@ -713,12 +725,12 @@ export function MediaTrainView({
               </select>
             </label>
             {architecture !== "krea-2" || matchingModels.length > 0 ? (
-              <section className="space-y-2">
+              matchingModels.length > 0 ? (
                 <label className="block space-y-2 text-sm font-medium">
                   Base model
                   <select
                     value={selectedModel?.id ?? ""}
-                    disabled={!localHost || matchingModels.length === 0}
+                    disabled={!localHost}
                     onChange={(event) => setModelId(event.target.value)}
                     className="block w-full rounded-lg border border-slate-600 bg-slate-950 px-3 py-2 font-normal"
                   >
@@ -734,10 +746,13 @@ export function MediaTrainView({
                     ))}
                   </select>
                 </label>
-                {matchingModels.length === 0 ? (
+              ) : (
+                <div className="space-y-2 text-sm font-medium">
+                  <p>Base model</p>
                   <Button
                     variant="outline"
                     onClick={() => onFindModel(architecture)}
+                    className="h-[38px] w-full"
                   >
                     Find{" "}
                     {
@@ -747,8 +762,8 @@ export function MediaTrainView({
                     }{" "}
                     model
                   </Button>
-                ) : null}
-              </section>
+                </div>
+              )
             ) : null}
             {architecture === "krea-2" && !selectedModel ? (
               <section className="space-y-2">
@@ -866,33 +881,34 @@ export function MediaTrainView({
                   }
                 />
               ) : null}
-              {videoTraining &&
-              imageInspections.some(
-                (sample) =>
-                  (sample.durationSeconds ?? 0) < video.frames / video.fps,
-              ) ? (
-                <p role="alert" className="text-xs text-amber-300">
-                  A clip is too short. Reduce the frame count or add a longer
-                  clip.
-                </p>
-              ) : null}
-              {!videoTraining && images.length >= 3 && images.length < 10 ? (
-                <p className="text-xs text-amber-300">
-                  Only {images.length} images. Add varied examples for more
-                  reliable results.
-                </p>
-              ) : null}
-              {!videoTraining && lowResolutionCount > 0 ? (
-                <p className="text-xs text-amber-300">
-                  {lowResolutionCount}{" "}
-                  {lowResolutionCount === 1 ? "image is" : "images are"} smaller
-                  than the {resolution}px training size. Use larger originals.
-                </p>
-              ) : null}
-              {!videoTraining && concept === "style" && images.length > 0 ? (
-                <p className="text-xs text-slate-400">
-                  Describe each image's subject in its caption.
-                </p>
+              {videoTraining ? (
+                <MessageRow>
+                  {clipTooShort
+                    ? "A clip is too short. Reduce the frame count or add a longer clip."
+                    : null}
+                </MessageRow>
+              ) : images.length > 0 ? (
+                <MessageRow tone="warning" lines={3}>
+                  {images.length >= 3 && images.length < 10 ? (
+                    <p>
+                      Only {images.length} images. Add varied examples for more
+                      reliable results.
+                    </p>
+                  ) : null}
+                  {lowResolutionCount > 0 ? (
+                    <p>
+                      {lowResolutionCount}{" "}
+                      {lowResolutionCount === 1 ? "image is" : "images are"}{" "}
+                      smaller than the {resolution}px training size. Use larger
+                      originals.
+                    </p>
+                  ) : null}
+                  {concept === "style" ? (
+                    <p className="text-slate-400">
+                      Describe each image's subject in its caption.
+                    </p>
+                  ) : null}
+                </MessageRow>
               ) : null}
             </section>
             <section className="rounded-xl border border-slate-800 bg-slate-900/40 p-4">
@@ -915,10 +931,9 @@ export function MediaTrainView({
               ) : null}
             </section>
             <Button disabled={!canTrain} onClick={() => void startTraining()}>
-              {pending ? (
-                <LoaderCircle className="mr-2 h-4 w-4 animate-spin" />
-              ) : null}
-              Train locally
+              <BusyLabel busy={pending} busyLabel="Starting training…">
+                Train locally
+              </BusyLabel>
             </Button>
           </div>
         )}

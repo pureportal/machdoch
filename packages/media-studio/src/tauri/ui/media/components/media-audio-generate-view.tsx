@@ -9,6 +9,8 @@ import {
   SUBMIT_SHORTCUT_ACTION_PROPS,
   SubmitShortcut,
 } from "../../components/ui/submit-shortcut";
+import { MessageRow } from "@machdoch/product-ui/message-row";
+import { BusyLabel } from "@machdoch/product-ui/stable-label";
 import { Button } from "../../components/ui/button";
 import { MediaAudioOptions } from "./media-audio-options";
 import { MediaGenerationJobs } from "./media-generation-jobs";
@@ -59,19 +61,6 @@ export const MediaAudioGenerateView = ({
             onChange={onAudioSettingsChange}
             onOpenAssets={onOpenAssets}
           />
-          {plan.status === "blocked" ? (
-            <p role="status" className="text-sm text-slate-400">
-              {
-                plan.diagnostics.find((entry) => entry.severity === "error")
-                  ?.message
-              }
-            </p>
-          ) : null}
-          {audioGenerationBlockedReason ? (
-            <p role="status" className="text-sm text-slate-400">
-              {audioGenerationBlockedReason}
-            </p>
-          ) : null}
           <Button
             {...SUBMIT_SHORTCUT_ACTION_PROPS}
             disabled={
@@ -81,8 +70,21 @@ export const MediaAudioGenerateView = ({
             }
             onClick={onGenerate}
           >
-            {generationPending ? "Preparing audio" : "Generate audio"}
+            <BusyLabel busy={generationPending} busyLabel="Preparing audio">
+              Generate audio
+            </BusyLabel>
           </Button>
+          <MessageRow tone="hint" lines={2}>
+            {[
+              plan.status === "blocked"
+                ? plan.diagnostics.find((entry) => entry.severity === "error")
+                    ?.message
+                : null,
+              audioGenerationBlockedReason,
+            ]
+              .filter(Boolean)
+              .join(" ")}
+          </MessageRow>
         </section>
         <section className="space-y-4 p-6">
           <MediaGenerationJobs

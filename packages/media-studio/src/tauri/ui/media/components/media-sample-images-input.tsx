@@ -7,6 +7,7 @@ import type {
   MediaCivitaiSampleImage,
 } from "../../../../core/media/contracts.js";
 import { saveClipboardImageAttachment } from "../media-platform";
+import { MessageRow } from "@machdoch/product-ui/message-row";
 import { Button } from "../../components/ui/button";
 import { cn } from "../../lib/utils";
 import { MediaAssetPreview } from "./media-visual-preview";
@@ -205,8 +206,11 @@ export const MediaSampleImagesInput = ({
 
   return (
     <div className="space-y-2 sm:col-span-2">
-      <div className="flex items-center justify-between gap-2">
-        <span className="text-xs text-slate-400">Sample images</span>
+      <div className="flex min-h-9 items-center justify-between gap-2">
+        <span className="shrink-0 text-xs text-slate-400">Sample images</span>
+        <MessageRow lines={2} fill>
+          {error}
+        </MessageRow>
         <div className="flex gap-1">
           {imageAssets.length > 0 ? (
             <Button
@@ -390,7 +394,6 @@ export const MediaSampleImagesInput = ({
           })}
         </div>
       ) : null}
-      {error ? <p className="text-xs text-rose-300">{error}</p> : null}
     </div>
   );
 };

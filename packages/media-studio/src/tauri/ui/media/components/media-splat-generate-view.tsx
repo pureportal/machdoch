@@ -11,9 +11,8 @@ import type {
 import { getMediaNodeDefinition } from "../../../../core/media/node-registry.js";
 import { workerFailureSummary } from "../../../../core/media/worker-failure.js";
 import type { MediaGenerationQueueJob } from "../media-generation-queue";
-import {
-  SubmitShortcut,
-} from "../../components/ui/submit-shortcut";
+import { SubmitShortcut } from "../../components/ui/submit-shortcut";
+import { MessageRow } from "@machdoch/product-ui/message-row";
 import { Button } from "../../components/ui/button";
 import { ControlTooltip } from "../../components/ui/tooltip";
 import { cn } from "../../lib/utils";
@@ -93,8 +92,10 @@ const SplatJobPreview = ({
             </p>
             <span className="block h-1.5 overflow-hidden rounded-full bg-slate-800">
               <span
-                className="block h-full rounded-full bg-violet-400 transition-[width] duration-500"
-                style={{ width: `${Math.max(3, job.progress * 100)}%` }}
+                className="block h-full rounded-full bg-violet-400 transition-transform duration-500"
+                style={{
+                  transform: `translateX(${Math.max(3, job.progress * 100) - 100}%)`,
+                }}
               />
             </span>
           </>
@@ -185,8 +186,10 @@ export const MediaSplatGenerateView = ({
               onSelect={onSelectModel}
             />
             <section className="space-y-2">
-              <div className="flex items-center justify-between gap-3">
-                <h2 className="text-sm font-medium text-slate-200">Object image</h2>
+              <div className="flex min-h-9.5 items-center justify-between gap-3">
+                <h2 className="text-sm font-medium text-slate-200">
+                  Object image
+                </h2>
                 {imageAssets.length > 0 ? (
                   <button
                     type="button"
@@ -295,11 +298,6 @@ export const MediaSplatGenerateView = ({
               onChange={onSettingsChange}
             />
 
-            {blocked ? (
-              <p role="status" className="text-sm text-slate-400">
-                {blocked}
-              </p>
-            ) : null}
             <Media3dGenerateButton
               model={selectedModel}
               disabled={plan.status !== "ready" || generationPending || !generationSupported}
@@ -307,6 +305,9 @@ export const MediaSplatGenerateView = ({
               onGenerate={onGenerate}
               onModelInstalled={onModelInstalled}
             />
+            <MessageRow tone="hint" lines={2}>
+              {blocked}
+            </MessageRow>
           </section>
           <section className="space-y-4 p-6">
             <MediaGenerationJobs

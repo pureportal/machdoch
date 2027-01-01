@@ -8,6 +8,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { useEffect, type JSX, type ReactNode } from "react";
+import { TopLayer } from "@machdoch/product-ui/top-layer";
 import { cn } from "../../lib/utils";
 import { ControlTooltip } from "./tooltip";
 import {
@@ -151,3 +152,11 @@ export const AppNotification = ({
     </div>
   );
 };
+
+export const FloatingNotification = (
+  props: Omit<AppNotificationProps, "presentation">,
+): JSX.Element => (
+  <TopLayer>
+    <AppNotification {...props} presentation="floating" />
+  </TopLayer>
+);

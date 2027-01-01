@@ -545,9 +545,7 @@ describe("MediaTrainView", () => {
       target: { value: "stable-diffusion-xl" },
     });
     await fillTraining();
-    expect(
-      (screen.getByLabelText("Base model") as HTMLSelectElement).disabled,
-    ).toBe(true);
+    expect(screen.queryByLabelText("Base model")).toBeNull();
     expect(
       (
         screen.getByRole("button", {

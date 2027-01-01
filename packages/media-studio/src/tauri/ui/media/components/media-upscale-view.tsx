@@ -11,9 +11,9 @@ import {
   matchingSteppeUpscaler,
   validateUpscaleModel,
 } from "../../../../core/media/upscale.js";
+import { MessageRow } from "@machdoch/product-ui/message-row";
 import { Button } from "../../components/ui/button";
 import { EmptyState } from "../../components/ui/empty-state";
-import { AppNotification } from "../../components/ui/notification";
 import { cn } from "../../lib/utils";
 import type { MediaGenerationQueueJob } from "../media-generation-queue";
 import { invoke } from "../media-platform";
@@ -112,6 +112,20 @@ export function MediaUpscaleView({
       outputSize &&
       outputSize.width * outputSize.height > 16_000_000),
   );
+  const problem =
+    error ??
+    jobError ??
+    settingsError ??
+    (tooLarge
+      ? "Output is too large. Reduce the scale or minimum size, or resize the source."
+      : null);
+  const memoryWarning = estimate?.warning
+    ? `GPU memory may be insufficient. ${
+        options.tileMode === "automatic"
+          ? "Close GPU applications before upscaling."
+          : "Use Automatic or smaller tiles."
+      }`
+    : null;
   const canPrepare = Boolean(
     source &&
     !locked &&
@@ -219,39 +233,14 @@ export function MediaUpscaleView({
               )}
               {busy ? "Preparing upscale…" : pending ? "Upscaling…" : "Upscale"}
             </Button>
-            {settingsError ? (
-              <p role="alert" className="text-xs text-rose-300">
-                {settingsError}
-              </p>
-            ) : null}
-            {estimate?.warning ? (
-              <p role="status" className="text-xs text-amber-300">
-                GPU memory may be insufficient.{" "}
-                {options.tileMode === "automatic"
-                  ? "Close GPU applications before upscaling."
-                  : "Use Automatic or smaller tiles."}
-              </p>
-            ) : null}
-            {tooLarge ? (
-              <p role="alert" className="text-xs text-rose-300">
-                Output is too large. Reduce the scale or minimum size, or resize
-                the source.
-              </p>
-            ) : null}
-            {error || jobError ? (
-              <AppNotification
-                tone="error"
-                title={error ?? jobError}
-                dismissAfterMs={null}
-              >
-                {null}
-              </AppNotification>
-            ) : null}
-            {!runnable ? (
-              <p className="text-center text-xs text-slate-500">
-                Set up the media runtime to upscale.
-              </p>
-            ) : null}
+            <MessageRow
+              tone={problem ? "error" : memoryWarning ? "warning" : "hint"}
+              lines={2}
+            >
+              {problem ??
+                memoryWarning ??
+                (runnable ? null : "Set up the media runtime to upscale.")}
+            </MessageRow>
           </footer>
         </section>
         <section

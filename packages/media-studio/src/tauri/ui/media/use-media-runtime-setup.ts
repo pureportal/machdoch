@@ -11,6 +11,7 @@ export const useMediaRuntimeSetup = (onReady: () => Promise<void>) => {
   const [status, setStatus] = useState(EMPTY_MEDIA_RUNTIME_SETUP);
   const [refreshFailed, setRefreshFailed] = useState(false);
   const [statusUnavailable, setStatusUnavailable] = useState(false);
+  const [checked, setChecked] = useState(false);
   const mounted = useRef(false);
   const starting = useRef(false);
   const sequence = useRef(0);
@@ -79,6 +80,8 @@ export const useMediaRuntimeSetup = (onReady: () => Promise<void>) => {
           setStatusUnavailable(true);
           timer = setTimeout(() => void poll(), 1000);
         }
+      } finally {
+        if (!disposed && mounted.current) setChecked(true);
       }
     };
     void poll();
@@ -113,5 +116,5 @@ export const useMediaRuntimeSetup = (onReady: () => Promise<void>) => {
     }
   }, [accept, status]);
 
-  return { status, start, refresh, refreshFailed, statusUnavailable };
+  return { status, checked, start, refresh, refreshFailed, statusUnavailable };
 };

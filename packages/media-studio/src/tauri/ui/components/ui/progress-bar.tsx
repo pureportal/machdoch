@@ -24,10 +24,14 @@ export function ProgressBar({
     >
       <div
         className={cn(
-          "h-full rounded-full bg-sky-400 transition-[width] duration-300",
+          "h-full rounded-full bg-sky-400 transition-transform duration-300",
           percent === null && "w-1/3 animate-pulse",
         )}
-        style={percent === null ? undefined : { width: `${percent}%` }}
+        style={
+          percent === null
+            ? undefined
+            : { transform: `translateX(${percent - 100}%)` }
+        }
       />
     </div>
   );

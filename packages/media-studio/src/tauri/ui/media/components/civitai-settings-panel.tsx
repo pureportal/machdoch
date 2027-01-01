@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
-import { LoaderCircle } from "lucide-react";
+import { BusyLabel } from "@machdoch/product-ui/stable-label";
+import { MessageRow } from "@machdoch/product-ui/message-row";
 import { Button } from "../../components/ui/button";
+import { cn } from "../../lib/utils";
 import { civitaiRuntime } from "../civitai-runtime";
 import { openUrl } from "../media-platform";
 
@@ -64,25 +66,12 @@ export function CivitaiSettingsPanel({
           className="h-10 w-full min-w-0 rounded-lg border border-slate-700 bg-slate-900 px-3 text-sm text-slate-100 outline-none focus:border-sky-400"
         />
       </label>
-      {error && (
-        <p role="alert" className="text-sm text-rose-300">
-          {error}
-        </p>
-      )}
       <div className="flex flex-wrap items-center gap-2">
         <Button type="submit" disabled={busy || !token.trim()}>
-          {busy && <LoaderCircle className="h-4 w-4 animate-spin" />}Save key
+          <BusyLabel busy={busy && token !== ""} busyLabel="Saving…">
+            Save key
+          </BusyLabel>
         </Button>
-        {connected && (
-          <Button
-            type="button"
-            variant="outline"
-            disabled={busy}
-            onClick={() => void save(null)}
-          >
-            Remove key
-          </Button>
-        )}
         <Button
           type="button"
           variant="ghost"
@@ -94,6 +83,18 @@ export function CivitaiSettingsPanel({
         >
           Get API key
         </Button>
+        <Button
+          type="button"
+          variant="outline"
+          className={cn(!connected && "invisible")}
+          disabled={busy}
+          onClick={() => void save(null)}
+        >
+          Remove key
+        </Button>
+        <MessageRow lines={2} fill>
+          {error}
+        </MessageRow>
       </div>
     </form>
   );

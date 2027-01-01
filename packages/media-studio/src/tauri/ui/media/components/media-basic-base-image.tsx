@@ -47,7 +47,7 @@ export const MediaBasicBaseImage = ({
     ) ?? null;
   return (
     <section className="space-y-2">
-      <div className="flex items-center justify-between gap-3">
+      <div className="flex min-h-9.5 items-center justify-between gap-3">
         <h2 className="text-sm font-medium text-slate-200">Base image</h2>
         {visualReferenceAssets.some((asset) => asset.kind === "image") ? (
           <button
@@ -61,7 +61,7 @@ export const MediaBasicBaseImage = ({
           </button>
         ) : null}
       </div>
-      <div className="flex min-h-11 gap-2">
+      <div className="flex min-h-11 items-end gap-3">
         {settings.baseImageAssetId ? (
           <div className="group relative h-24 w-24 shrink-0 overflow-hidden rounded-xl border border-slate-700">
             {baseImageAsset ? (
@@ -105,17 +105,17 @@ export const MediaBasicBaseImage = ({
             <span className="text-xs">Add image</span>
           </button>
         )}
+        {settings.baseImageAssetId && baseImageSupported ? (
+          <button
+            type="button"
+            disabled={referenceImportPending || !referenceImportSupported}
+            onClick={onAddBaseImage}
+            className="rounded-lg border border-slate-700 px-3 py-2 text-sm text-sky-300 hover:bg-slate-800"
+          >
+            Replace base image
+          </button>
+        ) : null}
       </div>
-      {settings.baseImageAssetId && baseImageSupported ? (
-        <button
-          type="button"
-          disabled={referenceImportPending || !referenceImportSupported}
-          onClick={onAddBaseImage}
-          className="rounded-lg border border-slate-700 px-3 py-2 text-sm text-sky-300 hover:bg-slate-800"
-        >
-          Replace base image
-        </button>
-      ) : null}
       {assetPickerOpen ? (
         <MediaAssetBrowser
           assets={visualReferenceAssets}

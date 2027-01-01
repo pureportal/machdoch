@@ -50,18 +50,20 @@ export const MediaRecommendedRange = ({
       >
         {text}
       </span>
-      {outside ? (
-        <span
-          role="img"
-          aria-label={`${label} outside suggested range (${text})`}
-          title={`${label} outside suggested range (${text})`}
-        >
-          <TriangleAlert
-            className="h-3 w-3 text-amber-300"
-            aria-hidden="true"
-          />
-        </span>
-      ) : null}
+      <span className="size-3 shrink-0">
+        {outside ? (
+          <span
+            role="img"
+            aria-label={`${label} outside suggested range (${text})`}
+            title={`${label} outside suggested range (${text})`}
+          >
+            <TriangleAlert
+              className="h-3 w-3 text-amber-300"
+              aria-hidden="true"
+            />
+          </span>
+        ) : null}
+      </span>
     </div>
   );
 };

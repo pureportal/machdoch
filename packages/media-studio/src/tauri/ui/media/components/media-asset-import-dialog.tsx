@@ -32,7 +32,9 @@ import type {
   MediaLocalModelImportInspection,
   MediaModelAddonImportInspection,
 } from "../../../../core/media/contracts.js";
+import { MessageRow } from "@machdoch/product-ui/message-row";
 import { Button } from "../../components/ui/button";
+import { ProgressBar } from "../../components/ui/progress-bar";
 import {
   SUBMIT_SHORTCUT_ACTION_PROPS,
   SubmitShortcut,
@@ -247,6 +249,29 @@ export const MediaAssetImportDialog = ({
                   ? "Configure embedding"
                   : "Import embedding"
                 : "Import asset";
+
+  const problem =
+    error ??
+    fileError ??
+    (importType && !importTypeMatches
+      ? detectedAddonKind === "lora"
+        ? "This file is a LoRA."
+        : "This file is an embedding."
+      : null) ??
+    (studentMatchesFolder
+      ? null
+      : "Choose a student included in this folder.") ??
+    inspection?.blockingReason ??
+    (civitaiInspection && !civitaiInspection.canEnrich
+      ? civitaiInspection.blockingReason
+      : null);
+  const duplicateNotice = inspection?.duplicate
+    ? `Already imported as ${inspection.duplicate.displayName}.`
+    : null;
+  const componentsNotice =
+    importType === "model" && architecture === "krea-2"
+      ? "Required components: up to 8.6 GB."
+      : null;
 
   const resetFields = useCallback((): void => {
     setDisplayName("");
@@ -605,13 +630,13 @@ export const MediaAssetImportDialog = ({
   };
 
   return (
-    <div className="fixed inset-0 z-70 flex items-center justify-center bg-slate-950/80 p-4 backdrop-blur-sm">
+    <div className="fixed inset-0 z-70 flex items-start justify-center bg-slate-950/80 px-4 py-[max(1rem,8dvh)] backdrop-blur-sm">
       <SubmitShortcut asChild>
         <div
           role="dialog"
           aria-modal="true"
           aria-labelledby="media-import-title"
-          className="flex max-h-[calc(100dvh-2rem)] min-w-0 w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-slate-700 bg-slate-950 shadow-2xl"
+          className="flex max-h-full min-w-0 w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-slate-700 bg-slate-950 shadow-2xl"
         >
           <header className="flex items-center justify-between border-b border-slate-800 px-5 py-4">
             <h1
@@ -634,20 +659,14 @@ export const MediaAssetImportDialog = ({
           </header>
           <div className="min-h-0 flex-1 space-y-5 overflow-y-auto p-5">
             {studentProfile ? (
-              <>
-                {!path || error ? (
-                  <MediaStudentSetup
-                    architecture={studentProfile.architecture}
-                  />
-                ) : null}
-              </>
+              <MediaStudentSetup architecture={studentProfile.architecture} />
             ) : null}
             {!studentProfile ? (
               <button
                 type="button"
                 disabled={loading}
                 onClick={() => void chooseFile()}
-                className="flex min-h-28 w-full flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-slate-700 bg-slate-900/35 px-5 text-slate-400 hover:border-sky-500 hover:text-sky-200 disabled:cursor-wait"
+                className="relative flex min-h-32 w-full flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-slate-700 bg-slate-900/35 px-5 text-slate-400 hover:border-sky-500 hover:text-sky-200 disabled:cursor-wait"
               >
                 {loading ? (
                   <LoaderCircle className="h-6 w-6 animate-spin" />
@@ -660,19 +679,16 @@ export const MediaAssetImportDialog = ({
                   {path ? pickedFileName(path) : "Drop or select a file"}
                 </span>
                 {loading && progress ? (
-                  <div className="w-full max-w-sm space-y-1.5 px-4">
-                    <div className="flex items-center justify-between text-xs">
+                  <div className="absolute inset-x-0 bottom-2 mx-auto w-full max-w-sm space-y-1 px-4">
+                    <div className="flex items-center justify-between text-xs tabular-nums">
                       <span>{IMPORT_PROGRESS_LABELS[progress.stage]}</span>
                       <span>{Math.round(progress.progress * 100)}%</span>
                     </div>
-                    <div className="h-1.5 overflow-hidden rounded-full bg-slate-800">
-                      <div
-                        className="h-full rounded-full bg-sky-400 transition-[width]"
-                        style={{
-                          width: `${Math.round(progress.progress * 100)}%`,
-                        }}
-                      />
-                    </div>
+                    <ProgressBar
+                      label={IMPORT_PROGRESS_LABELS[progress.stage]}
+                      value={progress.progress}
+                      max={1}
+                    />
                   </div>
                 ) : null}
               </button>
@@ -685,14 +701,14 @@ export const MediaAssetImportDialog = ({
             >
               Model folder
             </Button>
-            {studentProfile && path ? (
-              <p role="status" className="break-all text-xs text-slate-400">
+            {studentProfile ? (
+              <MessageRow tone="hint" lines={2}>
                 {loading
                   ? progress
                     ? `${IMPORT_PROGRESS_LABELS[progress.stage]} ${Math.round(progress.progress * 100)}%`
                     : "Checking model folder…"
                   : path}
-              </p>
+              </MessageRow>
             ) : null}
 
             {isRemoteMedia() ? (
@@ -838,12 +854,12 @@ export const MediaAssetImportDialog = ({
                     {studentProfile ? (
                       <MediaExternalLink
                         href={studentProfile.license.sourceUrl!}
-                        className="text-xs text-sky-300 underline sm:col-span-2"
+                        className="flex items-center text-xs text-sky-300 underline sm:col-span-2 sm:min-h-15"
                       >
                         {studentProfile.license.name}
                       </MediaExternalLink>
                     ) : requiresLicenseAcceptance ? (
-                      <label className="flex items-center gap-2 text-xs text-slate-300 sm:col-span-2">
+                      <label className="flex items-center gap-2 text-xs text-slate-300 sm:col-span-2 sm:min-h-15">
                         <input
                           type="checkbox"
                           checked={licenseAccepted}
@@ -903,11 +919,19 @@ export const MediaAssetImportDialog = ({
                 ) : null}
                 {!studentProfile ? (
                   <label className="space-y-1 text-xs text-slate-400 sm:col-span-2">
-                    <span>Source URL</span>
+                    <span className="flex justify-between gap-3">
+                      Source URL
+                      {!sourceUrlValid ? (
+                        <span className="text-rose-300">
+                          Enter an HTTPS URL
+                        </span>
+                      ) : null}
+                    </span>
                     <div className="flex gap-2">
                       <input
                         type="url"
                         value={sourceUrl}
+                        aria-invalid={!sourceUrlValid}
                         onChange={(event) => setSourceUrl(event.target.value)}
                         className="h-10 min-w-0 flex-1 rounded-xl border border-slate-700 bg-slate-900 px-3 text-slate-100 outline-none focus:border-sky-500"
                       />
@@ -928,9 +952,6 @@ export const MediaAssetImportDialog = ({
                         </Button>
                       ) : null}
                     </div>
-                    {!sourceUrlValid ? (
-                      <span className="text-rose-300">Enter an HTTPS URL</span>
-                    ) : null}
                   </label>
                 ) : null}
                 {importIsAddon ? (
@@ -970,46 +991,15 @@ export const MediaAssetImportDialog = ({
                 ) : null}
               </div>
             ) : null}
-            {civitaiInspection && !civitaiInspection.canEnrich ? (
-              <p className="text-sm text-rose-300">
-                {civitaiInspection.blockingReason}
-              </p>
-            ) : null}
-            {importType === "model" &&
-            architecture === "krea-2" &&
-            !inspection?.duplicate ? (
-              <p className="text-sm text-slate-400">
-                Required components: up to 8.6 GB.
-              </p>
-            ) : null}
-            {inspection?.duplicate ? (
-              <p className="text-sm text-amber-300">
-                Already imported as {inspection.duplicate.displayName}.
-              </p>
-            ) : null}
-            {inspection?.blockingReason ? (
-              <p className="text-sm text-rose-300">
-                {inspection.blockingReason}
-              </p>
-            ) : null}
-            {!studentMatchesFolder ? (
-              <p role="alert" className="text-sm text-rose-300">
-                Choose a student included in this folder.
-              </p>
-            ) : null}
-            {importType && !importTypeMatches ? (
-              <p className="text-sm text-rose-300">
-                {detectedAddonKind === "lora"
-                  ? "This file is a LoRA."
-                  : "This file is an embedding."}
-              </p>
-            ) : null}
-            {fileError ? (
-              <p className="text-sm text-rose-300">{fileError}</p>
-            ) : null}
-            {error ? <p className="text-sm text-rose-300">{error}</p> : null}
           </div>
-          <footer className="flex justify-end gap-2 border-t border-slate-800 px-5 py-4">
+          <footer className="flex flex-wrap justify-end gap-2 border-t border-slate-800 px-5 py-4">
+            <MessageRow
+              tone={problem ? "error" : duplicateNotice ? "warning" : "hint"}
+              lines={2}
+              fill
+            >
+              {problem ?? duplicateNotice ?? componentsNotice}
+            </MessageRow>
             <Button type="button" variant="ghost" onClick={onClose}>
               Cancel
             </Button>

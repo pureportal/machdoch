@@ -268,7 +268,7 @@ export const MediaRunsView = (props: MediaRunsViewProps): JSX.Element => {
         >
           <DialogContent
             aria-describedby={undefined}
-            className="flex max-h-[calc(100dvh-2rem)] flex-col gap-0 overflow-hidden border-slate-800 bg-slate-950 p-0 text-slate-100 sm:max-w-3xl"
+            className="top-[max(1rem,6dvh)] flex max-h-[calc(100dvh-2*max(1rem,6dvh))] min-h-[min(24rem,60dvh)] translate-y-0 flex-col gap-0 overflow-hidden border-slate-800 bg-slate-950 p-0 text-slate-100 sm:max-w-3xl"
             onCloseAutoFocus={(event) => {
               event.preventDefault();
               const target = selectedRowRef.current;
@@ -283,7 +283,7 @@ export const MediaRunsView = (props: MediaRunsViewProps): JSX.Element => {
             </DialogHeader>
             <div className="relative flex min-h-0 flex-col">
               {props.errorNotice}
-              <div className="min-h-0 overflow-y-auto overscroll-contain">
+              <div className="min-h-0 overflow-y-auto overscroll-contain [scrollbar-gutter:stable]">
                 {selectedRunLoading ? (
                   <div
                     role="status"

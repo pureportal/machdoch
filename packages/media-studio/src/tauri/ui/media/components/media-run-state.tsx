@@ -58,7 +58,7 @@ export const MediaRunState = ({
       ? run.currentStep
       : null;
   return (
-    <span className="block min-w-0 text-xs">
+    <span className="relative block min-w-0 text-xs">
       <span className={cn("flex items-center gap-1.5", color)}>
         <Icon
           aria-hidden="true"
@@ -67,7 +67,12 @@ export const MediaRunState = ({
             active && "motion-safe:animate-spin",
           )}
         />
-        <span>{label}</span>
+        <span className="shrink-0">{label}</span>
+        {step ? (
+          <span className="min-w-0 truncate text-slate-400" title={step}>
+            {step}
+          </span>
+        ) : null}
         {progress !== null ? (
           <span className="ml-auto pl-2 tabular-nums">{progress}%</span>
         ) : null}
@@ -79,20 +84,15 @@ export const MediaRunState = ({
           aria-valuemin={0}
           aria-valuemax={100}
           aria-valuenow={progress}
-          className="mt-2 block h-1 overflow-hidden rounded-full bg-slate-800"
+          className="absolute inset-x-0 top-full mt-1.5 block h-1 overflow-hidden rounded-full bg-slate-800"
         >
           <span
             className={cn(
-              "block h-full rounded-full bg-current motion-safe:transition-[width]",
+              "block h-full rounded-full bg-current motion-safe:transition-transform",
               color,
             )}
-            style={{ width: `${progress}%` }}
+            style={{ transform: `translateX(${progress - 100}%)` }}
           />
-        </span>
-      ) : null}
-      {step ? (
-        <span className="mt-1.5 block truncate text-slate-400" title={step}>
-          {step}
         </span>
       ) : null}
     </span>

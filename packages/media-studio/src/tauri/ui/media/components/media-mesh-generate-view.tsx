@@ -19,9 +19,8 @@ import { LOCAL_BIREFNET_MODEL_ID } from "../../../../core/media/model-install.js
 import { isMediaModelReady } from "../../../../core/media/model-readiness.js";
 import { workerFailureSummary } from "../../../../core/media/worker-failure.js";
 import type { MediaGenerationQueueJob } from "../media-generation-queue";
-import {
-  SubmitShortcut,
-} from "../../components/ui/submit-shortcut";
+import { SubmitShortcut } from "../../components/ui/submit-shortcut";
+import { MessageRow } from "@machdoch/product-ui/message-row";
 import { Button } from "../../components/ui/button";
 import { ControlTooltip } from "../../components/ui/tooltip";
 import { cn } from "../../lib/utils";
@@ -178,8 +177,10 @@ const MeshJobPreview = ({
             </p>
             <span className="block h-1.5 overflow-hidden rounded-full bg-slate-800">
               <span
-                className="block h-full rounded-full bg-violet-400 transition-[width] duration-500"
-                style={{ width: `${Math.max(3, job.progress * 100)}%` }}
+                className="block h-full rounded-full bg-violet-400 transition-transform duration-500"
+                style={{
+                  transform: `translateX(${Math.max(3, job.progress * 100) - 100}%)`,
+                }}
               />
             </span>
           </>
@@ -314,9 +315,22 @@ export const MediaMeshGenerateView = ({
               overrides={{ numInferenceSteps: { recommended: profile.stepsRecommended } }}
             />
 
+            <Media3dGenerateButton
+              model={selectedModel}
+              disabled={plan.status !== "ready" || generationPending || !generationSupported}
+              pending={generationPending}
+              onGenerate={onGenerate}
+              onModelInstalled={onModelInstalled}
+            />
+            <MessageRow tone="hint" lines={2}>
+              {blocked}
+            </MessageRow>
             {cutoutModel && cutoutMissing ? (
-              <div className="flex items-center justify-between gap-3 rounded-lg border border-slate-800 bg-slate-900/60 px-3 py-2.5 text-sm text-slate-300">
-                <span>Views with busy backgrounds need {cutoutModel.displayName} for a clean cutout.</span>
+              <div className="space-y-2 rounded-lg border border-slate-800 bg-slate-900/60 px-3 pt-2.5 text-sm text-slate-300">
+                <p>
+                  Views with busy backgrounds need {cutoutModel.displayName} for
+                  a clean cutout.
+                </p>
                 <MediaModelDownload
                   model={cutoutModel}
                   onInstalled={onModelInstalled}
@@ -327,19 +341,6 @@ export const MediaMeshGenerateView = ({
                 </MediaModelDownload>
               </div>
             ) : null}
-
-            {blocked ? (
-              <p role="status" className="text-sm text-slate-400">
-                {blocked}
-              </p>
-            ) : null}
-            <Media3dGenerateButton
-              model={selectedModel}
-              disabled={plan.status !== "ready" || generationPending || !generationSupported}
-              pending={generationPending}
-              onGenerate={onGenerate}
-              onModelInstalled={onModelInstalled}
-            />
           </section>
           <section className="space-y-4 p-6">
             <MediaGenerationJobs

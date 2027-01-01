@@ -26,9 +26,11 @@ import {
   type CivitaiStorage,
 } from "../../../../core/media/civitai.js";
 import { mediaModelAcceptsAddonArchitecture } from "../../../../core/media/model-addons.js";
+import { StableLabel } from "@machdoch/product-ui/stable-label";
 import { SearchableSelect } from "../../components/ui/searchable-select";
 import { Button } from "../../components/ui/button";
 import { copyText } from "../../lib/clipboard";
+import { cn } from "../../lib/utils";
 import { civitaiRuntime } from "../civitai-runtime";
 import { enqueueCivitaiDownload } from "../civitai-download-queue";
 import { mediaImportQueue } from "../media-import-queue";
@@ -112,6 +114,7 @@ export function CivitaiModelDetail({
   const [copied, setCopied] = useState<string | null>(null);
   const images = civitaiVisibleImages(model, version, mature);
   const preview = images[previewIndex] ?? images[0];
+  const hasPrompts = images.some((image) => image.meta?.prompt);
   const source = civitaiModelUrl(model, version?.id);
   const description = useMemo(() => {
     const template = document.createElement("template");
@@ -324,14 +327,17 @@ export function CivitaiModelDetail({
                 ) : (
                   <Download className="h-4 w-4" />
                 )}
-                {savedPreviews.includes(preview.url)
-                  ? "Preview saved"
-                  : "Save preview"}
+                <StableLabel options={["Save preview", "Preview saved"]}>
+                  {savedPreviews.includes(preview.url)
+                    ? "Preview saved"
+                    : "Save preview"}
+                </StableLabel>
               </Button>
-              {preview.meta?.prompt && (
+              {hasPrompts && (
                 <Button
                   variant="ghost"
                   size="sm"
+                  className={cn(!preview.meta?.prompt && "invisible")}
                   onClick={() => void copy(preview.meta!.prompt!, "prompt")}
                 >
                   {copied === "prompt" ? (
@@ -344,15 +350,20 @@ export function CivitaiModelDetail({
               )}
             </div>
           )}
-          {preview?.meta?.prompt && (
-            <details className="rounded-lg border border-slate-800 p-3 text-sm">
+          {hasPrompts && (
+            <details
+              className={cn(
+                "rounded-lg border border-slate-800 p-3 text-sm",
+                !preview?.meta?.prompt && "invisible",
+              )}
+            >
               <summary className="cursor-pointer text-slate-300">
                 Preview prompt
               </summary>
               <p className="mt-3 max-h-40 overflow-y-auto whitespace-pre-wrap text-slate-400">
-                {preview.meta.prompt}
+                {preview?.meta?.prompt}
               </p>
-              {preview.meta.negativePrompt && (
+              {preview?.meta?.negativePrompt && (
                 <p className="mt-3 max-h-24 overflow-y-auto whitespace-pre-wrap text-slate-500">
                   {preview.meta.negativePrompt}
                 </p>
@@ -425,12 +436,14 @@ export function CivitaiModelDetail({
                   <button
                     key={word}
                     type="button"
-                    className="rounded-md bg-sky-400/10 px-2.5 py-1.5 text-left text-xs text-sky-200 hover:bg-sky-400/20"
+                    className="relative rounded-md bg-sky-400/10 px-2.5 py-1.5 text-left text-xs text-sky-200 hover:bg-sky-400/20"
                     title="Copy trigger word"
                     onClick={() => void copy(word, word)}
                   >
                     {word}
-                    {copied === word ? " ✓" : ""}
+                    {copied === word ? (
+                      <Check className="absolute -right-1 -top-1 size-3.5 rounded-full bg-sky-500 p-0.5 text-white" />
+                    ) : null}
                   </button>
                 ))}
               </div>

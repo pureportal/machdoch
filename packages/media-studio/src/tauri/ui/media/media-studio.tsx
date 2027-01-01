@@ -1,4 +1,5 @@
 import { LoadingState } from "@machdoch/product-ui";
+import { isViewVisible } from "@machdoch/product-ui/view-visibility";
 import { MediaUpscaleView } from "./components/media-upscale-view";
 import { MediaVideoEditView } from "./components/media-video-edit-view";
 import {
@@ -6,7 +7,6 @@ import {
   openMediaModelProfile,
 } from "../../../core/media/open-model-profiles.js";
 import { useMediaStudioAutosave } from "./use-media-studio-autosave";
-import { useMediaModelLibraryRefresh } from "./use-media-model-library-refresh";
 import { useMediaAppControl } from "./use-media-app-control";
 import { selectMediaAddonImageModel } from "./media-addon-model";
 import {
@@ -46,12 +46,14 @@ import {
 } from "../../../core/media/pose-map.js";
 import { getMediaReferenceConditioningCapabilities } from "../../../core/media/reference-conditioning.js";
 import { mediaImportQueue } from "./media-import-queue";
+import { pollMediaHost } from "./media-host-polling";
+import { createMediaRefreshErrors } from "./media-refresh-errors";
 import { generationJobToRunDetail } from "./media-generation-run";
 import {
   isConnectedMediaFlow,
   WORKFLOW_EXECUTABLE_TYPES,
 } from "../../../core/media/workflow-compiler.js";
-import { invoke } from "./media-platform";
+import { hasMediaHost, invoke } from "./media-platform";
 import {
   enqueueMediaGeneration,
   getMediaGenerationRunDetail,
@@ -61,6 +63,7 @@ import { useMediaGenerationPreparation } from "./use-media-generation-preparatio
 import { useMediaRuntimeSetup } from "./use-media-runtime-setup";
 import { MediaRuntimeSetupNotice } from "./components/media-runtime-setup-notice";
 import { MediaStudioNavigation } from "@machdoch/product-ui";
+import { cn } from "../lib/utils";
 import { open as openDialog, save as saveDialog } from "./media-platform";
 import {
   useCallback,
@@ -180,6 +183,7 @@ import { getDefaultCommandShortcut } from "../commands/command-defaults";
 import { useOptionalRegisterCommands } from "../commands/command-context";
 import type { CommandDefinition } from "../commands/command-types";
 import { subscribeToUserSettingsChanged } from "./media-platform";
+import { MediaErrorBoundary } from "./components/media-error-boundary";
 import { MediaErrorNotice } from "./components/media-error-notice";
 import { MediaGenerateView } from "./components/media-generate-view";
 import { MediaBasicAssistant } from "./components/media-basic-assistant";
@@ -469,6 +473,13 @@ const recipeSnapshotFromRevision = (
 };
 
 const FLOW_EDIT_HISTORY_LIMIT = 100;
+const LIBRARY_REFRESH_MS = 5_000;
+const HIDDEN_LIBRARY_REFRESH_MS = 60_000;
+const IDLE_RUNTIME_REFRESH_MS = 3_000;
+const ACTIVE_RUNTIME_REFRESH_MS = 450;
+
+const libraryRefreshDelay = (): number =>
+  isViewVisible() ? LIBRARY_REFRESH_MS : HIDDEN_LIBRARY_REFRESH_MS;
 
 const isObjectFlow = (flow: MediaFlow): boolean =>
   flow.nodes.some(
@@ -605,7 +616,7 @@ const assessAdvancedLocalImageExecution = ({
   }
 };
 
-export const MediaStudio = ({
+const MediaStudioContent = ({
   onOpenPoseChat,
   savedPoseScenes = [],
   onRenamePoseScene,
@@ -629,9 +640,9 @@ export const MediaStudio = ({
   const stateRef = useRef(state);
   stateRef.current = state;
   const [loaded, setLoaded] = useState(false);
-  const [loadError, setLoadError] = useState<string | null>(null);
+  const [modelOptionsSettled, setModelOptionsSettled] = useState(false);
   const { error: saveError, retry: retryMediaStudioStateSave } =
-    useMediaStudioAutosave(state, loaded && loadError === null);
+    useMediaStudioAutosave(state, loaded);
   const [runtimeStatus, setRuntimeStatus] = useState<MediaRuntimeStatus | null>(
     null,
   );
@@ -641,6 +652,9 @@ export const MediaStudio = ({
   const [assetsLoading, setAssetsLoading] = useState(true);
   const [runtimeError, setRuntimeError] = useState<MediaErrorDetail | null>(
     null,
+  );
+  const [refreshErrors] = useState(() =>
+    createMediaRefreshErrors(setRuntimeError),
   );
   const [importedAssetId, setImportedAssetId] = useState<string | null>(null);
   const [importedResourceId, setImportedResourceId] = useState<string | null>(
@@ -722,7 +736,6 @@ export const MediaStudio = ({
   const flowRedoStack = useRef<MediaFlowEditSnapshot[]>([]);
   const [, setFlowEditHistoryRevision] = useState(0);
   const runtimeRefreshSequence = useRef(0);
-  const runtimeRefreshInFlight = useRef(false);
   const selectedRunDetailSequence = useRef(0);
   const selectedRunIdRef = useRef<string | null>(selectedRunId);
   const modelCatalogRequestSequence = useRef(0);
@@ -785,7 +798,6 @@ export const MediaStudio = ({
 
   const refreshRuntime = useCallback(async (): Promise<void> => {
     const refreshSequence = ++runtimeRefreshSequence.current;
-    runtimeRefreshInFlight.current = true;
     const detailSequence = selectedRunDetailSequence.current;
     const requestedRunId = selectedRunIdRef.current;
     const requestedQueueJob = requestedRunId
@@ -794,24 +806,26 @@ export const MediaStudio = ({
     const isCurrent = () =>
       mediaStudioMounted.current &&
       refreshSequence === runtimeRefreshSequence.current;
-    const reportError = (error: unknown) => {
-      if (isCurrent()) {
-        setRuntimeError(normalizeMediaError(error, "refresh_media_runtime"));
-      }
+    const reportError = (operation: string) => (error: unknown) => {
+      if (isCurrent()) refreshErrors.fail(operation, error);
     };
     const runsRequest = listMediaRuns()
       .then((runs) => {
-        if (isCurrent()) setRuntimeRuns(runs);
+        if (!isCurrent()) return;
+        setRuntimeRuns(runs);
+        refreshErrors.succeed("media_list_runs");
       })
-      .catch(reportError)
+      .catch(reportError("media_list_runs"))
       .finally(() => {
         if (isCurrent()) setRunsLoading(false);
       });
     const assetsRequest = listMediaAssets()
       .then((assets) => {
-        if (isCurrent()) setRuntimeAssets(assets);
+        if (!isCurrent()) return;
+        setRuntimeAssets(assets);
+        refreshErrors.succeed("media_list_assets");
       })
-      .catch(reportError)
+      .catch(reportError("media_list_assets"))
       .finally(() => {
         if (isCurrent()) setAssetsLoading(false);
       });
@@ -819,6 +833,7 @@ export const MediaStudio = ({
       requestedRunId ? getMediaGenerationRunDetail(requestedRunId) : null,
     )
       .then((detail) => {
+        if (isCurrent()) refreshErrors.succeed("media_get_run_detail");
         if (
           !isCurrent() ||
           detailSequence !== selectedRunDetailSequence.current ||
@@ -834,13 +849,9 @@ export const MediaStudio = ({
         }
         if (detail?.failure) presentRunFailure(detail.failure);
       })
-      .catch(reportError);
-    try {
-      await Promise.all([runsRequest, assetsRequest, detailRequest]);
-    } finally {
-      if (isCurrent()) runtimeRefreshInFlight.current = false;
-    }
-  }, [presentRunFailure]);
+      .catch(reportError("media_get_run_detail"));
+    await Promise.all([runsRequest, assetsRequest, detailRequest]);
+  }, [presentRunFailure, refreshErrors]);
 
   useMediaGenerationTiming(
     runtimeRuns,
@@ -891,14 +902,17 @@ export const MediaStudio = ({
     setSelectedRunRecipe(queuedJob.recipe);
   }, [generationJobs, runtimeRuns, selectedRunId]);
 
-  const configuredProviderIds = useMemo(() => {
-    if (runtimeStatus?.mode === "browser-preview") {
-      return ["openai", "codex-cli"];
-    }
-    return providerStatuses
-      .filter((status) => status.configured)
-      .map((status) => status.provider);
-  }, [providerStatuses, runtimeStatus?.mode]);
+  const configuredProviderKey =
+    runtimeStatus?.mode === "browser-preview"
+      ? "openai,codex-cli"
+      : providerStatuses
+          .filter((status) => status.configured)
+          .map((status) => status.provider)
+          .join(",");
+  const configuredProviderIds = useMemo(
+    () => configuredProviderKey.split(",").filter(Boolean),
+    [configuredProviderKey],
+  );
   const fallbackModelCatalog = useMemo(
     () =>
       createMediaModelCatalogSnapshot({
@@ -918,22 +932,18 @@ export const MediaStudio = ({
         );
         if (requestSequence === modelCatalogRequestSequence.current) {
           setModelCatalog(snapshot);
-          setRuntimeError((current) =>
-            current?.context.operation === "get_media_model_catalog"
-              ? null
-              : current,
-          );
+          refreshErrors.succeed("media_get_model_catalog");
           return snapshot;
         }
       } catch (error: unknown) {
         if (requestSequence === modelCatalogRequestSequence.current) {
-          setRuntimeError(
-            normalizeMediaError(error, "get_media_model_catalog"),
-          );
+          refreshErrors.fail("media_get_model_catalog", error);
         }
+      } finally {
+        if (runtimeInitialized) setModelOptionsSettled(true);
       }
       return null;
-    }, [configuredProviderIds, runtimeInitialized]);
+    }, [configuredProviderIds, refreshErrors, runtimeInitialized]);
 
   const runtimeSetup = useMediaRuntimeSetup(async () => {
     const requestSequence = ++modelCatalogRequestSequence.current;
@@ -956,22 +966,14 @@ export const MediaStudio = ({
       .then((discovery) => {
         if (requestSequence === workspaceDiscoveryRequestSequence.current) {
           setWorkspaceModelDiscovery(discovery);
-          setRuntimeError((current) =>
-            current?.context.operation === "discover_workspace_models"
-              ? null
-              : current,
-          );
+          refreshErrors.succeed("media_discover_workspace_models");
         }
       })
       .catch((error: unknown) => {
-        if (requestSequence === workspaceDiscoveryRequestSequence.current) {
-          setWorkspaceModelDiscovery(null);
-          setRuntimeError(
-            normalizeMediaError(error, "discover_workspace_models"),
-          );
-        }
+        if (requestSequence === workspaceDiscoveryRequestSequence.current)
+          refreshErrors.fail("media_discover_workspace_models", error);
       });
-  }, [workspaceRoot]);
+  }, [refreshErrors, workspaceRoot]);
 
   useEffect(
     () =>
@@ -1132,65 +1134,40 @@ export const MediaStudio = ({
   }, [dismissAddonImport, dismissCivitaiAddon, dismissModelImport]);
 
   useEffect(() => {
-    let cancelled = false;
-    void loadMediaStudioState()
-      .then((stored) => {
-        if (!cancelled) {
-          setState(stored);
-          setLoadError(null);
-        }
-      })
-      .catch((error: unknown) => {
-        if (!cancelled) {
-          setLoadError(
-            error instanceof Error
-              ? error.message
-              : "Media Studio settings could not be loaded.",
-          );
-        }
-      })
-      .finally(() => {
-        if (!cancelled) {
-          setLoaded(true);
-        }
-      });
-
-    return () => {
-      cancelled = true;
-    };
-  }, []);
+    if (loaded) return;
+    return pollMediaHost(async () => {
+      try {
+        setState(await loadMediaStudioState());
+        setLoaded(true);
+        refreshErrors.succeed("media_read_studio_state");
+      } catch (error) {
+        refreshErrors.fail("media_read_studio_state", error);
+      }
+    }, LIBRARY_REFRESH_MS);
+  }, [loaded, refreshErrors]);
 
   useEffect(() => {
-    let cancelled = false;
-    void initializeMediaRuntime()
-      .then((status) => {
-        if (!cancelled) {
-          setRuntimeStatus(status);
-        }
-      })
-      .catch((error: unknown) => {
-        if (!cancelled) {
-          setRuntimeError(
-            normalizeMediaError(error, "initialize_media_runtime"),
-          );
-        }
-      });
-    void refreshRuntime();
+    if (runtimeInitialized) return;
+    return pollMediaHost(async () => {
+      try {
+        setRuntimeStatus(await initializeMediaRuntime());
+        refreshErrors.succeed("media_initialize_runtime");
+      } catch (error) {
+        setModelOptionsSettled(true);
+        refreshErrors.fail("media_initialize_runtime", error);
+      }
+    }, LIBRARY_REFRESH_MS);
+  }, [refreshErrors, runtimeInitialized]);
 
-    return () => {
-      cancelled = true;
-    };
-  }, [refreshRuntime]);
+  useEffect(
+    () => pollMediaHost(refreshModelCatalog, libraryRefreshDelay),
+    [refreshModelCatalog],
+  );
 
-  useEffect(() => {
-    void refreshModelCatalog();
-  }, [refreshModelCatalog]);
-
-  useEffect(() => {
-    void refreshWorkspaceModels();
-  }, [refreshWorkspaceModels]);
-
-  useMediaModelLibraryRefresh(refreshModelCatalog, refreshWorkspaceModels);
+  useEffect(
+    () => pollMediaHost(refreshWorkspaceModels, libraryRefreshDelay),
+    [refreshWorkspaceModels],
+  );
 
   useEffect(() => {
     let disposed = false;
@@ -1214,51 +1191,56 @@ export const MediaStudio = ({
     };
   }, [refreshModelCatalog]);
 
-  useEffect(() => {
-    if (runsLoading || assetsLoading) return;
-    const hasActiveRun = runtimeRuns.some((run) =>
-      ["queued", "running", "canceling"].includes(run.status),
-    );
-    const interval = window.setInterval(
-      () => {
-        if (!runtimeRefreshInFlight.current) void refreshRuntime();
-      },
-      hasActiveRun ? 450 : 3_000,
-    );
-    return () => window.clearInterval(interval);
-  }, [assetsLoading, refreshRuntime, runsLoading, runtimeRuns]);
+  const hasActiveRun = useRef(false);
+  hasActiveRun.current = runtimeRuns.some((run) =>
+    ["queued", "running", "canceling"].includes(run.status),
+  );
+  useEffect(
+    () =>
+      pollMediaHost(refreshRuntime, () =>
+        hasActiveRun.current
+          ? ACTIVE_RUNTIME_REFRESH_MS
+          : IDLE_RUNTIME_REFRESH_MS,
+      ),
+    [refreshRuntime],
+  );
 
   useEffect(() => {
     if (!flowRunOverlayId) return;
     let cancelled = false;
-    let timeout: number | null = null;
-    const pollOverlayRun = async (): Promise<void> => {
+    let failing = false;
+    const refreshOverlayRun = async (): Promise<void> => {
       try {
         const detail = await getMediaGenerationRunDetail(flowRunOverlayId);
         if (cancelled) return;
+        failing = false;
+        refreshErrors.succeed("monitor_workflow");
         setFlowRunOverlay(detail);
         if (selectedRunIdRef.current === detail.id) {
           setSelectedRun(detail);
         }
         if (detail.failure) presentRunFailure(detail.failure);
         if (
-          ["queued", "running", "canceling", "waiting-for-review"].includes(
+          !["queued", "running", "canceling", "waiting-for-review"].includes(
             detail.status,
           )
-        ) {
-          timeout = window.setTimeout(() => void pollOverlayRun(), 450);
-        }
+        )
+          stop();
       } catch (error: unknown) {
         if (cancelled) return;
-        setRuntimeError(normalizeMediaError(error, "monitor_workflow"));
+        failing = true;
+        refreshErrors.fail("monitor_workflow", error);
       }
     };
-    void pollOverlayRun();
+    const stop = pollMediaHost(refreshOverlayRun, () =>
+      failing ? LIBRARY_REFRESH_MS : ACTIVE_RUNTIME_REFRESH_MS,
+    );
     return () => {
       cancelled = true;
-      if (timeout !== null) window.clearTimeout(timeout);
+      stop();
+      refreshErrors.succeed("monitor_workflow");
     };
-  }, [flowRunOverlayId, presentRunFailure]);
+  }, [flowRunOverlayId, presentRunFailure, refreshErrors]);
 
   const discoveredModelCatalog = useMemo<MediaModelCatalogSnapshot>(
     () =>
@@ -2387,7 +2369,7 @@ export const MediaStudio = ({
     [refreshRuntime],
   );
   useMediaAppControl({
-    enabled: loaded && loadError === null,
+    enabled: loaded,
     state,
     setState,
     catalog: activeModelCatalog,
@@ -5206,6 +5188,7 @@ export const MediaStudio = ({
   const handleRuntimeErrorAction = useCallback(
     (action: MediaErrorAction["id"]): void => {
       setRuntimeError(null);
+      refreshErrors.reset();
       switch (action) {
         case "refresh":
           void refreshRuntime();
@@ -5240,6 +5223,7 @@ export const MediaStudio = ({
     },
     [
       onOpenProviderSettings,
+      refreshErrors,
       refreshModelCatalog,
       refreshFlowHistory,
       refreshRuntime,
@@ -5250,7 +5234,7 @@ export const MediaStudio = ({
     ],
   );
 
-  const persistenceError = saveError ?? loadError;
+  const studioReady = loaded && runtimeSetup.checked;
   const runInspectorOpen =
     loaded &&
     !runsLoading &&
@@ -5269,29 +5253,33 @@ export const MediaStudio = ({
 
   return (
     <main className="m-media-studio-layout">
-      {loaded ? (
+      <div className={cn("contents", !studioReady && "invisible")}>
         <MediaStudioNavigation
           activeSection={state.activeSection}
           onSelect={selectSection}
         />
-      ) : null}
+      </div>
 
       <section className="relative flex min-h-0 min-w-0 flex-1 flex-col">
-        <MediaRuntimeSetupNotice
-          status={runtimeSetup.status}
-          needed={runtimeStatus?.localDiffusers.ready === false}
-          supported={runtimeStatus?.mode === "native"}
-          refreshFailed={runtimeSetup.refreshFailed}
-          statusUnavailable={runtimeSetup.statusUnavailable}
-          onSetup={() => void runtimeSetup.start()}
-          onRefresh={() => void runtimeSetup.refresh()}
-        />
+        {studioReady && hasMediaHost() ? (
+          <MediaRuntimeSetupNotice
+            status={runtimeSetup.status}
+            needed={runtimeStatus ? !runtimeStatus.localDiffusers.ready : null}
+            refreshFailed={runtimeSetup.refreshFailed}
+            statusUnavailable={runtimeSetup.statusUnavailable}
+            onSetup={() => void runtimeSetup.start()}
+            onRefresh={() => void runtimeSetup.refresh()}
+          />
+        ) : null}
         {!runInspectorOpen ? runtimeErrorNotice : null}
-        <div className="min-h-0 min-w-0 flex-1">
-          {!loaded ? (
+        <MediaErrorBoundary
+          resetKey={state.activeSection}
+          className="min-h-0 min-w-0 flex-1"
+        >
+          {!studioReady ? (
             <LoadingState label="Loading Media Studio…" className="h-full" />
           ) : null}
-          {loaded ? (
+          {studioReady ? (
             <div hidden={state.activeSection !== "upscale"} className="h-full">
               <MediaUpscaleView
                 assets={runtimeAssets}
@@ -5383,6 +5371,7 @@ export const MediaStudio = ({
           {loaded && state.activeSection === "generate" ? (
             <MediaGenerateView
               workspaceRoot={workspaceRoot ?? ""}
+              modelOptionsSettled={modelOptionsSettled}
               assistant={
                 <MediaBasicAssistant
                   workspaceRoot={workspaceRoot}
@@ -5480,7 +5469,7 @@ export const MediaStudio = ({
               onSelectGenerationJob={setSelectedGenerationJobId}
               onCancelGeneration={cancelRun}
               queueBusy={generationQueueBusy}
-              persistenceError={persistenceError}
+              persistenceError={saveError}
               onTargetChange={(target) =>
                 changeGenerationTarget(
                   target === "splat" ? last3dTargetRef.current : target,
@@ -5872,9 +5861,15 @@ export const MediaStudio = ({
               onOpenAsset={openAssetInLibrary}
             />
           ) : null}
-        </div>
+        </MediaErrorBoundary>
       </section>
     </main>
   );
 };
+
+export const MediaStudio = (props: MediaStudioProps): JSX.Element => (
+  <MediaErrorBoundary className="contents">
+    <MediaStudioContent {...props} />
+  </MediaErrorBoundary>
+);
 import { isActiveRefMod } from "../../../core/media/refmods.js";

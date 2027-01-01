@@ -1,4 +1,6 @@
 import { invoke, isTauri } from "@tauri-apps/api/core";
+import { MessageRow } from "@machdoch/product-ui/message-row";
+import { StableLabel } from "@machdoch/product-ui/stable-label";
 import { PoseDrawing } from "./media-pose-visuals.js";
 import { MediaPoseLibrary } from "./media-pose-library.js";
 import {
@@ -538,7 +540,7 @@ export function MediaPoseWorkspace({
               </svg>
             </div>
             <div className="space-y-4">
-              <div className="flex items-center justify-between gap-2">
+              <div className="flex min-h-7 items-center justify-between gap-2">
                 <h3 className="text-sm font-medium text-slate-200">Figures</h3>
                 <div className="flex items-center gap-1">
                   {people.length > 1 ? (
@@ -553,19 +555,17 @@ export function MediaPoseWorkspace({
                       Arrange
                     </button>
                   ) : null}
-                  {selected !== null ? (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setSelected(null);
-                        setEditing(null);
-                        setFocusSelected(false);
-                      }}
-                      className="rounded-md px-2 py-1 text-sm text-slate-300 hover:bg-slate-800"
-                    >
-                      Deselect
-                    </button>
-                  ) : null}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSelected(null);
+                      setEditing(null);
+                      setFocusSelected(false);
+                    }}
+                    className={`rounded-md px-2 py-1 text-sm text-slate-300 hover:bg-slate-800 ${selected === null ? "invisible" : ""}`}
+                  >
+                    Deselect
+                  </button>
                 </div>
               </div>
               {people.length > 0 ? (
@@ -603,7 +603,9 @@ export function MediaPoseWorkspace({
                       aria-pressed={editing === selected}
                       className="rounded-md border border-slate-700 px-2.5 py-1.5 text-sky-300 hover:bg-slate-800"
                     >
-                      {editing === selected ? "Done" : "Edit joints"}
+                      <StableLabel options={["Edit joints", "Done"]}>
+                        {editing === selected ? "Done" : "Edit joints"}
+                      </StableLabel>
                     </button>
                     <button
                       type="button"
@@ -611,7 +613,9 @@ export function MediaPoseWorkspace({
                       onClick={() => setFocusSelected((current) => !current)}
                       className="rounded-md border border-slate-700 px-2.5 py-1.5 text-slate-200 hover:bg-slate-800"
                     >
-                      {focusSelected ? "Show all" : "Focus"}
+                      <StableLabel options={["Focus", "Show all"]}>
+                        {focusSelected ? "Show all" : "Focus"}
+                      </StableLabel>
                     </button>
                     <button
                       type="button"
@@ -645,18 +649,6 @@ export function MediaPoseWorkspace({
                     >
                       Duplicate
                     </button>
-                    {people[selected]!.joints ? (
-                      <button
-                        type="button"
-                        disabled={disabled}
-                        onClick={() =>
-                          updatePerson(selected, { joints: undefined })
-                        }
-                        className="rounded-md border border-slate-700 px-2.5 py-1.5 text-slate-200 hover:bg-slate-800 disabled:opacity-40"
-                      >
-                        Reset joints
-                      </button>
-                    ) : null}
                     <button
                       type="button"
                       disabled={disabled}
@@ -671,6 +663,16 @@ export function MediaPoseWorkspace({
                       className="rounded-md border border-slate-700 px-2.5 py-1.5 text-red-300 hover:bg-red-950/30 disabled:opacity-40"
                     >
                       Remove
+                    </button>
+                    <button
+                      type="button"
+                      disabled={disabled}
+                      onClick={() =>
+                        updatePerson(selected, { joints: undefined })
+                      }
+                      className={`rounded-md border border-slate-700 px-2.5 py-1.5 text-slate-200 hover:bg-slate-800 disabled:opacity-40 ${people[selected]!.joints ? "" : "invisible"}`}
+                    >
+                      Reset joints
                     </button>
                   </div>
                   <label className="flex items-center gap-2">
@@ -919,16 +921,7 @@ export function MediaPoseWorkspace({
               </button>
             </div>
           ) : null}
-          {error ? (
-            <p role="alert" className="text-xs text-red-300">
-              {error}
-            </p>
-          ) : null}
-          {libraryError ? (
-            <p role="alert" className="text-xs text-red-300">
-              {libraryError}
-            </p>
-          ) : null}
+          <MessageRow lines={2}>{error ?? libraryError}</MessageRow>
         </DialogContent>
       </Dialog>
     </div>

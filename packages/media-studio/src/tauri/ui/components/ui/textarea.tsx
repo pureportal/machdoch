@@ -68,14 +68,16 @@ const Textarea = React.forwardRef<
   const handleChange = React.useCallback(
     (event: React.ChangeEvent<HTMLTextAreaElement>): void => {
       onChange?.(event);
-      scheduleResizeToContent();
+      if (props.value === undefined) {
+        scheduleResizeToContent();
+      }
     },
-    [onChange, scheduleResizeToContent],
+    [onChange, props.value, scheduleResizeToContent],
   );
 
   React.useLayoutEffect(() => {
-    scheduleResizeToContent();
-  }, [props.value, scheduleResizeToContent]);
+    resizeToContent();
+  }, [props.value, resizeToContent]);
 
   React.useLayoutEffect(() => {
     const node = internalRef.current;
