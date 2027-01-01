@@ -29,11 +29,11 @@ export function RevisionHistory({runtime,project,save,restore,run,busy,close}:{r
   };
   return <section className="tts-revisions" aria-label="Revision history">
     <div className="tts-row"><h2>Revisions</h2><button type="button" onClick={close}>Close history</button><button type="button" disabled={busy} onClick={()=>void run(()=>load(page.offset))}>Reload revisions</button></div>
-    {(page.total>PAGE_SIZE||page.offset>0)&&<div className="tts-row" role="group" aria-label="Revision pages">
+    <div className="tts-row" role="group" aria-label="Revision pages">
       <button type="button" disabled={busy||page.offset===0} onClick={()=>void run(()=>load(Math.max(0,page.offset-PAGE_SIZE)))}>Previous revisions</button>
       <span>Page {Math.floor(page.offset/PAGE_SIZE)+1} · {page.total} revisions</span>
       <button type="button" disabled={busy||page.offset+page.revisions.length>=page.total} onClick={()=>void run(()=>load(page.offset+PAGE_SIZE))}>Next revisions</button>
-    </div>}
+    </div>
     <div className="tts-grid">{(["a","b"] as const).map(side=><Field key={side} label={`Revision ${side.toUpperCase()}`}><select disabled={busy} value={(side==="a"?a:b)?.id??""} onChange={event=>select(side,event.target.value)}><option value="">Choose revision</option>{choices.map(revision=><option key={revision.id} value={revision.id}>{label(revision)}</option>)}</select></Field>)}</div>
     <div className="tts-row">
       <button type="button" disabled={busy||!a} onClick={()=>void run(()=>view(false))}>View revision A</button>

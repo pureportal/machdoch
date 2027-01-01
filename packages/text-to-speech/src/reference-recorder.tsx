@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { importSpeechRecording, speechPlayback, type SpeechReferenceImport, type SpeechRuntime, type SpeechOperations } from "@machdoch/speech";
-import { Field, OWNER, type Run } from "./controls.tsx";
+import { Field, OWNER, StableLabel, type Run } from "./controls.tsx";
 import { recordingDrafts, type RecordingDraft } from "./recording-drafts.ts";
 import {waitForRecordingStep} from "./recording-start.ts";
 
@@ -132,9 +132,7 @@ export function ReferenceRecorder({ runtime, active, rights, permission, busy, r
   return <div className="tts-stack">
     <Field label="Recording transcript"><textarea value={transcript} dir="auto" onChange={event => setTranscript(event.target.value)} /></Field>
     <div className="tts-row">
-      <button type="button" disabled={!recording && (busy || startup!==null || !permission || !rights.trim() || !transcript.trim())} onClick={() => recording ? stop() : void run(start)}>{recording ? "Stop recording" : "Record reference"}</button>
-      {startup&&<button type="button" disabled={startup==="cancelling"} onClick={stop}>{startup==="cancelling"?"Cancelling recording setup":"Cancel recording setup"}</button>}
-      {recording && <output aria-label="Recording duration" aria-live="off">{seconds.toFixed(1)} s</output>}
+      <button type="button" disabled={!recording && (busy || startup!==null || !permission || !rights.trim() || !transcript.trim())} onClick={() => recording ? stop() : void run(start)}><StableLabel options={["Stop recording","Record reference"]}>{recording ? "Stop recording" : "Record reference"}</StableLabel></button>
       <Field label="WAV recording"><input type="file" accept=".wav,audio/wav" disabled={busy || !permission || !rights.trim() || !transcript.trim()} onChange={event => {
         const file = event.target.files?.[0];
         event.target.value = "";
@@ -146,8 +144,12 @@ export function ReferenceRecorder({ runtime, active, rights, permission, busy, r
           await save(draft);
         });
       }} /></Field>
+      <div className="tts-recording-slot">
+        <button type="button" className={startup?undefined:"tts-reserved"} disabled={startup==="cancelling"} onClick={stop}><StableLabel options={["Cancelling recording setup","Cancel recording setup"]}>{startup==="cancelling"?"Cancelling recording setup":"Cancel recording setup"}</StableLabel></button>
+        {recording && <output aria-label="Recording duration" aria-live="off">{seconds.toFixed(1)} s</output>}
+        {progress !== null && <progress aria-label="Recording import" value={progress} max={1} />}
+      </div>
     </div>
-    {progress !== null && <progress aria-label="Recording import" value={progress} max={1} />}
     {drafts.map(draft => <div className="tts-row" key={draft.id}>
       <span>{draft.transcript.slice(0, 100)}</span>
       <button disabled={busy} type="button" onClick={() => void run(() => save(draft))}>Import recording</button>

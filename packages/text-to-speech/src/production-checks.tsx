@@ -215,29 +215,31 @@ export function ProductionChecks({
             />
           </Field>
         )}
-        <button disabled={busy || !ready}>Check production</button>
-        {failed && (
-          <button
-            type="button"
-            disabled={busy || !ready}
-            onClick={() => {
-              if (form.current?.reportValidity()) void check(false);
-            }}
-          >
-            Rebuild analyses
-          </button>
-        )}
-        {checking && (
-          <button
-            type="button"
-            onClick={() => {
-              generation.current++;
-              setChecking(false);
-            }}
-          >
-            Stop after current take
-          </button>
-        )}
+        <div className="tts-row tts-wide">
+          <button disabled={busy || !ready}>Check production</button>
+          {failed ? (
+            <button
+              type="button"
+              disabled={busy || !ready}
+              onClick={() => {
+                if (form.current?.reportValidity()) void check(false);
+              }}
+            >
+              Rebuild analyses
+            </button>
+          ) : (
+            <button
+              type="button"
+              className={checking ? undefined : "tts-reserved"}
+              onClick={() => {
+                generation.current++;
+                setChecking(false);
+              }}
+            >
+              Stop after current take
+            </button>
+          )}
+        </div>
       </form>
       {result && (
         <>

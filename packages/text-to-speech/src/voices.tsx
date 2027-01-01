@@ -77,7 +77,7 @@ export function VoiceLibrary({ runtime, active, settings, profiles, run, busy, r
       {canBind && <button className="tts-assign-voice" disabled={loading} onClick={() => bindVoice(voice.id)}><Check size={16} aria-hidden="true" />Assign voice</button>}
       {query.favorites&&<button className="tts-icon-button" aria-label="Refresh voice" title="Refresh voice" disabled={busy || loading} onClick={()=>void run(async()=>{setLookup(await runtime.execute("getVoice",{id:voice.id}));setReload(value=>value+1);})}><RefreshCw size={16} aria-hidden="true" /></button>}
       <details className="tts-menu tts-voice-options"><summary aria-label={`Options for ${voice.name}`}><MoreHorizontal size={18} /></summary><div className="tts-menu-content tts-stack">
-      <button aria-pressed={comparisonVoices.some(item=>item.id===voice.id)} disabled={busy||comparisonVoices.length>=32&&!comparisonVoices.some(item=>item.id===voice.id)} onClick={()=>setComparisonVoices(values=>values.some(item=>item.id===voice.id)?values.filter(item=>item.id!==voice.id):[...values,voice])}>Compare voice</button>
+      <button aria-pressed={comparisonVoices.some(item=>item.id===voice.id)} title={comparisonVoices.length>=32?"Select up to 32 voices for one comparison.":undefined} disabled={busy||comparisonVoices.length>=32&&!comparisonVoices.some(item=>item.id===voice.id)} onClick={()=>setComparisonVoices(values=>values.some(item=>item.id===voice.id)?values.filter(item=>item.id!==voice.id):[...values,voice])}>Compare voice</button>
       {deletable&&<VoiceEditor voice={voice} runtime={runtime} run={run} busy={busy || loading} onChanged={()=>{setMutationReload(value=>value+1);setLookup(item=>item?.id===voice.id?null:item);setReload(value=>value+1);lookupInput.current?.closest("details")?.querySelector("summary")?.focus();}}/>}
       {deletable && <button disabled={busy || loading} onClick={() => void run(async () => {
         if (!window.confirm("Delete the Fish voice “" + voice.name + "” from your account?")) return;
@@ -134,21 +134,20 @@ export function VoiceLibrary({ runtime, active, settings, profiles, run, busy, r
       <span role="status">{loading ? "Loading voices…" : total ? `Page ${page} · ${total} voices` : "0 voices"}</span>
       <button className="tts-icon-button" aria-label="Next" title="Next" disabled={loading || page * pageSize >= total} onClick={() => setPage(value => value + 1)}><ArrowRight size={16} aria-hidden="true" /></button>
     </nav>
-    {comparisonVoices.length>=32&&<p>Select up to 32 voices for one comparison.</p>}
-    {comparisonVoices.length > 0 && <VoiceComparison runtime={runtime} active={active} voices={comparisonVoices} remove={id=>setComparisonVoices(values=>values.filter(voice=>voice.id!==id))} profiles={profiles} settings={settings} assetUrl={assetUrl} run={run} busy={busy} assign={canBind?bindVoice:undefined}/>}
+    <VoiceComparison runtime={runtime} active={active} voices={comparisonVoices} remove={id=>setComparisonVoices(values=>values.filter(voice=>voice.id!==id))} profiles={profiles} settings={settings} assetUrl={assetUrl} run={run} busy={busy} assign={canBind?bindVoice:undefined}/>
     </>}
     <details className="tts-advanced"><summary>{fishConfigured ? "Create or clone a voice" : "Reference recordings"}</summary><div className="tts-stack">
     <section className="tts-stack">
       {fishConfigured && <h2>Reference recordings</h2>}
       <label className="tts-check"><input type="checkbox" checked={permission} onChange={event => setPermission(event.target.checked)} />{RECORDING_PERMISSION}</label>
       <ReferenceRecorder runtime={runtime} active={active} rights={rights} permission={permission} busy={busy} run={run} report={report} imported={imported} />
-      {savedReferences.total > 0 && <div className="tts-row"><Field label="Saved recording"><select value="" onChange={event => {
+      <div className="tts-row"><Field label="Saved recording"><select value="" disabled={!savedReferences.total} onChange={event => {
         const reference = savedReferences.references.find(reference => reference.asset.id === event.target.value);
         if (reference) setReferences(items => [...items.filter(item => item.asset.id !== reference.asset.id), reference]);
       }}><option value="">Choose recording</option>{savedReferences.references.map(reference => <option key={reference.asset.id} value={reference.asset.id}>{reference.transcript.slice(0, 100)}</option>)}</select></Field>
         <button disabled={referencePage === 0} onClick={() => setReferencePage(value => value - 1)}>Previous recordings</button>
         <button disabled={(referencePage + 1) * 50 >= savedReferences.total} onClick={() => setReferencePage(value => value + 1)}>Next recordings</button>
-      </div>}
+      </div>
       <ul className="tts-reference-list">{references.map((item, index) => <li key={item.asset.id + ":" + index}>
         <span>{item.transcript.slice(0, 100)}</span><span>{item.asset.duration.toFixed(2)} s</span>
         <button onClick={() => void run(() => audition("reference:" + item.asset.id, assetUrl(item.asset.path)))}>Preview</button>
@@ -175,8 +174,8 @@ export function VoiceLibrary({ runtime, active, settings, profiles, run, busy, r
     {fishConfigured && <VoiceWorkflows runtime={runtime} active={active} settings={settings} references={references} rights={rights} permission={permission} busy={busy} run={run} assetUrl={assetUrl} openVoice={voice=>{setLookup(voice);setReload(value=>value+1);}}/>}
     </div></details>
     <details className="tts-advanced"><summary>Voice history</summary><div className="tts-stack">
-    {fishConfigured && <VoiceMutationHistory runtime={runtime} active={active} reload={mutationReload} onChanged={()=>{setMutationReload(value=>value+1);setReload(value=>value+1);}} run={run} busy={busy} report={report}/>}
     <VoiceReviewHistory runtime={runtime} active={active} busy={busy} run={run} openProject={openProject}/>
+    {fishConfigured && <VoiceMutationHistory runtime={runtime} active={active} reload={mutationReload} onChanged={()=>{setMutationReload(value=>value+1);setReload(value=>value+1);}} run={run} busy={busy} report={report}/>}
     </div></details>
   </div>;
 }

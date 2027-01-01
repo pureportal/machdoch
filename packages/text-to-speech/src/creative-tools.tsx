@@ -11,7 +11,7 @@ import type { SpeechProject, SpeechRuntime, ReadingSentence } from "@machdoch/sp
 import { speechPlayback } from "@machdoch/speech";
 
 import {Templates} from "./templates.tsx";
-import {OWNER} from "./controls.tsx";
+import {MessageRow,OWNER} from "./controls.tsx";
 
 export interface SpeechCreativeToolsProps {
   runtime: SpeechRuntime;
@@ -20,11 +20,12 @@ export interface SpeechCreativeToolsProps {
   onChange: (project: SpeechProject) => void;
   onJump: (offset: number) => void;
   onPreview?: (source: string) => void | Promise<void>;
+  report(error: unknown): void;
 }
 
 type ImportFormat = "text" | "markdown" | "csv" | "tsv";
 
-export function SpeechCreativeTools({ runtime, project, sentences, onChange, onJump, onPreview }: SpeechCreativeToolsProps) {
+export function SpeechCreativeTools({ runtime, project, sentences, onChange, onJump, onPreview, report }: SpeechCreativeToolsProps) {
   const [importFormat, setImportFormat] = useState<ImportFormat>("text");
   const [importSource, setImportSource] = useState("");
   const [stripMetadata, setStripMetadata] = useState(false);
@@ -40,7 +41,6 @@ export function SpeechCreativeTools({ runtime, project, sentences, onChange, onJ
   const [sleepMinutes, setSleepMinutes] = useState("15");
   const [sleepUntil, setSleepUntil] = useState<number | null>(null);
   const sleepTarget=useRef<{owner:string;itemId:string}|null>(null);
-  const [error, setError] = useState("");
   const [readingFile, setReadingFile] = useState(false);
   const [previewing, setPreviewing] = useState(false);
   const fileRequest = useRef(0);
@@ -85,7 +85,6 @@ export function SpeechCreativeTools({ runtime, project, sentences, onChange, onJ
     setCastBindings({});
     setTextColumn("");
     setSpeakerColumn("");
-    setError("");
     fileRequest.current++;
     setReadingFile(false);
   }, [project.id]);
@@ -113,9 +112,8 @@ export function SpeechCreativeTools({ runtime, project, sentences, onChange, onJ
   function change(action: () => SpeechProject): void {
     try {
       onChange(action());
-      setError("");
     } catch (failure) {
-      setError(failure instanceof Error ? failure.message : "The project could not be updated.");
+      report(failure);
     }
   }
 
@@ -124,12 +122,11 @@ export function SpeechCreativeTools({ runtime, project, sentences, onChange, onJ
     const extension = file.name.split(".").at(-1)?.toLowerCase();
     const formats: Record<string, ImportFormat> = { txt: "text", md: "markdown", markdown: "markdown", csv: "csv", tsv: "tsv" };
     if (!extension || !Object.hasOwn(formats, extension)) {
-      setError("Choose a TXT, Markdown, CSV, or TSV file.");
+      report(new Error("Choose a TXT, Markdown, CSV, or TSV file."));
       return;
     }
-    if(file.size>MAX_SPEECH_SOURCE_BYTES){setError("Choose a script file no larger than 4 MiB.");return;}
+    if(file.size>MAX_SPEECH_SOURCE_BYTES){report(new Error("Choose a script file no larger than 4 MiB."));return;}
     setReadingFile(true);
-    setError("");
     try {
       const source = await file.text();
       if (request !== fileRequest.current) return;
@@ -140,7 +137,7 @@ export function SpeechCreativeTools({ runtime, project, sentences, onChange, onJ
       setCastBindings({});
       setStripMetadata(false);
     } catch (failure) {
-      if (request === fileRequest.current) setError(failure instanceof Error ? failure.message : "The file could not be read. Choose it again.");
+      if (request === fileRequest.current) report(failure);
     } finally {
       if (request === fileRequest.current) setReadingFile(false);
     }
@@ -149,11 +146,10 @@ export function SpeechCreativeTools({ runtime, project, sentences, onChange, onJ
   async function preview(source: string): Promise<void> {
     if (!onPreview) return;
     setPreviewing(true);
-    setError("");
     try {
       await onPreview(source);
     } catch (failure) {
-      setError(failure instanceof Error ? failure.message : "The preview could not be played.");
+      report(failure);
     } finally {
       setPreviewing(false);
     }
@@ -168,11 +164,11 @@ export function SpeechCreativeTools({ runtime, project, sentences, onChange, onJ
   function addBookmark(): void {
     const offset = bookmarkOffset.trim() === "" ? NaN : Number(bookmarkOffset);
     if (!bookmarkLabel.trim() || !Number.isInteger(offset) || offset < 0 || offset > project.source.length) {
-      setError("Enter a bookmark name and an offset within the script.");
+      report(new Error("Enter a bookmark name and an offset within the script."));
       return;
     }
     if (offset > 0 && /[\uD800-\uDBFF]/u.test(project.source[offset - 1]!) && /[\uDC00-\uDFFF]/u.test(project.source[offset] ?? "")) {
-      setError("Choose an offset at the start or end of the Unicode character.");
+      report(new Error("Choose an offset at the start or end of the Unicode character."));
       return;
     }
     change(() => ({
@@ -185,21 +181,19 @@ export function SpeechCreativeTools({ runtime, project, sentences, onChange, onJ
   function setTimer(): void {
     const minutes = Number(sleepMinutes);
     if (!Number.isFinite(minutes) || minutes <= 0 || minutes > 1440) {
-      setError("Enter a sleep time between 0 and 1440 minutes.");
+      report(new Error("Enter a sleep time between 0 and 1440 minutes."));
       return;
     }
     const state=speechPlayback.snapshot();
     if(state.owner!==OWNER||!state.itemId?.startsWith("reading:")||!["playing","paused","loading","blocked"].includes(state.status)){
-      setError("Start project reading before setting a sleep timer.");return;
+      report(new Error("Start project reading before setting a sleep timer."));return;
     }
-    setError("");
     sleepTarget.current={owner:state.owner,itemId:state.itemId};
     setSleepUntil(Date.now() + minutes * 60_000);
   }
 
   return (
     <div className="speech-creative-tools">
-      {error && <p role="alert">{error}</p>}
       <details>
         <summary>Import</summary>
         <label>
@@ -273,11 +267,12 @@ export function SpeechCreativeTools({ runtime, project, sentences, onChange, onJ
             </table>
           </div>}
         </>}
-        {importSource !== "" && <>
-          {importPreview.diagnostics.length > 0 && <ul role="alert">{importPreview.diagnostics.map((diagnostic, index) => <li key={index}>{diagnostic.message}</li>)}</ul>}
-          {importPreview.source !== "" && importPreview.source !== importSource && <textarea aria-label="Import preview" readOnly rows={6} value={importPreview.source}/>}
+        {importSource !== "" && <><div className="tts-row">
           {onPreview && <button type="button" disabled={!importPreview.source.trim() || importPreview.diagnostics.length > 0 || previewing || readingFile} onClick={() => void preview(importPreview.source)}>Play import</button>}
           <button type="button" disabled={!importPreview.source.trim() || importPreview.diagnostics.length > 0 || readingFile} onClick={() => change(() => ({ ...project, source: importPreview.source }))}>Apply import</button>
+          <MessageRow lines={2}>{importPreview.diagnostics.map(diagnostic => diagnostic.message).join(" ")}</MessageRow>
+        </div>
+          {importPreview.source !== "" && importPreview.source !== importSource && <textarea aria-label="Import preview" readOnly rows={6} value={importPreview.source}/>}
         </>}
       </details>
       <details><summary>Templates</summary><Templates key={project.id} runtime={runtime} project={project} onChange={onChange}/></details>
@@ -344,7 +339,7 @@ export function SpeechCreativeTools({ runtime, project, sentences, onChange, onJ
         <summary>Reading</summary>
         <button type="button" disabled={sentenceIndex <= 0} onClick={() => { const previous = sentences[sentenceIndex - 1]; if (previous) jump(previous.from); }}>Previous sentence</button>
         <button type="button" disabled={sentenceIndex < 0 || sentenceIndex >= sentences.length - 1} onClick={() => { const next = sentences[sentenceIndex + 1]; if (next) jump(next.from); }}>Next sentence</button>
-        {onPreview && sentence && <button type="button" disabled={previewing} onClick={() => void preview(sentence.source)}>Read sentence</button>}
+        {onPreview && <button type="button" disabled={!sentence || previewing} onClick={() => { if (sentence) void preview(sentence.source); }}>Read sentence</button>}
         <button type="button" onClick={() => {if(speechPlayback.snapshot().owner===OWNER)speechPlayback.pause();}}>Pause</button>
         <ol aria-label="Transcript" style={{ maxHeight: 320, overflow: "auto" }}>
           {sentences.slice(Math.max(0, sentenceIndex - 40), Math.max(0, sentenceIndex - 40) + 80).map((item, index) => <li key={item.from}>

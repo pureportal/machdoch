@@ -11,7 +11,7 @@ import {
   type SpeechReadingSequence,
   type SpeechReadingBookmark,
 } from "@machdoch/speech";
-import { Field, OWNER, errorText, type Run } from "./controls.tsx";
+import { Field, MessageRow, OWNER, errorText, type Run } from "./controls.tsx";
 import { ReadingBookmarks } from "./reading-bookmarks.tsx";
 
 export function ReadingPlayer({
@@ -44,7 +44,7 @@ export function ReadingPlayer({
   const [failure, setFailure] = useState<string | null>(null);
   const [follow, setFollow] = useState(true);
   const active = useRef<HTMLButtonElement>(null);
-  const readingRegion = useRef<HTMLElement>(null);
+  const transcript = useRef<HTMLDivElement>(null);
   const [prepared, setPrepared] = useState<{
     error: string | null;
     sequence: SpeechReadingSequence | null;
@@ -146,8 +146,13 @@ export function ReadingPlayer({
     };
   }, [signature, storageKey, itemId]);
   useEffect(() => {
-    if (visible && own && follow && cueIndex >= 0)
-      active.current?.scrollIntoView({ block: "nearest" });
+    if (!visible || !own || !follow || !active.current || !transcript.current)
+      return;
+    const cue = active.current.getBoundingClientRect();
+    const box = transcript.current.getBoundingClientRect();
+    if (cue.top < box.top) transcript.current.scrollTop -= box.top - cue.top;
+    else if (cue.bottom > box.bottom)
+      transcript.current.scrollTop += cue.bottom - box.bottom;
   }, [visible, own, follow, takeIndex, cueIndex]);
 
   async function play(seconds: number): Promise<void> {
@@ -186,7 +191,7 @@ export function ReadingPlayer({
     (cue) => cue.start > position - offset + 0.001,
   );
   return (
-    <section ref={readingRegion} tabIndex={-1} className="tts-stack" aria-label="Reading audio">
+    <section className="tts-stack" aria-label="Reading audio">
       <h2>Reading</h2>
       <div className="tts-row">
         <button
@@ -195,17 +200,12 @@ export function ReadingPlayer({
         >
           Read project
         </button>
-        {sequence &&
-          resume !== null &&
-          resume > 0 &&
-          resume < sequence.duration && (
-            <button
-              disabled={busy}
-              onClick={() => void run(() => play(resume))}
-            >
-              Resume reading
-            </button>
-          )}
+        <button
+          disabled={busy || !sequence || !resume || resume >= sequence.duration}
+          onClick={() => void run(() => play(resume ?? 0))}
+        >
+          Resume reading
+        </button>
         <button
           disabled={busy || !sequence || takeIndex === 0}
           onClick={() =>
@@ -222,24 +222,22 @@ export function ReadingPlayer({
         >
           Next take
         </button>
-        {!!chapters.length && (
-          <Field label="Reading chapter">
-            <select
-              value=""
-              onChange={(event) => {
-                if (event.target.value !== "")
-                  void run(() => play(Number(event.target.value)));
-              }}
-            >
-              <option value="">Choose chapter</option>
-              {chapters.map((chapter, index) => (
-                <option key={`${chapter.id}:${index}`} value={chapter.start}>
-                  {chapter.title}
-                </option>
-              ))}
-            </select>
-          </Field>
-        )}
+        <Field label="Reading chapter" reserved={!chapters.length}>
+          <select
+            value=""
+            onChange={(event) => {
+              if (event.target.value !== "")
+                void run(() => play(Number(event.target.value)));
+            }}
+          >
+            <option value="">Choose chapter</option>
+            {chapters.map((chapter, index) => (
+              <option key={`${chapter.id}:${index}`} value={chapter.start}>
+                {chapter.title}
+              </option>
+            ))}
+          </select>
+        </Field>
       </div>
       <ReadingBookmarks
         key={project.id}
@@ -251,39 +249,32 @@ export function ReadingPlayer({
         run={run}
         onRead={play}
         onChange={onReadingBookmarksChange}
-        onEmpty={() => readingRegion.current?.focus()}
       />
-      {prepared.error && <p>{prepared.error}</p>}
-      {measured.error && <p role="alert">{measured.error}</p>}
-      {!!measured.cues.length && (
-        <>
-          <div className="tts-row">
-            <button
-              disabled={busy || !previous}
-              onClick={() => void run(() => play(offset + previous!.start))}
-            >
-              Previous passage
-            </button>
-            <button
-              disabled={busy || !next}
-              onClick={() => void run(() => play(offset + next!.start))}
-            >
-              Next passage
-            </button>
-            <label className="tts-check">
-              <input
-                type="checkbox"
-                checked={follow}
-                onChange={(event) => setFollow(event.target.checked)}
-              />
-              Follow transcript
-            </label>
-          </div>
-          <ol
-            dir="auto"
-            aria-label="Measured reading transcript"
-            style={{ maxHeight: 320, overflow: "auto" }}
-          >
+      <div className="tts-row">
+        <button
+          disabled={busy || !previous}
+          onClick={() => void run(() => play(offset + previous!.start))}
+        >
+          Previous passage
+        </button>
+        <button
+          disabled={busy || !next}
+          onClick={() => void run(() => play(offset + next!.start))}
+        >
+          Next passage
+        </button>
+        <label className="tts-check">
+          <input
+            type="checkbox"
+            checked={follow}
+            onChange={(event) => setFollow(event.target.checked)}
+          />
+          Follow transcript
+        </label>
+      </div>
+      <div ref={transcript} className="tts-output tts-reading-transcript">
+        {measured.cues.length ? (
+          <ol dir="auto" aria-label="Measured reading transcript">
             {measured.cues
               .slice(
                 Math.max(0, cueIndex - 15),
@@ -309,12 +300,13 @@ export function ReadingPlayer({
                 </li>
               ))}
           </ol>
-        </>
-      )}
-      {take && !measured.cues.length && <p dir="auto">{take.spokenText}</p>}
-      {failure && <p role="alert">{failure}</p>}
-      {resume !== null || failure ? (
+        ) : (
+          <p dir="auto">{take?.spokenText}</p>
+        )}
+      </div>
+      <div className="tts-row">
         <button
+          disabled={resume === null && !failure}
           onClick={() => {
             try {
               localStorage.removeItem(storageKey);
@@ -327,7 +319,13 @@ export function ReadingPlayer({
         >
           Clear reading position
         </button>
-      ) : null}
+        <MessageRow
+          tone={failure || measured.error ? "error" : "status"}
+          lines={2}
+        >
+          {failure ?? measured.error ?? prepared.error}
+        </MessageRow>
+      </div>
     </section>
   );
 }

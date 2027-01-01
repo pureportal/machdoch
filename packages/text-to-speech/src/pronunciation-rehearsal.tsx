@@ -1,8 +1,24 @@
-import {useState} from "react";
-import {compileSpeechAudition,speechProfileBinding,estimateSpeechRender,speechPlayback,createAudioPlaybackHandle,retainSpeechPlayback,type SpeechDictionary,type SpeechProfile,type SpeechSettings,type SpeechRuntime,type SpeechJob,type SpeechTake,type SpeechTakeProvenance,type SpeechRenderSegment,type PhonemeAlphabet} from "@machdoch/speech";
-import {Field,OWNER,errorText,type Run} from "./controls.tsx";
-import {useAuditionJobs} from "./use-audition-jobs.ts";
-import {SpeechJobControls,AuditionHistoryPages} from "./job-controls.tsx";
+import { useState } from "react";
+import {
+  compileSpeechAudition,
+  speechProfileBinding,
+  estimateSpeechRender,
+  speechPlayback,
+  createAudioPlaybackHandle,
+  retainSpeechPlayback,
+  type SpeechDictionary,
+  type SpeechProfile,
+  type SpeechSettings,
+  type SpeechRuntime,
+  type SpeechJob,
+  type SpeechTake,
+  type SpeechTakeProvenance,
+  type SpeechRenderSegment,
+  type PhonemeAlphabet,
+} from "@machdoch/speech";
+import { Field, MessageRow, OWNER, errorText, type Run } from "./controls.tsx";
+import { useAuditionJobs } from "./use-audition-jobs.ts";
+import { SpeechJobControls, AuditionHistoryPages } from "./job-controls.tsx";
 
 const JOB_OWNER="text-to-speech:pronunciation";
 type Side="A"|"B";
@@ -55,39 +71,246 @@ export function PronunciationRehearsal({runtime,dictionary,companions,source,use
       const handle=createAudioPlaybackHandle(assetUrl(take.asset.path),{signal,rate:result.request!.profile.playbackRate,duration:take.asset.duration});handle.seek(position);return handle;
     },message=>void run(async()=>{throw new Error(message);}))});
   };
-  const comparable=results.A?.request&&results.B?.request?results.A.request.segment.spokenText===results.B.request.segment.spokenText&&results.A.request.segment.text===results.B.request.segment.text&&JSON.stringify({...results.A.request.profile,dictionaryIds:[]})===JSON.stringify({...results.B.request.profile,dictionaryIds:[]}):true;
-  return <details className="tts-stack" onToggle={event=>{
-    setOpen(event.currentTarget.open);if(event.currentTarget.open)void run(()=>history(0));
-  }}><summary>Audio rehearsal</summary>
-    <Field label="Rehearsal profile"><select value={profile?.id??""} onChange={event=>setProfileId(event.target.value)}><option value="">Choose profile</option>{eligible.map(profile=><option key={profile.id} value={profile.id}>{profile.name}</option>)}</select></Field>
-    {!profile&&<p>Save a Fish Cloud profile with a voice or reference recordings to render a rehearsal.</p>}
-    <div className="tts-row"><button disabled={busy||page.offset===0} onClick={()=>void run(()=>history(Math.max(0,page.offset-50)))}>Newer revisions</button><button disabled={busy||page.offset+50>=page.total} onClick={()=>void run(()=>history(page.offset+50))}>Older revisions</button><button disabled={busy} onClick={()=>void run(()=>history(0))}>Refresh revisions</button></div>
-    {(["A","B"] as const).map(side=>{
-      const result=results[side]?.job.id===chosen[side]?results[side]:undefined;
-      return <fieldset className="tts-stack" key={side}><legend>{side}</legend>
-        <Field label={`${side} dictionary revision`}><select disabled={busy} value={selected[side]} onChange={event=>setSelected(value=>({...value,[side]:event.target.value}))}><option value="">Without dictionaries</option>{versions.map(version=><option key={version.revision} value={version.revision}>{version.name} · {version.revision}{version.revision===dictionary.revision?" · current":""}</option>)}</select></Field>
-        {selected[side]&&companions.length>0&&<dl><dt>Other dictionaries</dt><dd>{companions.map(item=>item.name+" · "+item.revision).join(", ")}</dd></dl>}
-        <button disabled={busy||!estimate||!!issue||!consent||!settings?.cloudConsent||!connection?.configured} onClick={()=>void run(()=>generate(side))}>Render {side}</button>
-        <Field label={`${side} saved rehearsal`}><select value={chosen[side]} onChange={event=>setChosen(value=>({...value,[side]:event.target.value}))}><option value="">Choose rehearsal</option>{jobs.map((job,index)=><option key={job.id} value={job.id}>{index+1} · {new Date(job.createdAt).toLocaleString()} · {job.state}</option>)}</select></Field>
-        {result&&<>
-          <SpeechJobControls label="audition" runtime={runtime} owner={JOB_OWNER} job={result.job} busy={busy} run={run} onRetry={job=>setChosen(value=>({...value,[side]:job.id}))} onChanged={auditions.reload}/>
-          {result.request&&<p>{result.request.profile.name} · {result.request.dictionaries.map(item=>item.name+" · "+item.revision).join(", ")||"Without dictionary"}</p>}
-          {result.request&&<details><summary>Rehearsal text</summary><p dir="auto">{result.request.segment.spokenText}</p><button disabled={busy} onClick={()=>useSource(result.request!.segment.text.replaceAll("<|speaker:0|>",""))}>Use {side} text</button></details>}
-          <div className="tts-row"><button disabled={!result.take} onClick={()=>void run(()=>play(result))}>Play rehearsal {side}</button>
-          </div>
-        </>}
-      </fieldset>;
-    })}
-    <label className="tts-check"><input type="checkbox" checked={matched} onChange={event=>setMatched(event.target.checked)}/>Match playback position</label>
-    <button disabled={busy} onClick={auditions.reload}>Refresh rehearsals</button>
-    <AuditionHistoryPages page={auditions.page} hasMore={auditions.hasMore} busy={busy||auditions.loading} setPage={auditions.setPage}/>
-    {!comparable&&<p role="status">The passages or voice settings differ. Render A and B with the same text and profile to compare pronunciation.</p>}
-    {source.includes("<|phoneme_start|>")&&<Field label="Rehearsal phoneme alphabet"><select value={alphabet} onChange={event=>setAlphabet(event.target.value as PhonemeAlphabet)}><option value="arpabet">ARPAbet</option><option value="pinyin">Pinyin</option><option value="romaji">Romaji</option></select></Field>}
-    <Field label="Rehearsal budget"><input type="number" min={0} step="any" value={budget} onChange={event=>setBudget(event.target.value)}/></Field>
-    <label className="tts-check"><input type="checkbox" checked={consent} onChange={event=>setConsent(event.target.checked)}/>Allow rehearsal text in Fish Cloud</label>
-    {!settings?.cloudConsent&&<p>Enable cloud synthesis in Settings before rendering a rehearsal.</p>}
-    {estimate&&<output>{estimate.amount===null?"Cost unavailable. Add an account rate in Settings to estimate a rehearsal.":`Each rehearsal: ${estimate.amount.toLocaleString(undefined,{maximumSignificantDigits:6})} ${estimate.currency}`} · {estimate.characters.toLocaleString()} characters · {estimate.utf8Bytes.toLocaleString()} UTF-8 bytes</output>}
-    {issue&&<p role="alert">{issue}</p>}{error&&<p role="alert">{error}</p>}
-    {error&&<button disabled={busy} onClick={auditions.reload}>Reload rehearsals</button>}
-  </details>;
+  const comparable =
+    results.A?.request && results.B?.request
+      ? results.A.request.segment.spokenText ===
+          results.B.request.segment.spokenText &&
+        results.A.request.segment.text === results.B.request.segment.text &&
+        JSON.stringify({ ...results.A.request.profile, dictionaryIds: [] }) ===
+          JSON.stringify({ ...results.B.request.profile, dictionaryIds: [] })
+      : true;
+  return (
+    <details
+      className="tts-stack"
+      onToggle={(event) => {
+        setOpen(event.currentTarget.open);
+        if (event.currentTarget.open) void run(() => history(0));
+      }}
+    >
+      <summary>Audio rehearsal</summary>
+      <Field label="Rehearsal profile">
+        <select
+          value={profile?.id ?? ""}
+          onChange={(event) => setProfileId(event.target.value)}
+        >
+          <option value="">Choose profile</option>
+          {eligible.map((profile) => (
+            <option key={profile.id} value={profile.id}>
+              {profile.name}
+            </option>
+          ))}
+        </select>
+      </Field>
+      {!profile && (
+        <p>
+          Save a Fish Cloud profile with a voice or reference recordings to
+          render a rehearsal.
+        </p>
+      )}
+      <div className="tts-row">
+        <button
+          disabled={busy || page.offset === 0}
+          onClick={() => void run(() => history(Math.max(0, page.offset - 50)))}
+        >
+          Newer revisions
+        </button>
+        <button
+          disabled={busy || page.offset + 50 >= page.total}
+          onClick={() => void run(() => history(page.offset + 50))}
+        >
+          Older revisions
+        </button>
+        <button disabled={busy} onClick={() => void run(() => history(0))}>
+          Refresh revisions
+        </button>
+      </div>
+      {(["A", "B"] as const).map((side) => {
+        const result =
+          results[side]?.job.id === chosen[side] ? results[side] : undefined;
+        return (
+          <fieldset className="tts-stack" key={side}>
+            <legend>{side}</legend>
+            <Field label={`${side} dictionary revision`}>
+              <select
+                disabled={busy}
+                value={selected[side]}
+                onChange={(event) =>
+                  setSelected((value) => ({
+                    ...value,
+                    [side]: event.target.value,
+                  }))
+                }
+              >
+                <option value="">Without dictionaries</option>
+                {versions.map((version) => (
+                  <option key={version.revision} value={version.revision}>
+                    {version.name} · {version.revision}
+                    {version.revision === dictionary.revision
+                      ? " · current"
+                      : ""}
+                  </option>
+                ))}
+              </select>
+            </Field>
+            {selected[side] && companions.length > 0 && (
+              <dl>
+                <dt>Other dictionaries</dt>
+                <dd>
+                  {companions
+                    .map((item) => item.name + " · " + item.revision)
+                    .join(", ")}
+                </dd>
+              </dl>
+            )}
+            <button
+              disabled={
+                busy ||
+                !estimate ||
+                !!issue ||
+                !consent ||
+                !settings?.cloudConsent ||
+                !connection?.configured
+              }
+              onClick={() => void run(() => generate(side))}
+            >
+              Render {side}
+            </button>
+            <Field label={`${side} saved rehearsal`}>
+              <select
+                value={chosen[side]}
+                onChange={(event) =>
+                  setChosen((value) => ({
+                    ...value,
+                    [side]: event.target.value,
+                  }))
+                }
+              >
+                <option value="">Choose rehearsal</option>
+                {jobs.map((job, index) => (
+                  <option key={job.id} value={job.id}>
+                    {index + 1} · {new Date(job.createdAt).toLocaleString()} ·{" "}
+                    {job.state}
+                  </option>
+                ))}
+              </select>
+            </Field>
+            <div className="tts-row">
+              <button
+                disabled={!result?.take}
+                onClick={() => {
+                  if (result) void run(() => play(result));
+                }}
+              >
+                Play rehearsal {side}
+              </button>
+              {result && (
+                <SpeechJobControls
+                  label="audition"
+                  runtime={runtime}
+                  owner={JOB_OWNER}
+                  job={result.job}
+                  busy={busy}
+                  run={run}
+                  onRetry={(job) =>
+                    setChosen((value) => ({ ...value, [side]: job.id }))
+                  }
+                  onChanged={auditions.reload}
+                />
+              )}
+            </div>
+            <details className={result?.request ? undefined : "tts-reserved"}>
+              <summary>Rehearsal text</summary>
+              {result?.request && (
+                <>
+                  <p>
+                    {result.request.profile.name} ·{" "}
+                    {result.request.dictionaries
+                      .map((item) => item.name + " · " + item.revision)
+                      .join(", ") || "Without dictionary"}
+                  </p>
+                  <p dir="auto">{result.request.segment.spokenText}</p>
+                  <button
+                    disabled={busy}
+                    onClick={() =>
+                      useSource(
+                        result.request!.segment.text.replaceAll(
+                          "<|speaker:0|>",
+                          "",
+                        ),
+                      )
+                    }
+                  >
+                    Use {side} text
+                  </button>
+                </>
+              )}
+            </details>
+          </fieldset>
+        );
+      })}
+      <label className="tts-check">
+        <input
+          type="checkbox"
+          checked={matched}
+          onChange={(event) => setMatched(event.target.checked)}
+        />
+        Match playback position
+      </label>
+      <div className="tts-row">
+        <button disabled={busy} onClick={auditions.reload}>
+          Refresh rehearsals
+        </button>
+        <MessageRow tone={error ? "error" : "status"} lines={2}>
+          {error ??
+            (!comparable &&
+              "The passages or voice settings differ. Render A and B with the same text and profile to compare pronunciation.")}
+        </MessageRow>
+      </div>
+      <AuditionHistoryPages
+        page={auditions.page}
+        hasMore={auditions.hasMore}
+        busy={busy || auditions.loading}
+        setPage={auditions.setPage}
+      />
+      {source.includes("<|phoneme_start|>") && (
+        <Field label="Rehearsal phoneme alphabet">
+          <select
+            value={alphabet}
+            onChange={(event) =>
+              setAlphabet(event.target.value as PhonemeAlphabet)
+            }
+          >
+            <option value="arpabet">ARPAbet</option>
+            <option value="pinyin">Pinyin</option>
+            <option value="romaji">Romaji</option>
+          </select>
+        </Field>
+      )}
+      <Field label="Rehearsal budget">
+        <input
+          type="number"
+          min={0}
+          step="any"
+          value={budget}
+          onChange={(event) => setBudget(event.target.value)}
+        />
+      </Field>
+      <label className="tts-check">
+        <input
+          type="checkbox"
+          checked={consent}
+          onChange={(event) => setConsent(event.target.checked)}
+        />
+        Allow rehearsal text in Fish Cloud
+      </label>
+      {!settings?.cloudConsent && (
+        <p>Enable cloud synthesis in Settings before rendering a rehearsal.</p>
+      )}
+      <MessageRow tone={issue ? "error" : "status"} lines={2}>
+        {issue ??
+          (estimate &&
+            `${estimate.amount === null ? "Cost unavailable. Add an account rate in Settings to estimate a rehearsal." : `Each rehearsal: ${estimate.amount.toLocaleString(undefined, { maximumSignificantDigits: 6 })} ${estimate.currency}`} · ${estimate.characters.toLocaleString()} characters · ${estimate.utf8Bytes.toLocaleString()} UTF-8 bytes`)}
+      </MessageRow>
+    </details>
+  );
 }

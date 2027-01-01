@@ -8,7 +8,7 @@ import {
   type SpeechProfile,
   type SpeechSettings,
 } from "@machdoch/speech";
-import { Field, type Run } from "./controls.tsx";
+import { Field, MessageRow, type Run } from "./controls.tsx";
 import { downloadDictionary, readDictionaryFile } from "./dictionary-files.ts";
 import {PronunciationRehearsal} from "./pronunciation-rehearsal.tsx";
 import {usePronunciationPreview} from "./use-pronunciation-preview.ts";
@@ -96,23 +96,18 @@ export function DictionariesPanel({ runtime, dictionaries, profiles, settings, a
           </select></Field>
           <label className="tts-check"><input type="checkbox" checked={rule.caseSensitive} onChange={event => changeRule(rule.id, { caseSensitive: event.target.checked })} />Case sensitive</label>
           <button type="button" onClick={() => setDraft(value => ({ ...value, rules: value.rules.filter(item => item.id !== rule.id) }))}>Remove rule</button>
-          <div className="tts-row">{([-1,1] as const).map(delta=><button key={delta} type="button" disabled={busy||!!ruleSearch||index+delta<0||index+delta>=draft.rules.length} onClick={()=>{movedRule.current=rule.id;setRulePage(Math.floor((index+delta)/50));setDraft(value=>{const rules=[...value.rules];[rules[index],rules[index+delta]]=[rules[index+delta]!,rules[index]!];return {...value,rules};});}}>{delta<0?"Move rule up":"Move rule down"}</button>)}</div>
-          {issues.length > 0 && <ul id={diagnosticsId} role="alert" style={{ gridColumn: "1 / -1" }}>
-            {issues.map((message, issueIndex) => <li key={issueIndex}>{message}</li>)}
-          </ul>}
+          <div className="tts-row">{([-1,1] as const).map(delta=><button key={delta} type="button" title={ruleSearch?"Clear the search to reorder rules.":undefined} disabled={busy||!!ruleSearch||index+delta<0||index+delta>=draft.rules.length} onClick={()=>{movedRule.current=rule.id;setRulePage(Math.floor((index+delta)/50));setDraft(value=>{const rules=[...value.rules];[rules[index],rules[index+delta]]=[rules[index+delta]!,rules[index]!];return {...value,rules};});}}>{delta<0?"Move rule up":"Move rule down"}</button>)}</div>
+          <div className="tts-wide"><MessageRow id={diagnosticsId}>{issues.join(" ")}</MessageRow></div>
         </fieldset>;
       })}
-      {ruleSearch&&visibleRules.length>0&&<p>Clear the search to reorder rules.</p>}
       {visibleRules.length>50&&<div className="tts-row"><button type="button" disabled={currentPage===0} onClick={()=>setRulePage(currentPage-1)}>Previous rules</button><output>Rules page {currentPage+1} of {Math.ceil(visibleRules.length/50)}</output><button type="button" disabled={(currentPage+1)*50>=visibleRules.length} onClick={()=>setRulePage(currentPage+1)}>Next rules</button></div>}
-      {draft.rules.some(rule=>ruleIssues.has(rule.id)&&!visibleRules.slice(currentPage*50,currentPage*50+50).some(item=>item.rule.id===rule.id))&&<button type="button" onClick={()=>{setRuleSearch("");setRulePage(Math.floor(draft.rules.findIndex(rule=>ruleIssues.has(rule.id))/50));}}>Show invalid rule</button>}
-      {draft.rules.length >= 5000 && <p role={tooManyRules ? "alert" : "status"}>
-        {tooManyRules ? "Remove rules until no more than 5,000 remain." : "Remove a rule to add another; dictionaries allow up to 5,000 rules."}
-      </p>}
       <div className="tts-row">
         <button type="button" disabled={busy || draft.rules.length >= 5000} onClick={() => {setRuleSearch("");setRulePage(Math.floor(draft.rules.length/50));setDraft(value => ({
           ...value, rules: [...value.rules, { id: crypto.randomUUID(), text: "", phonemes: "", alphabet: "arpabet", caseSensitive: false }],
         }));}}><Plus size={16} />Add rule</button>
         <button disabled={busy || tooManyRules || ruleIssues.size > 0}><Save size={16} />Save dictionary</button>
+        {draft.rules.some(rule=>ruleIssues.has(rule.id)&&!visibleRules.slice(currentPage*50,currentPage*50+50).some(item=>item.rule.id===rule.id))&&<button type="button" onClick={()=>{setRuleSearch("");setRulePage(Math.floor(draft.rules.findIndex(rule=>ruleIssues.has(rule.id))/50));}}>Show invalid rule</button>}
+        <MessageRow tone={tooManyRules ? "error" : "status"} lines={2}>{tooManyRules ? "Remove rules until no more than 5,000 remain." : draft.rules.length >= 5000 && "Remove a rule to add another; dictionaries allow up to 5,000 rules."}</MessageRow>
       </div>
     </form>
     <DictionaryRehearsal dictionaries={dictionaries} selectedIds={rehearsalIds} select={setRehearsalIds} source={source} setSource={setSource}/>
@@ -143,6 +138,7 @@ function DictionaryRehearsal({ dictionaries, selectedIds, select, source, setSou
     </fieldset>}
     <Field label="Text"><textarea rows={4} dir="auto" value={source} onChange={event => setSource(event.target.value)} /></Field>
     {source.length>2048&&<div className="tts-row"><button disabled={page===0} onClick={()=>setTextPage(page-1)}>Previous text</button><output>Text page {page+1} of {Math.ceil(source.length/2048)}</output><button disabled={(page+1)*2048>=source.length} onClick={()=>setTextPage(page+1)}>Next text</button></div>}
+    <div className="tts-output">
     {issues.length > 0 && <ul role="alert">{issues.map((issue, index) => {
       const dictionary = selected.find(item => item.id === issue.dictionaryId);
       const ruleIndex = dictionary?.rules.findIndex(rule => rule.id === issue.ruleId) ?? -1;
@@ -165,5 +161,6 @@ function DictionaryRehearsal({ dictionaries, selectedIds, select, source, setSou
         </tr>)}</tbody>
       </table> : <p role="status">No matches.</p>}
     </>)}
+    </div>
   </section>;
 }

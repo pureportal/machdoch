@@ -1,13 +1,43 @@
-import {useEffect,useState} from "react";
-import {Play,Save,Star,Trash2} from "lucide-react";
-import {type SpeechTake,type SpeechTakeRequest,type SpeechRuntime,type SpeechSettings,type SpeechTimelineClip,type PlaybackState} from "@machdoch/speech";
-import {Field,formNumber,OWNER,type Run} from "./controls.tsx";
-import {Waveform} from "./waveform.tsx";
-import {DirectorNotes} from "./director-notes.tsx";
-import {ProviderResponseFields} from "./provider-response.tsx";
-import {VoiceObservationFields} from "./voice-observations.tsx";
-export function TakeRow({ take, selected, busy, audition, update, select, addClip, handoff, run, runtime, seek,settings,onQueued }: {
-  take: SpeechTake; selected: boolean; busy: boolean; audition(): Promise<void>;
+import { useEffect, useState } from "react";
+import { Play, Save, Star, Trash2 } from "lucide-react";
+import {
+  type SpeechTake,
+  type SpeechTakeRequest,
+  type SpeechRuntime,
+  type SpeechSettings,
+  type SpeechTimelineClip,
+  type PlaybackState,
+} from "@machdoch/speech";
+import {
+  Field,
+  StableLabel,
+  formNumber,
+  OWNER,
+  type Run,
+} from "./controls.tsx";
+import { Waveform } from "./waveform.tsx";
+import { DirectorNotes } from "./director-notes.tsx";
+import { ProviderResponseFields } from "./provider-response.tsx";
+import { VoiceObservationFields } from "./voice-observations.tsx";
+export function TakeRow({
+  take,
+  selected,
+  busy,
+  audition,
+  update,
+  select,
+  addClip,
+  handoff,
+  run,
+  runtime,
+  seek,
+  settings,
+  onQueued,
+}: {
+  take: SpeechTake;
+  selected: boolean;
+  busy: boolean;
+  audition(): Promise<void>;
   update(changes: { favorite?: boolean; note?: string }): Promise<void>;
   select(): void; addClip(range?: {from:number;to:number}): void; handoff?: () => Promise<void>; run: Run;
   runtime: SpeechRuntime; seek(seconds:number): Promise<void>;
@@ -17,55 +47,196 @@ export function TakeRow({ take, selected, busy, audition, update, select, addCli
   const [showWaveform,setShowWaveform] = useState(false);
   const [generation,setGeneration] = useState<SpeechTakeRequest|null>(null);
   useEffect(() => setNote(take.note), [take.note]);
-  return <article className="tts-take" data-take-id={take.id} data-selected={selected}>
-    <p dir="auto">{take.spokenText}</p>
-    <div className="tts-row tts-take-meta">
-      <span>{new Date(take.createdAt).toLocaleString()}</span>
-      <span>{take.model}</span><span>{take.asset.duration.toFixed(2)} s</span></div>
-    <div className="tts-row tts-take-actions">
-      <button onClick={() => void run(audition)}><Play size={16} />Audition</button>
-      <button aria-pressed={take.favorite} aria-label={take.favorite ? "Remove favorite take" : "Favorite take"} disabled={busy}
-        onClick={() => void run(() => update({ favorite: !take.favorite }))}><Star size={16} fill={take.favorite ? "currentColor" : "none"} /></button>
-      <button aria-pressed={selected} onClick={select}>{selected ? "Selected" : "Select take"}</button>
-      <button onClick={() => void run(async () => addClip())}>Add to timeline</button>
-      {handoff && <button disabled={busy} onClick={() => void run(handoff)}>Open in Media</button>}
-    </div>
-    <details className="tts-take-details"><summary>Take details</summary><div className="tts-stack">
-    <details><summary>Provenance</summary><dl className="tts-metadata">
-      <dt>Segment</dt><dd>{take.segmentId}</dd><dt>Revision</dt><dd>{take.revisionId}</dd>
-      <dt>Provider</dt><dd>{take.backend}</dd><dt>Request hash</dt><dd>{take.requestHash}</dd>
-      <dt>Asset</dt><dd>{take.asset.sha256}</dd>
-      <dt>Generated</dt><dd>{new Date(take.generatedAt).toLocaleString()}</dd>
-      {take.reusedFromTakeId && <><dt>Reused take</dt><dd>{take.reusedFromTakeId}</dd></>}
-      {take.parentTakeId && <><dt>Parent take</dt><dd>{take.parentTakeId}</dd></>}
-      <ProviderResponseFields response={take.providerResponse}/>
-      <VoiceObservationFields observations={take.voiceObservations}/>
-    </dl>
-      <button type="button" disabled={busy} onClick={() => void run(async () => setGeneration(await runtime.execute("takeRequest",{id:take.id})))}>Load generation settings</button>
-      {generation && <dl className="tts-metadata">
-        <dt>Profile</dt><dd>{generation.profile.name}</dd>
-        <dt>Direction</dt><dd>{generation.profile.direction}</dd>
-        <dt>Voices</dt><dd>{generation.segment.voiceIds.join(", ")}</dd>
-        {["fish-cloud","sglang","drama3","qwen3-tts"].includes(generation.profile.backend) && <><dt>Temperature</dt><dd>{generation.profile.temperature}</dd>
-        <dt>Top P</dt><dd>{generation.profile.topP}</dd></>}
-        {generation.profile.backend === "fish-cloud" && <><dt>Text normalization</dt><dd>{generation.profile.normalize === undefined ? "Provider default" : generation.profile.normalize ? "On" : "Off"}</dd></>}
-        {generation.profile.language && <><dt>Language</dt><dd>{generation.profile.language}</dd></>}
-        {generation.connection.runtimeVersion && <><dt>Runtime</dt><dd>{generation.connection.runtimeVersion}</dd></>}
-        <dt>Dictionaries</dt><dd>{generation.dictionaries.map(dictionary=>dictionary.name+" · "+dictionary.revision).join(", ")}</dd>
-        <dt>References</dt><dd>{Object.values(generation.references).map(reference=>reference.transcript).join("; ")}</dd>
-      </dl>}
-    </details>
-    <DirectorNotes key={take.id} runtime={runtime} take={take} settings={settings} busy={busy} run={run} onQueued={onQueued}/>
-    <details><summary>Notes</summary><form className="tts-row" onSubmit={event => { event.preventDefault(); void run(() => update({ note })); }}>
-      <Field label="Notes"><textarea value={note} dir="auto" onChange={event => setNote(event.target.value)} /></Field>
-      <button disabled={busy || note === take.note}>Save notes</button>
-    </form></details>
-    </div></details>
-    <details onToggle={event => setShowWaveform(event.currentTarget.open)}><summary>Waveform</summary>
-      {showWaveform && <Waveform runtime={runtime} take={take} onSeek={seconds => {void run(() => seek(seconds));}}
-        onTrim={(from,to) => addClip({from,to})} />}
-    </details>
-  </article>;
+  return (
+    <article
+      className="tts-take"
+      data-take-id={take.id}
+      data-selected={selected}
+    >
+      <p dir="auto">{take.spokenText}</p>
+      <div className="tts-row tts-take-meta">
+        <span>{new Date(take.createdAt).toLocaleString()}</span>
+        <span>{take.model}</span>
+        <span>{take.asset.duration.toFixed(2)} s</span>
+      </div>
+      <div className="tts-row tts-take-actions">
+        <button onClick={() => void run(audition)}>
+          <Play size={16} />
+          Audition
+        </button>
+        <button
+          aria-pressed={take.favorite}
+          aria-label={take.favorite ? "Remove favorite take" : "Favorite take"}
+          disabled={busy}
+          onClick={() => void run(() => update({ favorite: !take.favorite }))}
+        >
+          <Star size={16} fill={take.favorite ? "currentColor" : "none"} />
+        </button>
+        <button aria-pressed={selected} onClick={select}>
+          <StableLabel options={["Selected", "Select take"]}>
+            {selected ? "Selected" : "Select take"}
+          </StableLabel>
+        </button>
+        <button onClick={() => void run(async () => addClip())}>
+          Add to timeline
+        </button>
+        {handoff && (
+          <button disabled={busy} onClick={() => void run(handoff)}>
+            Open in Media
+          </button>
+        )}
+      </div>
+      <details className="tts-take-details">
+        <summary>Take details</summary>
+        <div className="tts-stack">
+          <details>
+            <summary>Provenance</summary>
+            <dl className="tts-metadata">
+              <dt>Segment</dt>
+              <dd>{take.segmentId}</dd>
+              <dt>Revision</dt>
+              <dd>{take.revisionId}</dd>
+              <dt>Provider</dt>
+              <dd>{take.backend}</dd>
+              <dt>Request hash</dt>
+              <dd>{take.requestHash}</dd>
+              <dt>Asset</dt>
+              <dd>{take.asset.sha256}</dd>
+              <dt>Generated</dt>
+              <dd>{new Date(take.generatedAt).toLocaleString()}</dd>
+              {take.reusedFromTakeId && (
+                <>
+                  <dt>Reused take</dt>
+                  <dd>{take.reusedFromTakeId}</dd>
+                </>
+              )}
+              {take.parentTakeId && (
+                <>
+                  <dt>Parent take</dt>
+                  <dd>{take.parentTakeId}</dd>
+                </>
+              )}
+              <ProviderResponseFields response={take.providerResponse} />
+              <VoiceObservationFields observations={take.voiceObservations} />
+            </dl>
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() =>
+                void run(async () =>
+                  setGeneration(
+                    await runtime.execute("takeRequest", { id: take.id }),
+                  ),
+                )
+              }
+            >
+              Load generation settings
+            </button>
+            {generation && (
+              <dl className="tts-metadata">
+                <dt>Profile</dt>
+                <dd>{generation.profile.name}</dd>
+                <dt>Direction</dt>
+                <dd>{generation.profile.direction}</dd>
+                <dt>Voices</dt>
+                <dd>{generation.segment.voiceIds.join(", ")}</dd>
+                {["fish-cloud", "sglang", "drama3", "qwen3-tts"].includes(
+                  generation.profile.backend,
+                ) && (
+                  <>
+                    <dt>Temperature</dt>
+                    <dd>{generation.profile.temperature}</dd>
+                    <dt>Top P</dt>
+                    <dd>{generation.profile.topP}</dd>
+                  </>
+                )}
+                {generation.profile.backend === "fish-cloud" && (
+                  <>
+                    <dt>Text normalization</dt>
+                    <dd>
+                      {generation.profile.normalize === undefined
+                        ? "Provider default"
+                        : generation.profile.normalize
+                          ? "On"
+                          : "Off"}
+                    </dd>
+                  </>
+                )}
+                {generation.profile.language && (
+                  <>
+                    <dt>Language</dt>
+                    <dd>{generation.profile.language}</dd>
+                  </>
+                )}
+                {generation.connection.runtimeVersion && (
+                  <>
+                    <dt>Runtime</dt>
+                    <dd>{generation.connection.runtimeVersion}</dd>
+                  </>
+                )}
+                <dt>Dictionaries</dt>
+                <dd>
+                  {generation.dictionaries
+                    .map(
+                      (dictionary) =>
+                        dictionary.name + " · " + dictionary.revision,
+                    )
+                    .join(", ")}
+                </dd>
+                <dt>References</dt>
+                <dd>
+                  {Object.values(generation.references)
+                    .map((reference) => reference.transcript)
+                    .join("; ")}
+                </dd>
+              </dl>
+            )}
+          </details>
+          <DirectorNotes
+            key={take.id}
+            runtime={runtime}
+            take={take}
+            settings={settings}
+            busy={busy}
+            run={run}
+            onQueued={onQueued}
+          />
+          <details>
+            <summary>Notes</summary>
+            <form
+              className="tts-row"
+              onSubmit={(event) => {
+                event.preventDefault();
+                void run(() => update({ note }));
+              }}
+            >
+              <Field label="Notes">
+                <textarea
+                  value={note}
+                  dir="auto"
+                  onChange={(event) => setNote(event.target.value)}
+                />
+              </Field>
+              <button disabled={busy || note === take.note}>Save notes</button>
+            </form>
+          </details>
+        </div>
+      </details>
+      <details onToggle={(event) => setShowWaveform(event.currentTarget.open)}>
+        <summary>Waveform</summary>
+        {showWaveform && (
+          <Waveform
+            runtime={runtime}
+            take={take}
+            onSeek={(seconds) => {
+              void run(() => seek(seconds));
+            }}
+            onTrim={(from, to) => addClip({ from, to })}
+          />
+        )}
+      </details>
+    </article>
+  );
 }
 
 export function TakeComparison({ takes, playback, audition, run,onSelectionChange }: {

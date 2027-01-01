@@ -7,7 +7,7 @@ import {
   type SpeechProjectTemplate,
   type SpeechRuntime,
 } from "@machdoch/speech";
-import { errorText, Field } from "./controls.tsx";
+import { errorText, Field, MessageRow } from "./controls.tsx";
 
 export interface TemplatesProps {
   runtime: SpeechRuntime;
@@ -265,7 +265,7 @@ export function Templates({ runtime, project, onChange }: TemplatesProps) {
           />
         </Field>
       ))}
-      <div className="tts-actions">
+      <div className="tts-row">
         <button
           type="button"
           disabled={busy}
@@ -304,6 +304,18 @@ export function Templates({ runtime, project, onChange }: TemplatesProps) {
             Delete template
           </button>
         )}
+        {failure && selected && (
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => {
+              void reopen();
+            }}
+          >
+            Reopen template
+          </button>
+        )}
+        <MessageRow lines={2}>{failure}</MessageRow>
       </div>
       {confirmDelete && selected && (
         <div role="alertdialog" aria-label="Delete template">
@@ -330,18 +342,6 @@ export function Templates({ runtime, project, onChange }: TemplatesProps) {
         <Field label="Resolved preview">
           <textarea readOnly value={preview.source} />
         </Field>
-      )}
-      {failure && <p role="alert">{failure}</p>}
-      {failure && selected && (
-        <button
-          type="button"
-          disabled={busy}
-          onClick={() => {
-            void reopen();
-          }}
-        >
-          Reopen template
-        </button>
       )}
     </section>
   );

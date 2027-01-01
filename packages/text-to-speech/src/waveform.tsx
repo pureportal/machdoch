@@ -158,18 +158,25 @@ export function Waveform({
 
   if (state.assetId !== assetId || state.status === "loading") {
     return (
-      <div role="status" aria-live="polite">
-        Analyzing audio…
+      <div className="tts-waveform">
+        <div className="tts-waveform-status" role="status" aria-live="polite">
+          Analyzing audio…
+        </div>
       </div>
     );
   }
   if (state.status === "error" || !analysis) {
     return (
-      <div role="alert">
-        <p>Audio analysis failed. Try again.</p>
-        <button type="button" onClick={() => setRequest((value) => value + 1)}>
-          Retry analysis
-        </button>
+      <div className="tts-waveform">
+        <div className="tts-waveform-status" role="alert">
+          <p>Audio analysis failed. Try again.</p>
+          <button
+            type="button"
+            onClick={() => setRequest((value) => value + 1)}
+          >
+            Retry analysis
+          </button>
+        </div>
       </div>
     );
   }
@@ -230,7 +237,7 @@ export function Waveform({
   };
 
   return (
-    <div>
+    <div className="tts-waveform">
       <canvas
         ref={canvasRef}
         role="slider"
@@ -272,7 +279,7 @@ export function Waveform({
         }}
       />
       {onTrim && (
-        <div>
+        <div className="tts-trim">
           <label htmlFor={rangeId + "-from"}>Trim start</label>
           <input
             id={rangeId + "-from"}
@@ -299,7 +306,7 @@ export function Waveform({
           <output htmlFor={rangeId + "-to"}>{to.toFixed(3)} s</output>
         </div>
       )}
-      <dl>
+      <dl className="tts-metadata">
         <dt>Duration</dt>
         <dd>{analysis.duration.toFixed(3)} s</dd>
         <dt>Sample rate</dt>

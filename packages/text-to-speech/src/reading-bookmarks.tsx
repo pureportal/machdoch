@@ -7,7 +7,7 @@ import {
   type SpeechReadingBookmark,
   type SpeechReadingSequence,
 } from "@machdoch/speech";
-import { Field, OWNER, type Run } from "./controls.tsx";
+import { Field, MessageRow, OWNER, type Run } from "./controls.tsx";
 
 const PAGE_SIZE = 20;
 
@@ -20,7 +20,6 @@ export function ReadingBookmarks({
   run,
   onRead,
   onChange,
-  onEmpty,
 }: {
   bookmarks: SpeechReadingBookmark[];
   sequence: SpeechReadingSequence | null;
@@ -30,7 +29,6 @@ export function ReadingBookmarks({
   run: Run;
   onRead(seconds: number): Promise<void>;
   onChange(bookmarks: SpeechReadingBookmark[]): void;
-  onEmpty(): void;
 }) {
   const [name, setName] = useState("");
   const [page, setPage] = useState(0);
@@ -48,12 +46,10 @@ export function ReadingBookmarks({
     state.position >= 0 &&
     state.position <= sequence.duration;
 
-  if (!canCapture && !bookmarks.length) return null;
-
   return (
     <section ref={section} tabIndex={-1} className="tts-stack" aria-label="Reading bookmarks">
       <h3>Reading bookmarks</h3>
-      {canCapture && <form
+      <form
         className="tts-row"
         onSubmit={(event) => {
           event.preventDefault();
@@ -92,7 +88,7 @@ export function ReadingBookmarks({
         <button type="submit" disabled={busy || !canCapture || !name.trim()}>
           Add bookmark
         </button>
-      </form>}
+      </form>
       {!!bookmarks.length && (
         <ol start={currentPage * PAGE_SIZE + 1}>
           {bookmarks
@@ -109,6 +105,9 @@ export function ReadingBookmarks({
                 <li key={bookmark.id}>
                   <div className="tts-row">
                     <span dir="auto">{bookmark.label}</span>
+                    <MessageRow tone="status" lines={2}>
+                      {!resolved.available && resolved.reason}
+                    </MessageRow>
                     <button
                       disabled={busy || !resolved.available}
                       aria-label={`Read bookmark ${bookmark.label}`}
@@ -126,9 +125,13 @@ export function ReadingBookmarks({
                       aria-label={`Remove bookmark ${bookmark.label}`}
                       onClick={() =>
                         void run(async () => {
-                          onChange(bookmarks.filter((entry) => entry.id !== bookmark.id));
-                          if (bookmarks.length === 1 && !canCapture) onEmpty();
-                          else if (bookmarks.length === 1) nameInput.current?.focus();
+                          onChange(
+                            bookmarks.filter(
+                              (entry) => entry.id !== bookmark.id,
+                            ),
+                          );
+                          if (bookmarks.length === 1)
+                            nameInput.current?.focus();
                           else section.current?.focus();
                         })
                       }
@@ -136,7 +139,6 @@ export function ReadingBookmarks({
                       Remove
                     </button>
                   </div>
-                  {!resolved.available && <p>{resolved.reason}</p>}
                 </li>
               );
             })}

@@ -1,6 +1,6 @@
 import { useEffect,useRef, useState } from "react";
 import type { SpeechTake,SpeechRuntime } from "@machdoch/speech";
-import {Field} from "./controls.tsx";
+import {Field,MessageRow,StableLabel} from "./controls.tsx";
 import {
   addSpeechVoiceAudition,
   removeSpeechVoiceAudition,
@@ -79,10 +79,10 @@ function ReviewForm({ evidence, saving, onAdd, onListen }: {
       {voiceId && <div><dt>Voice</dt><dd>{voiceId}</dd></div>}
     </dl>
     {!singleVoice && <p role="status">Render a take with exactly one voice to review a voice-language combination.</p>}
-    <button type="button" disabled={!singleVoice || saving || listening} onClick={() => void listen()}>
-      {listening ? "Starting playback…" : "Play take"}
+    <div className="tts-row"><button type="button" disabled={!singleVoice || saving || listening} onClick={() => void listen()}>
+      <StableLabel options={["Starting playback…", "Play take"]}>{listening ? "Starting playback…" : "Play take"}</StableLabel>
     </button>
-    {error && <p role="alert">{error}</p>}
+    <MessageRow lines={2}>{error}</MessageRow></div>
     <fieldset disabled={!singleVoice || saving || listening} className="tts-stack">
       <legend>Listening review</legend>
       <Field label="Language tag"><input value={language} maxLength={64} onChange={event => { setLanguage(event.target.value); setListened(false); }} required /></Field>
@@ -160,7 +160,7 @@ export function VoiceAuditions({ takes, reviews, runtime,onSave, onListen }: Voi
       onAdd={input => persist(() => addSpeechVoiceAudition(reviews, {
         ...input, id: crypto.randomUUID(), reviewedAt: new Date().toISOString(),
       }, [selected]))} />}
-    {error && <p role="alert">{error}</p>}
+    <MessageRow lines={2}>{error}</MessageRow>
     {reviews.length > 0 && <table>
       <caption>Listening reviews</caption>
       <thead><tr>

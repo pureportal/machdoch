@@ -188,7 +188,6 @@ export function ExportPanel({
       }}
     >
       <h2>Export</h2>
-      {settings.format==="archive"&&<ArchivePermissions {...archivePermissions}/>}
       <div className="tts-grid">
         <Field label="Export preset">
           <select
@@ -221,6 +220,7 @@ export function ExportPanel({
           <input name="outputPath" required />
         </Field></div>
       </div>
+      {settings.format==="archive"&&<ArchivePermissions {...archivePermissions}/>}
       <details className="tts-advanced"><summary>Advanced export settings</summary><div className="tts-stack">
       <div className="tts-grid">
         <Field label="Export target"><select value={scope} onChange={event => setScope(event.target.value as Scope)}>
@@ -393,8 +393,8 @@ export function ExportPanel({
           Play production
         </button>
       </div>
-      {result && (
-        <div className="tts-stack" role="status">
+      <div className="tts-row tts-export-result" role="status">
+        {result && <>
           <a href={assetUrl(result.path)} download>
             Download export
           </a>
@@ -410,8 +410,8 @@ export function ExportPanel({
             </button>
           )}
           <details><summary>File details</summary><span>{result.bytes} bytes</span><code>{result.sha256}</code></details>
-        </div>
-      )}
+        </>}
+      </div>
       <details className="tts-advanced"><summary>Batch exports</summary><BatchExports key={project.id} takes={takes} compiled={compiled} settings={settings} runtime={runtime} stored={stored} ready={analysisReady} busy={busy} run={run}/></details>
     </form>
   );

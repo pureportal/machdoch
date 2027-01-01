@@ -144,34 +144,96 @@ export const SpeechEditor = forwardRef<SpeechEditorHandle, SpeechEditorProps>(fu
     }),
   ], [script, speakers, diagnostics, outline]);
 
-  return <>
-  {(outline.length > 1 || speakers.length > 1) && <div className="tts-editor-navigation">
-    {outline.length > 0 && <select aria-label="Chapter and scene outline" value="" onChange={event => {
-      const node = outline.find(item => item.id === event.target.value);
-      const view = viewRef.current;
-      if (node && view) { view.dispatch({ selection: { anchor: node.from }, effects: EditorView.scrollIntoView(node.from) }); view.focus(); }
-    }}><option value="">Outline</option>{outline.map(node => <option key={node.id} value={node.id}>{node.value}</option>)}</select>}
-    {speakers.length > 1 && <select aria-label="Jump to speaker" value="" onChange={event => {
-      const view = viewRef.current;
-      if (!view) return;
-      const nodes = script?.nodes.filter(node => node.kind === "speaker" && node.value === event.target.value) ?? [];
-      const node = nodes.find(item => item.from > view.state.selection.main.to) ?? nodes[0];
-      if (node) { view.dispatch({ selection: { anchor: node.from, head: node.to }, effects: EditorView.scrollIntoView(node.from) }); view.focus(); }
-    }}><option value="">Jump to speaker</option>{speakers.map(speaker => <option key={speaker.id} value={speaker.id}>{speaker.name}</option>)}</select>}
-  </div>}
-  <CodeMirror
-    className="tts-code"
-    value={source}
-    extensions={extensions}
-    basicSetup={{ history: false, autocompletion: false, bracketMatching: false, lineNumbers: false, foldGutter: false, highlightActiveLine: false, highlightActiveLineGutter: false }}
-    onCreateEditor={view => { viewRef.current = view; }}
-    onChange={onChange}
-    onUpdate={update => {
-      if (update.selectionSet || update.docChanged) {
-        const range = update.state.selection.main;
-        onSelection({ from: range.from, to: range.to });
-      }
-    }}
-  />
-  </>;
-});
+    return (
+      <div className="tts-code">
+        <CodeMirror
+          value={source}
+          extensions={extensions}
+          basicSetup={{
+            history: false,
+            autocompletion: false,
+            bracketMatching: false,
+            lineNumbers: false,
+            foldGutter: false,
+            highlightActiveLine: false,
+            highlightActiveLineGutter: false,
+          }}
+          onCreateEditor={(view) => {
+            viewRef.current = view;
+          }}
+          onChange={onChange}
+          onUpdate={(update) => {
+            if (update.selectionSet || update.docChanged) {
+              const range = update.state.selection.main;
+              onSelection({ from: range.from, to: range.to });
+            }
+          }}
+        />
+        {(outline.length > 1 || speakers.length > 1) && (
+          <div className="tts-editor-navigation">
+            {outline.length > 0 && (
+              <select
+                aria-label="Chapter and scene outline"
+                value=""
+                onChange={(event) => {
+                  const node = outline.find(
+                    (item) => item.id === event.target.value,
+                  );
+                  const view = viewRef.current;
+                  if (node && view) {
+                    view.dispatch({
+                      selection: { anchor: node.from },
+                      effects: EditorView.scrollIntoView(node.from),
+                    });
+                    view.focus();
+                  }
+                }}
+              >
+                <option value="">Outline</option>
+                {outline.map((node) => (
+                  <option key={node.id} value={node.id}>
+                    {node.value}
+                  </option>
+                ))}
+              </select>
+            )}
+            {speakers.length > 1 && (
+              <select
+                aria-label="Jump to speaker"
+                value=""
+                onChange={(event) => {
+                  const view = viewRef.current;
+                  if (!view) return;
+                  const nodes =
+                    script?.nodes.filter(
+                      (node) =>
+                        node.kind === "speaker" &&
+                        node.value === event.target.value,
+                    ) ?? [];
+                  const node =
+                    nodes.find(
+                      (item) => item.from > view.state.selection.main.to,
+                    ) ?? nodes[0];
+                  if (node) {
+                    view.dispatch({
+                      selection: { anchor: node.from, head: node.to },
+                      effects: EditorView.scrollIntoView(node.from),
+                    });
+                    view.focus();
+                  }
+                }}
+              >
+                <option value="">Jump to speaker</option>
+                {speakers.map((speaker) => (
+                  <option key={speaker.id} value={speaker.id}>
+                    {speaker.name}
+                  </option>
+                ))}
+              </select>
+            )}
+          </div>
+        )}
+      </div>
+    );
+  },
+);

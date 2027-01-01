@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
-import { ArrowLeft, AudioLines, BookOpen, ChevronDown, FileText, FolderOpen, MoreHorizontal, Pause, Play, Redo2, Save, Settings2, SlidersHorizontal, Square, Trash2, Undo2, Users, X } from "lucide-react";
+import { ArrowLeft, AudioLines, BookOpen, ChevronDown, FileText, FolderOpen, History, MoreHorizontal, Pause, Play, Redo2, Save, Settings2, SlidersHorizontal, Square, Trash2, Undo2, Users, X } from "lucide-react";
 import {
   DELIVERY_TAGS, compileSpeechScript, speechRenderSegment, createAudioPlaybackHandle,
   speechContentHash, speechPlayback, createSpeechPlayback, orderedProductionTakes,collectSpeechReferenceAssetIds,speechCastBindings,validateSpeechCastStructure,needsCloudConsent,
@@ -30,7 +30,7 @@ export interface TextToSpeechStudioProps {
 type Panel = "script" | "takes" | "timeline" | "voices" | "profiles" | "dictionaries" | "settings";
 type VoiceTarget = { kind: "new" } | { kind: "speaker"; id: string };
 
-import {Field,errorText,OWNER,type Run} from "./controls.tsx";
+import {Field,MessageRow,errorText,OWNER,type Run} from "./controls.tsx";
 import {useProjects} from "./projects.ts";
 import {ProjectLibrary} from "./project-library.tsx";
 import {CastEditor} from "./cast.tsx";
@@ -83,6 +83,8 @@ export function TextToSpeechStudio({ runtime, assetUrl, onMediaHandoff, openProj
   const [comparisonIds,setComparisonIds]=useState<string[]>([]);
   const history=useProductionHistory(runtime,project,pollKey,comparisonIds,report);
   const {jobs,setJobs,rawTakes,setTakes,queuePaused,setQueuePaused,pollFailed}=history;
+  const unfinishedJob=jobs.find(job=>job.state!=="completed");
+  const [jobsOpen,setJobsOpen]=useState(false);
   const timing = useTiming(runtime, project, rawTakes);
   const takes = timing.takes;
   const [historyOpen,setHistoryOpen]=useState(false);
@@ -107,6 +109,7 @@ export function TextToSpeechStudio({ runtime, assetUrl, onMediaHandoff, openProj
   const [copyTitle,setCopyTitle]=useState("");
   const [projectsOpen, setProjectsOpen] = useState(false);
   useEffect(()=>setCopyOpen(false),[project?.id]);
+  useEffect(()=>{if(panel!=="takes")setJobsOpen(!!unfinishedJob);},[panel,unfinishedJob]);
   const busy = pending > 0;
   const profile = profiles.find(item => item.id === project?.profileId);
   const connection = settings?.connections.find(item => item.backend === profile?.backend);
@@ -218,6 +221,7 @@ export function TextToSpeechStudio({ runtime, assetUrl, onMediaHandoff, openProj
       await speechPlayback.play({owner:OWNER,itemId:`preview:${stored.id}`,open:signal => createSpeechPlayback(runtime,request,signal,{assetUrl,rate:selectedProfile.playbackRate,onCancellationFailure:report})});
     } else await runtime.execute("render",request);
     setPollKey(value => value + 1);
+    setJobsOpen(true);
     setPanel("takes");
   };
 
@@ -285,12 +289,26 @@ export function TextToSpeechStudio({ runtime, assetUrl, onMediaHandoff, openProj
     <header className="tts-header">
       <div className="tts-row"><AudioLines size={22} aria-hidden="true" /><h1>Text to Speech</h1></div>
       <div className="tts-row">
+        {workspace.recovery.length > 0 && <details className="tts-menu tts-recovery" open><summary aria-label="Recovered drafts" title="Recovered drafts"><History size={16} aria-hidden="true" /></summary><div className="tts-menu-content">
+          {workspace.recovery.map(draft => <div key={draft.id} className="tts-row">
+            <span>Unsaved draft · {new Date(draft.savedAt).toLocaleString()}</span>
+            <button disabled={busy || !!workspace.conflict} onClick={() => void run(async () => {
+              if (workspace.saveState !== "Saved" && !window.confirm("Replace your current edits with this recovered draft?")) return;
+              await workspace.recover(draft);
+            })}>Restore draft</button>
+            <button disabled={busy} onClick={() => void run(async () => {
+              if (window.confirm("Permanently delete this unsaved draft?")) await workspace.discardRecovery(draft.id);
+            })}>Delete draft</button>
+          </div>)}
+        </div></details>}
         {project && <button className="tts-project-toggle" aria-expanded={projectsOpen} onClick={() => setProjectsOpen(value => !value)}><FolderOpen size={16} aria-hidden="true" />Projects<ChevronDown size={15} aria-hidden="true" /></button>}
         {project && <><span className="tts-save-state" role="status">{workspace.saveState}</span><button className="tts-icon-button" aria-label="Save" title="Save" disabled={busy || !!workspace.conflict || workspace.saveState === "Saved"} onClick={() => void run(save)}><Save size={16} aria-hidden="true" /></button></>}
       </div>
     </header>
-    {error && <div className="tts-error" role="alert"><span>{error}</span><button className="tts-icon-button" onClick={() => setError(null)} aria-label="Dismiss error" title="Dismiss error"><X size={16} aria-hidden="true" /></button></div>}
-    {workspace.conflict && <div className="tts-conflict" role="alert">
+    <div className="tts-notices">
+    {error && <div className="tts-notice" role="alert"><span>{error}</span><button className="tts-icon-button" onClick={() => setError(null)} aria-label="Dismiss error" title="Dismiss error"><X size={16} aria-hidden="true" /></button></div>}
+    {timing.error && <div className="tts-notice" role="alert"><span>{timing.error}</span><button onClick={timing.reload}>Reload word timing</button></div>}
+    {workspace.conflict && <div className="tts-notice" role="alert">
       <span>This project changed elsewhere.</span>
       <button disabled={busy} onClick={() => void run(async () => {
         if (!window.confirm("Discard your local edits and reload the saved project?")) return;
@@ -308,18 +326,7 @@ export function TextToSpeechStudio({ runtime, assetUrl, onMediaHandoff, openProj
         await workspace.loadProjects({offset:0});
       })}>Save as copy</button>
     </div>}
-    {workspace.recovery.length > 0 && <section className="tts-conflict" aria-label="Recovered drafts">
-      {workspace.recovery.map(draft => <div key={draft.id} className="tts-row">
-        <span>Unsaved draft · {new Date(draft.savedAt).toLocaleString()}</span>
-        <button disabled={busy || !!workspace.conflict} onClick={() => void run(async () => {
-          if (workspace.saveState !== "Saved" && !window.confirm("Replace your current edits with this recovered draft?")) return;
-          await workspace.recover(draft);
-        })}>Restore draft</button>
-        <button disabled={busy} onClick={() => void run(async () => {
-          if (window.confirm("Permanently delete this unsaved draft?")) await workspace.discardRecovery(draft.id);
-        })}>Delete draft</button>
-      </div>)}
-    </section>}
+    </div>
     <div className="tts-layout" data-projects-open={projectsOpen || !project} data-has-project={!!project} data-panel={panel}>
       <ProjectLibrary runtime={runtime} workspace={workspace} run={run} busy={busy} openProject={openProject} onCreated={() => setPanel("script")} />
       <main className="tts-main">
@@ -400,20 +407,19 @@ export function TextToSpeechStudio({ runtime, assetUrl, onMediaHandoff, openProj
                 onSelection={setSelection} onChange={source => edit(value => ({ ...value, source }))} />
             </div>
             {mode === "structured" && <><div className="tts-row"><button onClick={() => setMode("source")}>Source</button></div><StructuredScript key={project.id} script={parsed} source={project.source} onChange={source => edit(value => ({...value, source}))} /></>}
-            {!!diagnostics.length && <ul className="tts-diagnostics">
+            <ul className="tts-diagnostics">
               {diagnostics.map((item, index) => <li key={index}><button onClick={() => {
                 setMode("source");
                 window.requestAnimationFrame(() => editor.current?.focusRange(item));
               }}>{item.message}</button></li>)}
-            </ul>}
+            </ul>
             </div>
             <aside className="tts-generation" aria-label="Voice setup">
             <section className="tts-voice-setup tts-stack">
               <div className="tts-section-heading"><h2>Voice setup</h2><button className="tts-icon-button" aria-label="Edit profiles" onClick={() => setPanel("profiles")}><Settings2 size={16} /></button></div>
-              <Field label="Profile"><select value={availableProfiles.some(item => item.id === project.profileId) ? project.profileId! : ""} onChange={event => edit(value => ({ ...value, profileId: event.target.value || null }))}>
+              <div className="tts-profile-choice">{!settings || availableProfiles.length ? <Field label="Profile"><select value={availableProfiles.some(item => item.id === project.profileId) ? project.profileId! : ""} onChange={event => edit(value => ({ ...value, profileId: event.target.value || null }))}>
                 <option value="">Select profile</option>{availableProfiles.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
-              </select></Field>
-              {!availableProfiles.length && <button onClick={() => setPanel(settings?.connections.some(connection => connection.configured) ? "profiles" : "settings")}><Settings2 size={16} aria-hidden="true" />{settings?.connections.some(connection => connection.configured) ? "Create profile" : "Configure provider"}</button>}
+              </select></Field> : <button onClick={() => setPanel(settings.connections.some(connection => connection.configured) ? "profiles" : "settings")}><Settings2 size={16} aria-hidden="true" />{settings.connections.some(connection => connection.configured) ? "Create profile" : "Configure provider"}</button>}</div>
             </section>
             <CastEditor project={project} edit={edit} profile={profile} runtime={runtime} report={report} voiceLibraryAvailable={!!settings?.connections.some(connection => connection.backend === "fish-cloud" && connection.configured)} chooseVoice={id => { setVoiceTarget(id ? { kind: "speaker", id } : { kind: "new" }); setPanel("voices"); }} />
             </aside>
@@ -423,12 +429,12 @@ export function TextToSpeechStudio({ runtime, assetUrl, onMediaHandoff, openProj
                 <button className="tts-icon-button" aria-label="Preview" title="Preview" disabled={!canGenerate} onClick={() => void run(() => render(true))}><Play size={16} aria-hidden="true" /></button>
               </div>
               <details className="tts-menu tts-render-options"><summary><SlidersHorizontal size={16} aria-hidden="true" />Generation options<ChevronDown size={14} aria-hidden="true" /></summary><div className="tts-menu-content tts-grid">
-              <Field label="Render"><select value={scope} onChange={event => setScope(event.target.value as typeof scope)}>
+              <div className="tts-render-scope"><Field label="Render"><select value={scope} onChange={event => setScope(event.target.value as typeof scope)}>
                 <option value="project">Project</option><option value="chapter">Chapter</option><option value="scene">Scene</option><option value="turn">Turn</option><option value="selection">Selection</option>
               </select></Field>
               {scope !== "project" && scope !== "selection" && <Field label={targetLabel}><select value={chosenTarget?.id??""} onChange={event => setTargetId(event.target.value)}>
                 <option value="">Choose {scope}</option>{targets.filter(target=>target.kind===scope).map(target => <option key={target.id} value={target.id}>{target.title}</option>)}
-              </select></Field>}
+              </select></Field>}</div>
               <Field label="Takes"><input type="number" min={1} step={1} required value={takeCount} onChange={event => setTakeCount(event.target.valueAsNumber)} /></Field>
               <label className="tts-check"><input type="checkbox" checked={reuseCache} onChange={event => setReuseCache(event.target.checked)} />Reuse cache</label>
               </div></details>
@@ -447,7 +453,7 @@ export function TextToSpeechStudio({ runtime, assetUrl, onMediaHandoff, openProj
               }
               edit(() => next);
             }} />
-            <SpeechCreativeTools runtime={runtime} project={project} sentences={analysis.ready ? analysis.sentences : []} onChange={value => edit(() => value)} onPreview={source => render(true,source)}
+            <SpeechCreativeTools runtime={runtime} project={project} report={report} sentences={analysis.ready ? analysis.sentences : []} onChange={value => edit(() => value)} onPreview={source => render(true,source)}
               onJump={offset => { setMode("source");window.requestAnimationFrame(() => editor.current?.focusRange({from:offset,to:offset})); }} />
             <BatchRender runtime={runtime} project={project} profiles={availableProfiles} dictionaries={dictionaries} settings={settings} run={run} busy={busy||!!workspace.conflict} onProjects={()=>workspace.loadProjects({offset:0})} openProject={openProject}/>
             </div></details>
@@ -463,26 +469,25 @@ export function TextToSpeechStudio({ runtime, assetUrl, onMediaHandoff, openProj
               <button disabled={busy || !jobs.some(job => (job.state === "queued" || job.state === "running")&&!job.cancelRequestedAt)} onClick={() => void run(history.cancelAll)}>Cancel all jobs</button>
               {history.moreActive&&!history.activeOnly&&<button onClick={()=>history.showActive(true)}>More active jobs</button>}
             </div></details></div>
-            {(history.jobPage>0||history.moreJobs)&&<nav className="tts-row" aria-label="Job pages"><button disabled={history.loading||history.jobPage===0} onClick={()=>history.setJobPage(value=>value-1)}>Previous jobs</button><span>Page {history.jobPage+1}</span><button disabled={history.loading||!history.moreJobs} onClick={()=>history.setJobPage(value=>value+1)}>Next jobs</button></nav>}
-            {!!jobs.length && <details className="tts-job-history" open={jobs.some(job => job.state !== "completed") ? true : undefined}><summary>Generation jobs · {jobs.length}</summary><ul className="tts-jobs">{jobs.map(job => <li key={job.id}>
+            <details className={jobs.length||jobsOpen?"tts-job-history":"tts-job-history tts-reserved"} open={jobsOpen} onToggle={event=>setJobsOpen(event.currentTarget.open)}><summary>Generation jobs · {jobs.length}{unfinishedJob&&` · ${unfinishedJob.state==="running"&&unfinishedJob.cancelRequestedAt?"Cancelling":unfinishedJob.state} · ${unfinishedJob.completedSegments}/${unfinishedJob.totalSegments}`}</summary>
+              {(history.jobPage>0||history.moreJobs)&&<nav className="tts-row" aria-label="Job pages"><button disabled={history.loading||history.jobPage===0} onClick={()=>history.setJobPage(value=>value-1)}>Previous jobs</button><span>Page {history.jobPage+1}</span><button disabled={history.loading||!history.moreJobs} onClick={()=>history.setJobPage(value=>value+1)}>Next jobs</button></nav>}
+              <ul className="tts-jobs">{jobs.map(job => <li key={job.id}>
               <span>{job.kind==="alignment"?"Word timing · ":""}{job.state==="running"&&job.cancelRequestedAt?"Cancelling":job.state} · {job.completedSegments}/{job.totalSegments}</span>
-              {job.error && <span role="alert">{job.error}</span>}
+              <MessageRow lines={2}>{job.error}</MessageRow>
               <JobUsage usage={job.usage}/>
-              {["failed", "cancelled", "uncertain", "interrupted"].includes(job.state) && <button disabled={busy} onClick={() => void run(async () => {
+              {job.state !== "queued" && job.state !== "running" ? <button className={job.state === "completed" ? "tts-reserved" : undefined} disabled={busy} onClick={() => void run(async () => {
                 if (job.state === "uncertain" && !window.confirm("Retry this uncertain request? The provider may charge for both attempts.")) return;
                 const attempt = await runtime.execute("retry", { jobId: job.id, owner: job.owner, confirmedUncertain: job.state === "uncertain" });
                 setJobs(items => [attempt, ...items]);
-              })}>Retry job</button>}
-              {(job.state === "queued" || job.state === "running") && <button disabled={busy||!!job.cancelRequestedAt} onClick={() => void run(async () => {
+              })}>Retry job</button> : <button disabled={busy||!!job.cancelRequestedAt} onClick={() => void run(async () => {
                 const cancelled = await runtime.execute("cancel", { jobId: job.id, owner: job.owner });
                 setJobs(items => items.map(item => item.id === job.id ? cancelled : item));
               })}>Cancel job</button>}
-            </li>)}</ul></details>}
+            </li>)}</ul></details>
             {!takes.length && <div className="tts-empty"><AudioLines size={32} aria-hidden="true" /><h2>{jobs.some(job => job.state === "running" || job.state === "queued") ? "Audio is being generated…" : "No audio takes yet."}</h2><button onClick={() => setPanel("script")}>Back to script</button></div>}
             {takes.length > 0 && <><ReadingPlayer key={`reading:${project.id}`} project={project} takes={takes} segments={compiled.segments.map(segment=>segment.id)} ready={analysis.ready} visible={panel==="takes"} assetUrl={assetUrl} run={run} busy={busy} rate={profile?.playbackRate??1} onReadingBookmarksChange={bookmarks=>edit(value=>({...value,readingBookmarks:bookmarks}))}/>
             <details className="tts-advanced"><summary>Review tools</summary><div className="tts-stack">
             <ProductionChecks project={project} takes={takes} segments={compiled.segments} runtime={runtime} ready={analysis.ready} busy={busy} run={run} onSeek={(take,seconds)=>audition(take.id,assetUrl(take.asset.path),seconds)}/>
-            {timing.error && <div role="alert">{timing.error}<button onClick={timing.reload}>Reload word timing</button></div>}
             <TranscriptTiming key={`timing:${project.id}`} runtime={runtime} takes={rawTakes} jobs={jobs} settings={settings} selections={project.timingSelections??{}} busy={busy||!!workspace.conflict} run={run} report={report}
               onQueued={()=>setPollKey(value=>value+1)} onSeek={(take,seconds)=>audition(take.id,assetUrl(take.asset.path),seconds)}
               onApply={async(takeId,timingId)=>{const id=project.id;edit(value=>{if(value.id!==id)throw new Error("Reopen the timing project before saving.");const timingSelections={...value.timingSelections};if(timingId)timingSelections[takeId]=timingId;else delete timingSelections[takeId];return {...value,timingSelections};});const stored=await save();if(stored?.id!==id)throw new Error("The timing project changed. Reopen it before retrying.");}}/>
@@ -563,7 +568,7 @@ export function TextToSpeechStudio({ runtime, assetUrl, onMediaHandoff, openProj
       <button aria-label="Stop audio" onClick={() => speechPlayback.stop(OWNER)}><Square size={16} /></button>
       <input aria-label="Playback position" type="range" min={playback.loop?.start??0} max={playback.loop?playback.loop.end-Math.min(0.01,(playback.loop.end-playback.loop.start)/2):playback.duration ?? playback.position} step={0.01} value={playback.position} disabled={!playback.seekable}
         onChange={event => {try{speechPlayback.seek(event.target.valueAsNumber);}catch(error){report(error);}}} />
-      <output>{playback.position.toFixed(1)}{playback.duration !== null ? " / " + playback.duration.toFixed(1) + " s" : " s"}</output>
+      <output style={{ minInlineSize: playback.duration === null ? "7ch" : `${playback.duration.toFixed(1).length * 2 + 5}ch` }}>{playback.position.toFixed(1)}{playback.duration !== null ? " / " + playback.duration.toFixed(1) + " s" : " s"}</output>
       <PlaybackControls state={playback} report={report}/>
       {playback.error && <span role="alert">{playback.error}</span>}
     </footer>}

@@ -7,9 +7,15 @@ function projectSummary(project:SpeechProject):SpeechProjectSummary{const {id,ti
 export function useProjects(runtime: SpeechRuntime, report: (error: unknown) => void) {
   const [project, setProject] = useState<SpeechProject | null>(null);
   const [projects, setProjects] = useState<SpeechProjectSummary[]>([]);
-  const [projectPage,setProjectPage]=useState({offset:0,total:0,limit:PROJECT_PAGE_SIZE});
-  const listing=useRef({search:"",archived:false,offset:0});
-  const listVersion=useRef(0);
+  const [projectPage, setProjectPage] = useState({
+    offset: 0,
+    total: 0,
+    limit: PROJECT_PAGE_SIZE,
+    loaded: false,
+    filtered: false,
+  });
+  const listing = useRef({ search: "", archived: false, offset: 0 });
+  const listVersion = useRef(0);
   const [conflict, setConflict] = useState<SpeechProject | null>(null);
   const [saveState, setSaveState] = useState("Saved");
   const current = useRef<SpeechProject | null>(null);
@@ -21,20 +27,56 @@ export function useProjects(runtime: SpeechRuntime, report: (error: unknown) => 
   const writingDraft = useRef(false);
   const editorId = useRef(crypto.randomUUID());
   const [recovery, setRecovery] = useState<SpeechDraft[]>([]);
-  useEffect(()=>{return()=>{listVersion.current++;};},[runtime]);
-  const loadProjects=useCallback(async(filters:Partial<typeof listing.current>={}):Promise<void>=>{
-    const query={...listing.current,...filters,limit:PROJECT_PAGE_SIZE};const version=++listVersion.current;
-    const page=await runtime.execute("listProjects",query);
-    if(version!==listVersion.current)return;
-    if(page.offset!==query.offset||page.limit!==PROJECT_PAGE_SIZE||!Number.isSafeInteger(page.total)||page.total<0||page.projects.length>PROJECT_PAGE_SIZE)throw new Error("The speech project page is invalid. Reload the project list.");
-    listing.current={search:query.search,archived:query.archived,offset:page.offset};setProjects(page.projects);setProjectPage({offset:page.offset,total:page.total,limit:page.limit});
-  },[runtime]);
-  const persistDraft = useCallback((task: () => Promise<void>) => {
-    const pending = draftQueue.current.catch(() => undefined).then(task);
-    draftQueue.current = pending;
-    void pending.catch(report);
-    return pending;
-  }, [report]);
+  useEffect(() => {
+    return () => {
+      listVersion.current++;
+    };
+  }, [runtime]);
+  const loadProjects = useCallback(
+    async (filters: Partial<typeof listing.current> = {}): Promise<void> => {
+      const query = {
+        ...listing.current,
+        ...filters,
+        limit: PROJECT_PAGE_SIZE,
+      };
+      const version = ++listVersion.current;
+      const page = await runtime.execute("listProjects", query);
+      if (version !== listVersion.current) return;
+      if (
+        page.offset !== query.offset ||
+        page.limit !== PROJECT_PAGE_SIZE ||
+        !Number.isSafeInteger(page.total) ||
+        page.total < 0 ||
+        page.projects.length > PROJECT_PAGE_SIZE
+      )
+        throw new Error(
+          "The speech project page is invalid. Reload the project list.",
+        );
+      listing.current = {
+        search: query.search,
+        archived: query.archived,
+        offset: page.offset,
+      };
+      setProjects(page.projects);
+      setProjectPage({
+        offset: page.offset,
+        total: page.total,
+        limit: page.limit,
+        loaded: true,
+        filtered: !!query.search || query.archived,
+      });
+    },
+    [runtime],
+  );
+  const persistDraft = useCallback(
+    (task: () => Promise<void>) => {
+      const pending = draftQueue.current.catch(() => undefined).then(task);
+      draftQueue.current = pending;
+      void pending.catch(report);
+      return pending;
+    },
+    [report],
+  );
 
   const install = useCallback((value: SpeechProject | null) => {
     current.current = value;

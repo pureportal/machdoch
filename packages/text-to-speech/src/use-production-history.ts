@@ -3,7 +3,7 @@ import {resolveSpeechProjectTakes,speechProjectTakeIds,type SpeechJob,type Speec
 
 const PAGE_SIZE=20;
 const ACTIVE_STATES:Array<SpeechJob["state"]>=["queued","running"];
-type HistoryPage={key:string;jobs:SpeechJob[];active:SpeechJob[];takes:SpeechTake[];moreJobs:boolean;moreActive:boolean;moreTakes:boolean};
+type HistoryPage={projectId:string;key:string;jobs:SpeechJob[];active:SpeechJob[];takes:SpeechTake[];moreJobs:boolean;moreActive:boolean;moreTakes:boolean};
 
 export function useProductionHistory(runtime:SpeechRuntime,project:SpeechProject|null,pollKey:number,comparisonIds:string[],report:(error:unknown)=>void){
   const [jobPage,setJobPage]=useState(0);
@@ -38,7 +38,7 @@ export function useProductionHistory(runtime:SpeechRuntime,project:SpeechProject
           runtime.execute("queue",{}),
         ]);
         if(disposed)return;
-        setPage({key,jobs:jobs.slice(0,PAGE_SIZE),active:active.slice(0,PAGE_SIZE),takes:takes.slice(0,PAGE_SIZE),moreJobs:jobs.length>PAGE_SIZE,moreTakes:takes.length>PAGE_SIZE,moreActive:active.length>PAGE_SIZE});
+        setPage({projectId,key,jobs:jobs.slice(0,PAGE_SIZE),active:active.slice(0,PAGE_SIZE),takes:takes.slice(0,PAGE_SIZE),moreJobs:jobs.length>PAGE_SIZE,moreTakes:takes.length>PAGE_SIZE,moreActive:active.length>PAGE_SIZE});
         setQueuePaused(queue.paused);
         timer=window.setTimeout(()=>void poll(),1800);
       }catch(error){if(!disposed){setPollFailed(true);report(error);}}
@@ -46,7 +46,7 @@ export function useProductionHistory(runtime:SpeechRuntime,project:SpeechProject
     void poll();
     return ()=>{disposed=true;window.clearTimeout(timer);};
   },[runtime,projectId,key,jobPage,takePage,activeOnly,pollKey,report]);
-  const visible=page?.key===key?page:null;
+  const visible=page?.projectId===projectId?page:null;
   const jobs=useMemo(()=>[...new Map([...(visible?.active??[]),...(visible?.jobs??[])].map(job=>[job.id,job])).values()],[visible]);
   const rawTakes=useMemo(()=>[...new Map([...(pinned?.key===pinnedKey?pinned.takes:[]),...(visible?.takes??[])].map(take=>[take.id,take])).values()],[pinned,pinnedKey,visible]);
   const setTakes=useCallback((update:SetStateAction<SpeechTake[]>)=>{
@@ -76,5 +76,5 @@ export function useProductionHistory(runtime:SpeechRuntime,project:SpeechProject
     if(failures.length)throw new Error(`${failures.length} job cancellations failed: ${failures[0]}`);
   };
   return {jobs,rawTakes,visibleTakeIds:new Set(visible?.takes.map(take=>take.id)??[]),setJobs,setTakes,queuePaused,setQueuePaused,pollFailed,jobPage,setJobPage,takePage,setTakePage,activeOnly,
-    showActive:(value:boolean)=>{setJobPage(0);setActiveOnly(value);},moreJobs:visible?.moreJobs??false,moreTakes:visible?.moreTakes??false,moreActive:visible?.moreActive??false,loading:!visible,cancelAll};
+    showActive:(value:boolean)=>{setJobPage(0);setActiveOnly(value);},moreJobs:visible?.moreJobs??false,moreTakes:visible?.moreTakes??false,moreActive:visible?.moreActive??false,loading:page?.key!==key,cancelAll};
 }
