@@ -2,6 +2,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { MediaStudioState } from "../../../core/media/contracts.js";
 import { saveMediaStudioState } from "./media-studio-store";
 
+const SAVE_RETRY_MS = 5_000;
+
 export function useMediaStudioAutosave(
   state: MediaStudioState,
   enabled: boolean,
@@ -10,6 +12,7 @@ export function useMediaStudioAutosave(
   const pending = useRef<MediaStudioState | null>(null);
   const sequence = useRef(0);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const mounted = useRef(false);
   const latest = useRef(state);
   latest.current = state;
 
@@ -24,12 +27,15 @@ export function useMediaStudioAutosave(
       await saveMediaStudioState(value);
       if (saving === sequence.current) setError(null);
     } catch (failure: unknown) {
-      if (saving === sequence.current) {
-        setError(
-          failure instanceof Error
-            ? failure.message
-            : "Media Studio settings could not be saved.",
-        );
+      if (saving !== sequence.current) return;
+      setError(
+        failure instanceof Error
+          ? failure.message
+          : "Media Studio settings could not be saved.",
+      );
+      if (mounted.current && pending.current === null) {
+        pending.current = value;
+        timer.current = setTimeout(() => void flush(), SAVE_RETRY_MS);
       }
     }
   }, []);
@@ -44,9 +50,11 @@ export function useMediaStudioAutosave(
   }, [enabled, flush, state]);
 
   useEffect(() => {
+    mounted.current = true;
     const save = () => void flush();
     window.addEventListener("pagehide", save);
     return () => {
+      mounted.current = false;
       window.removeEventListener("pagehide", save);
       save();
     };

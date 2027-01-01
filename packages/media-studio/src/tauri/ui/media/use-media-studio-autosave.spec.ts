@@ -89,3 +89,14 @@ it("surfaces save failures and retries the latest settings", async () => {
   expect(view.result.current.error).toBeNull();
   expect(saveMediaStudioState).toHaveBeenLastCalledWith(edited);
 });
+
+it("saves again on its own after a failed save", async () => {
+  vi.mocked(saveMediaStudioState).mockRejectedValueOnce(new Error("Offline"));
+  const view = renderHook(() => useMediaStudioAutosave(edited, true));
+  await act(() => vi.advanceTimersByTimeAsync(250));
+  expect(view.result.current.error).toBe("Offline");
+  await act(() => vi.runAllTimersAsync());
+  expect(view.result.current.error).toBeNull();
+  expect(saveMediaStudioState).toHaveBeenCalledTimes(2);
+  expect(saveMediaStudioState).toHaveBeenLastCalledWith(edited);
+});

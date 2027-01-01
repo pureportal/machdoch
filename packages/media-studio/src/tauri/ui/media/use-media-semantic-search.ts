@@ -34,7 +34,12 @@ export const useMediaSemanticSearch = (query: string): MediaSemanticSearch => {
         (error: unknown) => {
           console.error("Semantic media search failed", error);
           if (active)
-            setResult({ query: trimmed, assetIds: NO_MATCHES, pending: 0 });
+            setResult((current) => ({
+              query: trimmed,
+              assetIds:
+                current.query === trimmed ? current.assetIds : NO_MATCHES,
+              pending: 0,
+            }));
         },
       );
     };

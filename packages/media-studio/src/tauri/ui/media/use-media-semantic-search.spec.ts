@@ -48,6 +48,17 @@ describe("semantic media search", () => {
     expect(result.current).toEqual({ assetIds: [], searching: false });
   });
 
+  it("keeps the matches it already found when indexing updates fail", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    api.search
+      .mockResolvedValueOnce({ assetIds: ["cat"], pending: 1 })
+      .mockRejectedValueOnce(new Error("Offline"));
+    const { result } = renderHook(() => useMediaSemanticSearch("animals"));
+    await act(() => vi.advanceTimersByTimeAsync(400));
+    await act(() => vi.advanceTimersByTimeAsync(2000));
+    expect(result.current).toEqual({ assetIds: ["cat"], searching: false });
+  });
+
   it("stops polling when the query changes", async () => {
     api.search.mockResolvedValue({ assetIds: [], pending: 5 });
     const { result, rerender } = renderHook(

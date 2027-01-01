@@ -14,21 +14,23 @@ export interface MediaViewerSceneHandle {
 }
 
 const createScene = async ({
-  asset,
+  assetId,
+  kind,
   container,
   inputCamera,
   onInteraction,
 }: {
-  asset: MediaAssetRecord;
+  assetId: string;
+  kind: MediaAssetRecord["kind"];
   container: HTMLElement;
   inputCamera: MediaSplatInputCamera | null;
   onInteraction: () => void;
 }): Promise<MediaViewerSceneHandle> => {
-  if (asset.kind === "mesh") {
-    const [bytes, module] = await Promise.all([readMediaMesh(asset.id), import("./media-mesh-scene")]);
+  if (kind === "mesh") {
+    const [bytes, module] = await Promise.all([readMediaMesh(assetId), import("./media-mesh-scene")]);
     return module.createMediaMeshScene({ container, bytes, autoRotate: true, onInteraction });
   }
-  const [bytes, module] = await Promise.all([readMediaSplat(asset.id), import("./media-splat-scene")]);
+  const [bytes, module] = await Promise.all([readMediaSplat(assetId), import("./media-splat-scene")]);
   return module.createMediaSplatScene({ container, bytes, inputCamera, autoRotate: true, onInteraction });
 };
 
@@ -63,6 +65,7 @@ export const Media3dViewer = ({
   const camera = inputCamera(asset);
   const cameraRef = useRef(camera);
   cameraRef.current = camera;
+  const { id: assetId, kind } = asset;
 
   useEffect(() => {
     const container = canvasRef.current;
@@ -71,7 +74,8 @@ export const Media3dViewer = ({
     setState("loading");
     setAutoRotate(true);
     void createScene({
-      asset,
+      assetId,
+      kind,
       container,
       inputCamera: cameraRef.current,
       onInteraction: () => {
@@ -95,7 +99,7 @@ export const Media3dViewer = ({
       sceneRef.current?.dispose();
       sceneRef.current = null;
     };
-  }, [asset, attempt]);
+  }, [assetId, kind, attempt]);
 
   const toggleRotation = useCallback(() => {
     setAutoRotate((current) => {
