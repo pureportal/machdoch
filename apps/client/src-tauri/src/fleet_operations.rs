@@ -9,10 +9,13 @@ use serde::Deserialize;
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 use tauri::{Listener, Manager};
+use tokio::sync::Semaphore;
 
 const MAX_OPERATIONS: usize = 128;
-const MAX_ACTIVE: usize = 8;
+const MAX_ACTIVE_WORK: usize = 8;
+const MAX_ACTIVE_CONTROL: usize = 16;
 const MAX_RESULT_BYTES: usize = 64 * 1024 * 1024;
+const MAX_RETAINED_BYTES: usize = 128 * 1024 * 1024;
 const CHUNK_BYTES: usize = 262_144;
 
 #[derive(Clone, Copy, serde::Serialize)]
@@ -47,6 +50,7 @@ enum Request {
 }
 
 struct Operation {
+    control: bool,
     digest: Vec<u8>,
     result: Option<Result<String, Value>>,
     touched: Instant,
@@ -59,11 +63,63 @@ struct Inner {
     cursor: u64,
 }
 
-#[derive(Default, Clone)]
-pub(crate) struct FleetOperationState(Arc<Mutex<Inner>>);
+#[derive(Clone)]
+pub(crate) struct FleetOperationState {
+    inner: Arc<Mutex<Inner>>,
+    control_slots: Arc<Semaphore>,
+}
+
+impl Default for FleetOperationState {
+    fn default() -> Self {
+        Self {
+            inner: Arc::default(),
+            control_slots: Arc::new(Semaphore::new(MAX_ACTIVE_CONTROL)),
+        }
+    }
+}
+
+impl Inner {
+    fn reserve(&mut self, control: bool) -> bool {
+        let active_work = self
+            .operations
+            .values()
+            .filter(|operation| operation.result.is_none() && !operation.control)
+            .count();
+        if !control && active_work >= MAX_ACTIVE_WORK {
+            return false;
+        }
+        self.operations.len() < MAX_OPERATIONS || self.remove_oldest_result()
+    }
+
+    fn remove_oldest_result(&mut self) -> bool {
+        let oldest = self
+            .operations
+            .iter()
+            .filter(|(_, operation)| operation.result.is_some())
+            .min_by_key(|(_, operation)| operation.touched)
+            .map(|(id, _)| id.clone());
+        oldest.is_some_and(|id| self.operations.remove(&id).is_some())
+    }
+
+    fn retained_bytes(&self) -> usize {
+        self.operations
+            .values()
+            .filter_map(|operation| operation.result.as_ref()?.as_ref().ok())
+            .map(String::len)
+            .sum()
+    }
+
+    fn complete(&mut self, id: &str, result: Result<String, Value>) {
+        let bytes = result.as_ref().map_or(0, String::len);
+        while self.retained_bytes() + bytes > MAX_RETAINED_BYTES && self.remove_oldest_result() {}
+        if let Some(operation) = self.operations.get_mut(id) {
+            operation.result = Some(result);
+            operation.touched = Instant::now();
+        }
+    }
+}
 
 pub(crate) fn initialize(app: &tauri::AppHandle) {
-    crate::fleet_control::workspace_terminal::initialize(app);
     for name in [
         "media-import-progress",
         "media-civitai-download-progress",
@@ -80,7 +136,7 @@ pub(crate) fn initialize(app: &tauri::AppHandle) {
             if event.payload().len() > 16_384 {
                 return;
             }
-            let Ok(mut inner) = state.0.lock() else {
+            let Ok(mut inner) = state.inner.lock() else {
                 return;
             };
             inner.cursor += 1;
@@ -90,6 +146,36 @@ pub(crate) fn initialize(app: &tauri::AppHandle) {
                 inner.events.pop_front();
             }
         });
+    }
+}
+
+fn is_control(domain: OperationDomain, command: &str, args: &Value) -> bool {
+    match domain {
+        OperationDomain::Instructions
+        | OperationDomain::Workspace
+        | OperationDomain::DeviceSettings => true,
+        OperationDomain::Ralph => command != "run_ralph_command",
+        OperationDomain::Scheduler => !matches!(
+            args.pointer("/request/arguments/0").and_then(Value::as_str),
+            Some("trigger" | "retry" | "run-due")
+        ),
+        OperationDomain::Speech => false,
+        OperationDomain::Media => ![
+            "media_analyze_",
+            "media_auto_tag_",
+            "media_create_pose_",
+            "media_download_",
+            "media_execute_",
+            "media_generate_",
+            "media_import_",
+            "media_inspect_",
+            "media_install_",
+            "media_refmod_",
+            "media_transform_",
+            "run_media_flow_agent",
+        ]
+        .iter()
+        .any(|prefix| command.starts_with(prefix)),
     }
 }
 
@@ -109,7 +195,7 @@ fn handle_request(
         serde_json::from_value(request).map_err(|error| json!(error.to_string()))?;
     let state = app.state::<FleetOperationState>();
     let mut inner = state
-        .0
+        .inner
         .lock()
         .map_err(|_| json!("Remote state is unavailable."))?;
     inner.operations.retain(|_, operation| {
@@ -171,30 +257,8 @@ fn handle_request(
                 operation.touched = Instant::now();
                 return Ok(json!({ "state": "pending" }));
             }
-            let control = matches!(
-                domain,
-                OperationDomain::Instructions
-                    | OperationDomain::Workspace
-                    | OperationDomain::DeviceSettings
-            ) || matches!(domain, OperationDomain::Ralph)
-                && command != "run_ralph_command"
-                || matches!(domain, OperationDomain::Scheduler)
-                    && !matches!(
-                        args.pointer("/request/arguments/0").and_then(Value::as_str),
-                        Some("trigger" | "retry" | "run-due")
-                    )
-                || ["media_cancel_", "media_get_", "media_list_", "media_read_"]
-                    .iter()
-                    .any(|prefix| command.starts_with(prefix));
-            let active_limit = if control { MAX_ACTIVE + 8 } else { MAX_ACTIVE };
-            if inner.operations.len() >= MAX_OPERATIONS
-                || inner
-                    .operations
-                    .values()
-                    .filter(|op| op.result.is_none())
-                    .count()
-                    >= active_limit
-            {
+            let control = is_control(domain, &command, &args);
+            if !inner.reserve(control) {
                 return Err(json!(
                     "Remote operation queue is full. Wait for an operation to finish."
                 ));
@@ -202,15 +266,22 @@ fn handle_request(
             inner.operations.insert(
                 id.clone(),
                 Operation {
+                    control,
                     digest,
                     result: None,
                     touched: Instant::now(),
                 },
             );
-            let shared = state.0.clone();
+            let shared = state.inner.clone();
+            let control_slots = state.control_slots.clone();
             let app = app.clone();
             let operation_id = id.clone();
             tauri::async_runtime::spawn(async move {
+                let _slot = if control {
+                    control_slots.acquire_owned().await.ok()
+                } else {
+                    None
+                };
                 let worker = tauri::async_runtime::spawn(async move {
                     match domain {
                         OperationDomain::Speech => {
@@ -238,9 +309,15 @@ fn handle_request(
                             )
                             .await
                         }
-                        OperationDomain::Media => {
-                            crate::media::fleet_dispatch::invoke(app, command, args).await
-                        }
+                        OperationDomain::Media => tauri::async_runtime::spawn_blocking(move || {
+                            tauri::async_runtime::block_on(Box::pin(
+                                crate::media::fleet_dispatch::invoke(app, command, args),
+                            ))
+                        })
+                        .await
+                        .unwrap_or_else(|error| {
+                            Err(json!(format!("Remote worker failed: {error}")))
+                        }),
                     }
                 });
                 let result = match worker.await {
@@ -255,30 +332,7 @@ fn handle_request(
                     Err(error) => Err(json!(format!("Remote worker failed: {error}"))),
                 };
                 if let Ok(mut inner) = shared.lock() {
-                    let retained_bytes: usize = inner
-                        .operations
-                        .values()
-                        .filter_map(|op| {
-                            op.result
-                                .as_ref()
-                                .and_then(|value| value.as_ref().ok())
-                                .map(String::len)
-                        })
-                        .sum();
-                    let result = if result
-                        .as_ref()
-                        .is_ok_and(|value| retained_bytes + value.len() > 128 * 1024 * 1024)
-                    {
-                        Err(json!(
-                            "Remote result storage is full. Finish reading pending operations."
-                        ))
-                    } else {
-                        result
-                    };
-                    if let Some(operation) = inner.operations.get_mut(&id) {
-                        operation.result = Some(result);
-                        operation.touched = Instant::now();
-                    }
+                    inner.complete(&id, result);
                 }
             });
             Ok(json!({ "state": "pending" }))
@@ -312,5 +366,101 @@ fn handle_request(
                 OperationDomain::Workspace | OperationDomain::Instructions => false,
             }).map(|(_, name, payload)| json!({ "name": name, "payload": payload })).collect::<Vec<_>>()
         })),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn operation(control: bool, result: Option<Result<String, Value>>) -> Operation {
+        Operation {
+            control,
+            digest: Vec::new(),
+            result,
+            touched: Instant::now(),
+        }
+    }
+
+    fn active(count: usize, control: bool) -> Inner {
+        Inner {
+            operations: (0..count)
+                .map(|index| (format!("active-{index}"), operation(control, None)))
+                .collect(),
+            ..Inner::default()
+        }
+    }
+
+    #[test]
+    fn waiting_refreshes_are_queued_and_leave_room_for_generation() {
+        let mut refreshes = active(MAX_ACTIVE_CONTROL * 2, true);
+        assert!(refreshes.reserve(true));
+        assert!(refreshes.reserve(false));
+    }
+
+    #[test]
+    fn running_generations_leave_room_for_status_and_cancellation() {
+        let mut generations = active(MAX_ACTIVE_WORK, false);
+        assert!(!generations.reserve(false));
+        assert!(generations.reserve(true));
+    }
+
+    #[test]
+    fn abandoned_results_make_room_oldest_first() {
+        let mut inner = active(MAX_OPERATIONS - 2, true);
+        for id in ["older", "newer"] {
+            inner
+                .operations
+                .insert(id.into(), operation(true, Some(Ok(String::new()))));
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        assert!(inner.reserve(true));
+        assert!(!inner.operations.contains_key("older"));
+        assert!(inner.operations.contains_key("newer"));
+        inner
+            .operations
+            .insert("latest".into(), operation(true, None));
+        assert!(inner.reserve(true));
+        inner
+            .operations
+            .insert("last".into(), operation(true, None));
+        assert!(!inner.reserve(true));
+    }
+
+    #[test]
+    fn a_new_result_replaces_abandoned_results_when_storage_is_full() {
+        let mut inner = active(1, true);
+        inner.operations.insert(
+            "abandoned".into(),
+            operation(true, Some(Ok("x".repeat(MAX_RETAINED_BYTES)))),
+        );
+        inner.complete("active-0", Ok("result".into()));
+        assert!(!inner.operations.contains_key("abandoned"));
+        assert_eq!(
+            inner.operations["active-0"].result,
+            Some(Ok("result".to_string()))
+        );
+    }
+
+    #[test]
+    fn only_long_media_commands_count_as_work() {
+        for command in [
+            "media_cancel_run",
+            "media_discover_workspace_models",
+            "media_get_model_catalog",
+            "media_initialize_runtime",
+            "media_list_run_page",
+            "media_write_studio_state",
+            "media_write_transfer",
+        ] {
+            assert!(is_control(OperationDomain::Media, command, &Value::Null));
+        }
+        for command in [
+            "media_generate_images",
+            "media_import_asset",
+            "media_execute_workflow",
+        ] {
+            assert!(!is_control(OperationDomain::Media, command, &Value::Null));
+        }
     }
 }
