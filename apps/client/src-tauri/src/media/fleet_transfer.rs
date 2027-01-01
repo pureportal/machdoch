@@ -4,11 +4,13 @@ use std::{
     collections::HashMap,
     fs::{self, OpenOptions},
     io::{Read, Seek, SeekFrom, Write},
-    path::PathBuf,
+    path::{Path, PathBuf},
     sync::Mutex,
     time::{Duration, Instant},
 };
 use tauri::Manager;
+
+const ORPHAN_AGE: Duration = Duration::from_secs(24 * 3600);
 
 struct Transfer {
     path: PathBuf,
@@ -41,6 +43,28 @@ pub(crate) fn require_transfer_path(
     Ok(())
 }
 
+fn remove_orphans(
+    root: &Path,
+    transfers: &HashMap<String, Transfer>,
+    minimum_age: Duration,
+) -> std::io::Result<()> {
+    for entry in fs::read_dir(root)? {
+        let entry = entry?;
+        let path = entry.path();
+        let metadata = entry.metadata()?;
+        let abandoned = metadata.is_file()
+            && metadata
+                .modified()?
+                .elapsed()
+                .is_ok_and(|age| age >= minimum_age)
+            && !transfers.values().any(|transfer| transfer.path == path);
+        if abandoned {
+            fs::remove_file(path)?;
+        }
+    }
+    Ok(())
+}
+
 pub(super) fn execute(app: &tauri::AppHandle, command: &str, args: &Value) -> Result<Value, Value> {
     execute_inner(app, command, args).map_err(|error| json!(error))
 }
@@ -70,7 +94,9 @@ fn execute_inner(app: &tauri::AppHandle, command: &str, args: &Value) -> Result<
     for id in expired {
         if let Some(item) = transfers.remove(&id) {
             if item.path.exists() {
-                fs::remove_file(&item.path).map_err(|error| error.to_string())?;
+                if let Err(error) = fs::remove_file(&item.path) {
+                    eprintln!("Could not remove an expired transfer: {error}");
+                }
             }
         }
     }
@@ -99,6 +125,9 @@ fn execute_inner(app: &tauri::AppHandle, command: &str, args: &Value) -> Result<
             .ok_or("Media directory is unavailable.")?
             .join("fleet-transfers");
         fs::create_dir_all(&root).map_err(|error| error.to_string())?;
+        if let Err(error) = remove_orphans(&root, &transfers, ORPHAN_AGE) {
+            eprintln!("Could not remove abandoned transfers: {error}");
+        }
         let path = root.join(format!("{id}-{name}"));
         match args.get("direction").and_then(Value::as_str) {
             Some("upload") => {
@@ -181,5 +210,35 @@ fn execute_inner(app: &tauri::AppHandle, command: &str, args: &Value) -> Result<
         )
     } else {
         Err("Unknown file transfer operation.".into())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn abandoned_files_are_removed_without_touching_active_transfers() {
+        let root =
+            std::env::temp_dir().join(format!("machdoch-fleet-transfers-{}", std::process::id()));
+        fs::create_dir(&root).unwrap();
+        let active = root.join("active.png");
+        let abandoned = root.join("abandoned.png");
+        fs::write(&active, b"active").unwrap();
+        fs::write(&abandoned, b"abandoned").unwrap();
+        let transfers = HashMap::from([(
+            "active".to_string(),
+            Transfer {
+                path: active.clone(),
+                download: false,
+                touched: Instant::now(),
+            },
+        )]);
+        remove_orphans(&root, &transfers, ORPHAN_AGE).unwrap();
+        assert!(abandoned.exists());
+        remove_orphans(&root, &transfers, Duration::ZERO).unwrap();
+        assert!(active.exists());
+        assert!(!abandoned.exists());
+        fs::remove_dir_all(root).unwrap();
     }
 }
