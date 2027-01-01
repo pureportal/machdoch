@@ -20,6 +20,7 @@ import {
   createWorkspaceInstructionLifecycle,
   useInstructionManagement,
 } from "@machdoch/client-ui/instructions";
+import { FloatingNotification } from "@machdoch/media-studio/tauri/ui/components/ui/notification.js";
 import { TooltipProvider } from "@machdoch/media-studio/tauri/ui/components/ui/tooltip.js";
 import { CommandProvider } from "@machdoch/media-studio/tauri/ui/commands/command-context.js";
 import { WorkspaceManager } from "../ui/workspace-management/workspace-manager";
@@ -350,10 +351,8 @@ function FleetWorkspaces(): React.ReactElement {
   return (
     <TooltipProvider delayDuration={300}>
       <CommandProvider activeView="workspaces" runtime="browser">
-        {error ? (
-          <div role="alert" className="p-4 text-sm text-rose-300">
-            {error}
-          </div>
+        {ready && error ? (
+          <FloatingNotification tone="error">{error}</FloatingNotification>
         ) : null}
         {ready && snapshot?.shell?.workspaceToolsMode === "library" ? (
           <WorkspaceLibraryView
@@ -371,9 +370,13 @@ function FleetWorkspaces(): React.ReactElement {
             onChooseDirectory={picker.chooseDirectory}
             onSelectedWorkspaceChange={selectWorkspace}
           />
-        ) : !error ? (
+        ) : error ? (
+          <div role="alert" className="p-4 text-sm text-rose-300">
+            {error}
+          </div>
+        ) : (
           <LoadingState label="Loading workspaces…" />
-        ) : null}
+        )}
         {picker.dialog}
       </CommandProvider>
     </TooltipProvider>

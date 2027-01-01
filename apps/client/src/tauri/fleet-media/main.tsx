@@ -11,6 +11,7 @@ import {
 } from "@machdoch/media-studio/fleet-transport.js";
 import { configureRemoteMediaPlatform } from "@machdoch/media-studio/tauri/ui/media/media-platform.js";
 import { MediaStudio } from "@machdoch/media-studio/tauri/ui/media/media-studio.js";
+import { FloatingNotification } from "@machdoch/media-studio/tauri/ui/components/ui/notification.js";
 import { TooltipProvider } from "@machdoch/media-studio/tauri/ui/components/ui/tooltip.js";
 import { CommandProvider } from "@machdoch/media-studio/tauri/ui/commands/command-context.js";
 import { api, jsonBody } from "@machdoch/product-ui/fleet-api";
@@ -22,6 +23,7 @@ import "./styles.css";
 const instanceId = new URLSearchParams(window.location.search).get("instance");
 if (!instanceId) throw new Error("Select a connected instance.");
 const basePath = `/api/instances/${encodeURIComponent(instanceId)}/product`;
+const SNAPSHOT_FAILURES_BEFORE_NOTICE = 3;
 const downloadListeners = new Set<
   (progress: MediaDownloadProgress | null) => void
 >();
@@ -126,17 +128,25 @@ function FleetMediaStudio(): React.ReactElement {
   }, []);
   useEffect(() => {
     const controller = new AbortController();
+    let loaded = false;
+    let failures = 0;
     const stop = pollWhileVisible(async () => {
       try {
         const result = productSnapshotSchema.parse(
           await api(`${basePath}/snapshot`, { signal: controller.signal }),
         );
         if (!controller.signal.aborted) {
+          loaded = true;
+          failures = 0;
           setSnapshot(result);
           setError(null);
         }
       } catch (cause) {
-        if (!controller.signal.aborted)
+        failures += 1;
+        if (
+          !controller.signal.aborted &&
+          (!loaded || failures >= SNAPSHOT_FAILURES_BEFORE_NOTICE)
+        )
           setError(cause instanceof Error ? cause.message : String(cause));
       }
     }, 5_000);
@@ -149,10 +159,8 @@ function FleetMediaStudio(): React.ReactElement {
   return (
     <TooltipProvider delayDuration={300}>
       <CommandProvider activeView="media" runtime="browser">
-        {error ? (
-          <div role="alert" className="px-4 py-2 text-sm text-rose-300">
-            {error}
-          </div>
+        {shell && error ? (
+          <FloatingNotification tone="error">{error}</FloatingNotification>
         ) : null}
         {shell ? (
           <MediaStudio
@@ -186,6 +194,10 @@ function FleetMediaStudio(): React.ReactElement {
               );
             }}
           />
+        ) : error ? (
+          <div role="alert" className="px-4 py-2 text-sm text-rose-300">
+            {error}
+          </div>
         ) : (
           <LoadingState label="Loading Media Studio…" />
         )}

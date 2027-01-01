@@ -14,6 +14,7 @@ import {
 import { createFleetMediaTransport } from "@machdoch/media-studio/fleet-transport.js";
 import { configureRemoteMediaPlatform } from "@machdoch/media-studio/tauri/ui/media/media-platform.js";
 import { api, jsonBody } from "@machdoch/product-ui/fleet-api";
+import { FloatingNotification } from "@machdoch/media-studio/tauri/ui/components/ui/notification.js";
 import { TooltipProvider } from "@machdoch/media-studio/tauri/ui/components/ui/tooltip.js";
 import { CommandProvider } from "@machdoch/media-studio/tauri/ui/commands/command-context.js";
 import { RalphApp } from "../ui/ralph/ralph-app";
@@ -105,10 +106,8 @@ function FleetRalph(): React.ReactElement {
   return (
     <TooltipProvider delayDuration={300}>
       <CommandProvider activeView="ralph" runtime="browser">
-        {error ? (
-          <div role="alert" className="px-4 py-2 text-sm text-rose-300">
-            {error}
-          </div>
+        {snapshot && error ? (
+          <FloatingNotification tone="error">{error}</FloatingNotification>
         ) : null}
         {shell && composer && isConfiguredModelProvider(composer.provider) ? (
           <RalphApp
@@ -140,9 +139,13 @@ function FleetRalph(): React.ReactElement {
               ),
             ]}
           />
-        ) : !error ? (
+        ) : error && !snapshot ? (
+          <div role="alert" className="px-4 py-2 text-sm text-rose-300">
+            {error}
+          </div>
+        ) : (
           <LoadingState label="Loading RALPH…" />
-        ) : null}
+        )}
       </CommandProvider>
     </TooltipProvider>
   );

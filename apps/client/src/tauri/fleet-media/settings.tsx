@@ -135,9 +135,6 @@ function DeviceSettings({
   if (platform) platform.workspaceRoot = workspaceRoot;
   return (
     <>
-      {(!voice.preferences || !appearance.settings) && loadError ? (
-        <SettingsError message={loadError} />
-      ) : null}
       {voice.preferences && appearance.settings ? (
         <Dialog open>
           <SettingsDialog
@@ -171,6 +168,8 @@ function DeviceSettings({
             )}
           />
         </Dialog>
+      ) : loadError ? (
+        <SettingsError message={loadError} />
       ) : (
         <LoadingState label="Loading settings…" />
       )}
