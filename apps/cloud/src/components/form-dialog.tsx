@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { FormMessage } from "@/components/form-message";
+import { StableText } from "@/components/stable-text";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -16,10 +18,12 @@ export function FormDialog({
   onOpenChange,
   title,
   submitLabel,
+  submitLabels = [submitLabel],
   onSubmit,
   children,
   focusWhenOpenerRemoved,
   submitDisabled = false,
+  message,
   pendingLabel = "Saving…",
   size = "lg",
 }: {
@@ -27,21 +31,26 @@ export function FormDialog({
   onOpenChange: (open: boolean) => void;
   title: string;
   submitLabel: string;
-  onSubmit: (form: FormData) => Promise<void>;
+  submitLabels?: readonly string[];
+  onSubmit: (form: FormData) => Promise<void | false>;
   children: React.ReactNode;
   focusWhenOpenerRemoved?: React.RefObject<HTMLElement | null>;
   submitDisabled?: boolean;
+  message?: React.ReactNode;
   pendingLabel?: string;
   size?: DialogSize;
 }): React.ReactElement {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
   const submitting = useRef(false);
+  const submitted = useRef(false);
   const returnFocus = useRef<HTMLElement | null>(null);
   const submit = useRef<HTMLButtonElement>(null);
   useEffect(() => {
-    if (!pending && error) submit.current?.focus({ preventScroll: true });
-  }, [error, pending]);
+    if (pending || !submitted.current) return;
+    submitted.current = false;
+    if (open) submit.current?.focus({ preventScroll: true });
+  }, [open, pending]);
   return (
     <Dialog
       open={open}
@@ -84,11 +93,14 @@ export function FormDialog({
             if (submitting.current || submitDisabled) return;
             const form = new FormData(event.currentTarget);
             submitting.current = true;
+            submitted.current = true;
             setPending(true);
             setError("");
             void Promise.resolve()
               .then(() => onSubmit(form))
-              .then(() => onOpenChange(false))
+              .then((result) => {
+                if (result !== false) onOpenChange(false);
+              })
               .catch((reason: unknown) =>
                 setError(
                   reason instanceof Error
@@ -108,18 +120,17 @@ export function FormDialog({
           >
             {children}
             <DialogFooter>
-              {error ? (
-                <p role="alert" className="fleet-dialog-error">
-                  {error}
-                </p>
-              ) : null}
+              <FormMessage>{error || message}</FormMessage>
               <DialogClose asChild>
                 <Button type="button" variant="outline">
                   Cancel
                 </Button>
               </DialogClose>
               <Button ref={submit} type="submit" disabled={submitDisabled}>
-                {pending ? pendingLabel : submitLabel}
+                <StableText
+                  value={pending ? pendingLabel : submitLabel}
+                  options={[...submitLabels, pendingLabel]}
+                />
               </Button>
             </DialogFooter>
           </fieldset>

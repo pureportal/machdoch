@@ -22,6 +22,16 @@
   background: #0708108c;
 }
 
+html:has(.fleet-overlay) {
+  background: color-mix(in srgb, #070810 55%, var(--background));
+}
+
+@media (min-width: 801px) {
+  html:has(.cloud-shell):has(.fleet-overlay) {
+    background: color-mix(in srgb, #070810 55%, var(--cloud-sidebar));
+  }
+}
+
 .fleet-dialog {
   --dialog-inline: 20px;
   --dialog-top: clamp(16px, calc(var(--m-viewport-height, 100dvh) * 0.1), 96px);
@@ -31,6 +41,7 @@
   z-index: 50;
   display: flex;
   flex-direction: column;
+  container-type: inline-size;
   width: calc(100% - 32px);
   max-width: 520px;
   min-width: 0;
@@ -61,11 +72,11 @@
 
 .fleet-dialog-body {
   display: grid;
-  grid-template-columns: minmax(0, 1fr);
+  grid-template-columns: calc(100cqi - 2 * var(--dialog-inline));
   gap: 18px;
   min-height: 0;
   padding: 0 var(--dialog-inline) var(--dialog-inline);
-  overflow-y: auto;
+  overflow: hidden auto;
   overscroll-behavior: contain;
   scrollbar-width: thin;
   scrollbar-color: var(--border) transparent;
@@ -128,14 +139,69 @@
   background: var(--card);
 }
 
-.fleet-dialog-error {
-  flex: 1 1 200px;
-  max-height: 36px;
-  overflow-y: auto;
-  color: var(--destructive);
-  font-size: 12.5px;
+.fleet-form-message,
+.fleet-field-message {
+  min-width: 0;
+  min-height: 1lh;
+  font-size: 12px;
   line-height: 18px;
   overflow-wrap: anywhere;
+}
+
+.fleet-form-message {
+  color: var(--destructive);
+  font-size: 12.5px;
+}
+
+.fleet-field-message {
+  color: var(--muted-foreground);
+}
+
+.fleet-field-message[data-error] {
+  color: var(--destructive);
+}
+
+.fleet-form-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  min-width: 0;
+}
+
+:is(.fleet-form-actions, .fleet-dialog-footer) > .fleet-form-message {
+  flex: 1 1 0;
+  max-height: 54px;
+  margin-block: -9px;
+  overflow-y: auto;
+}
+
+.fleet-dialog[data-size="sm"] .fleet-dialog-footer:has(> .fleet-form-message) {
+  margin-top: 18px;
+}
+
+.fleet-dialog[data-size="sm"] .fleet-dialog-footer > .fleet-form-message {
+  position: absolute;
+  inset: auto 0 100%;
+  max-height: 36px;
+  margin-block: 0;
+  padding-inline: var(--dialog-inline);
+}
+
+.fleet-dialog-footer > .fleet-form-message:not(:empty) {
+  background: var(--card);
+}
+
+.fleet-stable-text {
+  display: inline-grid;
+}
+
+.fleet-stable-text > span {
+  grid-area: 1 / 1;
+}
+
+.fleet-stable-text > [aria-hidden="true"] {
+  visibility: hidden;
 }
 
 @media (max-width: 639px) {
@@ -182,9 +248,16 @@
     flex: 1 1 auto;
   }
 
-  .fleet-dialog-error {
-    flex-basis: 100%;
-    max-height: 54px;
+  .fleet-dialog .fleet-dialog-footer:has(> .fleet-form-message) {
+    margin-top: 18px;
+  }
+
+  .fleet-dialog .fleet-dialog-footer > .fleet-form-message {
+    position: absolute;
+    inset: auto 0 100%;
+    max-height: 36px;
+    margin-block: 0;
+    padding-inline: var(--dialog-inline);
   }
 }
 

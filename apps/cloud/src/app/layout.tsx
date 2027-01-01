@@ -12,14 +12,21 @@ import "./cloud/cloud.css";
 const manrope = Manrope({
   variable: "--app-font-sans",
   subsets: ["latin"],
-  fallback: ["ui-sans-serif", "system-ui", "sans-serif"],
+  adjustFontFallback: false,
+  fallback: ["Manrope Fallback", "ui-sans-serif", "system-ui", "sans-serif"],
 });
 
 const geistMono = Geist_Mono({
   variable: "--font-geist-mono",
   subsets: ["latin"],
   adjustFontFallback: false,
-  fallback: ["ui-monospace", "Menlo", "Consolas", "monospace"],
+  fallback: [
+    "Geist Mono Fallback",
+    "ui-monospace",
+    "Menlo",
+    "Consolas",
+    "monospace",
+  ],
 });
 
 export const metadata: Metadata = {

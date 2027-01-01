@@ -2,6 +2,7 @@
 
 import { Check, Copy } from "lucide-react";
 import { useEffect, useId, useState } from "react";
+import { FormMessage } from "./form-message";
 import { Button } from "./ui/button";
 import { Input } from "./ui/input";
 import { Label } from "./ui/label";
@@ -30,7 +31,12 @@ export function CopyField({
 
   return (
     <div className="grid min-w-0 gap-2">
-      <Label htmlFor={id}>{label}</Label>
+      <div className="flex min-w-0 items-center justify-between gap-3">
+        <Label htmlFor={id} className="shrink-0">
+          {label}
+        </Label>
+        <FormMessage className="-my-1 truncate text-right">{error}</FormMessage>
+      </div>
       <div className="flex h-9 min-w-0 items-center overflow-hidden rounded-md border border-input bg-card focus-within:border-primary focus-within:ring-3 focus-within:ring-ring/15">
         <Input
           id={id}
@@ -58,11 +64,6 @@ export function CopyField({
       <span role="status" className="sr-only">
         {copied ? `${label} copied.` : ""}
       </span>
-      {error ? (
-        <p role="alert" className="text-xs text-destructive">
-          {error}
-        </p>
-      ) : null}
     </div>
   );
 }

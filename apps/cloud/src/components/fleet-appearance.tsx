@@ -2,6 +2,7 @@
 
 import { AppearanceOptions } from "@machdoch/product-ui/appearance-options";
 import { useBrowserAppearance } from "@machdoch/product-ui/use-browser-appearance";
+import { ErrorToast } from "@/components/cloud/toast";
 
 export function FleetAppearance(): null {
   useBrowserAppearance();
@@ -16,11 +17,7 @@ export function AppearancePreferences(): React.ReactElement {
         settings={appearance.settings}
         onChange={appearance.save}
       />
-      {appearance.error ? (
-        <p role="alert" className="cloud-error">
-          {appearance.error}
-        </p>
-      ) : null}
+      <ErrorToast message={appearance.error} />
     </section>
   );
 }

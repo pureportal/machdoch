@@ -32,6 +32,47 @@
   }
 }
 
+@font-face {
+  font-family: "Manrope Fallback";
+  src: local("Arial"), local("Liberation Sans"), local("Roboto");
+  size-adjust: 103.19%;
+  ascent-override: 103.31%;
+  descent-override: 29.07%;
+  line-gap-override: 0%;
+}
+
+@font-face {
+  font-family: "Geist Mono Fallback";
+  src: local("Consolas");
+  size-adjust: 109.13%;
+  ascent-override: 92.09%;
+  descent-override: 27.03%;
+  line-gap-override: 0%;
+}
+
+html::before,
+html::after {
+  content: "a";
+  position: fixed;
+  visibility: hidden;
+}
+
+html::before {
+  font-family: "Manrope Fallback";
+}
+
+html::after {
+  font-family: "Geist Mono Fallback";
+}
+
+html:has(.cloud-shell, .cloud-auth, .fleet-services) {
+  scrollbar-gutter: stable;
+}
+
+html:has(.cloud-shell, .cloud-auth, .fleet-services) body[data-scroll-locked] {
+  margin-right: 0 !important;
+}
+
 body {
   min-height: 100dvh;
   background: var(--background);

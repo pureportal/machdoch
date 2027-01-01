@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import type * as React from "react";
+import { FormMessage } from "./form-message";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -54,11 +55,7 @@ export function ConfirmButton({
         <AlertDialogTitle>{title}</AlertDialogTitle>
         <AlertDialogDescription>{description}</AlertDialogDescription>
         <AlertDialogFooter>
-          {error ? (
-            <p role="alert" className="fleet-dialog-error">
-              {error}
-            </p>
-          ) : null}
+          <FormMessage>{error}</FormMessage>
           <AlertDialogCancel asChild>
             <Button variant="outline" disabled={pending}>
               Cancel
