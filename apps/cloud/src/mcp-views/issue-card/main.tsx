@@ -9,7 +9,14 @@ import {
   useModelContext,
   useView,
 } from "../shared/use-view";
-import { ErrorLine, mount, OpenButton, Pending } from "../shared/view-shell";
+import {
+  BusyLabel,
+  ErrorLine,
+  mount,
+  OpenButton,
+  Pending,
+} from "../shared/view-shell";
+import "./issue-card.css";
 
 function IssueCard() {
   const { app, data, context, failed, setData } = useView<IssueCardView>(
@@ -73,19 +80,20 @@ function IssueCard() {
           <dd>{data.latestRun ? label(data.latestRun.state) : "–"}</dd>
         </div>
       </dl>
-      <ErrorLine message={error} />
       <div className="actions">
-        {app && open ? (
+        <OpenButton app={app} url={data.webUrl} />
+        {app && (open || change !== null) ? (
           <button
             type="button"
             className="primary"
+            data-inactive={open ? undefined : ""}
             disabled={saving}
             onClick={() => void markDone(data)}
           >
-            {saving ? "Saving…" : "Mark done"}
+            <BusyLabel busy={saving} idleText="Mark done" busyText="Saving…" />
           </button>
         ) : null}
-        <OpenButton app={app} url={data.webUrl} />
+        <ErrorLine message={error} />
       </div>
     </main>
   );

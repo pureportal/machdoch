@@ -22,13 +22,34 @@ export function Pending({
   return (
     <main className="view">
       {failed ? (
-        <p className="error" role="alert">
+        <p className="error pending" role="alert">
           {message}
         </p>
       ) : (
-        <div className="skeleton" aria-busy="true" aria-label="Loading" />
+        <div
+          className="pending skeleton"
+          aria-busy="true"
+          aria-label="Loading"
+        />
       )}
     </main>
+  );
+}
+
+export function BusyLabel({
+  busy,
+  idleText,
+  busyText,
+}: {
+  busy: boolean;
+  idleText: string;
+  busyText: string;
+}) {
+  return (
+    <span className="busy-label">
+      <span aria-hidden={busy || undefined}>{idleText}</span>
+      <span aria-hidden={!busy || undefined}>{busyText}</span>
+    </span>
   );
 }
 
@@ -61,9 +82,8 @@ export function OpenButton({ app, url }: { app: App | null; url: string }) {
 }
 
 export function ErrorLine({ message }: { message: string }) {
-  if (!message) return null;
   return (
-    <p className="error" role="alert">
+    <p className="error error-line" role="alert">
       {message}
     </p>
   );

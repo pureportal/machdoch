@@ -1,3 +1,13 @@
+:root {
+  --pending-height: 213px;
+}
+
+@media (max-width: 480px) {
+  :root {
+    --pending-height: 274px;
+  }
+}
+
 .count {
   font-size: 22px;
   font-weight: var(--font-weight-bold, 700);
@@ -7,6 +17,18 @@
 .board-view {
   grid-template-rows: auto auto 1fr;
   min-height: 100vh;
+}
+
+.board-error {
+  position: fixed;
+  right: calc(16px + var(--safe-right));
+  bottom: calc(16px + var(--safe-bottom));
+  left: calc(16px + var(--safe-left));
+  z-index: 1;
+  padding: 10px 14px;
+  border: 1px solid var(--view-border);
+  border-radius: var(--view-radius);
+  background: var(--view-surface);
 }
 
 .columns {

@@ -10,7 +10,6 @@ import {
   useView,
 } from "../shared/use-view";
 import {
-  ErrorLine,
   FullscreenButton,
   mount,
   OpenButton,
@@ -137,7 +136,11 @@ function Board() {
         <h1>{board.teamName}</h1>
         <OpenButton app={app} url={board.webUrl} />
       </header>
-      <ErrorLine message={error} />
+      {error && (
+        <p className="error board-error" role="alert">
+          {error}
+        </p>
+      )}
       <div className="columns">
         {board.columns.map((column, index) => {
           const previous = board.columns[index - 1];

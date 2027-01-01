@@ -1,0 +1,9 @@
+:root {
+  --pending-height: 140px;
+}
+
+@media (max-width: 480px) {
+  :root {
+    --pending-height: 271px;
+  }
+}

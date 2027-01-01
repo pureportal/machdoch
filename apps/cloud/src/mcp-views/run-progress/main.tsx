@@ -8,7 +8,13 @@ import {
   useModelContext,
   useView,
 } from "../shared/use-view";
-import { ErrorLine, mount, OpenButton, Pending } from "../shared/view-shell";
+import {
+  BusyLabel,
+  ErrorLine,
+  mount,
+  OpenButton,
+  Pending,
+} from "../shared/view-shell";
 import "./run-progress.css";
 
 const STAGES = ["Queued", "Preparing", "Running", "Validating", "Publishing"];
@@ -26,10 +32,10 @@ function describe(run: RunProgressView): string {
   return `Agent task${run.issueIdentifier ? ` for ${run.issueIdentifier}` : ""} changed to ${label(run.state)}.`;
 }
 
-function Stages({ stage }: { stage: number }) {
+function Stages({ stage, inactive }: { stage: number; inactive: boolean }) {
   const current = STAGES[stage] ?? "Done";
   return (
-    <div className="stages">
+    <div className="stages" data-inactive={inactive ? "" : undefined}>
       <div
         className="stage-track"
         role="progressbar"
@@ -125,7 +131,9 @@ function RunProgress() {
           {label(data.state)}
         </span>
       </header>
-      {data.stage === null ? null : <Stages stage={data.stage} />}
+      {data.stage === null && change === null ? null : (
+        <Stages stage={data.stage ?? 0} inactive={data.stage === null} />
+      )}
       <dl className="facts">
         <div className="wide">
           <dt>Latest activity</dt>
@@ -149,18 +157,23 @@ function RunProgress() {
           </dd>
         </div>
       </dl>
-      <ErrorLine message={error} />
       <div className="actions">
-        {cancelable ? (
+        <OpenButton app={app} url={data.webUrl} />
+        {cancelable || change !== null ? (
           <button
             type="button"
+            data-inactive={cancelable ? undefined : ""}
             disabled={canceling}
             onClick={() => void cancel(data)}
           >
-            {canceling ? "Canceling…" : "Cancel task"}
+            <BusyLabel
+              busy={canceling}
+              idleText="Cancel task"
+              busyText="Canceling…"
+            />
           </button>
         ) : null}
-        <OpenButton app={app} url={data.webUrl} />
+        <ErrorLine message={error} />
       </div>
     </main>
   );

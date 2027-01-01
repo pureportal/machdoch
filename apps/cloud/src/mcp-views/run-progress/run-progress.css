@@ -1,3 +1,13 @@
+:root {
+  --pending-height: 279px;
+}
+
+@media (max-width: 480px) {
+  :root {
+    --pending-height: 360px;
+  }
+}
+
 .stages {
   display: grid;
   gap: 6px;
@@ -25,4 +35,13 @@
 
 .facts .wide {
   grid-column: 1 / -1;
+}
+
+.facts .wide dd {
+  display: -webkit-box;
+  min-height: 2lh;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
 }
