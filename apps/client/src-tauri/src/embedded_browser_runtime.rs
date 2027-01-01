@@ -8,6 +8,11 @@ use flate2::read::GzDecoder;
 
 use crate::atomic_file::{write_file_atomic, AtomicWriteOptions};
 
+pub(crate) fn is_browser_runtime_complete(directory: &Path) -> bool {
+    let package = directory.join("node_modules/playwright-core");
+    package.join("package.json").is_file() && package.join("index.mjs").is_file()
+}
+
 pub(crate) fn materialize_browser_runtime(directory: &Path, archive: &[u8]) -> Result<(), String> {
     let mut archive = tar::Archive::new(GzDecoder::new(archive));
     let entries = archive
@@ -52,13 +57,7 @@ pub(crate) fn materialize_browser_runtime(directory: &Path, archive: &[u8]) -> R
         write_file_atomic(&target, &contents, AtomicWriteOptions::default())
             .map_err(|error| format!("Could not restore {}: {error}", target.display()))?;
     }
-    if !directory
-        .join("node_modules/playwright-core/package.json")
-        .is_file()
-        || !directory
-            .join("node_modules/playwright-core/index.mjs")
-            .is_file()
-    {
+    if !is_browser_runtime_complete(directory) {
         return Err(
             "The bundled browser runtime is incomplete. Rebuild the CLI bundle.".to_string(),
         );

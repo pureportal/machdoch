@@ -8,7 +8,12 @@ use std::{
 };
 
 #[cfg(any(machdoch_embedded_runtime, test))]
-use std::{fs, fs::File, path::Path};
+use std::{
+    fs,
+    fs::File,
+    path::Path,
+    sync::{Mutex, PoisonError},
+};
 
 use serde_json::Value;
 #[cfg(any(machdoch_embedded_runtime, test))]
@@ -17,9 +22,12 @@ use zeroize::Zeroizing;
 
 #[cfg(any(machdoch_embedded_runtime, test))]
 use crate::atomic_file::{write_file_atomic, AtomicWriteOptions};
-use machdoch_process::SupervisedChild;
 #[cfg(any(machdoch_embedded_runtime, test))]
-use crate::cooperative_file_lock::with_cooperative_file_lock;
+use crate::{
+    cooperative_file_lock::with_cooperative_file_lock,
+    embedded_browser_runtime::is_browser_runtime_complete,
+};
+use machdoch_process::SupervisedChild;
 
 #[cfg(all(unix, any(machdoch_embedded_runtime, test)))]
 use std::os::unix::fs::PermissionsExt;
@@ -37,6 +45,53 @@ const MAX_SHARED_CLI_OUTPUT_BYTES: u64 = 8 * 1024 * 1024;
 pub(crate) struct SharedCliCommand {
     pub(crate) command: Command,
 }
+
+#[cfg(any(machdoch_embedded_runtime, test))]
+#[derive(Clone)]
+struct EmbeddedRuntime {
+    node_path: PathBuf,
+    entry_path: PathBuf,
+}
+
+#[cfg(any(machdoch_embedded_runtime, test))]
+impl EmbeddedRuntime {
+    fn is_complete(&self) -> bool {
+        self.node_path.is_file()
+            && self.entry_path.is_file()
+            && self
+                .entry_path
+                .parent()
+                .is_some_and(is_browser_runtime_complete)
+    }
+}
+
+/// Verifying the bundled runtime hashes the whole Node binary under a
+/// cross-process lock, so each process does it once instead of per launch.
+#[cfg(any(machdoch_embedded_runtime, test))]
+struct EmbeddedRuntimeCache(Mutex<Option<EmbeddedRuntime>>);
+
+#[cfg(any(machdoch_embedded_runtime, test))]
+impl EmbeddedRuntimeCache {
+    const fn new() -> Self {
+        Self(Mutex::new(None))
+    }
+
+    fn get_or_prepare(
+        &self,
+        prepare: impl FnOnce() -> Result<EmbeddedRuntime, String>,
+    ) -> Result<EmbeddedRuntime, String> {
+        let mut prepared = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        if let Some(runtime) = prepared.as_ref().filter(|runtime| runtime.is_complete()) {
+            return Ok(runtime.clone());
+        }
+        let runtime = prepare()?;
+        *prepared = Some(runtime.clone());
+        Ok(runtime)
+    }
+}
+
+#[cfg(machdoch_embedded_runtime)]
+static EMBEDDED_RUNTIME: EmbeddedRuntimeCache = EmbeddedRuntimeCache::new();
 
 pub(crate) fn create_shared_cli_command(args: &[String]) -> Result<SharedCliCommand, String> {
     #[cfg(machdoch_embedded_runtime)]
@@ -183,10 +238,14 @@ fn create_source_cli_command(args: &[String]) -> Option<SharedCliCommand> {
 
 #[cfg(machdoch_embedded_runtime)]
 fn create_embedded_cli_command(args: &[String]) -> Result<SharedCliCommand, String> {
-    let node_path = write_embedded_node_runtime()?;
-    let entry_path = write_embedded_cli_entry()?;
-    let mut command = Command::new(&node_path);
-    command.arg(&entry_path).args(args);
+    let runtime = EMBEDDED_RUNTIME.get_or_prepare(|| {
+        Ok(EmbeddedRuntime {
+            node_path: write_embedded_node_runtime()?,
+            entry_path: write_embedded_cli_entry()?,
+        })
+    })?;
+    let mut command = Command::new(&runtime.node_path);
+    command.arg(&runtime.entry_path).args(args);
     sanitize_node_debug_environment(&mut command);
 
     Ok(SharedCliCommand { command })
@@ -481,7 +540,7 @@ mod tests {
     use super::{
         materialize_cached_runtime_file_contents, materialize_cached_runtime_file_in_directory,
         read_bounded_cli_stream, run_shared_cli_json_command_with_command, sanitize_node_options,
-        MAX_SHARED_CLI_OUTPUT_BYTES,
+        EmbeddedRuntime, EmbeddedRuntimeCache, MAX_SHARED_CLI_OUTPUT_BYTES,
     };
 
     const TEST_CHILD_MODE_ENV: &str = "MACHDOCH_SHARED_CLI_TEST_CHILD_MODE";
@@ -736,6 +795,76 @@ mod tests {
             fs::read(&materialized).expect("materialized runtime should be readable"),
             contents
         );
+        cleanup(&directory);
+    }
+
+    fn write_embedded_runtime(directory: &Path) -> Result<EmbeddedRuntime, String> {
+        let runtime = EmbeddedRuntime {
+            node_path: directory.join("machdoch-node-test.bin"),
+            entry_path: directory.join("machdoch-cli.cjs"),
+        };
+        let browser_package = directory.join("node_modules/playwright-core");
+        fs::create_dir_all(&browser_package).map_err(|error| error.to_string())?;
+        for path in [
+            runtime.node_path.clone(),
+            runtime.entry_path.clone(),
+            browser_package.join("package.json"),
+            browser_package.join("index.mjs"),
+        ] {
+            fs::write(path, b"runtime").map_err(|error| error.to_string())?;
+        }
+        Ok(runtime)
+    }
+
+    #[test]
+    fn simultaneous_launches_prepare_the_embedded_runtime_once() {
+        let directory = temp_runtime_directory("prepare-once");
+        let cache = EmbeddedRuntimeCache::new();
+        let preparations = AtomicUsize::new(0);
+        let barrier = Barrier::new(8);
+
+        thread::scope(|scope| {
+            for _ in 0..8 {
+                scope.spawn(|| {
+                    barrier.wait();
+                    let runtime = cache
+                        .get_or_prepare(|| {
+                            preparations.fetch_add(1, Ordering::SeqCst);
+                            write_embedded_runtime(&directory)
+                        })
+                        .expect("embedded runtime should be prepared");
+                    assert!(runtime.is_complete());
+                });
+            }
+        });
+
+        assert_eq!(preparations.load(Ordering::SeqCst), 1);
+        cleanup(&directory);
+    }
+
+    #[test]
+    fn launches_prepare_the_embedded_runtime_again_after_a_failure_or_missing_file() {
+        let directory = temp_runtime_directory("prepare-again");
+        let cache = EmbeddedRuntimeCache::new();
+
+        assert!(cache
+            .get_or_prepare(|| Err("disk full".to_string()))
+            .is_err());
+        let runtime = cache
+            .get_or_prepare(|| write_embedded_runtime(&directory))
+            .expect("a failed preparation should be retried");
+
+        for path in [
+            runtime.node_path,
+            runtime.entry_path,
+            directory.join("node_modules/playwright-core/index.mjs"),
+        ] {
+            fs::remove_file(&path).expect("runtime file should be removed");
+            cache
+                .get_or_prepare(|| write_embedded_runtime(&directory))
+                .expect("a missing runtime file should be restored");
+            assert!(path.is_file());
+        }
         cleanup(&directory);
     }
 
