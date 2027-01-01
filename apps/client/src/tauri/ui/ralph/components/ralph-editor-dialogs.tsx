@@ -6,6 +6,7 @@ import {
   type SetStateAction,
 } from "react";
 
+import { MessageRow } from "@machdoch/product-ui/message-row";
 import type { RalphFlowScope } from "../../../../core/ralph.js";
 import type { RalphStarterFlowSummary } from "../../../../core/ralph-starter-flows.js";
 import { Button } from "@machdoch/media-studio/tauri/ui/components/ui/button.js";
@@ -200,13 +201,9 @@ export const RalphStarterFlowDialog = ({
         </ScrollArea>
 
         <DialogFooter className="items-center justify-between border-t border-slate-800 bg-slate-950 px-5 py-3 sm:flex-row">
-          <div className="grid gap-1 text-xs">
-            {errorMessage ? (
-              <span role="alert" className="text-red-300">
-                {errorMessage}
-              </span>
-            ) : null}
-          </div>
+          <MessageRow lines={2} className="w-full sm:w-auto sm:flex-1">
+            {errorMessage}
+          </MessageRow>
           <Button
             type="button"
             variant="ghost"

@@ -277,17 +277,17 @@ export const ActiveRalphBlockDetailCard = ({
   return (
     <details className="group rounded border border-slate-800 bg-slate-950/80 p-2">
       <summary className="grid cursor-pointer list-none gap-1 [&::-webkit-details-marker]:hidden">
-        <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+        <div className="flex min-w-0 items-center gap-1.5">
           <span className="truncate text-xs font-semibold text-slate-200">
             {detail.blockTitle ?? detail.blockId}
           </span>
-          <span className="rounded border border-slate-800 px-1.5 py-0.5 text-[0.62rem] text-slate-500">
+          <span className="truncate rounded border border-slate-800 px-1.5 py-0.5 text-[0.62rem] text-slate-500">
             {detail.blockId}
           </span>
           {detail.output ? (
             <span
               className={cn(
-                "rounded border px-1.5 py-0.5 text-[0.62rem] font-semibold",
+                "shrink-0 rounded border px-1.5 py-0.5 text-[0.62rem] font-semibold",
                 getOutputChipClassName(detail.output),
               )}
             >
@@ -295,13 +295,13 @@ export const ActiveRalphBlockDetailCard = ({
             </span>
           ) : null}
           {detail.attempt !== undefined ? (
-            <span className="rounded border border-slate-800 px-1.5 py-0.5 text-[0.62rem] text-slate-400">
+            <span className="shrink-0 rounded border border-slate-800 px-1.5 py-0.5 text-[0.62rem] text-slate-400">
               attempt {detail.attempt}
             </span>
           ) : null}
           <ChevronDown className="ml-auto h-3.5 w-3.5 shrink-0 text-slate-500 transition group-open:rotate-180" />
         </div>
-        <div className="break-words text-xs text-slate-400">
+        <div className="line-clamp-2 h-8 break-words text-xs text-slate-400">
           {detail.summary ??
             detail.progress.at(-1)?.label ??
             detail.events.at(-1)?.label ??

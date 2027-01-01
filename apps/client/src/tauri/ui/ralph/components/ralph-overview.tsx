@@ -101,17 +101,25 @@ export const RalphOverview = ({
           className="ralph-overview-activity"
           aria-labelledby="ralph-running-heading"
         >
-          <h2 id="ralph-running-heading">
-            Running{runs.length > 0 ? <> <span>{runs.length}</span></> : null}
-          </h2>
-          {taskError ? (
-            <div className="ralph-overview-error" role="alert">
-              {taskError}
-              <button type="button" onClick={onRefresh}>
-                Retry
-              </button>
-            </div>
-          ) : null}
+          <div className="ralph-overview-activity-heading">
+            <h2 id="ralph-running-heading">
+              Running
+              {runs.length > 0 ? (
+                <>
+                  {" "}
+                  <span>{runs.length}</span>
+                </>
+              ) : null}
+            </h2>
+            {taskError ? (
+              <div className="ralph-overview-error" role="alert">
+                {taskError}
+                <button type="button" onClick={onRefresh}>
+                  Retry
+                </button>
+              </div>
+            ) : null}
+          </div>
           {runs.length ? (
             <div className="ralph-overview-run-list">
               {runs.map((run) => {
@@ -218,11 +226,8 @@ export const RalphOverview = ({
                   )
                   .map((run) => [run.flowId, run]),
               );
-              const flows = [...library.flows].sort(
-                (left, right) =>
-                  Number(activeFlowIds.has(right.id)) -
-                    Number(activeFlowIds.has(left.id)) ||
-                  left.name.localeCompare(right.name),
+              const flows = [...library.flows].sort((left, right) =>
+                left.name.localeCompare(right.name),
               );
               return (
                 <section
@@ -258,14 +263,6 @@ export const RalphOverview = ({
                       <ArrowRight aria-hidden="true" />
                     </button>
                   </header>
-                  {library.error ? (
-                    <div className="ralph-overview-error" role="alert">
-                      {library.error}
-                      <button type="button" onClick={onRefresh}>
-                        Retry
-                      </button>
-                    </div>
-                  ) : null}
                   {flows.length ? (
                     <ul>
                       {flows.map((flow) => {
@@ -311,6 +308,14 @@ export const RalphOverview = ({
                     <p className="ralph-overview-empty" role="status">
                       {library.loading ? "Loading flows…" : "No flows"}
                     </p>
+                  ) : null}
+                  {library.error ? (
+                    <div className="ralph-overview-error" role="alert">
+                      {library.error}
+                      <button type="button" onClick={onRefresh}>
+                        Retry
+                      </button>
+                    </div>
                   ) : null}
                 </section>
               );

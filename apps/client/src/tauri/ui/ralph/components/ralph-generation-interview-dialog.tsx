@@ -1,5 +1,7 @@
 import { Check, LoaderCircle, MessageSquare, Sparkles } from "lucide-react";
 import type { JSX } from "react";
+import { MessageRow } from "@machdoch/product-ui/message-row";
+import { StableLabel } from "@machdoch/product-ui/stable-label";
 
 import type {
   RalphFlow,
@@ -164,7 +166,7 @@ export const RalphGenerationInterviewDialog = ({
           cancelLabel: "Keep open",
           confirmLabel: "Close",
         }}
-        className="h-[min(720px,calc(100vh-28px))] w-[min(760px,calc(100vw-28px))] max-w-none gap-0 overflow-hidden rounded-xl border-slate-700/80 bg-slate-950 p-0 text-slate-100 shadow-[0_24px_80px_rgba(2,6,23,0.65)] sm:max-w-none"
+        className="h-[min(720px,calc(100vh-28px))] w-[min(760px,calc(100vw-28px))] max-w-none grid-rows-[auto_minmax(0,1fr)] gap-0 overflow-hidden rounded-xl border-slate-700/80 bg-slate-950 p-0 text-slate-100 shadow-[0_24px_80px_rgba(2,6,23,0.65)] sm:max-w-none"
       >
         <DialogHeader className="border-b border-slate-800 bg-slate-950 px-5 py-4 pr-12">
           <div className="flex min-w-0 items-center justify-between gap-4">
@@ -262,11 +264,6 @@ export const RalphGenerationInterviewDialog = ({
                                 {field.label}
                               </span>
                               <span className="flex shrink-0 items-center gap-1.5">
-                                {skipped ? (
-                                  <span className="text-xs font-medium text-slate-500">
-                                    Skipped
-                                  </span>
-                                ) : null}
                                 <Button
                                   type="button"
                                   variant="ghost"
@@ -309,14 +306,8 @@ export const RalphGenerationInterviewDialog = ({
                                 className="min-h-20 border-slate-700 bg-slate-950 text-sm text-slate-100"
                               />
                             ) : null}
-                            <span className="flex min-w-0 items-start justify-between gap-3">
-                              {error ? (
-                                <span className="min-w-0 text-xs leading-5 text-rose-200">
-                                  {error}
-                                </span>
-                              ) : (
-                                <span />
-                              )}
+                            <div className="flex min-h-6 min-w-0 items-center gap-3">
+                              <MessageRow fill>{error}</MessageRow>
                               {field.skippable ? (
                                 <Button
                                   type="button"
@@ -330,10 +321,12 @@ export const RalphGenerationInterviewDialog = ({
                                       : "text-slate-400",
                                   )}
                                 >
-                                  {skipped ? "Skipped" : "Skip"}
+                                  <StableLabel options={["Skip", "Skipped"]}>
+                                    {skipped ? "Skipped" : "Skip"}
+                                  </StableLabel>
                                 </Button>
                               ) : null}
-                            </span>
+                            </div>
                           </div>
                         );
                       })}
@@ -378,7 +371,9 @@ export const RalphGenerationInterviewDialog = ({
                     ) : (
                       <Check className="h-3.5 w-3.5" />
                     )}
-                    {getPrimaryActionLabel(state)}
+                    <StableLabel options={["Continue", "Generate"]}>
+                      {getPrimaryActionLabel(state)}
+                    </StableLabel>
                   </Button>
                 </div>
               </DialogFooter>

@@ -13,6 +13,8 @@ import {
   getRalphVariableValue,
   validateRalphFlowVariableValues,
 } from "@machdoch/product-ui";
+import { MessageRow } from "@machdoch/product-ui/message-row";
+import { StableLabel } from "@machdoch/product-ui/stable-label";
 import {
   Activity,
   AlertTriangle,
@@ -1845,9 +1847,7 @@ export const RalphFlowEditor = ({
     selectedFlowActiveRunCount === 0 &&
     isRecoverableRalphRunStatus(lastRun.status),
   );
-  const runButtonLabel = selectedFlowPrimaryActiveRun
-    ? "View active run"
-    : "Run";
+  const runButtonLabel = selectedFlowPrimaryActiveRun ? "View run" : "Run";
   const flowHasStart = Boolean(
     draftFlow?.blocks.some((block) => block.type === "START"),
   );
@@ -9527,16 +9527,20 @@ export const RalphFlowEditor = ({
             <Textarea
               value={utilityJsonDraft}
               aria-label="Utility advanced JSON"
+              aria-invalid={
+                utilityJsonError || utilityJsonDraftInlineError
+                  ? true
+                  : undefined
+              }
+              aria-describedby="ralph-utility-json-error"
               onChange={(event) => {
                 updateUtilityJsonDraft(event.target.value);
               }}
               className="min-h-32 border-slate-700 bg-slate-950 font-mono text-xs leading-5 text-slate-100"
             />
-            {utilityJsonError || utilityJsonDraftInlineError ? (
-              <div className="rounded border border-rose-400/30 bg-rose-500/10 px-2 py-1 text-xs text-rose-100">
-                {utilityJsonError ?? utilityJsonDraftInlineError}
-              </div>
-            ) : null}
+            <MessageRow id="ralph-utility-json-error" lines={2}>
+              {utilityJsonError ?? utilityJsonDraftInlineError}
+            </MessageRow>
           </RalphInspectorDetails>
         </div>
       </div>
@@ -9549,11 +9553,12 @@ export const RalphFlowEditor = ({
         <h1 className="flex min-w-0 items-center gap-2 text-sm font-semibold text-white">
           <Workflow className="h-4 w-4 shrink-0 text-emerald-300" />
           <span className="truncate">Ralph Flow Editor</span>
-          {dirty ? (
-            <span className="shrink-0 rounded-full border border-amber-400/20 bg-amber-500/10 px-2 py-0.5 text-[0.65rem] font-semibold text-amber-100">
-              unsaved
-            </span>
-          ) : null}
+          <span
+            style={{ visibility: dirty ? "visible" : "hidden" }}
+            className="shrink-0 rounded-full border border-amber-400/20 bg-amber-500/10 px-2 py-0.5 text-[0.65rem] font-semibold text-amber-100"
+          >
+            unsaved
+          </span>
         </h1>
         <div className="flex min-w-0 flex-wrap items-center gap-2">
           <nav
@@ -9613,13 +9618,16 @@ export const RalphFlowEditor = ({
               ))}
             </PopoverContent>
           </Popover>
-          {editorMode !== "run" ? (
+          <div
+            className="flex items-center gap-2"
+            style={{ visibility: editorMode === "run" ? "hidden" : "visible" }}
+          >
             <Button
               type="button"
               disabled={!canSaveFlow}
               aria-keyshortcuts={saveShortcut?.ariaKeyShortcuts}
               onClick={() => void saveFlow()}
-              className="h-8 rounded-lg bg-emerald-600 px-3 text-xs text-white hover:bg-emerald-500 disabled:border disabled:border-slate-800 disabled:bg-slate-900 disabled:text-slate-500"
+              className="h-8 rounded-lg border border-transparent bg-emerald-600 px-3 text-xs text-white hover:bg-emerald-500 disabled:border-slate-800 disabled:bg-slate-900 disabled:text-slate-500"
             >
               {loading ? (
                 <LoaderCircle className="h-3.5 w-3.5 animate-spin" />
@@ -9628,8 +9636,6 @@ export const RalphFlowEditor = ({
               )}
               Save
             </Button>
-          ) : null}
-          {editorMode !== "run" ? (
             <Button
               type="button"
               variant="outline"
@@ -9645,9 +9651,11 @@ export const RalphFlowEditor = ({
               ) : (
                 <Play className="h-3.5 w-3.5" />
               )}
-              {runButtonLabel}
+              <StableLabel options={["Run", "View run"]}>
+                {runButtonLabel}
+              </StableLabel>
             </Button>
-          ) : null}
+          </div>
         </div>
       </header>
 
@@ -9952,28 +9960,6 @@ export const RalphFlowEditor = ({
                         className="h-9 border-slate-700 bg-slate-950 text-sm text-slate-100"
                       />
                     </label>
-
-                    {selectedBlockIssues.length > 0 ? (
-                      <div className="grid gap-1.5 rounded-lg border border-amber-400/20 bg-amber-500/10 p-3">
-                        <div className="flex items-center gap-2 text-xs font-semibold text-amber-100">
-                          <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-amber-300" />
-                          Fix before running
-                        </div>
-                        {selectedBlockIssues.slice(0, 3).map((issue, index) => (
-                          <div
-                            key={`${issue.message}-${index}`}
-                            className={cn(
-                              "text-xs leading-4",
-                              issue.level === "error"
-                                ? "text-rose-100"
-                                : "text-amber-100/80",
-                            )}
-                          >
-                            {issue.message}
-                          </div>
-                        ))}
-                      </div>
-                    ) : null}
 
                     {selectedBlock.type === "NOTE" ? (
                       <div className="grid gap-3 rounded-lg bg-slate-900/25 p-3 text-sm text-slate-100 ring-1 ring-slate-800/60">
@@ -10772,62 +10758,61 @@ export const RalphFlowEditor = ({
                             media run id. Media Studio remains responsible for
                             execution, review, and publication.
                           </p>
-                          <Button
-                            type="button"
-                            variant="outline"
-                            onClick={wireSelectedMediaOutcomePattern}
-                            className="mt-1 h-8 justify-self-start border-orange-400/25 bg-orange-500/10 px-2.5 text-xs text-orange-100 hover:bg-orange-500/15"
-                          >
-                            <Route className="h-3.5 w-3.5" /> Wire safe outcomes
-                          </Button>
-                        </div>
-                        {mediaFlowHeads.length > 0 ? (
-                          <label className="grid gap-1.5">
-                            <span className="font-medium">Saved flow</span>
-                            <select
-                              value={
-                                mediaFlowHeads.some(
-                                  (head) =>
-                                    head.flowId === selectedBlock.flowId,
-                                )
-                                  ? selectedBlock.flowId
-                                  : ""
-                              }
-                              aria-label="Saved Media Studio flow"
-                              onChange={(event) => {
-                                const head = mediaFlowHeads.find(
-                                  (candidate) =>
-                                    candidate.flowId === event.target.value,
-                                );
-                                if (!head) return;
-                                updateBlock(selectedBlock.id, (block) =>
-                                  block.type === "MEDIA_FLOW"
-                                    ? {
-                                        ...block,
-                                        flowId: head.flowId,
-                                        revisionId: head.headRevisionId,
-                                      }
-                                    : block,
-                                );
-                              }}
-                              className="h-9 rounded-md border border-orange-400/20 bg-slate-950 px-3 text-xs text-slate-100"
+                          <div className="mt-1 flex flex-wrap items-center gap-2">
+                            <Button
+                              type="button"
+                              variant="outline"
+                              onClick={wireSelectedMediaOutcomePattern}
+                              className="h-8 border-orange-400/25 bg-orange-500/10 px-2.5 text-xs text-orange-100 hover:bg-orange-500/15"
                             >
-                              <option value="">Choose a saved flow…</option>
-                              {mediaFlowHeads.map((head) => (
-                                <option key={head.flowId} value={head.flowId}>
-                                  {head.name} · revision{" "}
-                                  {head.headRevisionNumber}
-                                </option>
-                              ))}
-                            </select>
-                          </label>
-                        ) : null}
-                        {mediaFlowCatalogError ? (
-                          <p className="rounded-md border border-amber-400/20 bg-amber-500/10 px-2.5 py-2 text-xs leading-5 text-amber-100">
-                            Saved Media Studio flows are unavailable:{" "}
-                            {mediaFlowCatalogError}
-                          </p>
-                        ) : null}
+                              <Route className="h-3.5 w-3.5" /> Wire safe
+                              outcomes
+                            </Button>
+                            <MessageRow tone="warning" lines={2} fill>
+                              {mediaFlowCatalogError
+                                ? `Saved Media Studio flows are unavailable: ${mediaFlowCatalogError}`
+                                : null}
+                            </MessageRow>
+                          </div>
+                        </div>
+                        <label className="grid gap-1.5">
+                          <span className="font-medium">Saved flow</span>
+                          <select
+                            disabled={mediaFlowHeads.length === 0}
+                            value={
+                              mediaFlowHeads.some(
+                                (head) => head.flowId === selectedBlock.flowId,
+                              )
+                                ? selectedBlock.flowId
+                                : ""
+                            }
+                            aria-label="Saved Media Studio flow"
+                            onChange={(event) => {
+                              const head = mediaFlowHeads.find(
+                                (candidate) =>
+                                  candidate.flowId === event.target.value,
+                              );
+                              if (!head) return;
+                              updateBlock(selectedBlock.id, (block) =>
+                                block.type === "MEDIA_FLOW"
+                                  ? {
+                                      ...block,
+                                      flowId: head.flowId,
+                                      revisionId: head.headRevisionId,
+                                    }
+                                  : block,
+                              );
+                            }}
+                            className="h-9 rounded-md border border-orange-400/20 bg-slate-950 px-3 text-xs text-slate-100"
+                          >
+                            <option value="">Choose a saved flow…</option>
+                            {mediaFlowHeads.map((head) => (
+                              <option key={head.flowId} value={head.flowId}>
+                                {head.name} · revision {head.headRevisionNumber}
+                              </option>
+                            ))}
+                          </select>
+                        </label>
                         <label className="grid gap-1.5">
                           <span className="font-medium">Flow id</span>
                           <Input
@@ -12499,7 +12484,7 @@ export const RalphFlowEditor = ({
                             <div className="text-xs text-slate-500">
                               Save this draft to start history.
                             </div>
-                          ) : revisionsLoading ? (
+                          ) : revisionsLoading && revisions.length === 0 ? (
                             <div className="flex items-center gap-2 text-xs text-slate-400">
                               <LoaderCircle className="h-3.5 w-3.5 animate-spin" />
                               Loading revisions.
@@ -12568,7 +12553,7 @@ export const RalphFlowEditor = ({
               />
             </div>
             <div className="border-t border-slate-800 bg-slate-950/95 px-3 py-2">
-              <div className="min-w-0 text-xs">
+              <div className="grid min-w-0 gap-1 text-xs">
                 <div
                   className={cn(
                     "truncate font-medium",
@@ -12591,13 +12576,28 @@ export const RalphFlowEditor = ({
                           ? "Run blocked"
                           : "Ready"}
                 </div>
-                {selectedBlock &&
-                connectedSelectedRouteCount < selectedBlockOutputs.length ? (
-                  <div className="truncate text-slate-400">
-                    {connectedSelectedRouteCount}/{selectedBlockOutputs.length}{" "}
-                    routes connected
-                  </div>
-                ) : null}
+                <MessageRow
+                  tone={
+                    selectedBlockIssueCounts.errors > 0
+                      ? "error"
+                      : selectedBlockIssues.length > 0
+                        ? "warning"
+                        : "hint"
+                  }
+                  lines={2}
+                >
+                  {selectedBlockIssues.length > 0
+                    ? selectedBlockIssues.map((issue, index) => (
+                        <div key={`${issue.message}-${index}`}>
+                          {issue.message}
+                        </div>
+                      ))
+                    : selectedBlock &&
+                        connectedSelectedRouteCount <
+                          selectedBlockOutputs.length
+                      ? `${connectedSelectedRouteCount}/${selectedBlockOutputs.length} routes connected`
+                      : null}
+                </MessageRow>
               </div>
             </div>
           </aside>
@@ -12836,29 +12836,36 @@ export const RalphFlowEditor = ({
                             onKeyDown={handleAiPromptHistoryNavigation}
                             className="min-h-14 border-slate-700 bg-slate-950 text-sm text-slate-100 placeholder:text-slate-600"
                           />
-                          {aiTarget !== "flow" && !draftFlow ? (
-                            <div className="text-xs text-amber-100">
-                              Select or create a flow first.
-                            </div>
-                          ) : null}
-                          <Button
-                            type="button"
-                            disabled={!canGenerateWithAgent}
-                            onClick={() => void createFlowWithAgent()}
-                            {...SUBMIT_SHORTCUT_ACTION_PROPS}
-                            className="h-8 justify-self-end rounded-lg bg-emerald-600 px-3 text-xs text-white hover:bg-emerald-500"
-                          >
-                            {generationRunning || generationInterviewRunning ? (
-                              <LoaderCircle className="h-3.5 w-3.5 animate-spin" />
-                            ) : (
-                              <Sparkles className="h-3.5 w-3.5" />
-                            )}
-                            {generationRunning || generationInterviewRunning
-                              ? "Working"
-                              : aiTarget === "flow"
-                                ? "Generate"
-                                : "Apply"}
-                          </Button>
+                          <div className="flex items-center gap-2">
+                            <MessageRow tone="warning" fill>
+                              {aiTarget !== "flow" && !draftFlow
+                                ? "Select or create a flow first."
+                                : null}
+                            </MessageRow>
+                            <Button
+                              type="button"
+                              disabled={!canGenerateWithAgent}
+                              onClick={() => void createFlowWithAgent()}
+                              {...SUBMIT_SHORTCUT_ACTION_PROPS}
+                              className="h-8 rounded-lg bg-emerald-600 px-3 text-xs text-white hover:bg-emerald-500"
+                            >
+                              {generationRunning ||
+                              generationInterviewRunning ? (
+                                <LoaderCircle className="h-3.5 w-3.5 animate-spin" />
+                              ) : (
+                                <Sparkles className="h-3.5 w-3.5" />
+                              )}
+                              <StableLabel
+                                options={["Working", "Generate", "Apply"]}
+                              >
+                                {generationRunning || generationInterviewRunning
+                                  ? "Working"
+                                  : aiTarget === "flow"
+                                    ? "Generate"
+                                    : "Apply"}
+                              </StableLabel>
+                            </Button>
+                          </div>
                         </div>
                       </SubmitShortcut>
                       <div className="grid min-h-0 content-start gap-2 border-t border-slate-800 pt-3 xl:border-l xl:border-t-0 xl:pl-3 xl:pt-0">
@@ -12876,7 +12883,7 @@ export const RalphFlowEditor = ({
                                   : "text-slate-300",
                             )}
                           >
-                            <div className="flex min-w-0 items-center justify-between gap-2">
+                            <div className="flex h-7 min-w-0 items-center justify-between gap-2">
                               <span className="flex min-w-0 items-center gap-2 font-medium">
                                 {generationJob.status === "running" ||
                                 generationJob.status === "stopping" ? (
@@ -12901,11 +12908,19 @@ export const RalphFlowEditor = ({
                                     className="h-7 rounded-lg border-amber-400/30 bg-amber-500/10 px-2 text-xs text-amber-100 hover:bg-amber-500/15 hover:text-white"
                                   >
                                     <Copy className="h-3.5 w-3.5" />
-                                    {generationErrorCopyState === "copied"
-                                      ? "Copied"
-                                      : generationErrorCopyState === "failed"
-                                        ? "Copy failed"
-                                        : "Copy error"}
+                                    <StableLabel
+                                      options={[
+                                        "Copied",
+                                        "Copy failed",
+                                        "Copy error",
+                                      ]}
+                                    >
+                                      {generationErrorCopyState === "copied"
+                                        ? "Copied"
+                                        : generationErrorCopyState === "failed"
+                                          ? "Copy failed"
+                                          : "Copy error"}
+                                    </StableLabel>
                                   </Button>
                                 ) : null}
                                 {generationJob.status === "running" ? (
@@ -12930,14 +12945,43 @@ export const RalphFlowEditor = ({
                                 ) : null}
                               </div>
                             </div>
-                            <div className="max-h-12 overflow-hidden text-xs text-slate-500">
+                            <div className="h-12 overflow-y-auto text-xs text-slate-500">
                               {generationJob.summary}
                             </div>
-                            {getGenerationPhaseLabel(generationJob) ? (
-                              <div className="text-xs text-sky-200">
-                                {getGenerationPhaseLabel(generationJob)}
-                              </div>
-                            ) : null}
+                            <div className="h-4 truncate text-xs text-sky-200">
+                              {getGenerationPhaseLabel(generationJob)}
+                            </div>
+                            <div className="grid h-36 content-start gap-1 overflow-auto border-t border-slate-800 pt-2 text-[11px] leading-4 text-slate-400">
+                              {generationJob.activity.length > 0
+                                ? generationJob.activity
+                                    .slice(-8)
+                                    .map((event) => (
+                                      <div
+                                        key={event.id}
+                                        className="grid grid-cols-[4.5rem_minmax(0,1fr)] gap-2"
+                                      >
+                                        <span className="text-slate-600">
+                                          {formatGenerationActivityTime(
+                                            event.timestamp,
+                                          )}
+                                        </span>
+                                        <span className="min-w-0">
+                                          <span className="text-slate-300">
+                                            {event.label}
+                                          </span>
+                                          {event.round ? (
+                                            <span className="ml-1 text-slate-600">
+                                              r{event.round}
+                                              {event.maxRounds
+                                                ? `/${event.maxRounds}`
+                                                : ""}
+                                            </span>
+                                          ) : null}
+                                        </span>
+                                      </div>
+                                    ))
+                                : "Waiting for structured generation activity."}
+                            </div>
                             <div className="grid gap-1 rounded-lg border border-slate-800 bg-slate-950/60 p-2 text-[11px] text-slate-400 sm:grid-cols-2">
                               {generationJob.provider || generationJob.model ? (
                                 <div className="min-w-0 truncate">
@@ -12990,41 +13034,6 @@ export const RalphFlowEditor = ({
                                 </ControlTooltip>
                               ) : null}
                             </div>
-                            {generationJob.activity.length > 0 ? (
-                              <div className="grid max-h-36 gap-1 overflow-auto border-t border-slate-800 pt-2 text-[11px] leading-4 text-slate-400">
-                                {generationJob.activity
-                                  .slice(-8)
-                                  .map((event) => (
-                                    <div
-                                      key={event.id}
-                                      className="grid grid-cols-[4.5rem_minmax(0,1fr)] gap-2"
-                                    >
-                                      <span className="text-slate-600">
-                                        {formatGenerationActivityTime(
-                                          event.timestamp,
-                                        )}
-                                      </span>
-                                      <span className="min-w-0">
-                                        <span className="text-slate-300">
-                                          {event.label}
-                                        </span>
-                                        {event.round ? (
-                                          <span className="ml-1 text-slate-600">
-                                            r{event.round}
-                                            {event.maxRounds
-                                              ? `/${event.maxRounds}`
-                                              : ""}
-                                          </span>
-                                        ) : null}
-                                      </span>
-                                    </div>
-                                  ))}
-                              </div>
-                            ) : (
-                              <div className="text-xs text-slate-500">
-                                Waiting for structured generation activity.
-                              </div>
-                            )}
                           </div>
                         ) : (
                           <div className="text-xs leading-5 text-slate-500">
@@ -13125,7 +13134,7 @@ export const RalphFlowEditor = ({
 
             {editorMode === "run" ? (
               <SubmitShortcut asChild>
-                <div className="grid min-h-0 grid-rows-[auto_minmax(0,1fr)]">
+                <div className="grid min-h-0 grid-rows-[auto_minmax(0,1fr)_auto]">
                   <div className="flex min-w-0 items-center justify-between gap-4 border-b border-slate-800 bg-slate-950/95 px-5 py-3">
                     <div className="flex min-w-0 items-center gap-3">
                       <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-lime-400/20 bg-lime-500/10 text-lime-200">
@@ -13168,7 +13177,9 @@ export const RalphFlowEditor = ({
                         ) : (
                           <Play className="h-3.5 w-3.5" />
                         )}
-                        {runButtonLabel}
+                        <StableLabel options={["Run", "View run"]}>
+                          {runButtonLabel}
+                        </StableLabel>
                       </Button>
                     </div>
                   </div>
@@ -13198,7 +13209,7 @@ export const RalphFlowEditor = ({
                               aria-pressed={isActive}
                               onClick={() => setRunPanelTab(tab)}
                               className={cn(
-                                "flex h-10 min-w-0 items-center justify-center gap-2 rounded-lg px-3 text-xs font-semibold transition",
+                                "relative flex h-10 min-w-0 items-center justify-center gap-2 rounded-lg px-3 text-xs font-semibold transition",
                                 isActive
                                   ? "bg-lime-500/15 text-lime-50 shadow-sm ring-1 ring-lime-400/25"
                                   : "text-slate-400 hover:bg-slate-800 hover:text-slate-100",
@@ -13207,7 +13218,7 @@ export const RalphFlowEditor = ({
                               <Icon className="h-3.5 w-3.5 shrink-0" />
                               <span className="truncate">{label}</span>
                               {tab === "live" && activeRuns.length > 0 ? (
-                                <span className="min-w-5 rounded-full bg-sky-500/20 px-1.5 text-center text-[0.62rem] leading-5 text-sky-100">
+                                <span className="absolute right-1.5 min-w-5 rounded-full bg-sky-500/20 px-1.5 text-center text-[0.62rem] leading-5 text-sky-100">
                                   {activeRuns.length}
                                 </span>
                               ) : null}
@@ -13215,139 +13226,6 @@ export const RalphFlowEditor = ({
                           );
                         })}
                       </nav>
-
-                      {pendingInputContinuationInProgress ? (
-                        <div
-                          role="status"
-                          className="flex min-w-0 items-center justify-between gap-3 rounded-lg border border-sky-400/30 bg-sky-500/10 p-3 text-sm text-sky-100"
-                        >
-                          <span className="flex min-w-0 items-center gap-2">
-                            <LoaderCircle className="h-4 w-4 shrink-0 animate-spin" />
-                            <span className="min-w-0 truncate">
-                              Input response submitted. Continuation is running.
-                            </span>
-                          </span>
-                          <button
-                            type="button"
-                            onClick={() => setRunPanelTab("live")}
-                            className="shrink-0 text-xs font-semibold text-sky-100 hover:text-white"
-                          >
-                            View live
-                          </button>
-                        </div>
-                      ) : null}
-
-                      {visiblePendingInput ? (
-                        <SubmitShortcut asChild>
-                          <div className="grid gap-3 rounded-lg border border-teal-400/30 bg-teal-950/20 p-3">
-                            <div className="flex min-w-0 items-start justify-between gap-3">
-                              <div className="grid min-w-0 gap-1">
-                                <div className="text-sm font-semibold text-teal-50">
-                                  {visiblePendingInput.title}
-                                </div>
-                                {visiblePendingInput.prompt ? (
-                                  <div className="text-xs leading-5 text-teal-100/80">
-                                    {visiblePendingInput.prompt}
-                                  </div>
-                                ) : null}
-                                {visiblePendingInput.interview ? (
-                                  <div className="text-[11px] font-medium text-teal-200/75">
-                                    Interview turn{" "}
-                                    {visiblePendingInput.interview.turn} /{" "}
-                                    {visiblePendingInput.interview.maxTurns}
-                                  </div>
-                                ) : null}
-                              </div>
-                              <span className="shrink-0 rounded-full border border-teal-300/30 bg-teal-400/10 px-2 py-1 text-[0.68rem] font-semibold text-teal-100">
-                                Waiting
-                              </span>
-                            </div>
-                            {visiblePendingMediaReview ? (
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  onOpenMediaRun?.(
-                                    visiblePendingMediaReview.runId,
-                                  )
-                                }
-                                disabled={!onOpenMediaRun}
-                                className="flex w-fit items-center gap-2 rounded-lg border border-orange-300/30 bg-orange-400/10 px-3 py-2 text-xs font-semibold text-orange-100 transition hover:border-orange-300/50 hover:bg-orange-400/15 disabled:cursor-not-allowed disabled:opacity-50"
-                              >
-                                <Images className="h-3.5 w-3.5" />
-                                Open run in Media Studio
-                              </button>
-                            ) : null}
-                            <div className="grid gap-3">
-                              {visiblePendingInput.fields.map((field) => (
-                                <label
-                                  key={field.id}
-                                  className="grid gap-1.5 text-sm text-slate-100"
-                                >
-                                  <span className="flex min-w-0 items-center justify-between gap-3">
-                                    <span className="min-w-0 truncate font-medium">
-                                      {field.label}
-                                    </span>
-                                    <span className="shrink-0 text-[0.68rem] text-slate-400">
-                                      {field.type}
-                                      {field.required ? " required" : ""}
-                                      {field.skippable ? " skippable" : ""}
-                                    </span>
-                                  </span>
-                                  {renderPendingInputControl(field)}
-                                  <span className="flex min-w-0 items-center justify-between gap-3">
-                                    <span className="min-w-0 text-xs text-slate-400">
-                                      {field.help ?? ""}
-                                    </span>
-                                    {field.skippable ? (
-                                      <button
-                                        type="button"
-                                        onClick={() =>
-                                          updatePendingInputValue(
-                                            field.id,
-                                            null,
-                                          )
-                                        }
-                                        className="shrink-0 text-xs font-medium text-teal-200 hover:text-teal-100"
-                                      >
-                                        Skip
-                                      </button>
-                                    ) : null}
-                                  </span>
-                                </label>
-                              ))}
-                            </div>
-                            <div className="flex flex-wrap justify-end gap-2">
-                              <Button
-                                type="button"
-                                variant="outline"
-                                disabled={inputSubmitting}
-                                onClick={() =>
-                                  void submitPendingInput("cancel")
-                                }
-                                className="h-8 rounded-lg border-slate-700 bg-slate-950 px-3 text-xs text-slate-200 hover:bg-slate-900 hover:text-white"
-                              >
-                                {visiblePendingInput.cancelLabel ?? "Cancel"}
-                              </Button>
-                              <Button
-                                type="button"
-                                disabled={inputSubmitting}
-                                onClick={() =>
-                                  void submitPendingInput("submit")
-                                }
-                                {...SUBMIT_SHORTCUT_ACTION_PROPS}
-                                className="h-8 rounded-lg bg-teal-600 px-3 text-xs text-white hover:bg-teal-500"
-                              >
-                                {inputSubmitting ? (
-                                  <LoaderCircle className="h-3.5 w-3.5 animate-spin" />
-                                ) : (
-                                  <Check className="h-3.5 w-3.5" />
-                                )}
-                                {visiblePendingInput.submitLabel ?? "Continue"}
-                              </Button>
-                            </div>
-                          </div>
-                        </SubmitShortcut>
-                      ) : null}
 
                       {runPanelTab === "setup" ? (
                         <div className="grid items-start gap-4 xl:grid-cols-[20rem_minmax(0,1fr)]">
@@ -13377,8 +13255,8 @@ export const RalphFlowEditor = ({
                                     : "border-lime-400/25 bg-lime-500/10 text-lime-100",
                               )}
                             >
-                              <div className="grid min-w-0 gap-2">
-                                <span className="min-w-0 break-words">
+                              <div className="flex h-15 min-w-0 items-center gap-2">
+                                <span className="max-h-full min-w-0 flex-1 overflow-y-auto break-words">
                                   {runActionMessage}
                                 </span>
                                 {runBlockedReason ===
@@ -13386,7 +13264,7 @@ export const RalphFlowEditor = ({
                                   <Button
                                     type="button"
                                     onClick={() => void saveFlow()}
-                                    className="h-8 justify-self-start rounded-lg bg-emerald-600 px-3 text-xs text-white hover:bg-emerald-500"
+                                    className="h-8 rounded-lg bg-emerald-600 px-3 text-xs text-white hover:bg-emerald-500"
                                   >
                                     <Save className="h-3.5 w-3.5" />
                                     Save
@@ -13439,7 +13317,7 @@ export const RalphFlowEditor = ({
                           </aside>
 
                           <section className="grid min-w-0 gap-4 rounded-xl border border-slate-800 bg-slate-950/55 p-4">
-                            <div className="flex min-w-0 items-start justify-between gap-3 border-b border-slate-800 pb-3">
+                            <div className="flex h-10 min-w-0 items-center justify-between gap-3 border-b border-slate-800 pb-3">
                               <div className="min-w-0">
                                 <div className="text-sm font-semibold text-white">
                                   Run inputs
@@ -13477,6 +13355,34 @@ export const RalphFlowEditor = ({
                                             </span>
                                           ) : null}
                                         </span>
+                                        {variable.default !== undefined ? (
+                                          <button
+                                            type="button"
+                                            aria-label={`Reset ${variable.name} to default`}
+                                            onClick={() =>
+                                              updateSetupVariableValue(
+                                                variable.name,
+                                                variable.default ?? "",
+                                              )
+                                            }
+                                            style={{
+                                              visibility:
+                                                getRalphVariableValue(
+                                                  variable,
+                                                  variableValues,
+                                                ) ===
+                                                getRalphVariableValue(
+                                                  variable,
+                                                  {},
+                                                )
+                                                  ? "hidden"
+                                                  : "visible",
+                                            }}
+                                            className="shrink-0 rounded text-xs font-medium text-slate-400 outline-none hover:text-slate-200 focus-visible:ring-2 focus-visible:ring-sky-400"
+                                          >
+                                            Reset to default
+                                          </button>
+                                        ) : null}
                                       </span>
                                       <RalphSetupVariableControl
                                         variable={variable}
@@ -13488,35 +13394,9 @@ export const RalphFlowEditor = ({
                                         errorId={variableErrorId}
                                         onChange={updateSetupVariableValue}
                                       />
-                                      {variableError ? (
-                                        <span
-                                          id={variableErrorId}
-                                          role="alert"
-                                          className="text-xs font-medium text-rose-200"
-                                        >
-                                          {variableError}
-                                        </span>
-                                      ) : null}
-                                      {variable.default !== undefined &&
-                                      getRalphVariableValue(
-                                        variable,
-                                        variableValues,
-                                      ) !==
-                                        getRalphVariableValue(variable, {}) ? (
-                                        <button
-                                          type="button"
-                                          aria-label={`Reset ${variable.name} to default`}
-                                          onClick={() =>
-                                            updateSetupVariableValue(
-                                              variable.name,
-                                              variable.default ?? "",
-                                            )
-                                          }
-                                          className="justify-self-start rounded text-xs font-medium text-slate-400 outline-none hover:text-slate-200 focus-visible:ring-2 focus-visible:ring-sky-400"
-                                        >
-                                          Reset to default
-                                        </button>
-                                      ) : null}
+                                      <MessageRow id={variableErrorId}>
+                                        {variableError}
+                                      </MessageRow>
                                     </div>
                                   );
                                 })}
@@ -13793,45 +13673,47 @@ export const RalphFlowEditor = ({
                                         {liveRunForPanel.events.length}
                                       </span>
                                     </div>
-                                    {liveRunForPanel.events.length > 0 ? (
-                                      <div className="grid gap-1.5">
-                                        {liveRunForPanel.events
-                                          .slice(-8)
-                                          .map((event) => (
-                                            <div
-                                              key={event.id}
-                                              className="grid grid-cols-[4.25rem_minmax(0,1fr)] gap-2 text-xs"
-                                            >
-                                              <span className="font-mono text-slate-600">
-                                                +
-                                                {formatDurationMs(
-                                                  event.timestamp -
-                                                    liveRunForPanel.startedAt,
-                                                )}
-                                              </span>
-                                              <span className="min-w-0">
-                                                <span
-                                                  className={cn(
-                                                    "mr-1 inline-flex rounded border px-1 py-0.5 text-[0.62rem] font-semibold",
-                                                    getRunEventToneClassName(
-                                                      event.tone,
-                                                    ),
+                                    <div className="h-52 overflow-y-auto">
+                                      {liveRunForPanel.events.length > 0 ? (
+                                        <div className="grid gap-1.5">
+                                          {liveRunForPanel.events
+                                            .slice(-8)
+                                            .map((event) => (
+                                              <div
+                                                key={event.id}
+                                                className="grid grid-cols-[4.25rem_minmax(0,1fr)] gap-2 text-xs"
+                                              >
+                                                <span className="font-mono text-slate-600">
+                                                  +
+                                                  {formatDurationMs(
+                                                    event.timestamp -
+                                                      liveRunForPanel.startedAt,
                                                   )}
-                                                >
-                                                  {event.eventType}
                                                 </span>
-                                                <span className="text-slate-300">
-                                                  {event.label}
+                                                <span className="min-w-0">
+                                                  <span
+                                                    className={cn(
+                                                      "mr-1 inline-flex rounded border px-1 py-0.5 text-[0.62rem] font-semibold",
+                                                      getRunEventToneClassName(
+                                                        event.tone,
+                                                      ),
+                                                    )}
+                                                  >
+                                                    {event.eventType}
+                                                  </span>
+                                                  <span className="text-slate-300">
+                                                    {event.label}
+                                                  </span>
                                                 </span>
-                                              </span>
-                                            </div>
-                                          ))}
-                                      </div>
-                                    ) : (
-                                      <div className="text-xs text-slate-500">
-                                        Waiting for progress events.
-                                      </div>
-                                    )}
+                                              </div>
+                                            ))}
+                                        </div>
+                                      ) : (
+                                        <div className="text-xs text-slate-500">
+                                          Waiting for progress events.
+                                        </div>
+                                      )}
+                                    </div>
                                   </div>
 
                                   {(() => {
@@ -13998,7 +13880,7 @@ export const RalphFlowEditor = ({
                             className="h-9 rounded-lg border-slate-700 bg-slate-950 text-xs text-slate-100 placeholder:text-slate-600"
                           />
 
-                          {runHistoryLoading ? (
+                          {runHistoryLoading && runHistory.length === 0 ? (
                             <div className="flex items-center gap-2 text-xs text-slate-500">
                               <LoaderCircle className="h-3.5 w-3.5 animate-spin" />
                               Loading runs.
@@ -14199,12 +14081,12 @@ export const RalphFlowEditor = ({
                           </div>
 
                           {runLogLoading ? (
-                            <div className="flex items-center gap-2 rounded-xl border border-slate-800 bg-slate-900/25 p-4 text-sm text-slate-400">
+                            <div className="flex h-[34rem] items-center justify-center gap-2 rounded-xl border border-slate-800 bg-slate-900/25 p-4 text-sm text-slate-400">
                               <LoaderCircle className="h-4 w-4 animate-spin" />
                               Loading run output…
                             </div>
                           ) : selectedRunLog ? (
-                            <section className="grid gap-3 rounded-xl border border-slate-800 bg-slate-950/70 p-4">
+                            <section className="grid h-[34rem] grid-rows-[auto_minmax(0,1fr)] gap-3 rounded-xl border border-slate-800 bg-slate-950/70 p-4">
                               <div className="flex min-w-0 items-start justify-between gap-3">
                                 <div className="min-w-0">
                                   <div className="flex items-center gap-2 text-sm font-semibold text-slate-100">
@@ -14287,7 +14169,7 @@ export const RalphFlowEditor = ({
                               </div>
                               <pre
                                 className={cn(
-                                  "max-h-[28rem] overflow-auto rounded-lg border border-slate-800 bg-black/30 p-3 font-mono text-[0.72rem] leading-5 text-slate-300",
+                                  "min-h-0 overflow-auto rounded-lg border border-slate-800 bg-black/30 p-3 font-mono text-[0.72rem] leading-5 text-slate-300",
                                   selectedRunLog.kind === "trace"
                                     ? "whitespace-pre"
                                     : "whitespace-pre-wrap",
@@ -14434,31 +14316,33 @@ export const RalphFlowEditor = ({
                                 <div className="text-xs font-semibold text-slate-300">
                                   Live events
                                 </div>
-                                {selectedActiveRun.events.length > 0 ? (
-                                  selectedActiveRun.events
-                                    .slice(-12)
-                                    .map((event) => (
-                                      <div
-                                        key={event.id}
-                                        className="grid grid-cols-[4.25rem_minmax(0,1fr)] gap-2 rounded border border-slate-800 bg-slate-950/70 px-2 py-1.5 text-xs"
-                                      >
-                                        <span className="font-mono text-slate-600">
-                                          +
-                                          {formatDurationMs(
-                                            event.timestamp -
-                                              selectedActiveRun.startedAt,
-                                          )}
-                                        </span>
-                                        <span className="min-w-0 truncate text-slate-300">
-                                          {event.label}
-                                        </span>
-                                      </div>
-                                    ))
-                                ) : (
-                                  <div className="text-xs text-slate-500">
-                                    No progress events yet.
-                                  </div>
-                                )}
+                                <div className="grid h-80 content-start gap-1.5 overflow-y-auto">
+                                  {selectedActiveRun.events.length > 0 ? (
+                                    selectedActiveRun.events
+                                      .slice(-12)
+                                      .map((event) => (
+                                        <div
+                                          key={event.id}
+                                          className="grid grid-cols-[4.25rem_minmax(0,1fr)] gap-2 rounded border border-slate-800 bg-slate-950/70 px-2 py-1.5 text-xs"
+                                        >
+                                          <span className="font-mono text-slate-600">
+                                            +
+                                            {formatDurationMs(
+                                              event.timestamp -
+                                                selectedActiveRun.startedAt,
+                                            )}
+                                          </span>
+                                          <span className="min-w-0 truncate text-slate-300">
+                                            {event.label}
+                                          </span>
+                                        </div>
+                                      ))
+                                  ) : (
+                                    <div className="text-xs text-slate-500">
+                                      No progress events yet.
+                                    </div>
+                                  )}
+                                </div>
                               </div>
                               <div className="grid gap-1.5">
                                 <div className="flex items-center justify-between gap-2 text-xs font-semibold text-slate-300">
@@ -14868,6 +14752,142 @@ export const RalphFlowEditor = ({
                       ) : null}
                     </div>
                   </ScrollArea>
+                  {pendingInputContinuationInProgress || visiblePendingInput ? (
+                    <div className="grid max-h-[60vh] gap-3 overflow-y-auto border-t border-slate-800 bg-slate-950 p-4">
+                      {pendingInputContinuationInProgress ? (
+                        <div
+                          role="status"
+                          className="flex min-w-0 items-center justify-between gap-3 rounded-lg border border-sky-400/30 bg-sky-500/10 p-3 text-sm text-sky-100"
+                        >
+                          <span className="flex min-w-0 items-center gap-2">
+                            <LoaderCircle className="h-4 w-4 shrink-0 animate-spin" />
+                            <span className="min-w-0 truncate">
+                              Input response submitted. Continuation is running.
+                            </span>
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => setRunPanelTab("live")}
+                            className="shrink-0 text-xs font-semibold text-sky-100 hover:text-white"
+                          >
+                            View live
+                          </button>
+                        </div>
+                      ) : null}
+
+                      {visiblePendingInput ? (
+                        <SubmitShortcut asChild>
+                          <div className="grid gap-3 rounded-lg border border-teal-400/30 bg-teal-950/20 p-3">
+                            <div className="flex min-w-0 items-start justify-between gap-3">
+                              <div className="grid min-w-0 gap-1">
+                                <div className="text-sm font-semibold text-teal-50">
+                                  {visiblePendingInput.title}
+                                </div>
+                                {visiblePendingInput.prompt ? (
+                                  <div className="text-xs leading-5 text-teal-100/80">
+                                    {visiblePendingInput.prompt}
+                                  </div>
+                                ) : null}
+                                {visiblePendingInput.interview ? (
+                                  <div className="text-[11px] font-medium text-teal-200/75">
+                                    Interview turn{" "}
+                                    {visiblePendingInput.interview.turn} /{" "}
+                                    {visiblePendingInput.interview.maxTurns}
+                                  </div>
+                                ) : null}
+                              </div>
+                              <span className="shrink-0 rounded-full border border-teal-300/30 bg-teal-400/10 px-2 py-1 text-[0.68rem] font-semibold text-teal-100">
+                                Waiting
+                              </span>
+                            </div>
+                            {visiblePendingMediaReview ? (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  onOpenMediaRun?.(
+                                    visiblePendingMediaReview.runId,
+                                  )
+                                }
+                                disabled={!onOpenMediaRun}
+                                className="flex w-fit items-center gap-2 rounded-lg border border-orange-300/30 bg-orange-400/10 px-3 py-2 text-xs font-semibold text-orange-100 transition hover:border-orange-300/50 hover:bg-orange-400/15 disabled:cursor-not-allowed disabled:opacity-50"
+                              >
+                                <Images className="h-3.5 w-3.5" />
+                                Open run in Media Studio
+                              </button>
+                            ) : null}
+                            <div className="grid gap-3">
+                              {visiblePendingInput.fields.map((field) => (
+                                <label
+                                  key={field.id}
+                                  className="grid gap-1.5 text-sm text-slate-100"
+                                >
+                                  <span className="flex min-w-0 items-center justify-between gap-3">
+                                    <span className="min-w-0 truncate font-medium">
+                                      {field.label}
+                                    </span>
+                                    <span className="shrink-0 text-[0.68rem] text-slate-400">
+                                      {field.type}
+                                      {field.required ? " required" : ""}
+                                      {field.skippable ? " skippable" : ""}
+                                    </span>
+                                  </span>
+                                  {renderPendingInputControl(field)}
+                                  <span className="flex min-w-0 items-center justify-between gap-3">
+                                    <span className="min-w-0 text-xs text-slate-400">
+                                      {field.help ?? ""}
+                                    </span>
+                                    {field.skippable ? (
+                                      <button
+                                        type="button"
+                                        onClick={() =>
+                                          updatePendingInputValue(
+                                            field.id,
+                                            null,
+                                          )
+                                        }
+                                        className="shrink-0 text-xs font-medium text-teal-200 hover:text-teal-100"
+                                      >
+                                        Skip
+                                      </button>
+                                    ) : null}
+                                  </span>
+                                </label>
+                              ))}
+                            </div>
+                            <div className="flex flex-wrap justify-end gap-2">
+                              <Button
+                                type="button"
+                                variant="outline"
+                                disabled={inputSubmitting}
+                                onClick={() =>
+                                  void submitPendingInput("cancel")
+                                }
+                                className="h-8 rounded-lg border-slate-700 bg-slate-950 px-3 text-xs text-slate-200 hover:bg-slate-900 hover:text-white"
+                              >
+                                {visiblePendingInput.cancelLabel ?? "Cancel"}
+                              </Button>
+                              <Button
+                                type="button"
+                                disabled={inputSubmitting}
+                                onClick={() =>
+                                  void submitPendingInput("submit")
+                                }
+                                {...SUBMIT_SHORTCUT_ACTION_PROPS}
+                                className="h-8 rounded-lg bg-teal-600 px-3 text-xs text-white hover:bg-teal-500"
+                              >
+                                {inputSubmitting ? (
+                                  <LoaderCircle className="h-3.5 w-3.5 animate-spin" />
+                                ) : (
+                                  <Check className="h-3.5 w-3.5" />
+                                )}
+                                {visiblePendingInput.submitLabel ?? "Continue"}
+                              </Button>
+                            </div>
+                          </div>
+                        </SubmitShortcut>
+                      ) : null}
+                    </div>
+                  ) : null}
                 </div>
               </SubmitShortcut>
             ) : null}

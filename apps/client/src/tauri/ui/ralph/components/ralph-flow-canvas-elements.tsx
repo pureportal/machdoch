@@ -359,7 +359,7 @@ const RalphBlockNode = ({
         </div>
       ) : null}
       {data.issueCount > 0 ? (
-        <div className="mt-2 flex items-center gap-1.5 rounded-md border border-amber-400/20 bg-amber-500/10 px-2 py-1 text-xs font-semibold text-amber-100">
+        <div className="absolute top-full left-0 mt-1.5 flex items-center gap-1.5 rounded-md border border-amber-400/20 bg-amber-950 px-2 py-1 text-xs font-semibold text-amber-100">
           <AlertTriangle className="h-3.5 w-3.5" />
           {data.issueCount} issue{data.issueCount === 1 ? "" : "s"}
         </div>

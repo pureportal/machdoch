@@ -123,9 +123,35 @@
   flex-direction: column;
   gap: 28px;
 }
+.ralph-overview-activity-heading {
+  display: flex;
+  height: 44px;
+  align-items: center;
+  gap: 16px;
+}
+.ralph-overview-activity-heading > h2 {
+  margin: 0;
+}
+.ralph-overview-activity-heading > .ralph-overview-error {
+  flex: 1;
+  min-width: 0;
+  max-height: 100%;
+  padding: 0;
+  overflow-y: auto;
+}
 .ralph-overview-run-list {
   display: grid;
+  align-content: start;
   gap: 8px;
+  height: 152px;
+  overflow-y: auto;
+}
+.ralph-overview-activity > p.ralph-overview-empty {
+  display: grid;
+  height: 152px;
+  place-items: center;
+  border: 1px dashed var(--app-border);
+  border-radius: 12px;
 }
 .ralph-overview button.ralph-overview-run {
   display: grid;
@@ -163,7 +189,9 @@
   animation: ralph-overview-spin 1.5s linear infinite;
 }
 .ralph-overview-status {
+  min-inline-size: 6.5rem;
   font-size: 12px;
+  text-align: end;
   color: var(--app-text-muted);
   white-space: nowrap;
 }
@@ -188,6 +216,9 @@
   gap: 16px;
 }
 .ralph-overview-library {
+  display: flex;
+  flex-direction: column;
+  height: 272px;
   min-width: 0;
   border: 1px solid var(--app-border);
   border-radius: 12px;
@@ -214,6 +245,9 @@
   color: var(--app-text-muted);
 }
 .ralph-overview-library ul {
+  flex: 1;
+  overflow-y: auto;
+  scrollbar-width: thin;
   list-style: none;
   padding: 6px;
   margin: 0;
