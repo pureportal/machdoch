@@ -80,9 +80,9 @@ export const WorkspaceLargeFileView = ({
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <div className="shrink-0 border-b border-slate-800/80 px-3 py-1 text-[11px] text-slate-500">
+      <div className="shrink-0 truncate border-b border-slate-800/80 px-3 py-1 text-[11px] text-slate-500 tabular-nums">
         {error ? (
-          <span role="alert" className="text-red-300">
+          <span role="alert" title={error} className="text-red-300">
             {error}
           </span>
         ) : progress ? (

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState, type JSX } from "react";
+import { cn } from "@machdoch/media-studio/tauri/ui/lib/utils.js";
 import type { ConversationMemoryEntry } from "../../../core/types.js";
 import type { WorkspaceManagementControls } from "./types";
 import { WorkspaceMemoryPanel } from "./workspace-memory-panel";
@@ -64,7 +65,9 @@ export const WorkspaceMemorySection = ({
         error={error}
         onForget={forget}
       />
-      <WorkspaceReasoningBankPanel workspaceRoot={workspaceRoot} />
+      <div className={cn(loading && "invisible")}>
+        <WorkspaceReasoningBankPanel workspaceRoot={workspaceRoot} />
+      </div>
     </div>
   );
 };

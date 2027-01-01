@@ -1,6 +1,5 @@
 import { CopyContextMenu } from "@machdoch/media-studio/tauri/ui/components/ui/copy-context-menu.js";
 import {
-  CircleAlert,
   ExternalLink,
   LoaderCircle,
   Pencil,
@@ -69,7 +68,7 @@ const StatusLine = ({
     <div
       role="status"
       aria-live="polite"
-      className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-slate-400"
+      className="mt-1 flex h-4 items-center gap-x-2 overflow-hidden text-xs whitespace-nowrap text-slate-400 tabular-nums"
     >
       <WorkspaceRunStatusDot presentation={presentation} active={active} />
       <span className="text-slate-300">{presentation.label}</span>
@@ -97,26 +96,30 @@ const LastRunArguments = ({
   status: WorkspaceRunConfigurationStatus;
   inputs: readonly WorkspaceRunInput[];
 }): JSX.Element | null => {
+  if (inputs.length === 0) return null;
   const entries = inputs.flatMap((input) => {
     const value = status.inputValues[input.id];
     return value === undefined
       ? []
       : [[input.label, workspaceRunInputValueLabel(input, value)] as const];
   });
-  if (status.startedAt === null || entries.length === 0) return null;
 
   return (
-    <dl className="mt-1.5 flex flex-wrap gap-1.5 text-[11px]">
-      {entries.map(([label, value]) => (
-        <div
-          key={label}
-          className="flex items-center gap-1 rounded border border-slate-800 bg-slate-900/60 px-1.5 py-0.5"
-        >
-          <dt className="text-slate-500">{label}</dt>
-          <dd className="text-slate-300">{value}</dd>
-        </div>
-      ))}
-    </dl>
+    <div className="mt-1.5 h-6">
+      {status.startedAt !== null && entries.length > 0 ? (
+        <dl className="flex gap-1.5 overflow-x-auto text-[11px] whitespace-nowrap [scrollbar-width:none]">
+          {entries.map(([label, value]) => (
+            <div
+              key={label}
+              className="flex shrink-0 items-center gap-1 rounded border border-slate-800 bg-slate-900/60 px-1.5 py-0.5"
+            >
+              <dt className="text-slate-500">{label}</dt>
+              <dd className="text-slate-300">{value}</dd>
+            </div>
+          ))}
+        </dl>
+      ) : null}
+    </div>
   );
 };
 
@@ -220,11 +223,9 @@ const RunLinks = ({
   );
 };
 
-const RunDiagnostic = ({
-  status,
-}: {
-  status: WorkspaceRunConfigurationStatus;
-}): JSX.Element | null => {
+const runFailureMessage = (
+  status: WorkspaceRunConfigurationStatus,
+): string | null => {
   const failure = workspaceRunCurrentFailure(status);
   const failedHealth = [status, ...status.children]
     .filter((candidate) => candidate.health?.state === "failed")
@@ -232,18 +233,7 @@ const RunDiagnostic = ({
       (left, right) =>
         (right.health?.checkedAt ?? 0) - (left.health?.checkedAt ?? 0),
     )[0]?.health;
-  const diagnostic = failure?.message ?? failedHealth?.message;
-  if (!diagnostic) return null;
-
-  return (
-    <div
-      role="alert"
-      className="flex items-start gap-2 rounded-md border border-red-900/60 bg-red-950/25 px-2.5 py-2 text-xs text-red-200"
-    >
-      <CircleAlert aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />
-      <span className="min-w-0 break-words">{diagnostic}</span>
-    </div>
-  );
+  return failure?.message ?? failedHealth?.message ?? null;
 };
 
 export const WorkspaceRunDetails = ({
@@ -275,11 +265,12 @@ export const WorkspaceRunDetails = ({
   const invalid = Object.keys(errors).length > 0;
   const preview = workspaceRunCommandPreview(status, inputs, values);
   const job = workspaceRunType(status) === "job";
+  const directActionWidth = job ? "w-28" : "w-20";
 
   return (
     <SubmitShortcut asChild>
       <div className="flex h-full min-h-0 flex-col">
-        <header className="flex shrink-0 flex-wrap items-start gap-3 border-b border-slate-800 px-5 py-4">
+        <header className="flex shrink-0 flex-col gap-3 border-b border-slate-800 px-5 py-4 sm:flex-row sm:items-start">
           <div className="min-w-0 flex-1">
             <h2 className="truncate text-base font-semibold text-slate-100">
               {configuration.name}
@@ -287,18 +278,7 @@ export const WorkspaceRunDetails = ({
             <StatusLine status={status} />
             <LastRunArguments status={status} inputs={inputs} />
           </div>
-          <div className="flex shrink-0 items-center gap-2">
-            <Button
-              type="button"
-              size="icon-sm"
-              variant="ghost"
-              aria-label={`Edit ${configuration.name}`}
-              tooltip="Edit"
-              onClick={onEdit}
-              className="text-slate-400 hover:text-slate-100"
-            >
-              <Pencil aria-hidden="true" />
-            </Button>
+          <div className="flex shrink-0 items-center justify-end gap-2">
             {workspaceRunCanRestart(status) ? (
               <Button
                 type="button"
@@ -315,6 +295,17 @@ export const WorkspaceRunDetails = ({
                 Restart
               </Button>
             ) : null}
+            <Button
+              type="button"
+              size="icon-sm"
+              variant="ghost"
+              aria-label={`Edit ${configuration.name}`}
+              tooltip="Edit"
+              onClick={onEdit}
+              className="text-slate-400 hover:text-slate-100"
+            >
+              <Pencil aria-hidden="true" />
+            </Button>
             {directAction === "stop" ? (
               <Button
                 type="button"
@@ -323,6 +314,7 @@ export const WorkspaceRunDetails = ({
                 aria-label={`Stop ${configuration.name}`}
                 disabled={busyAction !== null}
                 onClick={() => onAction("stop")}
+                className={directActionWidth}
               >
                 {busyAction === "stop" ? (
                   <LoaderCircle aria-hidden="true" className="animate-spin" />
@@ -343,7 +335,7 @@ export const WorkspaceRunDetails = ({
                   busyAction !== null || invalid || directAction === "none"
                 }
                 onClick={() => onAction("start")}
-                className="min-w-20"
+                className={directActionWidth}
                 {...SUBMIT_SHORTCUT_ACTION_PROPS}
               >
                 {busyAction === "start" || directAction === "none" ? (
@@ -385,14 +377,12 @@ export const WorkspaceRunDetails = ({
             workspaceRunStatusUrls(status).length > 0 ? (
               <RunLinks status={status} onOpenUrl={onOpenUrl} />
             ) : null}
-            {workspaceRunCurrentFailure(status) ||
-            [status, ...status.children].some(
-              (candidate) => candidate.health?.state === "failed",
-            ) ? (
-              <RunDiagnostic status={status} />
-            ) : null}
           </div>
-          <WorkspaceRunOutput status={status} className="flex-1" />
+          <WorkspaceRunOutput
+            status={status}
+            failure={runFailureMessage(status)}
+            className="flex-1"
+          />
         </div>
       </div>
     </SubmitShortcut>

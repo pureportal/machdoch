@@ -1,4 +1,5 @@
 import { MemoryManagementTable } from "@machdoch/product-ui";
+import { MessageRow } from "@machdoch/product-ui/message-row";
 import { LoaderCircle } from "lucide-react";
 import type { JSX } from "react";
 import type { ConversationMemoryEntry } from "../../../core/types.js";
@@ -23,12 +24,10 @@ export const WorkspaceMemoryPanel = ({
   onForget: (id: string) => Promise<unknown> | unknown;
 }): JSX.Element => (
   <section className="space-y-3 rounded-xl border border-slate-800 bg-slate-900/20 p-4">
-    <h3 className="text-sm font-medium text-slate-200">Workspace memory</h3>
-    {error ? (
-      <p role="alert" className="text-sm text-red-300">
-        {error}
-      </p>
-    ) : null}
+    <div className="flex flex-wrap items-center gap-x-3">
+      <h3 className="text-sm font-medium text-slate-200">Workspace memory</h3>
+      <MessageRow fill>{error}</MessageRow>
+    </div>
     {loading ? (
       <div
         role="status"

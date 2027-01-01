@@ -86,55 +86,58 @@ export const WorkspaceQuickOpen = ({
           }}
         />
         {error ? (
-          <p className="px-4 py-3 text-xs text-red-300">{error}</p>
-        ) : null}
-        <ul
-          role="listbox"
-          aria-label="Files"
-          className="min-h-0 overflow-auto py-1"
-        >
-          {matches.map((match, index) => {
-            const separator = match.path.lastIndexOf("/");
-            return (
-              <li
-                key={match.path}
-                role="option"
-                aria-selected={index === active}
-              >
-                <button
-                  type="button"
-                  className={cn(
-                    "flex w-full items-center gap-2 px-4 py-1.5 text-left text-xs",
-                    index === active
-                      ? "bg-sky-500/15 text-slate-100"
-                      : "text-slate-400 hover:bg-slate-900",
-                  )}
-                  onMouseEnter={() => setActive(index)}
-                  onClick={() => choose(match)}
+          <p role="alert" className="px-4 py-3 text-xs text-red-300">
+            {error}
+          </p>
+        ) : (
+          <ul
+            role="listbox"
+            aria-label="Files"
+            className="min-h-0 overflow-auto py-1"
+          >
+            {matches.map((match, index) => {
+              const separator = match.path.lastIndexOf("/");
+              return (
+                <li
+                  key={match.path}
+                  role="option"
+                  aria-selected={index === active}
                 >
-                  <File className="size-3.5 shrink-0 text-slate-500" />
-                  <span className="min-w-0 truncate">
-                    {highlightSegments(
-                      match.path,
-                      match.positions,
-                      separator + 1,
-                    ).map((segment, part) => (
-                      <span
-                        key={part}
-                        className={cn(
-                          segment.directory && "text-slate-500",
-                          segment.highlighted && "font-semibold text-sky-300",
-                        )}
-                      >
-                        {segment.text}
-                      </span>
-                    ))}
-                  </span>
-                </button>
-              </li>
-            );
-          })}
-        </ul>
+                  <button
+                    type="button"
+                    className={cn(
+                      "flex w-full items-center gap-2 px-4 py-1.5 text-left text-xs",
+                      index === active
+                        ? "bg-sky-500/15 text-slate-100"
+                        : "text-slate-400 hover:bg-slate-900",
+                    )}
+                    onMouseEnter={() => setActive(index)}
+                    onClick={() => choose(match)}
+                  >
+                    <File className="size-3.5 shrink-0 text-slate-500" />
+                    <span className="min-w-0 truncate">
+                      {highlightSegments(
+                        match.path,
+                        match.positions,
+                        separator + 1,
+                      ).map((segment, part) => (
+                        <span
+                          key={part}
+                          className={cn(
+                            segment.directory && "text-slate-500",
+                            segment.highlighted && "font-semibold text-sky-300",
+                          )}
+                        >
+                          {segment.text}
+                        </span>
+                      ))}
+                    </span>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        )}
       </DialogContent>
     </Dialog>
   );

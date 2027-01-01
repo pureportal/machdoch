@@ -91,7 +91,7 @@ export const WorkspaceTerminalSearch = ({
   );
 
   return (
-    <div className="flex shrink-0 items-center gap-1 border-b border-slate-800/80 bg-slate-950 px-2 py-1">
+    <div className="absolute top-0 right-0 z-10 flex w-[min(26rem,100%)] items-center gap-1 rounded-bl-md border-b border-l border-slate-800/80 bg-slate-950 px-2 py-1">
       <input
         ref={inputRef}
         value={term}
@@ -114,7 +114,7 @@ export const WorkspaceTerminalSearch = ({
         }}
       />
       <span
-        className="min-w-12 text-center text-[11px] text-slate-500"
+        className="min-w-14 text-center text-[11px] text-slate-500 tabular-nums"
         aria-live="polite"
       >
         {term && result

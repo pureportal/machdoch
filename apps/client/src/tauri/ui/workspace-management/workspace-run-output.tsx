@@ -1,6 +1,12 @@
 import { CopyContextMenu } from "@machdoch/media-studio/tauri/ui/components/ui/copy-context-menu.js";
 import { copyText } from "@machdoch/media-studio/tauri/ui/lib/clipboard.js";
-import { ArrowDown, Check, Copy, TerminalSquare } from "lucide-react";
+import {
+  ArrowDown,
+  Check,
+  CircleAlert,
+  Copy,
+  TerminalSquare,
+} from "lucide-react";
 import {
   useEffect,
   useLayoutEffect,
@@ -24,9 +30,11 @@ const COPIED_FEEDBACK_MS = 1_500;
 
 export const WorkspaceRunOutput = ({
   status,
+  failure,
   className,
 }: {
   status: WorkspaceRunConfigurationStatus;
+  failure: string | null;
   className?: string;
 }): JSX.Element => {
   const outputRef = useRef<HTMLDivElement | null>(null);
@@ -70,7 +78,7 @@ export const WorkspaceRunOutput = ({
   useLayoutEffect(() => {
     const output = outputRef.current;
     if (output && followingRef.current) output.scrollTop = output.scrollHeight;
-  }, [latestSequence, logs.length]);
+  }, [failure, latestSequence, logs.length]);
 
   useEffect(() => {
     if (!copied) return;
@@ -195,6 +203,18 @@ export const WorkspaceRunOutput = ({
               </div>
             ))
           )}
+          {failure ? (
+            <p
+              role="alert"
+              className="mt-2 flex items-start gap-2 font-sans text-xs leading-5 text-red-200"
+            >
+              <CircleAlert
+                aria-hidden="true"
+                className="mt-0.5 size-3.5 shrink-0"
+              />
+              <span className="min-w-0 break-words">{failure}</span>
+            </p>
+          ) : null}
         </div>
       </CopyContextMenu>
     </div>

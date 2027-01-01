@@ -26,6 +26,7 @@ import {
   type InstructionManagementControls,
 } from "@machdoch/client-ui/instructions";
 import { EmptyState } from "@machdoch/media-studio/tauri/ui/components/ui/empty-state.js";
+import { FloatingNotification } from "@machdoch/media-studio/tauri/ui/components/ui/notification.js";
 import { cn } from "@machdoch/media-studio/tauri/ui/lib/utils.js";
 import {
   openWorkspaceFile,
@@ -121,7 +122,9 @@ const SectionFrame = ({
   <div
     className={cn(
       !active && "hidden",
-      active && fill && "flex min-h-[30rem] flex-1 flex-col",
+      active &&
+        fill &&
+        "grid min-h-[30rem] flex-1 grid-cols-[minmax(0,1fr)] grid-rows-[minmax(0,1fr)]",
     )}
   >
     {children}
@@ -207,6 +210,18 @@ export const WorkspaceManager = ({
   const [workspaceActionError, setWorkspaceActionError] = useState<
     string | null
   >(null);
+  const [dismissedMessage, setDismissedMessage] =
+    useState<InstructionManagementControls["message"]>(null);
+  const notice = workspaceActionError
+    ? { tone: "error" as const, text: workspaceActionError }
+    : setup.message === dismissedMessage
+      ? null
+      : setup.message;
+  const dismissNotice = useCallback((): void => {
+    if (workspaceActionError) setWorkspaceActionError(null);
+    else setDismissedMessage(setup.message);
+  }, [setup.message, workspaceActionError]);
+  const instructionsSettled = registry !== null || setup.message !== null;
   const hydratedWorkspaceKeyRef = useRef<string | null>(null);
 
   useEffect(() => {
@@ -583,7 +598,10 @@ export const WorkspaceManager = ({
           selectedWorkspaceKey={selectedWorkspaceKey}
           activeWorkspaceKey={activeWorkspaceKey}
           activeWorkspaceRoot={activeWorkspaceRoot}
-          loading={workspaceSetup.loading}
+          loading={
+            !instructionsSettled ||
+            (workspaceSetup.loading && workspaces.length === 0)
+          }
           refreshing={setup.loading}
           busy={workspaceBusy}
           selectionLocked={workspaceConfigurationBusy}
@@ -593,26 +611,10 @@ export const WorkspaceManager = ({
         />
 
         <section className="flex min-h-0 min-w-0 flex-col">
-          {workspaceActionError ? (
-            <div
-              role="alert"
-              className="shrink-0 border-b border-red-950 bg-red-950/30 px-4 py-2 text-sm text-red-200"
-            >
-              {workspaceActionError}
-            </div>
-          ) : null}
-          {setup.message ? (
-            <div
-              role={setup.message.tone === "error" ? "alert" : "status"}
-              className={cn(
-                "shrink-0 border-b px-4 py-2 text-sm",
-                setup.message.tone === "error"
-                  ? "border-red-950 bg-red-950/30 text-red-200"
-                  : "border-slate-900 bg-slate-900/35 text-slate-300",
-              )}
-            >
-              {setup.message.text}
-            </div>
+          {notice ? (
+            <FloatingNotification tone={notice.tone} onDismiss={dismissNotice}>
+              {notice.text}
+            </FloatingNotification>
           ) : null}
 
           {!selectedWorkspace ? (
@@ -731,6 +733,7 @@ export const WorkspaceManager = ({
                       profiles={profiles}
                       libraryError={instructionLibraryError}
                       libraryAvailable={instructionLibraryAvailable}
+                      instructionsSettled={instructionsSettled}
                       onAssign={setRootProfileAssignment}
                       onRemoveScoped={removeScopedProfileAssignment}
                       onConfigurationBusyChange={setWorkspaceConfigurationBusy}

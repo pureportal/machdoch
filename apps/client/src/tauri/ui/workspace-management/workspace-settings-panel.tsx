@@ -1,5 +1,5 @@
 import { Check, FolderGit2, LoaderCircle, Save, X } from "lucide-react";
-import { useId, type JSX } from "react";
+import { useId, useState, type JSX } from "react";
 import { MAX_INSTRUCTION_WORKSPACE_DISPLAY_NAME_LENGTH } from "@machdoch/fleet-protocol/instruction-limits";
 import {
   TagEditor,
@@ -13,6 +13,7 @@ import {
   SubmitShortcut,
 } from "@machdoch/media-studio/tauri/ui/components/ui/submit-shortcut.js";
 import { cn } from "@machdoch/media-studio/tauri/ui/lib/utils.js";
+import { MessageRow } from "@machdoch/product-ui/message-row";
 import type {
   InstructionProfileView,
   InstructionWorkspaceView,
@@ -45,18 +46,24 @@ const IdentityForm = ({
   draft: WorkspaceIdentityDraft;
   disabled: boolean;
 }): JSX.Element => {
+  const displayNameId = useId();
   const displayNameErrorId = useId();
-  const pendingTagMessageId = useId();
   const showNameError = draft.displayNameError !== null && draft.dirty;
   return (
     <SubmitShortcut asChild>
       <section
         aria-label="Workspace identity"
-        className="grid gap-4 rounded-xl border border-slate-800 bg-slate-900/20 p-4 md:grid-cols-[minmax(12rem,0.65fr)_minmax(0,1.35fr)_auto] md:items-end"
+        className="grid gap-4 rounded-xl border border-slate-800 bg-slate-900/20 p-4 md:grid-cols-[minmax(12rem,0.65fr)_minmax(0,1.35fr)_auto] md:items-start"
       >
-        <label className="grid gap-1.5 text-xs font-medium text-slate-400">
-          Name
+        <div className="grid gap-1.5">
+          <label
+            htmlFor={displayNameId}
+            className="text-xs font-medium text-slate-400"
+          >
+            Name
+          </label>
           <Input
+            id={displayNameId}
             value={draft.displayName}
             maxLength={MAX_INSTRUCTION_WORKSPACE_DISPLAY_NAME_LENGTH * 2}
             disabled={disabled}
@@ -65,12 +72,16 @@ const IdentityForm = ({
             onChange={(event) => draft.onDisplayNameChange(event.target.value)}
             className="h-9 border-slate-800 bg-slate-950"
           />
-        </label>
+          <MessageRow id={displayNameErrorId}>
+            {showNameError ? draft.displayNameError : null}
+          </MessageRow>
+        </div>
         <label className="grid gap-1.5 text-xs font-medium text-slate-400">
           Tags
           <TagEditor
             value={draft.tags}
             disabled={disabled}
+            pendingHint="Add or clear the pending tag before saving."
             onChange={draft.onTagsChange}
             onPendingChange={draft.onTagDraftPendingChange}
           />
@@ -78,14 +89,12 @@ const IdentityForm = ({
         <Button
           type="button"
           size="sm"
+          className="md:mt-6"
           disabled={
             disabled ||
             !draft.dirty ||
             draft.tagDraftPending ||
             draft.displayNameError !== null
-          }
-          aria-describedby={
-            draft.tagDraftPending ? pendingTagMessageId : undefined
           }
           onClick={draft.onSave}
           {...SUBMIT_SHORTCUT_ACTION_PROPS}
@@ -93,23 +102,6 @@ const IdentityForm = ({
           <Save className="size-4" />
           Save
         </Button>
-        {showNameError ? (
-          <p
-            id={displayNameErrorId}
-            role="alert"
-            className="text-xs text-red-300 md:col-span-3"
-          >
-            {draft.displayNameError}
-          </p>
-        ) : null}
-        {draft.tagDraftPending ? (
-          <p
-            id={pendingTagMessageId}
-            className="text-xs text-slate-500 md:col-span-3"
-          >
-            Add or clear the pending tag before saving.
-          </p>
-        ) : null}
       </section>
     </SubmitShortcut>
   );
@@ -169,9 +161,17 @@ const InstructionAssignments = ({
       aria-label="Instructions"
       className="space-y-3 rounded-xl border border-slate-800 bg-slate-900/20 p-4"
     >
-      <div className="flex items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
         <h3 className="text-sm font-medium text-slate-200">Instructions</h3>
-        <span className="text-xs text-slate-500">
+        <MessageRow
+          tone="hint"
+          className="order-last basis-full sm:order-none sm:flex-1 sm:basis-0"
+        >
+          {settingsDirty && profiles.length > 0
+            ? "Save workspace settings before changing assignments."
+            : null}
+        </MessageRow>
+        <span className="text-xs text-slate-500 tabular-nums">
           {effectiveCount} effective
         </span>
       </div>
@@ -198,126 +198,150 @@ const InstructionAssignments = ({
           size="compact"
         />
       ) : (
-        <div className="space-y-2">
-          {settingsDirty ? (
-            <p className="text-xs text-slate-500">
-              Save workspace settings before changing assignments.
-            </p>
-          ) : null}
-          <div className="grid gap-2 md:grid-cols-2">
-            {profiles.map((profile) => {
-              const rootAssigned = rootProfiles.includes(profile.id);
-              const scopedAssignments =
-                workspace?.scopes.filter(
-                  (scope) =>
-                    scope.path !== "." && scope.profiles.includes(profile.id),
-                ) ?? [];
-              const automatic = profileIsAutomaticForWorkspace(
-                profile,
-                workspace,
-              );
-              const active =
-                profile.enabled &&
-                (profile.global || automatic || rootAssigned);
-              const readOnly = profile.global || profile.match !== undefined;
-              return (
-                <div
-                  key={profile.id}
-                  className={cn(
-                    "min-w-0 rounded-lg border bg-slate-950/45 px-3 py-2.5",
-                    active ? "border-sky-900/80" : "border-slate-800",
-                    !profile.enabled && "opacity-55",
-                  )}
-                >
-                  <div className="flex min-w-0 items-start gap-2">
-                    {readOnly ? (
-                      <span
-                        aria-hidden="true"
-                        className={cn(
-                          "mt-0.5 grid size-4 place-items-center rounded-sm border",
-                          active
-                            ? "border-sky-500/70 text-sky-300"
-                            : "border-slate-700 text-transparent",
-                        )}
-                      >
-                        <Check className="size-3" />
-                      </span>
-                    ) : (
-                      <input
-                        type="checkbox"
-                        aria-label={`Assign ${profile.name} manually`}
-                        checked={rootAssigned}
-                        disabled={
-                          disabled || (!profile.enabled && !rootAssigned)
-                        }
-                        onChange={(event) =>
-                          onAssign(profile.id, event.target.checked)
-                        }
-                        className="mt-0.5 accent-sky-500"
-                      />
-                    )}
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate text-sm text-slate-200">
-                        {profile.name}
-                      </p>
-                      {profile.description ? (
-                        <p className="mt-1 line-clamp-2 text-xs text-slate-500">
-                          {profile.description}
-                        </p>
-                      ) : null}
-                    </div>
+        <div className="grid gap-2 md:grid-cols-2">
+          {profiles.map((profile) => {
+            const rootAssigned = rootProfiles.includes(profile.id);
+            const scopedAssignments =
+              workspace?.scopes.filter(
+                (scope) =>
+                  scope.path !== "." && scope.profiles.includes(profile.id),
+              ) ?? [];
+            const automatic = profileIsAutomaticForWorkspace(
+              profile,
+              workspace,
+            );
+            const active =
+              profile.enabled && (profile.global || automatic || rootAssigned);
+            const readOnly = profile.global || profile.match !== undefined;
+            return (
+              <div
+                key={profile.id}
+                className={cn(
+                  "min-w-0 rounded-lg border bg-slate-950/45 px-3 py-2.5",
+                  active ? "border-sky-900/80" : "border-slate-800",
+                  !profile.enabled && "opacity-55",
+                )}
+              >
+                <div className="flex min-w-0 items-start gap-2">
+                  {readOnly ? (
                     <span
+                      aria-hidden="true"
                       className={cn(
-                        "shrink-0 text-[11px]",
-                        active ? "text-sky-300" : "text-slate-600",
+                        "mt-0.5 grid size-4 place-items-center rounded-sm border",
+                        active
+                          ? "border-sky-500/70 text-sky-300"
+                          : "border-slate-700 text-transparent",
                       )}
                     >
-                      {profileState(
-                        profile,
-                        automatic,
-                        rootAssigned,
-                        scopedAssignments.length,
-                      )}
+                      <Check className="size-3" />
                     </span>
+                  ) : (
+                    <input
+                      type="checkbox"
+                      aria-label={`Assign ${profile.name} manually`}
+                      checked={rootAssigned}
+                      disabled={disabled || (!profile.enabled && !rootAssigned)}
+                      onChange={(event) =>
+                        onAssign(profile.id, event.target.checked)
+                      }
+                      className="mt-0.5 accent-sky-500"
+                    />
+                  )}
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-sm text-slate-200">
+                      {profile.name}
+                    </p>
+                    {profile.description ? (
+                      <p className="mt-1 line-clamp-2 text-xs text-slate-500">
+                        {profile.description}
+                      </p>
+                    ) : null}
                   </div>
-                  {scopedAssignments.length > 0 ? (
-                    <ul className="mt-2 space-y-1 border-t border-slate-800 pt-2">
-                      {scopedAssignments.map((scope) => (
-                        <li
-                          key={scope.path}
-                          className="flex min-w-0 items-center gap-1.5 pl-6"
-                        >
-                          <code className="min-w-0 flex-1 truncate text-xs text-slate-500">
-                            {scope.path}
-                          </code>
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="icon-xs"
-                            aria-label={`Remove ${profile.name} from ${scope.path}`}
-                            disabled={disabled}
-                            onClick={() =>
-                              onRemoveScoped(
-                                profile.id,
-                                scope.path,
-                                scope.profiles,
-                              )
-                            }
-                            className="text-slate-600 hover:text-red-300"
-                          >
-                            <X />
-                          </Button>
-                        </li>
-                      ))}
-                    </ul>
-                  ) : null}
+                  <span
+                    className={cn(
+                      "shrink-0 text-[11px]",
+                      active ? "text-sky-300" : "text-slate-600",
+                    )}
+                  >
+                    {profileState(
+                      profile,
+                      automatic,
+                      rootAssigned,
+                      scopedAssignments.length,
+                    )}
+                  </span>
                 </div>
-              );
-            })}
-          </div>
+                {scopedAssignments.length > 0 ? (
+                  <ul className="mt-2 space-y-1 border-t border-slate-800 pt-2">
+                    {scopedAssignments.map((scope) => (
+                      <li
+                        key={scope.path}
+                        className="flex min-w-0 items-center gap-1.5 pl-6"
+                      >
+                        <code className="min-w-0 flex-1 truncate text-xs text-slate-500">
+                          {scope.path}
+                        </code>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon-xs"
+                          aria-label={`Remove ${profile.name} from ${scope.path}`}
+                          disabled={disabled}
+                          onClick={() =>
+                            onRemoveScoped(
+                              profile.id,
+                              scope.path,
+                              scope.profiles,
+                            )
+                          }
+                          className="text-slate-600 hover:text-red-300"
+                        >
+                          <X />
+                        </Button>
+                      </li>
+                    ))}
+                  </ul>
+                ) : null}
+              </div>
+            );
+          })}
         </div>
       )}
     </section>
+  );
+};
+
+const RuntimeSettings = ({
+  workspace,
+  workspaceSetup,
+  onBusyChange,
+  onMcpDirtyChange,
+}: {
+  workspace: ManagedWorkspaceView;
+  workspaceSetup: WorkspaceManagementControls;
+  onBusyChange: (busy: boolean) => void;
+  onMcpDirtyChange: (dirty: boolean) => void;
+}): JSX.Element => {
+  const [configurationLoading, setConfigurationLoading] = useState(true);
+  return (
+    <>
+      <WorkspaceConfigurationSettings
+        workspaceRoot={workspace.root}
+        workspaceLabel={getManagedWorkspaceName(workspace)}
+        workspaceMemoryDefaultEnabled={
+          workspaceSetup.workspaceMemoryDefaultEnabled
+        }
+        onBusyChange={onBusyChange}
+        onLoadingChange={setConfigurationLoading}
+        onSaved={workspaceSetup.onConfigurationChanged}
+      />
+      <div className={cn(configurationLoading && "invisible")}>
+        <WorkspaceMcpSettings
+          workspaceRoot={workspace.root}
+          onDirtyChange={onMcpDirtyChange}
+        />
+      </div>
+    </>
   );
 };
 
@@ -330,6 +354,7 @@ export const WorkspaceSettingsPanel = ({
   profiles,
   libraryError,
   libraryAvailable,
+  instructionsSettled,
   onAssign,
   onRemoveScoped,
   onConfigurationBusyChange,
@@ -343,6 +368,7 @@ export const WorkspaceSettingsPanel = ({
   profiles: readonly InstructionProfileView[];
   libraryError: string | null;
   libraryAvailable: boolean;
+  instructionsSettled: boolean;
   onAssign: (profileId: string, assigned: boolean) => void;
   onRemoveScoped: (
     profileId: string,
@@ -367,20 +393,14 @@ export const WorkspaceSettingsPanel = ({
       onAssign={onAssign}
       onRemoveScoped={onRemoveScoped}
     />
-    <WorkspaceConfigurationSettings
-      key={`workspace-configuration-${workspace.key}-${resetToken}`}
-      workspaceRoot={workspace.root}
-      workspaceLabel={getManagedWorkspaceName(workspace)}
-      workspaceMemoryDefaultEnabled={
-        workspaceSetup.workspaceMemoryDefaultEnabled
-      }
-      onBusyChange={onConfigurationBusyChange}
-      onSaved={workspaceSetup.onConfigurationChanged}
-    />
-    <WorkspaceMcpSettings
-      key={`workspace-mcp-${workspace.key}-${resetToken}`}
-      workspaceRoot={workspace.root}
-      onDirtyChange={onMcpDirtyChange}
-    />
+    <div className={cn("space-y-4", !instructionsSettled && "invisible")}>
+      <RuntimeSettings
+        key={`${workspace.key}-${resetToken}`}
+        workspace={workspace}
+        workspaceSetup={workspaceSetup}
+        onBusyChange={onConfigurationBusyChange}
+        onMcpDirtyChange={onMcpDirtyChange}
+      />
+    </div>
   </div>
 );

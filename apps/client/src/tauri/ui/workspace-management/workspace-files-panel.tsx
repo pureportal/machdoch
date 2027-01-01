@@ -285,6 +285,17 @@ export const WorkspaceFilesPanel = ({
         >
           <Search className="size-3.5" />
         </Button>
+        <Button
+          type="button"
+          size="icon"
+          variant="ghost"
+          className="size-7"
+          aria-label="Go to file"
+          tooltip="Go to file"
+          onClick={() => setQuickOpen(true)}
+        >
+          <FileSearch className="size-3.5" />
+        </Button>
         {agentFiles.length ? (
           <Button
             type="button"
@@ -299,17 +310,6 @@ export const WorkspaceFilesPanel = ({
             <Bot className="size-3.5" />
           </Button>
         ) : null}
-        <Button
-          type="button"
-          size="icon"
-          variant="ghost"
-          className="size-7"
-          aria-label="Go to file"
-          tooltip="Go to file"
-          onClick={() => setQuickOpen(true)}
-        >
-          <FileSearch className="size-3.5" />
-        </Button>
         <span className="flex-1" />
         <Button
           type="button"
@@ -423,6 +423,7 @@ export const WorkspaceFilesPanel = ({
             >
               {tabs.tabs.map((tab) => {
                 const current = tab.path === tabs.active[tabs.focusedPane];
+                const fileName = tab.path.split("/").at(-1);
                 return (
                   <div
                     key={tab.path}
@@ -434,7 +435,6 @@ export const WorkspaceFilesPanel = ({
                       current
                         ? "bg-slate-900 text-slate-100"
                         : "text-slate-500 hover:text-slate-300",
-                      !tab.pinned && "italic",
                     )}
                     onClick={() => activate(tab.path)}
                     onDoubleClick={() =>
@@ -446,26 +446,36 @@ export const WorkspaceFilesPanel = ({
                       if (event.button === 1) closeTab(tab.path);
                     }}
                   >
-                    <span className="min-w-0 truncate">
-                      {tab.path.split("/").at(-1)}
-                    </span>
-                    {tab.dirty ? (
-                      <span
-                        aria-label="Unsaved"
-                        className="size-1.5 shrink-0 rounded-full bg-amber-300"
-                      />
-                    ) : null}
-                    <button
-                      type="button"
-                      aria-label={`Close ${tab.path}`}
-                      className="grid size-5 place-items-center rounded text-slate-500 opacity-0 hover:bg-slate-800 hover:text-slate-200 group-hover:opacity-100 aria-selected:opacity-100"
-                      onClick={(event) => {
-                        event.stopPropagation();
-                        closeTab(tab.path);
-                      }}
+                    <span
+                      data-label={fileName}
+                      className={cn(
+                        "grid min-w-0 grid-cols-[minmax(0,1fr)] after:invisible after:h-0 after:overflow-hidden after:content-[attr(data-label)]",
+                        tab.pinned ? "after:italic" : "after:not-italic",
+                      )}
                     >
-                      <X className="size-3" />
-                    </button>
+                      <span className={cn("truncate", !tab.pinned && "italic")}>
+                        {fileName}
+                      </span>
+                    </span>
+                    <span className="relative grid size-5 shrink-0 place-items-center">
+                      {tab.dirty ? (
+                        <span
+                          aria-label="Unsaved"
+                          className="absolute size-1.5 rounded-full bg-amber-300 group-hover:invisible"
+                        />
+                      ) : null}
+                      <button
+                        type="button"
+                        aria-label={`Close ${tab.path}`}
+                        className="grid size-5 place-items-center rounded text-slate-500 opacity-0 hover:bg-slate-800 hover:text-slate-200 group-hover:opacity-100 focus-visible:opacity-100"
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          closeTab(tab.path);
+                        }}
+                      >
+                        <X className="size-3" />
+                      </button>
+                    </span>
                   </div>
                 );
               })}

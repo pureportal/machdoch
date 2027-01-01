@@ -7,6 +7,7 @@ import {
 } from "@machdoch/fleet-protocol/workspace-library";
 import { Button } from "@machdoch/media-studio/tauri/ui/components/ui/button.js";
 import { Input } from "@machdoch/media-studio/tauri/ui/components/ui/input.js";
+import { MessageRow } from "@machdoch/product-ui/message-row";
 import { invokeWorkspaceLibrary } from "./workspace-library-client";
 import { ResearchEvidenceEditor } from "./research-evidence-editor";
 
@@ -149,7 +150,7 @@ export function WorkspaceResearchPanel({
         </ul>
       </div>
       <div className="min-w-0 space-y-3">
-        {error && (
+        {error && !draft && (
           <p role="alert" className="text-sm text-red-300">
             {error}
           </p>
@@ -289,6 +290,9 @@ export function WorkspaceResearchPanel({
                     </Button>
                   </>
                 )}
+                <MessageRow lines={2} fill>
+                  {error}
+                </MessageRow>
               </div>
             </fieldset>
           </form>

@@ -39,6 +39,7 @@ import {
   type ContextMenuAction,
 } from "@machdoch/media-studio/tauri/ui/components/ui/context-action-menu.js";
 import { Input } from "@machdoch/media-studio/tauri/ui/components/ui/input.js";
+import { FloatingNotification } from "@machdoch/media-studio/tauri/ui/components/ui/notification.js";
 import { copyText } from "@machdoch/media-studio/tauri/ui/lib/clipboard.js";
 import { cn } from "@machdoch/media-studio/tauri/ui/lib/utils.js";
 import type {
@@ -176,6 +177,10 @@ export const WorkspaceFileExplorer = ({
   const [formName, setFormName] = useState("");
   const [pending, setPending] = useState(false);
   const [operationError, setOperationError] = useState<string | null>(null);
+  const dismissOperationError = useCallback(
+    (): void => setOperationError(null),
+    [],
+  );
   const [dropTarget, setDropTarget] = useState<string | null>(null);
   const [scrollTop, setScrollTop] = useState(0);
   const [viewportHeight, setViewportHeight] = useState(600);
@@ -837,51 +842,9 @@ export const WorkspaceFileExplorer = ({
 
   return (
     <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-      <div className="flex h-8 shrink-0 items-center justify-end gap-0.5 px-1.5">
-        <Button
-          type="button"
-          size="icon"
-          variant="ghost"
-          className="size-6 text-slate-500"
-          aria-label="New file"
-          disabled={pending}
-          onClick={() =>
-            openForm({ mode: "file", parent: dropDirectoryFor(focusedEntry) })
-          }
-        >
-          <FilePlus2 className="size-3.5" />
-        </Button>
-        <Button
-          type="button"
-          size="icon"
-          variant="ghost"
-          className="size-6 text-slate-500"
-          aria-label="New folder"
-          disabled={pending}
-          onClick={() =>
-            openForm({
-              mode: "directory",
-              parent: dropDirectoryFor(focusedEntry),
-            })
-          }
-        >
-          <FolderPlus className="size-3.5" />
-        </Button>
-        <Button
-          type="button"
-          size="icon"
-          variant="ghost"
-          className="size-6 text-slate-500"
-          aria-label="Refresh"
-          disabled={pending}
-          onClick={() => reloadLoaded()}
-        >
-          <RefreshCw className="size-3.5" />
-        </Button>
-      </div>
       {form ? (
         <form
-          className="flex shrink-0 items-center gap-1 border-y border-slate-800/80 p-1.5"
+          className="flex h-8 shrink-0 items-center gap-1 px-1.5"
           onSubmit={(event) => {
             event.preventDefault();
             void submitForm();
@@ -923,16 +886,56 @@ export const WorkspaceFileExplorer = ({
             <X className="size-3.5" />
           </Button>
         </form>
-      ) : null}
+      ) : (
+        <div className="flex h-8 shrink-0 items-center justify-end gap-0.5 px-1.5">
+          <Button
+            type="button"
+            size="icon"
+            variant="ghost"
+            className="size-6 text-slate-500"
+            aria-label="New file"
+            disabled={pending}
+            onClick={() =>
+              openForm({ mode: "file", parent: dropDirectoryFor(focusedEntry) })
+            }
+          >
+            <FilePlus2 className="size-3.5" />
+          </Button>
+          <Button
+            type="button"
+            size="icon"
+            variant="ghost"
+            className="size-6 text-slate-500"
+            aria-label="New folder"
+            disabled={pending}
+            onClick={() =>
+              openForm({
+                mode: "directory",
+                parent: dropDirectoryFor(focusedEntry),
+              })
+            }
+          >
+            <FolderPlus className="size-3.5" />
+          </Button>
+          <Button
+            type="button"
+            size="icon"
+            variant="ghost"
+            className="size-6 text-slate-500"
+            aria-label="Refresh"
+            disabled={pending}
+            onClick={() => reloadLoaded()}
+          >
+            <RefreshCw className="size-3.5" />
+          </Button>
+        </div>
+      )}
       {operationError ? (
-        <button
-          type="button"
-          role="alert"
-          className="shrink-0 whitespace-pre-line border-b border-red-950 bg-red-950/25 px-3 py-2 text-left text-xs text-red-200"
-          onClick={() => setOperationError(null)}
-        >
-          {operationError}
-        </button>
+        <FloatingNotification tone="error" onDismiss={dismissOperationError}>
+          <span className="block break-words whitespace-pre-line">
+            {operationError}
+          </span>
+        </FloatingNotification>
       ) : null}
       <ContextActionMenu label="Files" actions={() => contextActions(null)}>
         <div

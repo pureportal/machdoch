@@ -1,5 +1,6 @@
 import { Minus, Plus, Undo2 } from "lucide-react";
 import { useMemo, useState, type JSX } from "react";
+import { createPortal } from "react-dom";
 import { Button } from "@machdoch/media-studio/tauri/ui/components/ui/button.js";
 import { cn } from "@machdoch/media-studio/tauri/ui/lib/utils.js";
 import type { WorkspaceGitActionOptions, WorkspaceGitPatch } from "../runtime";
@@ -67,10 +68,12 @@ export const canSelectPatchLines = (patch: WorkspaceGitPatch): boolean =>
 
 export const WorkspaceGitPatchLines = ({
   patch,
+  toolbar,
   busy,
   onApply,
 }: {
   patch: WorkspaceGitPatch;
+  toolbar: HTMLElement | null;
   busy: boolean;
   onApply: ApplyPatchLines;
 }): JSX.Element | null => {
@@ -119,37 +122,42 @@ export const WorkspaceGitPatchLines = ({
 
   return (
     <div className="font-mono text-[11px] leading-5">
-      {selected.size > 0 ? (
-        <div className="sticky top-0 z-10 flex items-center gap-1 border-b border-slate-800 bg-slate-950 px-2 py-1 font-sans">
-          <span className="flex-1 text-[11px] text-slate-400">
-            {selected.size} {selected.size === 1 ? "line" : "lines"}
-          </span>
-          {actions.map((action) => {
-            const Icon = ACTION_ICONS[action];
-            return (
+      {toolbar && selected.size > 0
+        ? createPortal(
+            <>
+              <span className="shrink-0 px-1 text-[11px] text-slate-400 tabular-nums">
+                {selected.size} {selected.size === 1 ? "line" : "lines"}
+              </span>
+              {actions.map((action) => {
+                const Icon = ACTION_ICONS[action];
+                return (
+                  <Button
+                    key={action}
+                    type="button"
+                    size="xs"
+                    variant={action === "discard" ? "ghost" : "outline"}
+                    className="shrink-0"
+                    disabled={busy}
+                    onClick={() => void apply(selected, action)}
+                  >
+                    <Icon />
+                    {ACTION_OPTIONS[action].label} lines
+                  </Button>
+                );
+              })}
               <Button
-                key={action}
                 type="button"
                 size="xs"
-                variant={action === "discard" ? "ghost" : "outline"}
-                disabled={busy}
-                onClick={() => void apply(selected, action)}
+                variant="ghost"
+                className="shrink-0"
+                onClick={() => setSelected(new Set())}
               >
-                <Icon />
-                {ACTION_OPTIONS[action].label} lines
+                Clear
               </Button>
-            );
-          })}
-          <Button
-            type="button"
-            size="xs"
-            variant="ghost"
-            onClick={() => setSelected(new Set())}
-          >
-            Clear
-          </Button>
-        </div>
-      ) : null}
+            </>,
+            toolbar,
+          )
+        : null}
       <table className="min-w-full border-collapse">
         {hunks.map((lines, hunkIndex) => {
           const hunk = parsed.hunks[hunkIndex];

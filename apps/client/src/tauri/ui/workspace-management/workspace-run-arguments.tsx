@@ -8,6 +8,7 @@ import type {
 import { workspaceRunDefaultInputValue } from "../../../shared/workspace-run-inputs.js";
 import { Input } from "@machdoch/media-studio/tauri/ui/components/ui/input.js";
 import { cn } from "@machdoch/media-studio/tauri/ui/lib/utils.js";
+import { MessageRow } from "@machdoch/product-ui/message-row";
 import { SettingsToggle } from "../chat-session/components/settings-dialog-panels/settings-toggle";
 import { workspaceRunInputValueLabel } from "./workspace-run-model";
 
@@ -91,9 +92,8 @@ const ArgumentField = ({
   const fieldId = useId();
   const labelId = `${fieldId}-label`;
   const descriptionId = input.description ? `${fieldId}-description` : null;
-  const errorId = error ? `${fieldId}-error` : null;
-  const describedBy =
-    [descriptionId, errorId].filter(Boolean).join(" ") || undefined;
+  const errorId = `${fieldId}-error`;
+  const describedBy = error ? errorId : (descriptionId ?? undefined);
   const label = (
     <label
       id={labelId}
@@ -111,16 +111,6 @@ const ArgumentField = ({
       {input.description}
     </p>
   ) : null;
-  const errorMessage = error ? (
-    <p
-      id={errorId ?? undefined}
-      role="alert"
-      className="text-[11px] text-red-300"
-    >
-      {error}
-    </p>
-  ) : null;
-
   if (input.type === "boolean") {
     return (
       <div className="flex items-center justify-between gap-3 rounded-lg border border-slate-800/80 bg-slate-950/40 py-1 pr-1 pl-3">
@@ -162,7 +152,7 @@ const ArgumentField = ({
         />
       )}
       {description}
-      {errorMessage}
+      <MessageRow id={errorId}>{error}</MessageRow>
     </div>
   );
 };
@@ -184,7 +174,7 @@ export const WorkspaceRunArguments = ({
     <legend className="mb-2.5 text-[11px] font-medium text-slate-500">
       Arguments
     </legend>
-    <div className="grid gap-x-4 gap-y-3 sm:grid-cols-2">
+    <div className="grid gap-x-4 gap-y-1.5 sm:grid-cols-2">
       {inputs.map((input) => (
         <ArgumentField
           key={input.id}

@@ -24,6 +24,7 @@ import {
   X,
 } from "lucide-react";
 import {
+  useCallback,
   useEffect,
   useMemo,
   useRef,
@@ -33,6 +34,7 @@ import {
 } from "react";
 import { Button } from "@machdoch/media-studio/tauri/ui/components/ui/button.js";
 import { EmptyState } from "@machdoch/media-studio/tauri/ui/components/ui/empty-state.js";
+import { FloatingNotification } from "@machdoch/media-studio/tauri/ui/components/ui/notification.js";
 import { cn } from "@machdoch/media-studio/tauri/ui/lib/utils.js";
 import {
   DropdownMenu,
@@ -233,6 +235,11 @@ export const WorkspaceTerminalPanel = ({
     };
   }, [store, visibleKey, layout.split?.direction]);
 
+  const dismissError = useCallback(
+    (): void => store.dismissActiveError(),
+    [store],
+  );
+
   const closeTerminal = (terminal: WorkspaceTerminalSessionView): void => {
     if (
       (terminal.sessionActive || terminal.status === "starting") &&
@@ -333,7 +340,7 @@ export const WorkspaceTerminalPanel = ({
             profiles={snapshot.profiles}
           />
         ) : snapshot.discovery === null && !snapshot.discoveryError ? (
-          <LoaderCircle className="mx-1 size-3.5 animate-spin text-slate-600" />
+          <LoaderCircle className="mx-[0.4375rem] size-3.5 shrink-0 animate-spin text-slate-600" />
         ) : null}
         <Button
           type="button"
@@ -540,26 +547,10 @@ export const WorkspaceTerminalPanel = ({
         ) : null}
       </header>
 
-      {searching && activeId ? (
-        <WorkspaceTerminalSearch
-          key={activeId}
-          search={store.searchTerminal(activeId)}
-          onClose={() => {
-            setSearching(false);
-            store.fitTerminal(activeId, true);
-          }}
-        />
-      ) : null}
-
       {error ? (
-        <button
-          type="button"
-          role="alert"
-          className="shrink-0 border-b border-red-950 bg-red-950/25 px-3 py-1.5 text-left text-xs text-red-200"
-          onClick={() => store.dismissActiveError()}
-        >
+        <FloatingNotification tone="error" onDismiss={dismissError}>
           {error}
-        </button>
+        </FloatingNotification>
       ) : null}
 
       <div
@@ -569,6 +560,16 @@ export const WorkspaceTerminalPanel = ({
           layout.split?.direction === "horizontal" ? "flex-col" : "flex-row",
         )}
       >
+        {searching && activeId ? (
+          <WorkspaceTerminalSearch
+            key={activeId}
+            search={store.searchTerminal(activeId)}
+            onClose={() => {
+              setSearching(false);
+              store.fitTerminal(activeId, true);
+            }}
+          />
+        ) : null}
         {snapshot.discovery && snapshot.discovery.shells.length === 0 ? (
           <div className="grid h-full w-full place-items-center p-4">
             <EmptyState

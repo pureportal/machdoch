@@ -4,9 +4,15 @@ import {
   GitCommitHorizontal,
   LoaderCircle,
 } from "lucide-react";
-import { useState, type JSX } from "react";
+import { useCallback, useState, type JSX } from "react";
 import { Button } from "@machdoch/media-studio/tauri/ui/components/ui/button.js";
 import { Input } from "@machdoch/media-studio/tauri/ui/components/ui/input.js";
+import { FloatingNotification } from "@machdoch/media-studio/tauri/ui/components/ui/notification.js";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@machdoch/media-studio/tauri/ui/components/ui/popover.js";
 import {
   loadWorkspaceGitBranchStatus,
   runWorkspaceGitAction,
@@ -22,8 +28,32 @@ import {
   type BulkSkip,
 } from "./workspace-git-bulk";
 
-type BulkForm = "switch" | "commit" | null;
-type BulkTask = "pull" | "switch" | "commit";
+type BulkForm = "switch" | "commit";
+type BulkTask = "pull" | BulkForm;
+
+interface BulkReport {
+  failed: boolean;
+  text: string;
+}
+
+const BULK_FORMS = [
+  {
+    form: "switch",
+    label: "Switch all",
+    icon: GitBranch,
+    field: "Branch",
+    placeholder: "Branch name",
+    submit: "Switch",
+  },
+  {
+    form: "commit",
+    label: "Commit all",
+    icon: GitCommitHorizontal,
+    field: "Commit message",
+    placeholder: "Message",
+    submit: "Commit",
+  },
+] as const;
 
 const failureText = (relativePath: string, error: unknown): string =>
   `${relativePath || "."}: ${error instanceof Error ? error.message : String(error)}`;
@@ -35,10 +65,11 @@ export const WorkspaceGitBulkActions = ({
   controls: WorkspaceGitControls;
   status: WorkspaceGitRepositoriesStatus;
 }): JSX.Element => {
-  const [form, setForm] = useState<BulkForm>(null);
+  const [form, setForm] = useState<BulkForm | null>(null);
   const [value, setValue] = useState("");
   const [running, setRunning] = useState<BulkTask | null>(null);
-  const [report, setReport] = useState<string | null>(null);
+  const [report, setReport] = useState<BulkReport | null>(null);
+  const dismissReport = useCallback((): void => setReport(null), []);
 
   const run = async (
     task: BulkTask,
@@ -49,13 +80,20 @@ export const WorkspaceGitBulkActions = ({
     try {
       const { failures, skipped } = await work();
       const lines = [...failures, describeSkipped(skipped)].filter(Boolean);
-      setReport(lines.length > 0 ? lines.join("\n") : null);
+      setReport(
+        lines.length > 0
+          ? { failed: failures.length > 0, text: lines.join("\n") }
+          : null,
+      );
       if (failures.length === 0) {
         setForm(null);
         setValue("");
       }
     } catch (error) {
-      setReport(error instanceof Error ? error.message : String(error));
+      setReport({
+        failed: true,
+        text: error instanceof Error ? error.message : String(error),
+      });
     } finally {
       setRunning(null);
       void controls.refresh();
@@ -139,82 +177,90 @@ export const WorkspaceGitBulkActions = ({
   );
 
   return (
-    <div className="space-y-2">
-      <div className="flex flex-wrap items-center gap-1">
-        <Button
-          type="button"
-          size="xs"
-          variant="outline"
-          disabled={busy}
-          onClick={() => void pullAll()}
-        >
-          {running === "pull" ? (
-            <LoaderCircle className="animate-spin" />
-          ) : (
-            <ArrowDownToLine />
-          )}
-          Pull all
-        </Button>
-        <Button
-          type="button"
-          size="xs"
-          variant="outline"
-          aria-pressed={form === "switch"}
-          disabled={busy}
-          onClick={() =>
-            setForm((current) => (current === "switch" ? null : "switch"))
-          }
-        >
-          <GitBranch />
-          Switch all
-        </Button>
-        <Button
-          type="button"
-          size="xs"
-          variant="outline"
-          aria-pressed={form === "commit"}
-          disabled={busy || !changed}
-          onClick={() =>
-            setForm((current) => (current === "commit" ? null : "commit"))
-          }
-        >
-          <GitCommitHorizontal />
-          Commit all
-        </Button>
-      </div>
-      {form ? (
-        <form
-          className="flex items-center gap-1"
-          onSubmit={(event) => {
-            event.preventDefault();
-            const text = value.trim();
-            if (!text) return;
-            void (form === "switch" ? switchAll(text) : commitAll(text));
-          }}
-        >
-          <Input
-            autoFocus
-            value={value}
-            aria-label={form === "switch" ? "Branch" : "Commit message"}
-            placeholder={form === "switch" ? "Branch name" : "Message"}
-            onChange={(event) => setValue(event.target.value)}
-            className="h-7 flex-1 border-slate-800 bg-slate-950 text-xs"
-          />
-          <Button type="submit" size="xs" disabled={busy || !value.trim()}>
-            {running === form ? (
-              <LoaderCircle className="animate-spin" />
-            ) : null}
-            {form === "switch" ? "Switch" : "Commit"}
-          </Button>
-        </form>
-      ) : null}
+    <div className="flex flex-wrap items-center gap-1">
+      <Button
+        type="button"
+        size="xs"
+        variant="outline"
+        disabled={busy}
+        onClick={() => void pullAll()}
+      >
+        {running === "pull" ? (
+          <LoaderCircle className="animate-spin" />
+        ) : (
+          <ArrowDownToLine />
+        )}
+        Pull all
+      </Button>
+      {BULK_FORMS.map((entry) => {
+        const Icon = entry.icon;
+        return (
+          <Popover
+            key={entry.form}
+            open={form === entry.form}
+            onOpenChange={(open) => {
+              if (running) return;
+              setForm(open ? entry.form : null);
+              setValue("");
+            }}
+          >
+            <PopoverTrigger asChild>
+              <Button
+                type="button"
+                size="xs"
+                variant="outline"
+                disabled={busy || (entry.form === "commit" && !changed)}
+              >
+                <Icon />
+                {entry.label}
+              </Button>
+            </PopoverTrigger>
+            <PopoverContent align="start" className="w-80 p-2">
+              <form
+                className="flex items-center gap-1"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  const text = value.trim();
+                  if (!text) return;
+                  void (entry.form === "switch"
+                    ? switchAll(text)
+                    : commitAll(text));
+                }}
+              >
+                <Input
+                  autoFocus
+                  value={value}
+                  aria-label={entry.field}
+                  placeholder={entry.placeholder}
+                  onChange={(event) => setValue(event.target.value)}
+                  className="h-7 flex-1 border-slate-800 bg-slate-950 text-xs"
+                />
+                <Button
+                  type="submit"
+                  size="xs"
+                  disabled={busy || !value.trim()}
+                >
+                  {running === entry.form ? (
+                    <LoaderCircle className="animate-spin" />
+                  ) : (
+                    <Icon />
+                  )}
+                  {entry.submit}
+                </Button>
+              </form>
+            </PopoverContent>
+          </Popover>
+        );
+      })}
       {report ? (
-        <pre
-          role="status"
-          className="whitespace-pre-wrap rounded-md border border-slate-800 bg-slate-950/60 px-2 py-1.5 text-[11px] text-slate-400"
+        <FloatingNotification
+          tone={report.failed ? "error" : "info"}
+          onDismiss={dismissReport}
         >
-          {report}
-        </pre>
+          <span className="block break-words whitespace-pre-wrap">
+            {report.text}
+          </span>
+        </FloatingNotification>
       ) : null}
     </div>
   );

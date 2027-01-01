@@ -5,6 +5,27 @@ import type {
 } from "@machdoch/fleet-protocol/workspace-library";
 import { Button } from "@machdoch/media-studio/tauri/ui/components/ui/button.js";
 import { Input } from "@machdoch/media-studio/tauri/ui/components/ui/input.js";
+import {
+  MessageRow,
+  type MessageRowTone,
+} from "@machdoch/product-ui/message-row";
+
+const SOURCE_CHECK_MESSAGES: Partial<
+  Record<ResearchSourceCheck["state"], { tone: MessageRowTone; text: string }>
+> = {
+  changed: {
+    tone: "warning",
+    text: "Source changed. Review the excerpt before using it.",
+  },
+  missing: {
+    tone: "error",
+    text: "Source is missing. Update its path or remove it.",
+  },
+  unverified: {
+    tone: "warning",
+    text: "Source has not been verified. Open it to review the evidence.",
+  },
+};
 
 const areaClass =
   "min-h-20 w-full rounded-md border border-slate-700 bg-slate-950 p-2 text-sm";
@@ -38,126 +59,119 @@ export function ResearchEvidenceEditor({
           Add source
         </Button>
       </div>
-      {project.sources.map((source, index) => (
-        <fieldset
-          key={source.id}
-          className="space-y-2 rounded-md border border-slate-800 p-3"
-        >
-          <legend className="px-1 text-xs text-slate-400">
-            Source {index + 1}
-          </legend>
-          <label className="block text-xs">
-            Title
-            <Input
-              value={source.title}
-              maxLength={300}
-              onChange={(event) =>
-                onChange({
-                  ...project,
-                  sources: project.sources.map((item) =>
-                    item.id === source.id
-                      ? { ...item, title: event.target.value }
-                      : item,
-                  ),
-                })
-              }
-            />
-          </label>
-          <label className="block text-xs">
-            URL or workspace path
-            <Input
-              value={source.uri}
-              maxLength={2048}
-              onChange={(event) =>
-                onChange({
-                  ...project,
-                  sources: project.sources.map((item) => {
-                    if (item.id !== source.id) return item;
-                    const {
-                      fingerprint: _fingerprint,
-                      checkedAt: _checkedAt,
-                      ...rest
-                    } = item;
-                    return { ...rest, uri: event.target.value };
-                  }),
-                })
-              }
-            />
-          </label>
-          <div className="text-xs">
-            <label htmlFor={`${id}-${source.id}-excerpt`}>Excerpt</label>
-            <textarea
-              id={`${id}-${source.id}-excerpt`}
-              className={areaClass}
-              value={source.excerpt}
-              maxLength={12000}
-              onChange={(event) =>
-                onChange({
-                  ...project,
-                  sources: project.sources.map((item) => {
-                    if (item.id !== source.id) return item;
-                    const {
-                      fingerprint: _fingerprint,
-                      checkedAt: _checkedAt,
-                      ...rest
-                    } = item;
-                    return { ...rest, excerpt: event.target.value };
-                  }),
-                })
-              }
-            />
-          </div>
-          {checks.find((check) => check.sourceId === source.id)?.state ===
-            "changed" && (
-            <p className="text-xs text-amber-300">
-              Source changed. Review the excerpt before using it.
-            </p>
-          )}
-          {checks.find((check) => check.sourceId === source.id)?.state ===
-            "missing" && (
-            <p className="text-xs text-red-300">
-              Source is missing. Update its path or remove it.
-            </p>
-          )}
-          {checks.find((check) => check.sourceId === source.id)?.state ===
-            "unverified" && (
-            <p className="text-xs text-amber-300">
-              Source has not been verified. Open it to review the evidence.
-            </p>
-          )}
-          {/^https?:\/\//iu.test(source.uri) && (
-            <a
-              className="mr-3 text-xs text-sky-300"
-              href={source.uri}
-              target="_blank"
-              rel="noreferrer"
-            >
-              Open source
-            </a>
-          )}
-          <Button
-            size="sm"
-            variant="ghost"
-            onClick={() =>
-              onChange({
-                ...project,
-                sources: project.sources.filter(
-                  (item) => item.id !== source.id,
-                ),
-                findings: project.findings.map((finding) => ({
-                  ...finding,
-                  sourceIds: finding.sourceIds.filter((id) => id !== source.id),
-                  status: finding.sourceIds.includes(source.id)
-                    ? "uncertain"
-                    : finding.status,
-                })),
-              })
-            }
+      {project.sources.map((source, index) => {
+        const check = checks.find((entry) => entry.sourceId === source.id);
+        const checkMessage = check && SOURCE_CHECK_MESSAGES[check.state];
+        return (
+          <fieldset
+            key={source.id}
+            className="space-y-2 rounded-md border border-slate-800 p-3"
           >
-            Remove source
-          </Button>
-        </fieldset>
-      ))}
+            <legend className="px-1 text-xs text-slate-400">
+              Source {index + 1}
+            </legend>
+            <label className="block text-xs">
+              Title
+              <Input
+                value={source.title}
+                maxLength={300}
+                onChange={(event) =>
+                  onChange({
+                    ...project,
+                    sources: project.sources.map((item) =>
+                      item.id === source.id
+                        ? { ...item, title: event.target.value }
+                        : item,
+                    ),
+                  })
+                }
+              />
+            </label>
+            <label className="block text-xs">
+              URL or workspace path
+              <Input
+                value={source.uri}
+                maxLength={2048}
+                onChange={(event) =>
+                  onChange({
+                    ...project,
+                    sources: project.sources.map((item) => {
+                      if (item.id !== source.id) return item;
+                      const {
+                        fingerprint: _fingerprint,
+                        checkedAt: _checkedAt,
+                        ...rest
+                      } = item;
+                      return { ...rest, uri: event.target.value };
+                    }),
+                  })
+                }
+              />
+            </label>
+            <div className="text-xs">
+              <label htmlFor={`${id}-${source.id}-excerpt`}>Excerpt</label>
+              <textarea
+                id={`${id}-${source.id}-excerpt`}
+                className={areaClass}
+                value={source.excerpt}
+                maxLength={12000}
+                onChange={(event) =>
+                  onChange({
+                    ...project,
+                    sources: project.sources.map((item) => {
+                      if (item.id !== source.id) return item;
+                      const {
+                        fingerprint: _fingerprint,
+                        checkedAt: _checkedAt,
+                        ...rest
+                      } = item;
+                      return { ...rest, excerpt: event.target.value };
+                    }),
+                  })
+                }
+              />
+            </div>
+            <div className="flex flex-wrap items-center gap-x-3">
+              <Button
+                size="sm"
+                variant="ghost"
+                onClick={() =>
+                  onChange({
+                    ...project,
+                    sources: project.sources.filter(
+                      (item) => item.id !== source.id,
+                    ),
+                    findings: project.findings.map((finding) => ({
+                      ...finding,
+                      sourceIds: finding.sourceIds.filter(
+                        (id) => id !== source.id,
+                      ),
+                      status: finding.sourceIds.includes(source.id)
+                        ? "uncertain"
+                        : finding.status,
+                    })),
+                  })
+                }
+              >
+                Remove source
+              </Button>
+              {/^https?:\/\//iu.test(source.uri) && (
+                <a
+                  className="text-xs text-sky-300"
+                  href={source.uri}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  Open source
+                </a>
+              )}
+              <MessageRow tone={checkMessage?.tone ?? "warning"} fill>
+                {checkMessage?.text}
+              </MessageRow>
+            </div>
+          </fieldset>
+        );
+      })}
       <div className="flex items-center justify-between">
         <h3 className="text-sm font-medium">Findings</h3>
         <Button

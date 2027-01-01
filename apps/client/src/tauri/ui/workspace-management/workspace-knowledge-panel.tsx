@@ -7,6 +7,8 @@ import type {
 } from "@machdoch/fleet-protocol/workspace-library";
 import { Button } from "@machdoch/media-studio/tauri/ui/components/ui/button.js";
 import { Input } from "@machdoch/media-studio/tauri/ui/components/ui/input.js";
+import { MessageRow } from "@machdoch/product-ui/message-row";
+import { BusyLabel } from "@machdoch/product-ui/stable-label";
 import { invokeWorkspaceLibrary } from "./workspace-library-client";
 
 export function WorkspaceKnowledgePanel({
@@ -73,22 +75,21 @@ export function WorkspaceKnowledgePanel({
           maxLength={1000}
         />
         <Button type="submit" disabled={busy || !query.trim()}>
-          {busy ? "Searching…" : "Search"}
+          <BusyLabel busy={busy} busyLabel="Searching…">
+            Search
+          </BusyLabel>
         </Button>
       </form>
-      {error && (
-        <p role="alert" className="text-sm text-red-300">
-          {error}
-        </p>
-      )}
-      {result && (
-        <p role="status" className="text-xs text-slate-400">
-          {result.hits.length} results · {result.indexedFiles} files
-          {result.skippedFiles
-            ? ` · ${result.skippedFiles} unreadable or unsupported files`
-            : ""}
-        </p>
-      )}
+      <MessageRow tone={error ? "error" : "hint"}>
+        {error ??
+          (result
+            ? `${result.hits.length} results · ${result.indexedFiles} files${
+                result.skippedFiles
+                  ? ` · ${result.skippedFiles} unreadable or unsupported files`
+                  : ""
+              }`
+            : null)}
+      </MessageRow>
       {result?.hits.map((hit, index) => (
         <article
           key={`${hit.path}:${hit.startLine}:${index}`}

@@ -25,6 +25,7 @@ import {
   DropdownMenuTrigger,
 } from "@machdoch/client-ui/dropdown-menu";
 import { Button } from "@machdoch/media-studio/tauri/ui/components/ui/button.js";
+import { MessageRow } from "@machdoch/product-ui/message-row";
 import { EmptyState } from "@machdoch/media-studio/tauri/ui/components/ui/empty-state.js";
 import { cn } from "@machdoch/media-studio/tauri/ui/lib/utils.js";
 import {
@@ -189,16 +190,16 @@ export const WorkspaceRunForm = ({
                   <span className="min-w-0 flex-1 truncate">
                     {configuration.name || configuration.id}
                   </span>
-                  {configuration.primary ? (
-                    <Star
-                      aria-label="Default"
-                      className="size-3 shrink-0 fill-sky-400 text-sky-400"
-                    />
-                  ) : null}
                   {invalid ? (
                     <span
                       aria-label="Needs attention"
                       className="size-1.5 shrink-0 rounded-full bg-red-400"
+                    />
+                  ) : null}
+                  {configuration.primary ? (
+                    <Star
+                      aria-label="Default"
+                      className="size-3 shrink-0 fill-sky-400 text-sky-400"
                     />
                   ) : null}
                 </button>
@@ -239,10 +240,23 @@ export const WorkspaceRunForm = ({
             />
           ) : selected ? (
             <>
-              <header className="flex min-w-0 items-center gap-2">
-                <h3 className="min-w-0 flex-1 truncate text-base font-semibold text-slate-100">
+              <header className="flex min-w-0 flex-wrap items-center gap-2">
+                <h3 className="max-w-full min-w-0 truncate text-base font-semibold text-slate-100">
                   {selected.name || selected.id}
                 </h3>
+                <MessageRow
+                  tone={selectedIssues.length > 0 ? "error" : "warning"}
+                  lines={2}
+                  fill
+                >
+                  {selectedIssues.length > 0
+                    ? selectedIssues.map((issue) => (
+                        <div key={issue.message}>{issue.message}</div>
+                      ))
+                    : reviewFields.length > 0
+                      ? `Review ${reviewFields.join(", ")}`
+                      : null}
+                </MessageRow>
                 <span className="shrink-0 text-xs text-slate-500">
                   {configurationTypeLabel(selected)}
                 </span>
@@ -291,18 +305,6 @@ export const WorkspaceRunForm = ({
                   </DropdownMenuContent>
                 </DropdownMenu>
               </header>
-              {selectedIssues.length > 0 ? (
-                <ul className="grid gap-1 rounded-md border border-red-900/50 bg-red-950/20 px-3 py-2 text-xs text-red-200">
-                  {selectedIssues.map((issue) => (
-                    <li key={issue.message}>{issue.message}</li>
-                  ))}
-                </ul>
-              ) : null}
-              {reviewFields.length > 0 ? (
-                <p className="rounded-md border border-amber-500/25 bg-amber-500/10 px-3 py-2 text-xs text-amber-100">
-                  Review {reviewFields.join(", ")}
-                </p>
-              ) : null}
               {selected.kind === "task" ? (
                 <WorkspaceRunTaskForm
                   key={selectedIndex}

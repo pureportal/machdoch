@@ -34,6 +34,7 @@ import {
 } from "@machdoch/client-ui/conversation/workspace-markdown-links";
 import { Button } from "@machdoch/media-studio/tauri/ui/components/ui/button.js";
 import { EmptyState } from "@machdoch/media-studio/tauri/ui/components/ui/empty-state.js";
+import { FloatingNotification } from "@machdoch/media-studio/tauri/ui/components/ui/notification.js";
 import { ControlTooltip } from "@machdoch/media-studio/tauri/ui/components/ui/tooltip.js";
 import { useOptionalRegisterCommands } from "@machdoch/media-studio/tauri/ui/commands/command-context.js";
 import {
@@ -120,6 +121,9 @@ const WorkspaceMarkdownImage = ({
 }): JSX.Element | null => {
   const [resolvedSource, setResolvedSource] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
+  const frameClassName = /^(?:https?:|data:image\/)/iu.test(source ?? "")
+    ? undefined
+    : "app-markdown-image-frame my-4";
 
   useEffect(() => {
     let active = true;
@@ -161,13 +165,15 @@ const WorkspaceMarkdownImage = ({
       <span
         role="img"
         aria-label={alt ?? "Image unavailable"}
-        className="text-slate-500"
+        className={cn("app-markdown-image-fallback", frameClassName)}
       >
         {alt ?? "Image unavailable"}
       </span>
     );
   }
-  if (!resolvedSource) return null;
+  if (!resolvedSource) {
+    return <span aria-hidden="true" className={frameClassName} />;
+  }
   const image = (
     <img
       src={resolvedSource}
@@ -175,7 +181,7 @@ const WorkspaceMarkdownImage = ({
       loading="lazy"
       decoding="async"
       referrerPolicy="no-referrer"
-      className="my-4 max-h-[32rem] max-w-full rounded-md object-contain"
+      className={cn("my-4 max-w-full rounded-md", frameClassName)}
       onError={() => setFailed(true)}
     />
   );
@@ -234,6 +240,11 @@ export const WorkspaceFileViewer = ({
   const [comparison, setComparison] = useState<Comparison | null>(null);
   const [blame, setBlame] = useState<Map<number, BlameLineLabel> | null>(null);
   const [gitError, setGitError] = useState<string | null>(null);
+  const viewerError = saveError ?? gitError;
+  const dismissViewerError = useCallback((): void => {
+    setSaveError(null);
+    setGitError(null);
+  }, []);
   const editorViewRef = useRef<EditorView | null>(null);
   const revealedRef = useRef<number | null>(null);
   const requestIdRef = useRef(0);
@@ -910,21 +921,23 @@ export const WorkspaceFileViewer = ({
             {workspacePathParent(document.path)}
           </span>
         </div>
-        {dirty ? (
-          <span className="text-[11px] text-amber-300">Unsaved</span>
-        ) : saved ? (
-          <span
-            role="status"
-            className="flex items-center gap-1 text-[11px] text-emerald-300"
-          >
-            <Check className="size-3" />
-            Saved
-          </span>
-        ) : (
-          <span className="hidden text-[10px] text-slate-600 md:inline">
-            {formatWorkspaceFileSize(document.size)}
-          </span>
-        )}
+        <span className="flex w-14 shrink-0 justify-end">
+          {dirty ? (
+            <span className="text-[11px] text-amber-300">Unsaved</span>
+          ) : saved ? (
+            <span
+              role="status"
+              className="flex items-center gap-1 text-[11px] text-emerald-300"
+            >
+              <Check className="size-3" />
+              Saved
+            </span>
+          ) : (
+            <span className="hidden text-[10px] text-slate-600 md:inline">
+              {formatWorkspaceFileSize(document.size)}
+            </span>
+          )}
+        </span>
         {document.editable && canPreview ? (
           <div className="flex rounded-md border border-slate-800 bg-slate-950 p-0.5">
             {(["edit", "preview"] as const).map((value) => (
@@ -1053,87 +1066,72 @@ export const WorkspaceFileViewer = ({
         ) : null}
       </header>
 
-      {externalChanged ? (
-        <div
-          role="alert"
-          className="flex shrink-0 flex-wrap items-center gap-2 border-b border-amber-900/60 bg-amber-950/30 px-3 py-2 text-xs text-amber-100"
-        >
-          <AlertTriangle className="size-3.5 shrink-0" />
-          <span className="min-w-0 flex-1">Changed on disk</span>
-          <Button
-            size="sm"
-            variant="ghost"
-            className="h-6 px-2 text-xs"
-            onClick={() => void reloadFromDisk()}
-          >
-            Reload
-          </Button>
-          {dirty ? (
-            <>
+      {viewerError ? (
+        <FloatingNotification tone="error" onDismiss={dismissViewerError}>
+          {viewerError}
+        </FloatingNotification>
+      ) : null}
+
+      <div className="relative min-h-0 flex-1 overflow-hidden">
+        <div className="pointer-events-none absolute inset-x-3 bottom-3 z-10 grid gap-2 *:pointer-events-auto">
+          {externalChanged ? (
+            <div
+              role="alert"
+              className="flex flex-wrap items-center gap-2 rounded-lg border border-amber-900/60 bg-amber-950 px-3 py-2 text-xs text-amber-100 shadow-xl"
+            >
+              <AlertTriangle className="size-3.5 shrink-0" />
+              <span className="min-w-0 flex-1">Changed on disk</span>
               <Button
                 size="sm"
                 variant="ghost"
                 className="h-6 px-2 text-xs"
-                onClick={mergeWithDisk}
+                onClick={() => void reloadFromDisk()}
               >
-                Merge
+                Reload
               </Button>
+              {dirty ? (
+                <>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    className="h-6 px-2 text-xs"
+                    onClick={mergeWithDisk}
+                  >
+                    Merge
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="h-6 px-2 text-xs"
+                    disabled={saving}
+                    onClick={() => void save(true)}
+                  >
+                    Overwrite
+                  </Button>
+                </>
+              ) : null}
+            </div>
+          ) : null}
+
+          {comparison?.kind === "disk" || comparison?.kind === "revision" ? (
+            <div className="flex items-center gap-2 rounded-lg border border-sky-900/60 bg-sky-950 px-3 py-1.5 text-xs text-sky-100 shadow-xl">
+              <GitCompare className="size-3.5 shrink-0" />
+              <span className="min-w-0 flex-1">
+                {comparison.kind === "disk"
+                  ? "Merging with the version on disk"
+                  : `Compared with ${comparison.label ?? "revision"}`}
+              </span>
               <Button
                 size="sm"
-                variant="outline"
+                variant="ghost"
                 className="h-6 px-2 text-xs"
-                disabled={saving}
-                onClick={() => void save(true)}
+                onClick={() => setComparison(null)}
               >
-                Overwrite
+                Done
               </Button>
-            </>
+            </div>
           ) : null}
         </div>
-      ) : null}
-
-      {comparison?.kind === "disk" || comparison?.kind === "revision" ? (
-        <div className="flex shrink-0 items-center gap-2 border-b border-sky-900/60 bg-sky-950/30 px-3 py-1.5 text-xs text-sky-100">
-          <GitCompare className="size-3.5 shrink-0" />
-          <span className="min-w-0 flex-1">
-            {comparison.kind === "disk"
-              ? "Merging with the version on disk"
-              : `Compared with ${comparison.label ?? "revision"}`}
-          </span>
-          <Button
-            size="sm"
-            variant="ghost"
-            className="h-6 px-2 text-xs"
-            onClick={() => setComparison(null)}
-          >
-            Done
-          </Button>
-        </div>
-      ) : null}
-
-      {gitError ? (
-        <button
-          type="button"
-          role="alert"
-          className="shrink-0 border-b border-red-950 bg-red-950/30 px-3 py-2 text-left text-xs text-red-200"
-          onClick={() => setGitError(null)}
-        >
-          {gitError}
-        </button>
-      ) : null}
-
-      {saveError ? (
-        <button
-          type="button"
-          role="alert"
-          className="shrink-0 border-b border-red-950 bg-red-950/30 px-3 py-2 text-left text-xs text-red-200"
-          onClick={() => setSaveError(null)}
-        >
-          {saveError}
-        </button>
-      ) : null}
-
-      <div className="min-h-0 flex-1 overflow-hidden">
         {document.kind === "text" && mode === "edit" ? (
           <div className="h-full" data-command-focus="editor">
             <CodeMirror

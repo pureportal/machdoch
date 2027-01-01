@@ -55,7 +55,9 @@ export const WorkspaceTerminalPalette = ({
     let current = true;
     void loadWorkspaceRunSnapshot(workspaceRoot)
       .then((loaded) => {
-        if (current) setSnapshot(loaded);
+        if (!current) return;
+        setSnapshot(loaded);
+        setError(null);
       })
       .catch((failure: unknown) => {
         if (current)
@@ -145,13 +147,13 @@ export const WorkspaceTerminalPalette = ({
             }
           }}
         />
-        {error ? (
-          <p className="px-4 py-2 text-xs text-destructive">{error}</p>
-        ) : null}
         <ul
           role="listbox"
           aria-label="Commands"
-          className="max-h-80 overflow-y-auto py-1"
+          className={cn(
+            "max-h-80 overflow-y-auto py-1",
+            !snapshot && !error && "invisible",
+          )}
         >
           {items.map((item, index) => (
             <li
@@ -191,6 +193,11 @@ export const WorkspaceTerminalPalette = ({
             </li>
           ))}
         </ul>
+        {error ? (
+          <p role="alert" className="px-4 py-2 text-xs text-destructive">
+            {error}
+          </p>
+        ) : null}
       </DialogContent>
     </Dialog>
   );

@@ -146,9 +146,7 @@ export const WorkspaceGitBranchPicker = ({
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [cleanupOpen, setCleanupOpen] = useState(false);
-  const [recent, setRecent] = useState<string[]>(
-    () => recentBranchCache.get(overview.repositoryRoot) ?? [],
-  );
+  const [recent, setRecent] = useState<string[] | null>(null);
   const [now, setNow] = useState(() => Date.now());
   const inputRef = useRef<HTMLInputElement>(null);
   const current = overview.detached ? "" : overview.branch;
@@ -158,7 +156,7 @@ export const WorkspaceGitBranchPicker = ({
     !overview.localBranches.some((branch) => branch.name === draftName);
   const candidates = useMemo(() => branchCandidates(overview), [overview]);
   const groups = useMemo(
-    () => groupBranches(candidates, recent, query),
+    () => groupBranches(candidates, recent ?? [], query),
     [candidates, query, recent],
   );
   const parents = useMemo(
@@ -195,17 +193,19 @@ export const WorkspaceGitBranchPicker = ({
     .slice(0, 6);
 
   const loadRecent = (): void => {
+    setRecent(recentBranchCache.get(overview.repositoryRoot) ?? null);
     void listWorkspaceGitBranches(
       overview.workspaceRoot,
       overview.repositoryRoot,
     )
       .then((list) => {
         recentBranchCache.set(overview.repositoryRoot, list.recentBranches);
-        setRecent(list.recentBranches);
+        setRecent((shown) => shown ?? list.recentBranches);
       })
-      .catch((error: unknown) =>
-        console.error("Loading recent branches failed", error),
-      );
+      .catch((error: unknown) => {
+        console.error("Loading recent branches failed", error);
+        setRecent((shown) => shown ?? []);
+      });
   };
 
   const choose = (run: () => Promise<boolean>): void => {
@@ -270,24 +270,23 @@ export const WorkspaceGitBranchPicker = ({
                 ? `${overview.branch} (detached)`
                 : overview.branch}
             </span>
-            {overview.totalChanges > 0 ? (
-              <span
-                title={changeCountTooltip({
-                  staged: overview.stagedCount,
-                  unstaged: overview.unstagedCount,
-                  untracked: overview.untrackedCount,
-                  conflicted: overview.conflictedCount,
-                })}
-                className={cn(
-                  "shrink-0 rounded-full px-1.5 text-[10px] leading-4",
-                  overview.conflictedCount
-                    ? "bg-red-500/15 text-red-300"
-                    : "bg-amber-500/15 text-amber-200",
-                )}
-              >
-                {overview.totalChanges}
-              </span>
-            ) : null}
+            <span
+              title={changeCountTooltip({
+                staged: overview.stagedCount,
+                unstaged: overview.unstagedCount,
+                untracked: overview.untrackedCount,
+                conflicted: overview.conflictedCount,
+              })}
+              className={cn(
+                "min-w-7 shrink-0 rounded-full px-1.5 text-center text-[10px] leading-4 tabular-nums",
+                overview.totalChanges === 0 && "invisible",
+                overview.conflictedCount
+                  ? "bg-red-500/15 text-red-300"
+                  : "bg-amber-500/15 text-amber-200",
+              )}
+            >
+              {overview.totalChanges}
+            </span>
             <ChevronsUpDown
               aria-hidden="true"
               className="size-3 shrink-0 text-slate-500"
@@ -310,7 +309,7 @@ export const WorkspaceGitBranchPicker = ({
               aria-label="Search or create branch"
               placeholder="Switch or create branch…"
             />
-            <CommandList>
+            <CommandList className={cn(!recent && "invisible")}>
               <CommandEmpty>No branches</CommandEmpty>
               {canCreate ? (
                 <CommandGroup heading="Create">
@@ -348,6 +347,21 @@ export const WorkspaceGitBranchPicker = ({
                   ) : null}
                 </CommandGroup>
               ) : null}
+              {groups.recent.length > 0 ? (
+                <CommandGroup heading="Recent">
+                  {groups.recent.map((branch) => branchItem(branch, "recent"))}
+                </CommandGroup>
+              ) : null}
+              {groups.local.length > 0 ? (
+                <CommandGroup heading="Local">
+                  {groups.local.map((branch) => branchItem(branch, "local"))}
+                </CommandGroup>
+              ) : null}
+              {groups.remote.length > 0 ? (
+                <CommandGroup heading="Remote">
+                  {groups.remote.map((branch) => branchItem(branch, "remote"))}
+                </CommandGroup>
+              ) : null}
               {issueBranches.length > 0 ? (
                 <CommandGroup heading="Create from issue">
                   {issueBranches.map(({ issue, name }) => (
@@ -374,33 +388,20 @@ export const WorkspaceGitBranchPicker = ({
                   ))}
                 </CommandGroup>
               ) : null}
-              {groups.recent.length > 0 ? (
-                <CommandGroup heading="Recent">
-                  {groups.recent.map((branch) => branchItem(branch, "recent"))}
+              {draftName ? null : (
+                <CommandGroup>
+                  <CommandItem
+                    value="cleanup"
+                    onSelect={() => {
+                      setOpen(false);
+                      setCleanupOpen(true);
+                    }}
+                  >
+                    <Brush className="size-3.5" />
+                    Clean up branches…
+                  </CommandItem>
                 </CommandGroup>
-              ) : null}
-              {groups.local.length > 0 ? (
-                <CommandGroup heading="Local">
-                  {groups.local.map((branch) => branchItem(branch, "local"))}
-                </CommandGroup>
-              ) : null}
-              {groups.remote.length > 0 ? (
-                <CommandGroup heading="Remote">
-                  {groups.remote.map((branch) => branchItem(branch, "remote"))}
-                </CommandGroup>
-              ) : null}
-              <CommandGroup>
-                <CommandItem
-                  value="cleanup"
-                  onSelect={() => {
-                    setOpen(false);
-                    setCleanupOpen(true);
-                  }}
-                >
-                  <Brush className="size-3.5" />
-                  Clean up branches…
-                </CommandItem>
-              </CommandGroup>
+              )}
             </CommandList>
           </Command>
         </PopoverContent>

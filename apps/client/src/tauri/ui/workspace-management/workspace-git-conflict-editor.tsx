@@ -1,8 +1,10 @@
 import { oneDark } from "@codemirror/theme-one-dark";
 import CodeMirror from "@uiw/react-codemirror";
 import { Bot, Check, LoaderCircle } from "lucide-react";
-import { useEffect, useMemo, useState, type JSX } from "react";
+import { useCallback, useEffect, useMemo, useState, type JSX } from "react";
 import { Button } from "@machdoch/media-studio/tauri/ui/components/ui/button.js";
+import { FloatingNotification } from "@machdoch/media-studio/tauri/ui/components/ui/notification.js";
+import { cn } from "@machdoch/media-studio/tauri/ui/lib/utils.js";
 import {
   readWorkspaceFile,
   saveWorkspaceFile,
@@ -76,6 +78,7 @@ export const WorkspaceGitConflictEditor = ({
   const [draft, setDraft] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const dismissError = useCallback((): void => setError(null), []);
 
   useEffect(() => {
     let active = true;
@@ -214,13 +217,20 @@ export const WorkspaceGitConflictEditor = ({
           Mark resolved
         </Button>
       </header>
-      {error ? (
-        <p role="alert" className="text-xs text-red-300">
+      {error && document ? (
+        <FloatingNotification tone="error" onDismiss={dismissError}>
           {error}
-        </p>
+        </FloatingNotification>
       ) : null}
       {!document ? (
-        error ? null : (
+        error ? (
+          <p
+            role="alert"
+            className="grid min-h-28 place-items-center text-center text-xs break-words text-red-300"
+          >
+            {error}
+          </p>
+        ) : (
           <div
             role="status"
             aria-label="Loading conflict"
@@ -237,33 +247,43 @@ export const WorkspaceGitConflictEditor = ({
             <SidePane label="Ours" text={document.ours} />
             <SidePane label="Theirs" text={document.theirs} />
           </div>
-          {regions.length > 0 ? (
-            <ol className="flex flex-wrap gap-2">
-              {regions.map((region) => (
-                <li
-                  key={region.index}
-                  className="flex items-center gap-1 rounded-md border border-slate-800 px-2 py-1 text-[11px] text-slate-400"
-                >
-                  <span>Line {region.startLine + 1}</span>
-                  {REGION_CHOICES.map(({ choice, label }) => (
-                    <Button
-                      key={choice}
-                      type="button"
-                      size="xs"
-                      variant="ghost"
-                      className="h-5"
-                      onClick={() =>
-                        setDraft(
-                          resolveConflictRegion(draft, region.index, choice),
-                        )
-                      }
-                    >
-                      {label}
-                    </Button>
-                  ))}
-                </li>
-              ))}
-              <li className="flex items-center gap-1">
+          <section className="overflow-hidden rounded-lg border border-slate-800">
+            <header className="flex h-9 items-center gap-2 border-b border-slate-800 px-3">
+              <h5 className="shrink-0 text-[11px] font-medium text-slate-400">
+                Result
+              </h5>
+              <ol className="flex min-w-0 flex-1 gap-2 overflow-x-auto [scrollbar-width:none]">
+                {regions.map((region) => (
+                  <li
+                    key={region.index}
+                    className="flex shrink-0 items-center gap-1 rounded-md border border-slate-800 px-2 py-0.5 text-[11px] text-slate-400"
+                  >
+                    <span>Line {region.startLine + 1}</span>
+                    {REGION_CHOICES.map(({ choice, label }) => (
+                      <Button
+                        key={choice}
+                        type="button"
+                        size="xs"
+                        variant="ghost"
+                        className="h-5"
+                        onClick={() =>
+                          setDraft(
+                            resolveConflictRegion(draft, region.index, choice),
+                          )
+                        }
+                      >
+                        {label}
+                      </Button>
+                    ))}
+                  </li>
+                ))}
+              </ol>
+              <div
+                className={cn(
+                  "flex shrink-0 items-center gap-1",
+                  regions.length === 0 && "invisible",
+                )}
+              >
                 <Button
                   type="button"
                   size="xs"
@@ -280,13 +300,8 @@ export const WorkspaceGitConflictEditor = ({
                 >
                   All theirs
                 </Button>
-              </li>
-            </ol>
-          ) : null}
-          <section className="overflow-hidden rounded-lg border border-slate-800">
-            <h5 className="border-b border-slate-800 px-3 py-1.5 text-[11px] font-medium text-slate-400">
-              Result
-            </h5>
+              </div>
+            </header>
             <CodeMirror
               value={draft}
               height="22rem"

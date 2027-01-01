@@ -134,15 +134,14 @@ const NewBranchForm = ({
           onChange={(event) => setName(event.target.value)}
           className="h-8 min-w-40 flex-1 border-slate-800 bg-slate-950 text-xs"
         />
-        {stacked ? null : (
-          <SearchableSelect
-            label="Start point"
-            value={startPoint}
-            options={baseOptions}
-            onChange={setStartPoint}
-            className="h-8 w-48 rounded-md border-slate-800 bg-slate-950 text-xs"
-          />
-        )}
+        <SearchableSelect
+          label="Start point"
+          value={stacked ? "" : startPoint}
+          options={baseOptions}
+          disabled={stacked}
+          onChange={setStartPoint}
+          className="h-8 w-48 rounded-md border-slate-800 bg-slate-950 text-xs"
+        />
         <label className="flex h-8 items-center gap-2 rounded-md px-2 text-xs text-slate-300 hover:bg-slate-900">
           <input
             type="checkbox"
@@ -194,6 +193,7 @@ const StackActions = ({
         type="button"
         size="sm"
         variant={needsRestack ? "default" : "outline"}
+        className={needsRestack ? "border border-transparent" : undefined}
         disabled={controls.busy}
         onClick={() => void controls.runAction("restack")}
       >

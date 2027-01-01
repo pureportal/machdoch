@@ -56,7 +56,8 @@ export const WorkspaceTabList = <T extends string>({
     aria-label={label}
     className={cn("flex min-w-0 overflow-x-auto", className)}
   >
-    {tabs.map(({ value: tabValue, label: tabLabel, icon: Icon, count }) => {
+    {tabs.map((tab) => {
+      const { value: tabValue, label: tabLabel, icon: Icon, count } = tab;
       const active = tabValue === value;
       return (
         <button
@@ -78,16 +79,17 @@ export const WorkspaceTabList = <T extends string>({
         >
           <Icon aria-hidden="true" className="size-3.5" />
           {tabLabel}
-          {count ? (
+          {"count" in tab ? (
             <span
               className={cn(
-                "rounded-full px-1.5 text-[10px] leading-4",
+                "w-7 rounded-full text-center text-[10px] leading-4 tabular-nums",
+                !count && "invisible",
                 active
                   ? "bg-sky-500/20 text-sky-200"
                   : "bg-slate-800 text-slate-400",
               )}
             >
-              {count > 999 ? "999+" : count}
+              {count && count > 999 ? "1k+" : count}
             </span>
           ) : null}
         </button>

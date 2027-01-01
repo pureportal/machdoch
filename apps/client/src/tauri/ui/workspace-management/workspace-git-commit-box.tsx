@@ -4,7 +4,7 @@ import {
   Settings2,
   Sparkles,
 } from "lucide-react";
-import { useState, type JSX } from "react";
+import { useCallback, useState, type JSX } from "react";
 import {
   DropdownMenu,
   DropdownMenuCheckboxItem,
@@ -13,6 +13,7 @@ import {
 } from "@machdoch/client-ui/dropdown-menu";
 import { Button } from "@machdoch/media-studio/tauri/ui/components/ui/button.js";
 import { Input } from "@machdoch/media-studio/tauri/ui/components/ui/input.js";
+import { FloatingNotification } from "@machdoch/media-studio/tauri/ui/components/ui/notification.js";
 import {
   SUBMIT_SHORTCUT_ACTION_PROPS,
   SubmitShortcut,
@@ -55,6 +56,7 @@ export const WorkspaceGitCommitBox = ({
   });
   const [drafting, setDrafting] = useState(false);
   const [draftError, setDraftError] = useState<string | null>(null);
+  const dismissDraftError = useCallback((): void => setDraftError(null), []);
   const committing = controls.pendingAction === "commit";
   const stageFirst = overview.stagedCount === 0;
   const unavailable =
@@ -129,7 +131,7 @@ export const WorkspaceGitCommitBox = ({
           rows={2}
           disabled={unavailable !== null}
           onChange={(event) => setMessage(event.target.value)}
-          className="min-h-14 resize-y border-slate-800 bg-slate-950 text-xs"
+          className="h-20! min-h-0 resize-none border-slate-800 bg-slate-950 text-xs"
         />
         {options.coAuthors !== null ? (
           <Input
@@ -141,9 +143,9 @@ export const WorkspaceGitCommitBox = ({
           />
         ) : null}
         {draftError ? (
-          <p role="alert" className="text-[11px] text-red-300">
+          <FloatingNotification tone="error" onDismiss={dismissDraftError}>
             {draftError}
-          </p>
+          </FloatingNotification>
         ) : null}
         <div className="flex items-center gap-1">
           <Button

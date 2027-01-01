@@ -11,6 +11,8 @@ import {
   SubmitShortcut,
 } from "@machdoch/media-studio/tauri/ui/components/ui/submit-shortcut.js";
 import { Textarea } from "@machdoch/media-studio/tauri/ui/components/ui/textarea.js";
+import { MessageRow } from "@machdoch/product-ui/message-row";
+import { StableLabel } from "@machdoch/product-ui/stable-label";
 import { ChoiceButtons } from "../chat-session/components/settings-dialog-panels/shared";
 import {
   precheckWorkspaceRunConfigurationJson,
@@ -121,7 +123,11 @@ const WorkspaceRunEditorSession = ({
     saveError ??
     detectionState.error ??
     invalidField?.error ??
-    (effectiveMode === "form" && issueCount === 0 ? schemaError : null);
+    (effectiveMode === "json"
+      ? parsed.error
+      : issueCount === 0
+        ? schemaError
+        : null);
 
   useEffect(() => {
     const previous = previousDocumentRef.current;
@@ -279,9 +285,34 @@ const WorkspaceRunEditorSession = ({
               Back
             </Button>
           ) : null}
-          <h2 className="min-w-0 flex-1 truncate text-sm font-medium text-slate-200">
+          <h2 className="shrink-0 text-sm font-medium text-slate-200">
             Run configuration
           </h2>
+          {busy === "detect" ? (
+            <span className="shrink-0 text-xs text-slate-400 tabular-nums">
+              {formatWorkspaceRunDuration(detectionElapsed)}
+            </span>
+          ) : null}
+          <MessageRow id={errorId} lines={2} fill>
+            {error}
+          </MessageRow>
+          <Button
+            type="button"
+            size="sm"
+            variant="ghost"
+            className={dirty ? undefined : "invisible"}
+            disabled={busy !== null || !dirty}
+            onClick={() => {
+              setDraftState({
+                text: baseline,
+                ...parseWorkspaceRunDraft(baseline),
+              });
+              setFieldDrafts({});
+              setSaveError(null);
+            }}
+          >
+            Discard
+          </Button>
           <ChoiceButtons
             label="Editor mode"
             value={effectiveMode}
@@ -308,28 +339,10 @@ const WorkspaceRunEditorSession = ({
             ) : (
               <Sparkles aria-hidden="true" className="size-4" />
             )}
-            {busy === "detect"
-              ? `Detecting ${formatWorkspaceRunDuration(detectionElapsed)}`
-              : "Detect"}
+            <StableLabel options={["Detect", "Detecting"]}>
+              {busy === "detect" ? "Detecting" : "Detect"}
+            </StableLabel>
           </Button>
-          {dirty ? (
-            <Button
-              type="button"
-              size="sm"
-              variant="ghost"
-              disabled={busy !== null}
-              onClick={() => {
-                setDraftState({
-                  text: baseline,
-                  ...parseWorkspaceRunDraft(baseline),
-                });
-                setFieldDrafts({});
-                setSaveError(null);
-              }}
-            >
-              Discard
-            </Button>
-          ) : null}
           <Button
             type="button"
             size="sm"
@@ -359,15 +372,6 @@ const WorkspaceRunEditorSession = ({
             Save
           </Button>
         </div>
-        {error ? (
-          <p
-            id={errorId}
-            role="alert"
-            className="shrink-0 border-b border-red-900/50 bg-red-950/20 px-4 py-2 text-xs text-red-200"
-          >
-            {error}
-          </p>
-        ) : null}
         {effectiveMode === "form" && parsed.document ? (
           <RunFieldDraftContext.Provider
             value={{
@@ -386,15 +390,10 @@ const WorkspaceRunEditorSession = ({
             />
           </RunFieldDraftContext.Provider>
         ) : (
-          <div className="grid min-h-0 flex-1 content-start gap-2 overflow-y-auto p-4">
-            {parsed.error ? (
-              <p role="alert" className="text-xs text-red-300">
-                {parsed.error}
-              </p>
-            ) : null}
+          <div className="grid min-h-0 flex-1 content-start overflow-y-auto p-4">
             <Textarea
               aria-label="Run configuration JSON"
-              aria-invalid={error !== null || parsed.error !== null}
+              aria-invalid={error !== null}
               aria-describedby={error ? errorId : undefined}
               value={draft}
               disabled={busy !== null}

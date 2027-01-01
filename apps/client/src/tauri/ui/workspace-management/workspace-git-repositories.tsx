@@ -225,7 +225,7 @@ const RepositoryCard = ({
   return (
     <section
       aria-label={label}
-      className="min-w-0 rounded-lg border border-slate-800 bg-slate-950/40"
+      className="@container min-w-0 shrink-0 rounded-lg border border-slate-800 bg-slate-950/40"
     >
       <header className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-2 px-2 py-1.5">
         <button
@@ -250,54 +250,72 @@ const RepositoryCard = ({
           >
             {label}
           </button>
-          <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5">
-            <span className="inline-flex min-w-0 items-center gap-1 font-mono text-[11px] text-slate-300">
-              <GitBranch
-                aria-hidden="true"
-                className="size-3 shrink-0 text-sky-300"
-              />
-              <span className="min-w-0 truncate">{repository.branch}</span>
-            </span>
-            {repository.detached ? null : (
-              <WorkspaceGitBranchTarget
-                branchName={repository.branch}
-                parent={repository.parentBranch}
-                trunk={repository.defaultBranch}
-              />
-            )}
-            <SyncState repository={repository} />
-            {pullRequest ? (
-              <button
-                type="button"
-                title={pullRequest.title}
-                onClick={() => void openExternalUrl(pullRequest.url)}
-                className="inline-flex shrink-0 items-center gap-1 text-[11px] text-slate-400 hover:text-sky-200"
-              >
-                <GitPullRequest
+          {repository.error ? (
+            <p
+              role="alert"
+              className="h-9 overflow-y-auto text-[11px] leading-[1.125rem] break-words text-red-300 @2xl:h-[1.125rem]"
+            >
+              {repository.error}
+            </p>
+          ) : (
+            <div className="flex h-9 min-w-0 flex-wrap content-start items-center gap-x-2 overflow-hidden leading-[1.125rem] @2xl:h-[1.125rem]">
+              <span className="inline-flex min-w-0 items-center gap-1 font-mono text-[11px] text-slate-300">
+                <GitBranch
                   aria-hidden="true"
-                  className="size-3 text-emerald-300"
+                  className="size-3 shrink-0 text-sky-300"
                 />
-                #{pullRequest.number}
-                {pullRequest.checks ? CHECK_ICONS[pullRequest.checks] : null}
-              </button>
-            ) : null}
-            {repository.lastFetchedAt ? (
-              <span className="shrink-0 text-[10px] text-slate-600">
-                fetched{" "}
-                {formatWorkspaceGitTime(
-                  new Date(repository.lastFetchedAt).toISOString(),
-                )}
+                <span className="min-w-0 truncate">{repository.branch}</span>
               </span>
-            ) : null}
-          </div>
+              {repository.detached ? null : (
+                <WorkspaceGitBranchTarget
+                  branchName={repository.branch}
+                  parent={repository.parentBranch}
+                  trunk={repository.defaultBranch}
+                />
+              )}
+              <SyncState repository={repository} />
+              {repository.operation ? (
+                <span className="inline-flex shrink-0 items-center gap-1 text-[11px] text-amber-200">
+                  <TriangleAlert
+                    aria-hidden="true"
+                    className="size-3 text-amber-300"
+                  />
+                  {OPERATION_LABELS[repository.operation]}
+                </span>
+              ) : repository.lastFetchedAt ? (
+                <span className="min-w-0 truncate text-[10px] text-slate-600">
+                  fetched{" "}
+                  {formatWorkspaceGitTime(
+                    new Date(repository.lastFetchedAt).toISOString(),
+                  )}
+                </span>
+              ) : null}
+              {pullRequest ? (
+                <button
+                  type="button"
+                  title={pullRequest.title}
+                  onClick={() => void openExternalUrl(pullRequest.url)}
+                  className="inline-flex shrink-0 items-center gap-1 text-[11px] text-slate-400 hover:text-sky-200"
+                >
+                  <GitPullRequest
+                    aria-hidden="true"
+                    className="size-3 text-emerald-300"
+                  />
+                  #{pullRequest.number}
+                  {pullRequest.checks ? CHECK_ICONS[pullRequest.checks] : null}
+                </button>
+              ) : null}
+            </div>
+          )}
         </div>
         <div className="flex shrink-0 items-center gap-2">
-          {fetching ? (
-            <LoaderCircle
-              aria-label="Fetching"
-              className="size-3.5 shrink-0 animate-spin text-sky-300"
-            />
-          ) : null}
+          <LoaderCircle
+            aria-label="Fetching"
+            className={cn(
+              "size-3.5 shrink-0 animate-spin text-sky-300",
+              !fetching && "invisible",
+            )}
+          />
           {repository.error ? null : <ChangeSummary repository={repository} />}
           <Button
             type="button"
@@ -310,23 +328,6 @@ const RepositoryCard = ({
           </Button>
         </div>
       </header>
-      {repository.operation ? (
-        <p className="flex items-center gap-1.5 border-t border-amber-900/40 bg-amber-950/20 px-3 py-1.5 text-[11px] text-amber-100">
-          <TriangleAlert
-            aria-hidden="true"
-            className="size-3.5 text-amber-300"
-          />
-          {OPERATION_LABELS[repository.operation]}
-        </p>
-      ) : null}
-      {repository.error ? (
-        <p
-          role="alert"
-          className="border-t border-red-900/40 px-3 py-1.5 text-[11px] text-red-300"
-        >
-          {repository.error}
-        </p>
-      ) : null}
       {expanded && repository.changes.length > 0 ? (
         <ul className="space-y-px border-t border-slate-800/80 p-1">
           {visibleChanges.map((change) => {
@@ -415,14 +416,16 @@ export const WorkspaceGitRepositories = ({
     },
   );
   if (!status) return null;
-  const selectedRepository = selected
-    ? status.repositories.find(
-        (repository) => repository.repositoryRoot === selected.repositoryRoot,
-      )
-    : undefined;
-  const selectedChange = selectedRepository?.changes.find(
+  const chosenRepository = status.repositories.find(
+    (repository) => repository.repositoryRoot === selected?.repositoryRoot,
+  );
+  const chosenChange = chosenRepository?.changes.find(
     (change) => change.path === selected?.path,
   );
+  const selectedRepository = chosenChange
+    ? chosenRepository
+    : status.repositories.find((repository) => repository.changes.length > 0);
+  const selectedChange = chosenChange ?? selectedRepository?.changes[0];
   const openPath = (action: WorkspaceGitPathAction): void => {
     if (!selectedRepository || !selectedChange) return;
     onOpenPath(
@@ -431,12 +434,7 @@ export const WorkspaceGitRepositories = ({
     );
   };
   return (
-    <div
-      className={cn(
-        "grid min-w-0 gap-4",
-        selectedChange && "lg:grid-cols-[minmax(18rem,28rem)_minmax(0,1fr)]",
-      )}
-    >
+    <div className="grid min-w-0 gap-4 lg:grid-cols-[minmax(18rem,28rem)_minmax(0,1fr)]">
       <div className="flex min-w-0 flex-col gap-2">
         <WorkspaceGitBulkActions controls={controls} status={status} />
         {status.repositories.map((repository) => (
@@ -445,7 +443,14 @@ export const WorkspaceGitRepositories = ({
             repository={repository}
             controls={controls}
             pullRequest={pullRequests.get(repository.repositoryRoot)}
-            selected={selected}
+            selected={
+              selectedRepository && selectedChange
+                ? {
+                    repositoryRoot: selectedRepository.repositoryRoot,
+                    path: selectedChange.path,
+                  }
+                : null
+            }
             onSelectChange={setSelected}
           />
         ))}

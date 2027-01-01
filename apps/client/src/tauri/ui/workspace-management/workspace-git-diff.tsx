@@ -51,10 +51,13 @@ export const WorkspaceGitPatchView = ({
     [patch.content],
   );
   const stats = workspaceGitPatchStats(lines);
+  const [lineToolbar, setLineToolbar] = useState<HTMLElement | null>(null);
   return (
     <section className="overflow-hidden rounded-lg border border-slate-800 bg-slate-950/70">
       <header className="flex h-8 items-center gap-2 border-b border-slate-800 px-3">
-        <h5 className="text-[11px] font-medium text-slate-400">{label}</h5>
+        <h5 className="min-w-0 truncate text-[11px] font-medium text-slate-400">
+          {label}
+        </h5>
         <WorkspaceGitLineStats
           additions={stats.additions}
           deletions={stats.deletions}
@@ -62,12 +65,16 @@ export const WorkspaceGitPatchView = ({
         {patch.binary ? (
           <span className="text-[10px] text-slate-500">Binary</span>
         ) : null}
+        <div
+          ref={setLineToolbar}
+          className="ml-auto flex min-w-0 shrink-999 items-center gap-1 overflow-x-auto [scrollbar-width:none]"
+        />
         {onAskAgent && !patch.binary ? (
           <Button
             type="button"
             size="xs"
             variant="ghost"
-            className="ml-auto h-6 text-slate-400"
+            className="h-6 shrink-0 text-slate-400"
             onClick={() => onAskAgent(patch.content)}
           >
             <Bot />
@@ -88,6 +95,7 @@ export const WorkspaceGitPatchView = ({
             <WorkspaceGitPatchLines
               key={patch.content}
               patch={patch}
+              toolbar={lineToolbar}
               busy={lineActions.busy}
               onApply={lineActions.apply}
             />
@@ -251,7 +259,7 @@ export const WorkspaceGitDiffView = ({
       ) : error ? (
         <div
           role="alert"
-          className="flex items-center gap-3 rounded-lg border border-red-900/60 bg-red-950/25 px-3 py-2 text-xs text-red-200"
+          className="flex min-h-28 items-center gap-3 rounded-lg border border-red-900/60 bg-red-950/25 px-3 py-2 text-xs text-red-200"
         >
           <span className="min-w-0 flex-1">{error}</span>
           <Button

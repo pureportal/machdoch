@@ -168,24 +168,21 @@ export interface WorkspaceGitCommitState {
 
 export const useWorkspaceGitCommit = (
   overview: WorkspaceGitOverview,
-  commit: string | null,
-  { base, relativePath }: WorkspaceGitCommitQuery = {},
+  commit: string,
+  base?: string,
 ): WorkspaceGitCommitState => {
   const [state, setState] = useState<
     WorkspaceGitCommitState & { requestKey: string | null }
   >({ detail: null, error: null, requestKey: null });
-  const requestKey = commit
-    ? [commit, base ?? "", relativePath ?? ""].join("\n")
-    : null;
+  const requestKey = `${commit}\n${base ?? ""}`;
 
   useEffect(() => {
-    if (!commit) return;
     let active = true;
     loadCachedWorkspaceGitCommit(
       overview.workspaceRoot,
       overview.repositoryRoot,
       commit,
-      { base, relativePath },
+      { base },
     )
       .then((detail) => {
         if (active) setState({ detail, error: null, requestKey });
@@ -203,7 +200,6 @@ export const useWorkspaceGitCommit = (
     commit,
     overview.repositoryRoot,
     overview.workspaceRoot,
-    relativePath,
     requestKey,
   ]);
 

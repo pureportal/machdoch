@@ -3,6 +3,7 @@ import { GitPullRequest, LoaderCircle, RefreshCw } from "lucide-react";
 import { useEffect, useState, type JSX } from "react";
 import { Button } from "@machdoch/media-studio/tauri/ui/components/ui/button.js";
 import { EmptyState } from "@machdoch/media-studio/tauri/ui/components/ui/empty-state.js";
+import { MessageRow } from "@machdoch/product-ui/message-row";
 import { manageCloudWorkspaces } from "../cloud/workspace-runtime";
 import type { WorkspaceGitOverview } from "../runtime";
 import type { WorkspaceGitControls } from "./use-workspace-git";
@@ -10,8 +11,10 @@ import { WorkspaceGitPullRequestForm } from "./workspace-git-pull-request-form";
 import { WorkspaceGitPullRequestRow } from "./workspace-git-pull-request-row";
 import { cloudOriginForWorkspace } from "./workspace-pull-request-links";
 
-const useCloudOrigin = (workspaceRoot: string): string | null => {
-  const [origin, setOrigin] = useState<string | null>(null);
+const useCloudOrigin = (workspaceRoot: string): string | null | undefined => {
+  const [origin, setOrigin] = useState<string | null | undefined>(() =>
+    isTauri() ? undefined : null,
+  );
   useEffect(() => {
     if (!isTauri()) return;
     let active = true;
@@ -20,9 +23,10 @@ const useCloudOrigin = (workspaceRoot: string): string | null => {
         if (active)
           setOrigin(cloudOriginForWorkspace(connections, workspaceRoot));
       })
-      .catch((error: unknown) =>
-        console.error("Loading cloud connections failed", error),
-      );
+      .catch((error: unknown) => {
+        console.error("Loading cloud connections failed", error);
+        if (active) setOrigin(null);
+      });
     return () => {
       active = false;
     };
@@ -53,7 +57,10 @@ export const WorkspaceGitPullRequests = ({
     (item) => item.headBranch === overview.branch,
   );
 
-  if (pullRequestsLoading && !pullRequests) {
+  const unavailable = pullRequests
+    ? !pullRequests.available
+    : pullRequestsError !== null;
+  if (!unavailable && (!pullRequests || cloudOrigin === undefined)) {
     return (
       <div
         role="status"
@@ -64,7 +71,7 @@ export const WorkspaceGitPullRequests = ({
       </div>
     );
   }
-  if (pullRequestsError || (pullRequests && !pullRequests.available)) {
+  if (unavailable || !pullRequests || cloudOrigin === undefined) {
     return (
       <EmptyState
         icon={GitPullRequest}
@@ -88,7 +95,7 @@ export const WorkspaceGitPullRequests = ({
   return (
     <div className="space-y-3">
       <div className="flex items-center gap-2">
-        <span className="flex-1" />
+        <MessageRow fill>{pullRequestsError}</MessageRow>
         {overview.branch && !overview.detached && !currentHasPullRequest ? (
           <Button
             type="button"
@@ -123,11 +130,11 @@ export const WorkspaceGitPullRequests = ({
         <WorkspaceGitPullRequestForm
           controls={controls}
           overview={overview}
-          template={pullRequests?.template}
+          template={pullRequests.template}
           onDone={() => setCreating(false)}
         />
       ) : null}
-      {pullRequests?.items.length === 0 ? (
+      {pullRequests.items.length === 0 ? (
         <EmptyState
           icon={GitPullRequest}
           title="No open pull requests"
@@ -135,7 +142,7 @@ export const WorkspaceGitPullRequests = ({
         />
       ) : (
         <ul className="space-y-1">
-          {pullRequests?.items.map((pullRequest) => (
+          {pullRequests.items.map((pullRequest) => (
             <WorkspaceGitPullRequestRow
               key={pullRequest.number}
               overview={overview}

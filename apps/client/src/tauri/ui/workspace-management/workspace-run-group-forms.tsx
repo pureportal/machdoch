@@ -7,6 +7,7 @@ import type {
 } from "../../../shared/workspace-run.js";
 import { Button } from "@machdoch/media-studio/tauri/ui/components/ui/button.js";
 import { Input } from "@machdoch/media-studio/tauri/ui/components/ui/input.js";
+import { cn } from "@machdoch/media-studio/tauri/ui/lib/utils.js";
 import { ChoiceButtons } from "../chat-session/components/settings-dialog-panels/shared";
 import {
   changeWorkspaceRunInputType,
@@ -43,14 +44,16 @@ export const WorkspaceRunCompositeForm = ({
   onMakeDefault: () => void;
 }): JSX.Element => {
   const sequence = configuration.startOrder === "sequence";
-  const ordered = [
-    ...configuration.children.flatMap((id) =>
-      candidates.filter((candidate) => candidate.id === id),
-    ),
-    ...candidates.filter(
-      (candidate) => !configuration.children.includes(candidate.id),
-    ),
-  ];
+  const ordered = sequence
+    ? [
+        ...configuration.children.flatMap((id) =>
+          candidates.filter((candidate) => candidate.id === id),
+        ),
+        ...candidates.filter(
+          (candidate) => !configuration.children.includes(candidate.id),
+        ),
+      ]
+    : candidates;
 
   return (
     <div className="grid gap-6">
@@ -115,9 +118,9 @@ export const WorkspaceRunCompositeForm = ({
                     }
                     className="size-3.5 accent-sky-500"
                   />
-                  {sequence && included ? (
+                  {sequence ? (
                     <span className="w-4 text-xs tabular-nums text-slate-500">
-                      {position + 1}
+                      {included ? position + 1 : null}
                     </span>
                   ) : null}
                   <span className="min-w-0 flex-1 truncate text-sm text-slate-200">
@@ -126,14 +129,16 @@ export const WorkspaceRunCompositeForm = ({
                   <span className="shrink-0 text-xs text-slate-500">
                     {candidate.runType === "job" ? "Job" : "Service"}
                   </span>
-                  {sequence && included ? (
-                    <span className="flex shrink-0">
+                  {sequence ? (
+                    <span
+                      className={cn("flex shrink-0", !included && "invisible")}
+                    >
                       <Button
                         type="button"
                         size="icon-xs"
                         variant="ghost"
                         aria-label={`Move ${candidate.name} up`}
-                        disabled={disabled || position === 0}
+                        disabled={disabled || position <= 0}
                         onClick={() =>
                           onChange(
                             moveWorkspaceRunChild(
@@ -370,7 +375,12 @@ export const WorkspaceRunInputsForm = ({
               <Trash2 aria-hidden="true" />
             </Button>
           </div>
-          <div className="grid gap-3 md:grid-cols-2 md:items-end">
+          <div
+            className={cn(
+              "grid gap-3 md:grid-cols-2",
+              input.type !== "select" && "md:items-end",
+            )}
+          >
             {input.type === "select" ? (
               <RunParsedField
                 fieldKey={`input:${input.id}:options`}

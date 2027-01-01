@@ -1,10 +1,4 @@
-import {
-  CircleAlert,
-  LoaderCircle,
-  Play,
-  Settings2,
-  Sparkles,
-} from "lucide-react";
+import { LoaderCircle, Play, Settings2, Sparkles } from "lucide-react";
 import {
   useCallback,
   useEffect,
@@ -23,7 +17,8 @@ import {
 } from "../../../shared/workspace-run.js";
 import { Button } from "@machdoch/media-studio/tauri/ui/components/ui/button.js";
 import { EmptyState } from "@machdoch/media-studio/tauri/ui/components/ui/empty-state.js";
-import { AppNotification } from "@machdoch/media-studio/tauri/ui/components/ui/notification.js";
+import { cn } from "@machdoch/media-studio/tauri/ui/lib/utils.js";
+import { FloatingNotification } from "@machdoch/media-studio/tauri/ui/components/ui/notification.js";
 import {
   listenWorkspaceRunLogs,
   listenWorkspaceRunState,
@@ -123,6 +118,11 @@ export const WorkspaceRunPanel = ({
   }, []);
   const dismissDetectionCompletion = useCallback((): void => {
     setDetectionCompletionRevision(0);
+  }, []);
+  const dismissError = useCallback((): void => {
+    setActionError(null);
+    setDocumentError(null);
+    setSnapshotError(null);
   }, []);
 
   const refreshSnapshot = useCallback(async (): Promise<void> => {
@@ -368,7 +368,7 @@ export const WorkspaceRunPanel = ({
     void startWorkspaceRunDetection(normalizedRoot);
   };
 
-  const loadError = documentError ?? snapshotError;
+  const loadError = documentError ?? (snapshot ? snapshotError : null);
   const error = actionError ?? loadError;
   const showEditor = editing;
   const empty = Boolean(document && document.configurations.length === 0);
@@ -395,37 +395,17 @@ export const WorkspaceRunPanel = ({
     />
   ) : null;
 
-  const errorBanner = error ? (
-    <div
-      role="alert"
-      className="flex shrink-0 items-start gap-2 border-b border-red-900/50 bg-red-950/20 px-4 py-2 text-xs text-red-200"
+  const retryButton = (
+    <Button
+      type="button"
+      size="xs"
+      variant="outline"
+      disabled={loading}
+      onClick={() => void loadPanel()}
     >
-      <CircleAlert aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />
-      <span className="min-w-0 flex-1 break-words">{error}</span>
-      {loadError ? (
-        <Button
-          type="button"
-          size="xs"
-          variant="outline"
-          disabled={loading}
-          onClick={() => void loadPanel()}
-        >
-          Retry
-        </Button>
-      ) : null}
-    </div>
-  ) : null;
-
-  const detectionNotice =
-    detectionCompletionRevision > 0 ? (
-      <AppNotification
-        key={detectionCompletionRevision}
-        tone="success"
-        onDismiss={dismissDetectionCompletion}
-      >
-        Run configuration detected and saved.
-      </AppNotification>
-    ) : null;
+      Retry
+    </Button>
+  );
 
   const selectedInputs = selectedStatus
     ? workspaceRunStatusInputs(selectedStatus, inputs)
@@ -441,69 +421,102 @@ export const WorkspaceRunPanel = ({
       className="flex h-full min-h-0 min-w-0 flex-col overflow-hidden rounded-xl border border-slate-800 bg-slate-900/20 sm:flex-row"
     >
       {!empty && !showEditor ? (
-        <aside className="flex max-h-56 min-h-0 shrink-0 flex-col border-b border-slate-800 bg-slate-950/40 sm:max-h-none sm:w-64 sm:border-r sm:border-b-0">
-          <WorkspaceRunList
-            statuses={statuses}
-            selectedConfigurationId={
-              showEditor ? null : (selectedStatus?.configuration.id ?? null)
-            }
-            query={query}
-            busyConfigurationIds={new Set(Object.keys(busyActions))}
-            configurationHasArguments={(status) =>
-              workspaceRunStatusInputs(status, inputs).length > 0
-            }
-            onQueryChange={setQuery}
-            onSelect={(configurationId) => {
-              if (showEditor) {
-                if (
-                  documentDirtyRef.current &&
-                  !window.confirm("Discard unsaved run configuration changes?")
-                ) {
-                  return;
+        <aside
+          className={cn(
+            "flex max-h-56 min-h-0 shrink-0 flex-col border-b border-slate-800 bg-slate-950/40 sm:max-h-none sm:w-64 sm:border-r sm:border-b-0",
+            !document && "h-56 sm:h-auto",
+          )}
+        >
+          {document ? (
+            <>
+              <WorkspaceRunList
+                statuses={statuses}
+                selectedConfigurationId={
+                  showEditor ? null : (selectedStatus?.configuration.id ?? null)
                 }
-                handleDocumentDirtyChange(false);
-                setEditing(false);
-              }
-              setSelectedConfigurationId(configurationId);
-            }}
-            onQuickAction={(configurationId, action) => {
-              const status = statuses.find(
-                (candidate) => candidate.configuration.id === configurationId,
-              );
-              if (status) void runAction(status, action);
-            }}
-          />
-          <div className="shrink-0 border-t border-slate-800 p-2">
-            <Button
-              type="button"
-              size="sm"
-              variant="ghost"
-              onClick={() =>
-                openEditor(selectedStatus?.configuration.id ?? null)
-              }
-              className="w-full justify-start text-slate-400 hover:text-slate-100"
-            >
-              <Settings2 aria-hidden="true" />
-              Edit configuration
-            </Button>
-          </div>
+                query={query}
+                busyConfigurationIds={new Set(Object.keys(busyActions))}
+                configurationHasArguments={(status) =>
+                  workspaceRunStatusInputs(status, inputs).length > 0
+                }
+                onQueryChange={setQuery}
+                onSelect={(configurationId) => {
+                  if (showEditor) {
+                    if (
+                      documentDirtyRef.current &&
+                      !window.confirm(
+                        "Discard unsaved run configuration changes?",
+                      )
+                    ) {
+                      return;
+                    }
+                    handleDocumentDirtyChange(false);
+                    setEditing(false);
+                  }
+                  setSelectedConfigurationId(configurationId);
+                }}
+                onQuickAction={(configurationId, action) => {
+                  const status = statuses.find(
+                    (candidate) =>
+                      candidate.configuration.id === configurationId,
+                  );
+                  if (status) void runAction(status, action);
+                }}
+              />
+              <div className="shrink-0 border-t border-slate-800 p-2">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  onClick={() =>
+                    openEditor(selectedStatus?.configuration.id ?? null)
+                  }
+                  className="w-full justify-start text-slate-400 hover:text-slate-100"
+                >
+                  <Settings2 aria-hidden="true" />
+                  Edit configuration
+                </Button>
+              </div>
+            </>
+          ) : null}
         </aside>
       ) : null}
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-        {errorBanner}
-        {showEditor ? (
-          <div className="flex min-h-0 flex-1 flex-col">
-            {detectionNotice ? (
-              <div className="shrink-0 px-4 pt-3">{detectionNotice}</div>
+        {error ? (
+          <FloatingNotification tone="error" onDismiss={dismissError}>
+            <span className="block break-words">{error}</span>
+            {loadError ? (
+              <span className="mt-2 block">{retryButton}</span>
             ) : null}
-            {editor}
-          </div>
-        ) : loading && !snapshot ? (
-          <div className="grid flex-1 place-items-center">
-            <LoaderCircle
-              aria-label="Loading run state"
-              className="size-5 animate-spin text-slate-500"
-            />
+          </FloatingNotification>
+        ) : null}
+        {detectionCompletionRevision > 0 ? (
+          <FloatingNotification
+            key={detectionCompletionRevision}
+            tone="success"
+            onDismiss={dismissDetectionCompletion}
+          >
+            Run configuration detected and saved.
+          </FloatingNotification>
+        ) : null}
+        {showEditor ? (
+          editor
+        ) : !snapshot || !document ? (
+          <div className="grid flex-1 place-items-center p-6">
+            {snapshotError && !loading ? (
+              <div
+                role="alert"
+                className="grid max-w-md justify-items-center gap-3 text-center text-sm text-red-200"
+              >
+                <span className="min-w-0 break-words">{snapshotError}</span>
+                {retryButton}
+              </div>
+            ) : (
+              <LoaderCircle
+                aria-label="Loading run state"
+                className="size-5 animate-spin text-slate-500"
+              />
+            )}
           </div>
         ) : empty ? (
           <div className="grid flex-1 place-items-center p-6">

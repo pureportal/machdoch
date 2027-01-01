@@ -57,6 +57,32 @@ export const WorkspaceStatusStrip = ({
       aria-label="Workspace status"
       className={cn("flex min-w-0 items-center gap-0.5", className)}
     >
+      <StripButton label="Files" onClick={() => onOpen("files")}>
+        <FolderTree aria-hidden="true" className="size-3 shrink-0" />
+      </StripButton>
+      <StripButton
+        label={`Terminal${runningTerminals ? `: ${runningTerminals} running` : ""}`}
+        onClick={() => onOpen("terminal")}
+      >
+        <SquareTerminal aria-hidden="true" className="size-3 shrink-0" />
+        <span className="min-w-[1ch] text-emerald-300 tabular-nums">
+          {runningTerminals || null}
+        </span>
+      </StripButton>
+      <StripButton
+        label={`Run${activeRuns.length ? `: ${activeRuns.length} running` : ""}`}
+        onClick={() => onOpen("run")}
+      >
+        <Play aria-hidden="true" className="size-3 shrink-0" />
+        <span
+          className={cn(
+            "min-w-[1ch] tabular-nums",
+            healthCheckFailed ? "text-red-300" : "text-emerald-300",
+          )}
+        >
+          {activeRuns.length || null}
+        </span>
+      </StripButton>
       {summary ? (
         <StripButton
           label={`Git: ${summary.branch}, ${summary.changes} changes${summary.conflicts ? `, ${summary.conflicts} conflict${summary.conflicts === 1 ? "" : "s"}` : ""}, ${sync}`}
@@ -69,7 +95,10 @@ export const WorkspaceStatusStrip = ({
           <span className="min-w-0 max-w-40 truncate">{summary.branch}</span>
           {summary.changes ? (
             <span
-              className={summary.conflicts ? "text-red-300" : "text-amber-200"}
+              className={cn(
+                "tabular-nums",
+                summary.conflicts ? "text-red-300" : "text-amber-200",
+              )}
             >
               {summary.changes}
             </span>
@@ -77,31 +106,6 @@ export const WorkspaceStatusStrip = ({
           <span className="text-slate-500">{sync}</span>
         </StripButton>
       ) : null}
-      <StripButton label="Files" onClick={() => onOpen("files")}>
-        <FolderTree aria-hidden="true" className="size-3 shrink-0" />
-      </StripButton>
-      <StripButton
-        label={`Terminal${runningTerminals ? `: ${runningTerminals} running` : ""}`}
-        onClick={() => onOpen("terminal")}
-      >
-        <SquareTerminal aria-hidden="true" className="size-3 shrink-0" />
-        {runningTerminals ? (
-          <span className="text-emerald-300">{runningTerminals}</span>
-        ) : null}
-      </StripButton>
-      <StripButton
-        label={`Run${activeRuns.length ? `: ${activeRuns.length} running` : ""}`}
-        onClick={() => onOpen("run")}
-      >
-        <Play aria-hidden="true" className="size-3 shrink-0" />
-        {activeRuns.length ? (
-          <span
-            className={healthCheckFailed ? "text-red-300" : "text-emerald-300"}
-          >
-            {activeRuns.length}
-          </span>
-        ) : null}
-      </StripButton>
     </div>
   );
 };

@@ -30,6 +30,7 @@ export interface WorkspaceConfigurationSettingsProps {
   workspaceLabel: string;
   workspaceMemoryDefaultEnabled: boolean;
   onBusyChange?: (busy: boolean) => void;
+  onLoadingChange?: (loading: boolean) => void;
   onSaved?: (workspaceRoot: string) => Promise<void> | void;
 }
 
@@ -88,6 +89,7 @@ export const WorkspaceConfigurationSettings = ({
   workspaceLabel,
   workspaceMemoryDefaultEnabled,
   onBusyChange,
+  onLoadingChange,
   onSaved,
 }: WorkspaceConfigurationSettingsProps): JSX.Element => {
   const [values, setValues] = useState<WorkspaceConfigurationValues | null>(
@@ -164,6 +166,10 @@ export const WorkspaceConfigurationSettings = ({
   }, [onBusyChange, saving]);
 
   useEffect(() => () => onBusyChange?.(false), [onBusyChange]);
+
+  useEffect(() => {
+    onLoadingChange?.(loading);
+  }, [loading, onLoadingChange]);
 
   const saveSetting = useCallback(
     async (

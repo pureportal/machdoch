@@ -81,7 +81,7 @@ const ChangeRow = ({
     <li
       onPointerEnter={onPrefetch}
       className={cn(
-        "group flex min-w-0 items-center rounded-md hover:bg-(--app-hover)",
+        "group relative flex min-w-0 items-center rounded-md hover:bg-(--app-hover)",
         selected && "bg-sky-500/15 hover:bg-sky-500/20",
       )}
     >
@@ -122,14 +122,15 @@ const ChangeRow = ({
           ) : (
             <span className="flex-1" />
           )}
-          <WorkspaceGitLineStats
-            additions={change.additions}
-            deletions={change.deletions}
-            className="group-hover:hidden group-focus-within:hidden"
-          />
+          <span className="flex min-w-12 shrink-0 justify-end group-focus-within:invisible group-hover:invisible">
+            <WorkspaceGitLineStats
+              additions={change.additions}
+              deletions={change.deletions}
+            />
+          </span>
         </button>
       </CopyContextMenu>
-      <div className="hidden shrink-0 items-center pr-1 group-focus-within:flex group-hover:flex">
+      <div className="invisible absolute inset-y-0 right-1 flex items-center group-focus-within:visible group-hover:visible">
         <Button
           type="button"
           size="icon-xs"
@@ -175,20 +176,24 @@ const ChangeGroup = ({
   staged: boolean;
   selectedPath: string | null;
   busy: boolean;
-  actionLabel?: string;
-  onAction?: () => void;
+  actionLabel: string;
+  onAction: () => void;
   onSelect: (path: string) => void;
   onPrefetch: (path: string) => void;
   onToggleStage: (change: WorkspaceGitChange) => void;
   onOpen: (path: string) => void;
-}): JSX.Element | null => {
-  if (changes.length === 0) return null;
+}): JSX.Element => {
   const totals = lineTotals(changes);
   return (
     <section aria-label={title} className="min-w-0">
       <header className="flex h-7 items-center gap-2 px-2">
         <h4 className="text-[11px] font-medium text-slate-500">{title}</h4>
-        <span className="rounded-full bg-slate-800 px-1.5 text-[10px] text-slate-400">
+        <span
+          className={cn(
+            "min-w-6 rounded-full bg-slate-800 px-1.5 text-center text-[10px] text-slate-400 tabular-nums",
+            changes.length === 0 && "invisible",
+          )}
+        >
           {changes.length}
         </span>
         <WorkspaceGitLineStats
@@ -197,19 +202,17 @@ const ChangeGroup = ({
           blocks
         />
         <span className="flex-1" />
-        {actionLabel && onAction ? (
-          <Button
-            type="button"
-            size="xs"
-            variant="ghost"
-            disabled={busy}
-            onClick={onAction}
-            className="text-slate-400"
-          >
-            {staged ? <Minus /> : <Plus />}
-            {actionLabel}
-          </Button>
-        ) : null}
+        <Button
+          type="button"
+          size="xs"
+          variant="ghost"
+          disabled={busy}
+          onClick={onAction}
+          className={cn("text-slate-400", changes.length === 0 && "invisible")}
+        >
+          {staged ? <Minus /> : <Plus />}
+          {actionLabel}
+        </Button>
       </header>
       <ul className="space-y-px">
         {changes.map((change) => (
@@ -330,21 +333,21 @@ export const WorkspaceGitChanges = ({
               overview={overview}
               controls={controls}
             />
-            <ChangeGroup
-              {...groupProps}
-              title="Conflicts"
-              changes={groups.conflicts}
-              staged={false}
-              actionLabel={
-                groups.conflicts.length ? "Mark resolved" : undefined
-              }
-              onAction={() =>
-                void controls.runAction("stage", {
-                  paths: groups.conflicts.map((change) => change.path),
-                })
-              }
-              onToggleStage={(change) => toggleStage(change, false)}
-            />
+            {groups.conflicts.length > 0 ? (
+              <ChangeGroup
+                {...groupProps}
+                title="Conflicts"
+                changes={groups.conflicts}
+                staged={false}
+                actionLabel="Mark resolved"
+                onAction={() =>
+                  void controls.runAction("stage", {
+                    paths: groups.conflicts.map((change) => change.path),
+                  })
+                }
+                onToggleStage={(change) => toggleStage(change, false)}
+              />
+            ) : null}
             <ChangeGroup
               {...groupProps}
               title="Staged"
@@ -354,15 +357,17 @@ export const WorkspaceGitChanges = ({
               onAction={() => void controls.runAction("unstage-all")}
               onToggleStage={(change) => toggleStage(change, true)}
             />
-            <ChangeGroup
-              {...groupProps}
-              title="Changes"
-              changes={groups.unstaged}
-              staged={false}
-              actionLabel="Stage all"
-              onAction={() => void controls.runAction("stage-all")}
-              onToggleStage={(change) => toggleStage(change, false)}
-            />
+            {groups.unstaged.length > 0 ? (
+              <ChangeGroup
+                {...groupProps}
+                title="Changes"
+                changes={groups.unstaged}
+                staged={false}
+                actionLabel="Stage all"
+                onAction={() => void controls.runAction("stage-all")}
+                onToggleStage={(change) => toggleStage(change, false)}
+              />
+            ) : null}
             {overview.changesTruncated ? (
               <p className="px-2 text-xs text-slate-500">
                 Showing {overview.changes.length} of {overview.totalChanges}

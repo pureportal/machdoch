@@ -8,17 +8,22 @@ import {
   Tag,
 } from "lucide-react";
 import { useMemo, useRef, useState, type JSX, type KeyboardEvent } from "react";
+import { flushSync } from "react-dom";
 import { Button } from "@machdoch/media-studio/tauri/ui/components/ui/button.js";
 import { EmptyState } from "@machdoch/media-studio/tauri/ui/components/ui/empty-state.js";
 import { cn } from "@machdoch/media-studio/tauri/ui/lib/utils.js";
 import type {
+  WorkspaceGitCommitDetail,
   WorkspaceGitGraphBase,
   WorkspaceGitGraphRef,
   WorkspaceGitGraphScope,
   WorkspaceGitOverview,
 } from "../runtime";
 import type { WorkspaceGitControls } from "./use-workspace-git";
-import { useWorkspaceGitGraph } from "./use-workspace-git-graph";
+import {
+  loadCachedWorkspaceGitCommit,
+  useWorkspaceGitGraph,
+} from "./use-workspace-git-graph";
 import { WorkspaceGitCommitActions } from "./workspace-git-commit-actions";
 import { WorkspaceGitCompare } from "./workspace-git-compare";
 import {
@@ -48,6 +53,14 @@ const SCOPES: { value: WorkspaceGitGraphScope; label: string }[] = [
 const ROW_SELECTOR = "[data-git-commit-row]";
 
 let rememberedScope: WorkspaceGitGraphScope = "current";
+
+type Comparison = "base" | "revisions";
+
+interface OpenedCommit {
+  hash: string;
+  detail: WorkspaceGitCommitDetail | null;
+  error: string | null;
+}
 
 type ChipKind = "current" | "local" | "remote" | "tag" | "head";
 
@@ -230,9 +243,10 @@ export const WorkspaceGitGraphView = ({
   overview: WorkspaceGitOverview;
 }): JSX.Element => {
   const [scope, setScope] = useState(rememberedScope);
-  const [selectedHash, setSelectedHash] = useState<string | null>(null);
-  const [comparing, setComparing] = useState(false);
-  const [comparingRevisions, setComparingRevisions] = useState(false);
+  const [opened, setOpened] = useState<OpenedCommit | null>(null);
+  const [openingHash, setOpeningHash] = useState<string | null>(null);
+  const requestedHashRef = useRef<string | null>(null);
+  const [comparison, setComparison] = useState<Comparison | null>(null);
   const [resetTarget, setResetTarget] =
     useState<WorkspaceGitResetTarget | null>(null);
   const listRef = useRef<HTMLOListElement>(null);
@@ -255,15 +269,44 @@ export const WorkspaceGitGraphView = ({
     rememberedScope = next;
     setScope(next);
   };
-  const showCommit = (hash: string): void => {
-    setSelectedHash(hash);
+  const openCommit = (hash: string): void => {
+    const show = (commit: Omit<OpenedCommit, "hash">): void => {
+      if (requestedHashRef.current !== hash) return;
+      setOpeningHash(null);
+      setOpened({ hash, ...commit });
+    };
+    requestedHashRef.current = hash;
+    setOpeningHash(hash);
+    loadCachedWorkspaceGitCommit(
+      overview.workspaceRoot,
+      overview.repositoryRoot,
+      hash,
+    ).then(
+      (detail) => show({ detail, error: null }),
+      (failure: unknown) =>
+        show({
+          detail: null,
+          error: failure instanceof Error ? failure.message : String(failure),
+        }),
+    );
+  };
+  const closeCommit = (): void => {
+    requestedHashRef.current = null;
+    setOpeningHash(null);
+    setOpened(null);
+  };
+  const toggleComparison = (next: Comparison): void =>
+    setComparison((current) => (current === next ? null : next));
+  const showForkPoint = (hash: string): void => {
+    flushSync(() => setComparison(null));
+    openCommit(hash);
     listRef.current
       ?.querySelector(`[data-commit="${hash}"]`)
       ?.scrollIntoView({ block: "center", behavior: "smooth" });
   };
 
   return (
-    <div className="flex min-w-0 flex-col gap-3">
+    <div className="@container flex min-w-0 flex-col gap-3">
       <div className="flex min-w-0 flex-wrap items-center gap-3">
         <div className="flex rounded-md border border-slate-800 bg-slate-950 p-0.5">
           {SCOPES.map((option) => (
@@ -283,35 +326,39 @@ export const WorkspaceGitGraphView = ({
             </button>
           ))}
         </div>
-        {base ? (
-          <BranchedFrom
-            base={base}
-            comparing={comparing}
-            onShowForkPoint={() => showCommit(base.mergeBase)}
-            onToggleCompare={() => setComparing((current) => !current)}
-          />
-        ) : null}
-        <span className="flex-1" />
-        <Button
-          type="button"
-          size="xs"
-          variant="ghost"
-          aria-pressed={comparingRevisions}
-          onClick={() => setComparingRevisions((current) => !current)}
-        >
-          <GitCompareArrows />
-          Compare
-        </Button>
-        {loading && graph ? (
-          <LoaderCircle
-            role="status"
-            aria-label="Loading history"
-            className="size-3.5 animate-spin text-slate-500"
-          />
-        ) : null}
+        <div className="order-1 h-6 min-w-0 basis-full @2xl:order-none @2xl:flex-1 @2xl:basis-0">
+          {base ? (
+            <BranchedFrom
+              base={base}
+              comparing={comparison === "base"}
+              onShowForkPoint={() => showForkPoint(base.mergeBase)}
+              onToggleCompare={() => toggleComparison("base")}
+            />
+          ) : null}
+        </div>
+        <div className="ml-auto flex items-center gap-3">
+          {loading && graph ? (
+            <LoaderCircle
+              role="status"
+              aria-label="Loading history"
+              className="size-3.5 animate-spin text-slate-500"
+            />
+          ) : null}
+          <Button
+            type="button"
+            size="xs"
+            variant="ghost"
+            aria-pressed={comparison === "revisions"}
+            onClick={() => toggleComparison("revisions")}
+          >
+            <GitCompareArrows />
+            Compare
+          </Button>
+        </div>
       </div>
-      {comparingRevisions ? <WorkspaceGitCompare overview={overview} /> : null}
-      {comparing && base && headHash && base.ahead > 0 ? (
+      {comparison === "revisions" ? (
+        <WorkspaceGitCompare overview={overview} />
+      ) : comparison === "base" && base && headHash && base.ahead > 0 ? (
         <section
           aria-label={`Changes since ${base.branch}`}
           className="rounded-lg border border-slate-800 bg-slate-950/40 p-2"
@@ -322,11 +369,10 @@ export const WorkspaceGitGraphView = ({
             base={base.mergeBase}
           />
         </section>
-      ) : null}
-      {error && !graph ? (
+      ) : error && !graph ? (
         <div
           role="alert"
-          className="flex items-center gap-3 rounded-lg border border-red-900/60 bg-red-950/25 px-3 py-2 text-xs text-red-200"
+          className="flex min-h-40 items-center gap-3 rounded-lg border border-red-900/60 bg-red-950/25 px-3 py-2 text-xs text-red-200"
         >
           <span className="min-w-0 flex-1">{error}</span>
           <Button type="button" size="sm" variant="outline" onClick={reload}>
@@ -356,7 +402,8 @@ export const WorkspaceGitGraphView = ({
         >
           {layout.rows.map((row) => {
             const { commit } = row;
-            const selected = commit.hash === selectedHash;
+            const selected = commit.hash === opened?.hash;
+            const opening = commit.hash === openingHash;
             const head = commit.refs.some(
               (reference) => reference.kind === "head",
             );
@@ -368,14 +415,13 @@ export const WorkspaceGitGraphView = ({
                   data-git-commit-row=""
                   aria-expanded={selected}
                   onClick={() =>
-                    setSelectedHash((current) =>
-                      current === commit.hash ? null : commit.hash,
-                    )
+                    selected ? closeCommit() : openCommit(commit.hash)
                   }
                   style={{ height: GRAPH_ROW_HEIGHT }}
                   className={cn(
                     "flex w-full min-w-0 items-center gap-2 rounded-md pr-2 pl-1 text-left outline-none hover:bg-(--app-hover) focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-sky-500/70",
-                    selected && "bg-sky-500/15 hover:bg-sky-500/20",
+                    (selected || opening) &&
+                      "bg-sky-500/15 hover:bg-sky-500/20",
                   )}
                 >
                   <WorkspaceGitGraphCell
@@ -417,10 +463,17 @@ export const WorkspaceGitGraphView = ({
                     {formatWorkspaceGitTime(commit.authoredAt)}
                   </time>
                   <code className="hidden w-14 shrink-0 text-[11px] text-sky-300 sm:inline">
-                    {commit.shortHash}
+                    {opening ? (
+                      <LoaderCircle
+                        aria-label="Loading commit"
+                        className="size-3 animate-spin"
+                      />
+                    ) : (
+                      commit.shortHash
+                    )}
                   </code>
                 </button>
-                {selected ? (
+                {selected && opened ? (
                   <div className="flex min-w-0 pl-1">
                     <WorkspaceGitGraphContinuation
                       row={row}
@@ -429,6 +482,8 @@ export const WorkspaceGitGraphView = ({
                     <WorkspaceGitCommitDetails
                       overview={overview}
                       commit={commit}
+                      detail={opened.detail}
+                      error={opened.error}
                       resetBranch={head ? null : currentBranch}
                       busy={controls.busy}
                       actions={
@@ -452,7 +507,7 @@ export const WorkspaceGitGraphView = ({
           })}
         </ol>
       )}
-      {graph?.truncated ? (
+      {graph?.truncated && !comparison ? (
         <p className="px-2 text-[11px] text-slate-500">
           Showing the latest {graph.commits.length} commits
         </p>

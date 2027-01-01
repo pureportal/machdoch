@@ -9,6 +9,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@machdoch/media-studio/tauri/ui/components/ui/dialog.js";
+import { MessageRow } from "@machdoch/product-ui/message-row";
 import type { WorkspaceGitOverview } from "../runtime";
 import type { WorkspaceGitControls } from "./use-workspace-git";
 import {
@@ -96,30 +97,32 @@ export const WorkspaceGitBranchCleanup = ({
           ) : null}
         </DialogHeader>
         {cleanup.length > 0 ? (
-          <ul className="max-h-72 space-y-px overflow-y-auto">
-            {cleanup.map((branch) => (
-              <li key={branch.name}>
-                <label className="flex items-center gap-2 rounded px-2 py-1 text-xs hover:bg-(--app-hover)">
-                  <input
-                    type="checkbox"
-                    checked={selected.has(branch.name)}
-                    onChange={() => toggle(branch.name)}
-                  />
-                  <span className="min-w-0 flex-1 truncate font-mono text-slate-200">
-                    {branch.name}
-                  </span>
-                  <span className="shrink-0 text-[11px] text-slate-500">
-                    {REASONS[branch.reason]}
-                  </span>
-                </label>
-              </li>
-            ))}
-          </ul>
-        ) : null}
-        {unmerged ? (
-          <p className="text-xs text-amber-300">
-            Unmerged commits on the selected branches are deleted with them.
-          </p>
+          <>
+            <ul className="max-h-72 space-y-px overflow-y-auto">
+              {cleanup.map((branch) => (
+                <li key={branch.name}>
+                  <label className="flex items-center gap-2 rounded px-2 py-1 text-xs hover:bg-(--app-hover)">
+                    <input
+                      type="checkbox"
+                      checked={selected.has(branch.name)}
+                      onChange={() => toggle(branch.name)}
+                    />
+                    <span className="min-w-0 flex-1 truncate font-mono text-slate-200">
+                      {branch.name}
+                    </span>
+                    <span className="shrink-0 text-[11px] text-slate-500">
+                      {REASONS[branch.reason]}
+                    </span>
+                  </label>
+                </li>
+              ))}
+            </ul>
+            <MessageRow tone="warning" lines={2}>
+              {unmerged
+                ? "Unmerged commits on the selected branches are deleted with them."
+                : null}
+            </MessageRow>
+          </>
         ) : null}
         <DialogFooter>
           <Button
@@ -135,6 +138,7 @@ export const WorkspaceGitBranchCleanup = ({
             variant="destructive"
             disabled={deleting || selected.size === 0}
             onClick={() => void remove()}
+            className="min-w-28 tabular-nums"
           >
             {deleting ? <LoaderCircle className="animate-spin" /> : <Trash2 />}
             Delete {selected.size}

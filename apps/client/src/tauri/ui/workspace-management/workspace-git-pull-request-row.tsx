@@ -80,17 +80,21 @@ export const WorkspaceGitPullRequestRow = ({
   const failed =
     checks?.checks.filter((check) => check.state === "failure") ?? [];
 
+  const opened = expanded && (checks !== null || error !== null);
+
   const toggle = (): void => {
     const next = !expanded;
     setExpanded(next);
     if (!next) return;
-    setError(null);
     void loadWorkspacePullRequestChecks(
       overview.workspaceRoot,
       overview.repositoryRoot,
       pullRequest.number,
     )
-      .then(setChecks)
+      .then((loaded) => {
+        setChecks(loaded);
+        setError(null);
+      })
       .catch((failure: unknown) =>
         setError(failure instanceof Error ? failure.message : String(failure)),
       );
@@ -99,13 +103,20 @@ export const WorkspaceGitPullRequestRow = ({
   return (
     <li className="rounded-lg border border-slate-800 bg-slate-950/40">
       <div className="flex min-w-0 items-start gap-3 p-3">
-        <GitPullRequest
-          aria-hidden="true"
-          className={cn(
-            "mt-0.5 size-4 shrink-0",
-            pullRequest.draft ? "text-slate-500" : "text-emerald-300",
-          )}
-        />
+        {expanded && !opened ? (
+          <LoaderCircle
+            aria-label="Loading checks"
+            className="mt-0.5 size-4 shrink-0 animate-spin text-slate-500"
+          />
+        ) : (
+          <GitPullRequest
+            aria-hidden="true"
+            className={cn(
+              "mt-0.5 size-4 shrink-0",
+              pullRequest.draft ? "text-slate-500" : "text-emerald-300",
+            )}
+          />
+        )}
         <button
           type="button"
           aria-expanded={expanded}
@@ -154,22 +165,17 @@ export const WorkspaceGitPullRequestRow = ({
           <ExternalLink />
         </Button>
       </div>
-      {expanded ? (
+      {opened ? (
         <div className="space-y-1 border-t border-slate-800 px-3 py-2">
           {error ? (
             <p role="alert" className="text-xs text-red-300">
               {error}
             </p>
-          ) : !checks ? (
-            <LoaderCircle
-              aria-label="Loading checks"
-              className="size-4 animate-spin text-slate-500"
-            />
-          ) : checks.checks.length === 0 ? (
+          ) : checks?.checks.length === 0 ? (
             <p className="text-xs text-slate-500">No checks</p>
           ) : (
             <ul className="space-y-px">
-              {checks.checks.map((check) => (
+              {checks?.checks.map((check) => (
                 <li
                   key={`${check.workflow ?? ""}:${check.name}`}
                   className="flex items-center gap-2 text-xs"

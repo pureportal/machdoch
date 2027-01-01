@@ -119,15 +119,14 @@ const NewWorktreeForm = ({
             <option key={branch} value={branch} />
           ))}
         </datalist>
-        {name && !existing ? (
-          <SearchableSelect
-            label="Start point"
-            value={startPoint}
-            options={baseOptions}
-            onChange={setStartPoint}
-            className="h-8 w-48 rounded-md border-slate-800 bg-slate-950 text-xs"
-          />
-        ) : null}
+        <SearchableSelect
+          label="Start point"
+          value={existing ? "" : startPoint}
+          options={baseOptions}
+          disabled={!name || existing}
+          onChange={setStartPoint}
+          className="h-8 w-48 rounded-md border-slate-800 bg-slate-950 text-xs"
+        />
         <Button
           type="button"
           size="sm"
@@ -181,7 +180,7 @@ const WorktreeRow = ({
         className="size-4 shrink-0 text-slate-500"
       />
       <div className="min-w-0 flex-1 basis-48">
-        <p className="flex min-w-0 items-center gap-2 text-xs text-slate-200">
+        <div className="flex h-5 min-w-0 items-center gap-2 text-xs text-slate-200">
           <span className="truncate font-medium">{label}</span>
           {worktree.main ? <Badge variant="outline">primary</Badge> : null}
           {worktree.current ? <Badge variant="outline">current</Badge> : null}
@@ -196,7 +195,24 @@ const WorktreeRow = ({
               {changes} change{changes === 1 ? "" : "s"}
             </span>
           ) : null}
-        </p>
+          {task ? (
+            <button
+              type="button"
+              onClick={() =>
+                openRalphRun({
+                  workspaceRoot,
+                  flowId: task.flowId,
+                  scope: task.scope,
+                  runId: task.runId,
+                })
+              }
+              className="inline-flex min-w-0 items-center gap-1 text-[11px] text-slate-400 outline-none hover:text-sky-200 focus-visible:ring-1 focus-visible:ring-sky-500/70"
+            >
+              <Bot aria-hidden="true" className="size-3 shrink-0" />
+              <span className="truncate">{task.flowName}</span>
+            </button>
+          ) : null}
+        </div>
         <p
           className="mt-0.5 truncate text-[11px] text-slate-500"
           title={worktree.path}
@@ -205,24 +221,6 @@ const WorktreeRow = ({
         </p>
       </div>
       <div className="flex shrink-0 items-center gap-1">
-        {task ? (
-          <Button
-            type="button"
-            size="xs"
-            variant="ghost"
-            onClick={() =>
-              openRalphRun({
-                workspaceRoot,
-                flowId: task.flowId,
-                scope: task.scope,
-                runId: task.runId,
-              })
-            }
-          >
-            <Bot />
-            {task.flowName}
-          </Button>
-        ) : null}
         {onOpenWorktree && !worktree.current && !worktree.prunable ? (
           <Button
             type="button"
@@ -296,18 +294,6 @@ export const WorkspaceGitWorktrees = ({
   return (
     <div className="space-y-3">
       <NewWorktreeForm overview={overview} controls={controls} />
-      {overview.worktrees.some((worktree) => worktree.prunable) ? (
-        <Button
-          type="button"
-          size="sm"
-          variant="outline"
-          disabled={controls.busy}
-          onClick={() => void controls.runAction("prune-worktrees")}
-        >
-          <Unplug className="size-4" />
-          Prune missing worktrees
-        </Button>
-      ) : null}
       {overview.worktrees.length <= 1 ? (
         <EmptyState
           icon={FolderGit2}
@@ -328,6 +314,18 @@ export const WorkspaceGitWorktrees = ({
           ))}
         </ul>
       )}
+      {overview.worktrees.some((worktree) => worktree.prunable) ? (
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          disabled={controls.busy}
+          onClick={() => void controls.runAction("prune-worktrees")}
+        >
+          <Unplug className="size-4" />
+          Prune missing worktrees
+        </Button>
+      ) : null}
     </div>
   );
 };

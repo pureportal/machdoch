@@ -68,31 +68,33 @@ const ListRow = ({
           />
         ) : null}
       </button>
-      {busy ? (
-        <LoaderCircle
-          aria-label={`${label} is updating`}
-          className="mx-1 size-3.5 shrink-0 animate-spin text-slate-400"
-        />
-      ) : quickAction ? (
-        <Button
-          type="button"
-          size="icon-xs"
-          variant="ghost"
-          aria-label={`${quickAction === "start" ? "Run" : "Stop"} ${label}`}
-          onClick={() => onQuickAction(quickAction)}
-          className={cn(
-            "shrink-0 text-slate-400 hover:text-white",
-            !active &&
-              "opacity-0 group-hover/row:opacity-100 focus-visible:opacity-100",
-          )}
-        >
-          {quickAction === "start" ? (
-            <Play aria-hidden="true" />
-          ) : (
-            <Square aria-hidden="true" className="fill-current" />
-          )}
-        </Button>
-      ) : null}
+      <span className="grid size-6 shrink-0 place-items-center">
+        {busy ? (
+          <LoaderCircle
+            aria-label={`${label} is updating`}
+            className="size-3.5 animate-spin text-slate-400"
+          />
+        ) : quickAction ? (
+          <Button
+            type="button"
+            size="icon-xs"
+            variant="ghost"
+            aria-label={`${quickAction === "start" ? "Run" : "Stop"} ${label}`}
+            onClick={() => onQuickAction(quickAction)}
+            className={cn(
+              "text-slate-400 hover:text-white",
+              !active &&
+                "opacity-0 group-hover/row:opacity-100 focus-visible:opacity-100",
+            )}
+          >
+            {quickAction === "start" ? (
+              <Play aria-hidden="true" />
+            ) : (
+              <Square aria-hidden="true" className="fill-current" />
+            )}
+          </Button>
+        ) : null}
+      </span>
     </li>
   );
 };

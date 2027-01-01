@@ -7,6 +7,7 @@ import {
   type ReactNode,
 } from "react";
 import { Input } from "@machdoch/media-studio/tauri/ui/components/ui/input.js";
+import { MessageRow } from "@machdoch/product-ui/message-row";
 import { Textarea } from "@machdoch/media-studio/tauri/ui/components/ui/textarea.js";
 import { cn } from "@machdoch/media-studio/tauri/ui/lib/utils.js";
 
@@ -30,12 +31,10 @@ export const RunFieldDraftContext = createContext<{
 
 export const RunField = ({
   label,
-  error,
   className,
   children,
 }: {
   label: string;
-  error?: string | null;
   className?: string;
   children: ReactNode;
 }): JSX.Element => (
@@ -47,11 +46,6 @@ export const RunField = ({
   >
     {label}
     {children}
-    {error ? (
-      <span role="alert" className="font-normal text-red-300">
-        {error}
-      </span>
-    ) : null}
   </label>
 );
 
@@ -122,6 +116,7 @@ export function RunParsedField<T>({
   disabled?: boolean;
   className?: string;
 }): JSX.Element {
+  const errorId = useId();
   const fields = useContext(RunFieldDraftContext);
   if (!fields) throw new Error("Run fields require an editor draft context.");
   const text = fields.values[fieldKey]?.text ?? initialText;
@@ -137,23 +132,27 @@ export function RunParsedField<T>({
     placeholder,
     spellCheck: false,
     "aria-invalid": error ? true : undefined,
+    "aria-describedby": error ? errorId : undefined,
   };
   return (
-    <RunField label={label} error={error} className={className}>
-      {multiline ? (
-        <Textarea
-          {...shared}
-          onChange={(event) => update(event.target.value)}
-          className={RUN_TEXTAREA_CLASS}
-        />
-      ) : (
-        <Input
-          {...shared}
-          onChange={(event) => update(event.target.value)}
-          className={RUN_MONO_INPUT_CLASS}
-        />
-      )}
-    </RunField>
+    <div className={cn("grid min-w-0 content-start gap-1", className)}>
+      <RunField label={label}>
+        {multiline ? (
+          <Textarea
+            {...shared}
+            onChange={(event) => update(event.target.value)}
+            className={RUN_TEXTAREA_CLASS}
+          />
+        ) : (
+          <Input
+            {...shared}
+            onChange={(event) => update(event.target.value)}
+            className={RUN_MONO_INPUT_CLASS}
+          />
+        )}
+      </RunField>
+      <MessageRow id={errorId}>{error}</MessageRow>
+    </div>
   );
 }
 

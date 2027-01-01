@@ -13,7 +13,7 @@ import {
   Unplug,
 } from "lucide-react";
 import type { JSX } from "react";
-import { AppNotification } from "@machdoch/media-studio/tauri/ui/components/ui/notification.js";
+import { FloatingNotification } from "@machdoch/media-studio/tauri/ui/components/ui/notification.js";
 import { Button } from "@machdoch/media-studio/tauri/ui/components/ui/button.js";
 import { EmptyState } from "@machdoch/media-studio/tauri/ui/components/ui/empty-state.js";
 import { cn } from "@machdoch/media-studio/tauri/ui/lib/utils.js";
@@ -73,7 +73,7 @@ const OperationBanner = ({
   return (
     <div
       role="status"
-      className="flex flex-wrap items-center gap-2 border-y border-amber-900/50 bg-amber-950/25 px-3 py-2 text-xs text-amber-100"
+      className="flex shrink-0 flex-wrap items-center gap-2 border-t border-amber-900/50 bg-amber-950/25 px-3 py-2 text-xs text-amber-100"
     >
       <TriangleAlert aria-hidden="true" className="size-4 text-amber-300" />
       <span className="font-medium">{OPERATION_LABELS[operation]}</span>
@@ -150,76 +150,74 @@ const ActionError = ({
   const fix = explained?.fix;
   const remoteFailure = workspaceGitActionUsesRemote(feedback.action);
   return (
-    <div className="px-3 pt-3">
-      <AppNotification
-        key={feedback.id}
-        tone="error"
-        dismissAfterMs={null}
-        onDismiss={controls.dismissFeedback}
-      >
-        {explained ? (
-          <span className="mb-1 block font-medium">{explained.cause}</span>
-        ) : null}
-        <span className="block whitespace-pre-wrap break-words">
-          {feedback.text}
+    <FloatingNotification
+      key={feedback.id}
+      tone="error"
+      dismissAfterMs={null}
+      onDismiss={controls.dismissFeedback}
+    >
+      {explained ? (
+        <span className="mb-1 block font-medium">{explained.cause}</span>
+      ) : null}
+      <span className="block whitespace-pre-wrap break-words">
+        {feedback.text}
+      </span>
+      {fix || remoteFailure ? (
+        <span className="mt-2 flex flex-wrap gap-1">
+          {fix ? (
+            <Button
+              type="button"
+              size="xs"
+              variant="outline"
+              disabled={controls.busy}
+              onClick={() => {
+                if (fix.confirm && !window.confirm(fix.confirm)) return;
+                void controls.runAction(fix.action);
+              }}
+            >
+              {fix.label}
+            </Button>
+          ) : null}
+          {remoteFailure && overview ? (
+            <Button
+              type="button"
+              size="xs"
+              variant="ghost"
+              onClick={() =>
+                askWorkspaceAgent({
+                  workspaceRoot: overview.workspaceRoot,
+                  prompt: failedGitActionPrompt(
+                    overview.repositoryRoot,
+                    feedback.action,
+                    feedback.text,
+                  ),
+                })
+              }
+            >
+              <Bot />
+              Ask agent
+            </Button>
+          ) : null}
         </span>
-        {fix || remoteFailure ? (
-          <span className="mt-2 flex flex-wrap gap-1">
-            {fix ? (
-              <Button
-                type="button"
-                size="xs"
-                variant="outline"
-                disabled={controls.busy}
-                onClick={() => {
-                  if (fix.confirm && !window.confirm(fix.confirm)) return;
-                  void controls.runAction(fix.action);
-                }}
-              >
-                {fix.label}
-              </Button>
-            ) : null}
-            {remoteFailure && overview ? (
-              <Button
-                type="button"
-                size="xs"
-                variant="ghost"
-                onClick={() =>
-                  askWorkspaceAgent({
-                    workspaceRoot: overview.workspaceRoot,
-                    prompt: failedGitActionPrompt(
-                      overview.repositoryRoot,
-                      feedback.action,
-                      feedback.text,
-                    ),
-                  })
-                }
-              >
-                <Bot />
-                Ask agent
-              </Button>
-            ) : null}
-          </span>
-        ) : null}
-        {forceDelete ? (
-          <Button
-            type="button"
-            size="xs"
-            variant="destructive"
-            className="mt-2"
-            disabled={controls.busy}
-            onClick={() =>
-              void controls.runAction("delete-branch", {
-                ...feedback.options,
-                force: true,
-              })
-            }
-          >
-            Delete anyway
-          </Button>
-        ) : null}
-      </AppNotification>
-    </div>
+      ) : null}
+      {forceDelete ? (
+        <Button
+          type="button"
+          size="xs"
+          variant="destructive"
+          className="mt-2"
+          disabled={controls.busy}
+          onClick={() =>
+            void controls.runAction("delete-branch", {
+              ...feedback.options,
+              force: true,
+            })
+          }
+        >
+          Delete anyway
+        </Button>
+      ) : null}
+    </FloatingNotification>
   );
 };
 
@@ -395,9 +393,6 @@ export const WorkspaceGitPanel = ({
       )}
     >
       <WorkspaceGitToolbar controls={controls} overview={overview} />
-      {overview ? (
-        <OperationBanner controls={controls} overview={overview} />
-      ) : null}
       <ActionError controls={controls} />
       {controls.scope === "all" ? (
         <div className="min-h-0 flex-1 overflow-y-auto border-t border-slate-800 p-3">
@@ -419,6 +414,9 @@ export const WorkspaceGitPanel = ({
           onOpenWorktree={onOpenWorktree}
         />
       )}
+      {overview ? (
+        <OperationBanner controls={controls} overview={overview} />
+      ) : null}
       {import.meta.env.DEV && controls.workspaceRoot ? (
         <WorkspaceGitCallOverlay workspaceRoot={controls.workspaceRoot} />
       ) : null}
@@ -442,11 +440,6 @@ const RepositoryContent = ({
   const { overview } = controls;
   return (
     <>
-      {overview && controls.error ? (
-        <p role="alert" className="px-3 pt-2 text-xs text-red-300">
-          {controls.error}
-        </p>
-      ) : null}
       <WorkspaceTabList
         scope="workspace-git"
         label="Git views"

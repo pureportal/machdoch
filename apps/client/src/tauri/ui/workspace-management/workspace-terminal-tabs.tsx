@@ -156,21 +156,24 @@ const TerminalTab = ({
               }}
               className="flex min-w-0 items-center gap-1.5 py-1 pl-2 text-[11px] outline-none focus-visible:text-sky-300"
             >
-              <span
-                role="status"
-                aria-label={`${name}: ${terminalStatusLabel(terminal.status)}`}
-                className={cn(
-                  "size-1.5 shrink-0 rounded-full",
-                  statusClass(terminal),
-                )}
-              />
-              <span className="truncate">{name}</span>
-              {terminal.agentReading ? (
-                <Eye
-                  aria-label="Agent is reading"
-                  className="size-3 shrink-0 animate-pulse text-violet-300"
+              <span className="relative grid size-3 shrink-0 place-items-center">
+                <span
+                  role="status"
+                  aria-label={`${name}: ${terminalStatusLabel(terminal.status)}`}
+                  className={cn(
+                    "size-1.5 rounded-full",
+                    statusClass(terminal),
+                    terminal.agentReading && "opacity-0",
+                  )}
                 />
-              ) : null}
+                {terminal.agentReading ? (
+                  <Eye
+                    aria-label="Agent is reading"
+                    className="absolute size-3 animate-pulse text-violet-300"
+                  />
+                ) : null}
+              </span>
+              <span className="truncate">{name}</span>
             </button>
           </ControlTooltip>
         )}

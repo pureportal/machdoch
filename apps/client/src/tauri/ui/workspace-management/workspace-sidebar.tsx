@@ -177,7 +177,7 @@ export const WorkspaceSidebar = ({
         />
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-2">
-        {activeWorkspaceRoot && !activeConfigured ? (
+        {activeWorkspaceRoot && !activeConfigured && !loading ? (
           <button
             type="button"
             disabled={busy}
@@ -191,7 +191,7 @@ export const WorkspaceSidebar = ({
             </span>
           </button>
         ) : null}
-        {loading && workspaces.length === 0 ? (
+        {loading ? (
           <div
             role="status"
             aria-label="Loading workspaces"

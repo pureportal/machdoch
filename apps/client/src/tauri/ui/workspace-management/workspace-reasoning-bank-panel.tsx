@@ -1,5 +1,6 @@
 import { RefreshCw } from "lucide-react";
 import { LoadingState, MemoryApplicabilityDetails } from "@machdoch/product-ui";
+import { MessageRow } from "@machdoch/product-ui/message-row";
 import { useCallback, useEffect, useRef, useState, type JSX } from "react";
 import { Button } from "@machdoch/media-studio/tauri/ui/components/ui/button.js";
 import type { ReasoningLesson } from "../../../core/reasoning-bank.js";
@@ -53,6 +54,9 @@ export const WorkspaceReasoningBankPanel = ({
     <section className="space-y-3 rounded-xl border border-slate-800 bg-slate-900/20 p-4">
       <div className="flex items-center justify-between gap-3">
         <h3 className="text-sm font-medium text-slate-200">ReasoningBank</h3>
+        <MessageRow lines={2} fill>
+          {error}
+        </MessageRow>
         <Button
           type="button"
           size="sm"
@@ -64,11 +68,6 @@ export const WorkspaceReasoningBankPanel = ({
           <RefreshCw className="size-3.5" />
         </Button>
       </div>
-      {error ? (
-        <p role="alert" className="text-sm text-red-300">
-          {error}
-        </p>
-      ) : null}
       {loading && lessons.length === 0 ? (
         <LoadingState label="Loading lessons…" compact />
       ) : lessons.length === 0 && !error ? (

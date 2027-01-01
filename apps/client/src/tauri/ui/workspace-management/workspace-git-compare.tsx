@@ -1,4 +1,4 @@
-import { ArrowLeftRight, LoaderCircle } from "lucide-react";
+import { ArrowLeftRight, GitCompareArrows, LoaderCircle } from "lucide-react";
 import { useId, useState, type JSX } from "react";
 import type { WorkspaceGitComparison } from "@machdoch/fleet-protocol/workspace-contract";
 import { Button } from "@machdoch/media-studio/tauri/ui/components/ui/button.js";
@@ -95,7 +95,11 @@ export const WorkspaceGitCompare = ({
           size="xs"
           disabled={loading || !base.trim() || !head.trim()}
         >
-          {loading ? <LoaderCircle className="animate-spin" /> : null}
+          {loading ? (
+            <LoaderCircle className="animate-spin" />
+          ) : (
+            <GitCompareArrows />
+          )}
           Compare
         </Button>
       </form>

@@ -102,13 +102,12 @@ export const BranchIssue = ({
       </span>
     ) : null}
     <span className="shrink-0 rounded border border-slate-700 px-1 text-[10px] text-slate-400">
-      {issueKey}
       {issue ? (
         <span className={cn(STATE_CLASSES[issue.state])}>
-          {" "}
-          · {issue.statusName}
+          {issue.statusName} ·{" "}
         </span>
       ) : null}
+      {issueKey}
     </span>
   </>
 );
