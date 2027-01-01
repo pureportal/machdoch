@@ -145,8 +145,9 @@ fn manifest(files: Vec<FileSpec>) -> Manifest {
         version: 1,
         components: vec![ComponentSpec {
             id: "fixture".to_string(),
-            group: Group::Models,
+            group: Group::Image,
             name: "Fixture".to_string(),
+            purpose: "Fixture".to_string(),
             license: License {
                 name: "MIT".to_string(),
                 file: files[0].path.clone(),
@@ -706,6 +707,53 @@ fn a_damaged_state_file_is_rebuilt_from_the_files_on_disk() {
         FileState::Complete
     );
     assert_eq!(server.requests.lock().unwrap().len(), 1);
+}
+
+#[test]
+fn unaccepted_licenses_block_an_install_and_its_dependents() {
+    let runtime = runtime();
+    let server = runtime.block_on(Server::start(runtime.handle()));
+    let licensed_body = payload(1024, 21);
+    let dependent_body = payload(1024, 22);
+    let mut manifest = manifest(vec![file(
+        "licensed.bin",
+        server.put("licensed.bin", licensed_body.clone()),
+        &licensed_body,
+    )]);
+    let mut dependent = manifest.components[0].clone();
+    dependent.id = "dependent".to_string();
+    dependent.requires = vec!["fixture".to_string()];
+    dependent.files = vec![file(
+        "dependent.bin",
+        server.put("dependent.bin", dependent_body.clone()),
+        &dependent_body,
+    )];
+    manifest.components[0].license.requires_acceptance = true;
+    manifest.components.push(dependent);
+    let location = temp("license");
+    let manager = start(&location, manifest, &runtime);
+    let licensed = ["fixture".to_string()];
+    let dependent = ["dependent".to_string()];
+
+    for components in [&licensed, &dependent] {
+        let error = super::start_selection(&manager, components, &[]).unwrap_err();
+        assert!(error.contains("Fixture requires accepting the MIT"));
+    }
+    let error = super::start_selection(&manager, &dependent, &dependent).unwrap_err();
+    assert!(error.contains("Fixture requires accepting the MIT"));
+    assert!(manager
+        .manifest()
+        .components
+        .iter()
+        .all(|component| manager.status_of(component).state == FileState::Missing));
+
+    super::start_selection(&manager, &licensed, &licensed).unwrap();
+    assert_eq!(
+        wait_for(&manager, Duration::from_secs(10), |state| state
+            == FileState::Complete),
+        FileState::Complete
+    );
+    super::start_selection(&manager, &dependent, &[]).unwrap();
 }
 
 #[test]

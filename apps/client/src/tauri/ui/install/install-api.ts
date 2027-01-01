@@ -13,7 +13,28 @@ export type FileState =
   | "corrupt"
   | "outdated";
 
-export type ComponentGroup = "speech" | "runtimes" | "models";
+export const STATE_LABELS: Record<FileState, string> = {
+  missing: "Not installed",
+  queued: "Queued",
+  downloading: "Downloading",
+  paused: "Paused",
+  partial: "Partial",
+  verifying: "Verifying",
+  preparing: "Preparing",
+  complete: "Installed",
+  failed: "Failed",
+  corrupt: "Corrupt",
+  outdated: "Update available",
+};
+
+export type ComponentGroup =
+  | "audio"
+  | "chat"
+  | "image"
+  | "video"
+  | "3d"
+  | "parts"
+  | "runtimes";
 export type Fit = "fits" | "needs-offloading" | "unsupported";
 export type BackendChoice = "auto" | "directml" | "cuda" | "cpu";
 export type Backend = Exclude<BackendChoice, "auto">;
@@ -31,6 +52,7 @@ export interface InstallComponent {
   id: string;
   group: ComponentGroup;
   name: string;
+  purpose: string;
   licenseName: string;
   licenseRequiresAcceptance: boolean;
   downloadBytes: number;
@@ -67,8 +89,8 @@ export interface InstallTarget {
 
 export const installApi = {
   overview: () => invoke<InstallOverview>("install_overview"),
-  start: (components: string[]) =>
-    invoke<InstallOverview>("install_start", { components }),
+  start: (components: string[], acceptedLicenses: string[]) =>
+    invoke<InstallOverview>("install_start", { components, acceptedLicenses }),
   pause: (target: InstallTarget) =>
     invoke<InstallOverview>("install_pause", { target }),
   resume: (target: InstallTarget) =>
@@ -125,10 +147,20 @@ export const needsRepair = (component: InstallComponent): boolean =>
     (file) => file.state === "failed" || file.state === "corrupt",
   );
 
+export const installedBytes = (
+  components: readonly InstallComponent[],
+): number => {
+  const sizes = new Map<string, number>();
+  for (const component of components)
+    for (const file of component.files)
+      if (file.state === "complete") sizes.set(file.path, file.size);
+  return [...sizes.values()].reduce((total, size) => total + size, 0);
+};
+
 export const problemOf = (component: InstallComponent): string | null =>
   component.files.find((file) => file.reason)?.reason ?? null;
 
-export const withRequirements = (
+const withRequirements = (
   ids: Iterable<string>,
   components: readonly InstallComponent[],
 ): InstallComponent[] => {
@@ -145,3 +177,11 @@ export const withRequirements = (
   for (const id of ids) visit(id);
   return [...ordered.values()];
 };
+
+export const pendingInstall = (
+  ids: Iterable<string>,
+  components: readonly InstallComponent[],
+): InstallComponent[] =>
+  withRequirements(ids, components).filter(
+    ({ state }) => state !== "complete" && !isActive(state),
+  );

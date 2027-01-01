@@ -31,7 +31,11 @@ impl Bridge {
             |name: &str| -> Vec<String> { serde_json::from_value(field(name)).unwrap_or_default() };
         match command {
             "install_overview" => {}
-            "install_start" => start_selection(&self.manager, &strings("components"))?,
+            "install_start" => start_selection(
+                &self.manager,
+                &strings("components"),
+                &strings("acceptedLicenses"),
+            )?,
             "install_pause" => {
                 let target = target()?;
                 self.manager.pause(&target.components, &target.paths);

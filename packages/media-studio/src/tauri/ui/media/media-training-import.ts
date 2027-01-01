@@ -41,6 +41,7 @@ export async function importTrainingArtifact(
       sourceUrl: null,
       licenseName: null,
       commercialUse: null,
+      acceptLicense: false,
     });
     return {
       id: result.modelId,

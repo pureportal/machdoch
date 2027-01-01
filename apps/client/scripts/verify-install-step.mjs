@@ -3,179 +3,257 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { chromium } from "playwright-core";
 
-const page_ = path.resolve(
-  process.argv[2] ?? "apps/client/dist/install-step-verification/index.html",
-);
+const harness = pathToFileURL(
+  path.resolve(
+    process.argv[2] ?? "apps/client/dist/install-step-verification/index.html",
+  ),
+).href;
 const browser = await chromium.launch({
   channel: "msedge",
   headless: true,
   args: ["--allow-file-access-from-files"],
 });
-const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
-page.setDefaultTimeout(15_000);
 const errors = [];
-page.on("pageerror", (error) => errors.push(error.message));
-const confirmations = [];
-page.on("dialog", (dialog) => {
-  confirmations.push(dialog.message());
-  void dialog.accept();
-});
-await page.goto(pathToFileURL(page_).href);
 
-const dialog = page.getByRole("dialog", { name: "Install components" });
-await dialog.waitFor();
-for (const group of ["Speech", "Runtimes", "Models"])
-  await dialog.getByRole("region", { name: group }).waitFor();
-const row = (id) => dialog.locator(`[data-component="${id}"]`);
-const state = (id, value) =>
-  row(id)
-    .locator(":scope > div")
-    .first()
-    .locator(`[data-state="${value}"]`)
+const openPage = async (url) => {
+  const page = await browser.newPage({
+    viewport: { width: 1280, height: 900 },
+  });
+  page.setDefaultTimeout(15_000);
+  page.on("pageerror", (error) => errors.push(error.message));
+  await page.goto(url);
+  const dialog = page.getByRole("dialog", { name: "Components" });
+  const activity = dialog.getByRole("region", { name: "Activity" });
+  return {
+    page,
+    dialog,
+    activity,
+    row: (id) => dialog.locator(`[data-component="${id}"]`),
+    state: (id, value) =>
+      dialog
+        .locator(`[data-component="${id}"][data-state="${value}"]`)
+        .waitFor(),
+    category: (name) =>
+      dialog
+        .getByRole("navigation", { name: "Categories" })
+        .getByRole("button", { name: new RegExp(`^${name}`) }),
+    summary: (text) =>
+      activity.getByRole("status").filter({ hasText: text }).waitFor(),
+  };
+};
+
+const verifyFirstRun = async () => {
+  const { page, dialog, activity, row, state, category, summary } =
+    await openPage(harness);
+  const confirmations = [];
+  page.on("dialog", (prompt) => {
+    confirmations.push(prompt.message());
+    void prompt.accept();
+  });
+  await dialog.waitFor();
+  assert.ok((await dialog.boundingBox()).width > 960, "the dialog is narrow");
+
+  await dialog.getByRole("button", { name: "Skip" }).waitFor();
+  assert.equal(await dialog.locator("[data-component]").count(), 2);
+  assert.ok(
+    await row("speech-whisper-base").getByRole("checkbox").isChecked(),
+    "recommended components are not selected",
+  );
+  await summary("2 components · 96 MB");
+
+  const size = await dialog.boundingBox();
+  await category("All").click();
+  assert.equal(
+    await row("model-hy-mt3-7b").getByRole("checkbox").isChecked(),
+    false,
+  );
+  await row("model-hy-mt3-7b").getByText("Slower on this GPU").waitFor();
+
+  const search = dialog.getByRole("searchbox", { name: "Search components" });
+  await search.fill("upscaling");
+  await row("model-alpha").waitFor();
+  assert.equal(await row("speech-whisper-base").count(), 0);
+  await search.fill("nothing like this");
+  await dialog.getByText("No matching components").waitFor();
+  assert.deepEqual(await dialog.boundingBox(), size, "the dialog resized");
+  await search.fill("");
+
+  await row("runtime-onnx-directml").getByRole("checkbox").uncheck();
+  await summary("1 component · 60 MB");
+  await row("model-alpha").getByText("Alpha upscaler").click();
+  await summary("3 components · 100 MB");
+  const required = row("runtime-onnx-directml").getByRole("checkbox");
+  assert.ok(await required.isChecked());
+  assert.ok(await required.isDisabled());
+  await row("runtime-onnx-directml")
+    .getByText("Needed by Alpha upscaler")
     .waitFor();
-const activity = dialog.getByRole("region", { name: "Activity" });
 
-await dialog.getByRole("button", { name: "Skip" }).waitFor();
-await row("model-hy-mt3-7b").locator('[data-fit="needs-offloading"]').waitFor();
-assert.equal(
-  await row("model-hy-mt3-7b").getByRole("checkbox").isChecked(),
-  false,
-);
-assert.equal(
-  await row("speech-whisper-base").getByRole("checkbox").isChecked(),
-  true,
-);
-await page
-  .getByTestId("install-space")
-  .filter({ hasText: "96 MB required" })
-  .waitFor();
+  await row("model-broken")
+    .getByTestId("component-problem")
+    .filter({ hasText: "HTTP 404" })
+    .waitFor();
+  await row("model-broken").getByRole("button", { name: "Retry" }).click();
+  await state("model-broken", "complete");
 
-const search = dialog.getByRole("searchbox", { name: "Search components" });
-await search.fill("upscaler");
-await row("model-alpha").waitFor();
-assert.equal(await row("speech-whisper-base").count(), 0);
-await search.fill("nothing like this");
-await dialog.getByText("No matching components").waitFor();
-await search.fill("");
-await row("speech-whisper-base").waitFor();
+  await row("speech-whisper-base")
+    .getByRole("button", { name: "Whisper base details" })
+    .click();
+  await row("speech-whisper-base").getByRole("button", { name: "MIT" }).click();
+  await dialog
+    .getByLabel("Whisper base license")
+    .filter({ hasText: "Full license text for speech-whisper-base." })
+    .waitFor();
 
-await row("runtime-onnx-directml").getByRole("checkbox").uncheck();
-await page
-  .getByTestId("install-space")
-  .filter({ hasText: "60 MB required" })
-  .waitFor();
-await row("model-alpha").getByRole("checkbox").check();
-await page
-  .getByTestId("install-space")
-  .filter({ hasText: "100 MB required" })
-  .waitFor();
+  const footer = await activity.boundingBox();
+  await dialog.getByRole("button", { name: "Install", exact: true }).click();
+  await dialog.getByRole("button", { name: "Done" }).waitFor();
+  await summary("active");
+  assert.deepEqual(
+    await activity.boundingBox(),
+    footer,
+    "the footer moved while installing",
+  );
+  await row("speech-whisper-base")
+    .getByTestId("component-problem")
+    .filter({ hasText: "Retrying" })
+    .waitFor();
 
-await row("model-broken")
-  .getByTestId("component-problem")
-  .filter({ hasText: "HTTP 404" })
-  .waitFor();
-await row("model-broken").getByRole("button", { name: "Retry" }).click();
-await state("model-broken", "complete");
+  await activity.getByRole("button", { name: "Pause all" }).click();
+  await summary("paused");
+  await state("runtime-onnx-directml", "paused");
+  await category("Downloads").click();
+  await row("runtime-onnx-directml")
+    .getByRole("button", { name: "ONNX Runtime DirectML details" })
+    .click();
+  await row("runtime-onnx-directml")
+    .getByRole("button", { name: "Resume DirectML.dll" })
+    .click();
+  await activity.getByRole("button", { name: "Resume all" }).click();
+  await summary(/\/s · .* left/);
+  await category("Installed").click();
+  await state("runtime-onnx-directml", "complete");
+  await state("speech-whisper-base", "complete");
+  await state("model-alpha", "complete");
 
-await row("speech-whisper-base").getByRole("button", { name: "MIT" }).click();
-await dialog
-  .getByLabel("Whisper base license")
-  .filter({ hasText: "Full license text for speech-whisper-base." })
-  .waitFor();
+  await category("Runtimes").click();
+  const mediaRuntime = row("runtime-media-python");
+  await mediaRuntime.getByRole("checkbox").check();
+  await summary("1 component · 20 MB download · 120 MB on disk");
+  await dialog.getByRole("button", { name: "Install", exact: true }).click();
+  await state("runtime-media-python", "preparing");
+  await mediaRuntime
+    .getByRole("button", { name: "Pause Media runtime" })
+    .click();
+  await state("runtime-media-python", "paused");
+  await summary("1 paused");
+  await mediaRuntime
+    .getByRole("button", { name: "Resume Media runtime" })
+    .click();
+  await state("runtime-media-python", "complete");
 
-await dialog.getByRole("button", { name: "Install selected" }).click();
-await dialog.getByRole("button", { name: "Done" }).waitFor();
-await activity.getByRole("status").filter({ hasText: "active" }).waitFor();
-await row("speech-whisper-base")
-  .getByTestId("component-problem")
-  .filter({ hasText: "Retrying" })
-  .waitFor();
+  await row("runtime-onnx-directml")
+    .getByRole("button", { name: "Delete ONNX Runtime DirectML" })
+    .click();
+  await state("runtime-onnx-directml", "missing");
+  assert.match(
+    confirmations.at(-1) ?? "",
+    /Delete ONNX Runtime DirectML \(36 MB\).*Alpha upscaler will stop working/,
+  );
 
-await activity.getByRole("button", { name: "Pause all" }).click();
-await activity.getByRole("status").filter({ hasText: "paused" }).waitFor();
-await state("runtime-onnx-directml", "paused");
-await row("runtime-onnx-directml")
-  .getByRole("button", { name: "Files" })
-  .click();
-await row("runtime-onnx-directml")
-  .locator('[data-file="runtimes/onnxruntime-directml/DirectML.dll"]')
-  .getByRole("button", { name: "Resume" })
-  .click();
-await activity.getByRole("button", { name: "Resume all" }).click();
-await activity
-  .getByRole("status")
-  .filter({ hasText: /\/s · .* left/ })
-  .waitFor();
+  await dialog.getByRole("button", { name: "Done" }).click();
+  await dialog.waitFor({ state: "detached" });
+  const calls = await page.evaluate(() => globalThis.__installCalls);
+  for (const command of [
+    "install_start",
+    "install_pause",
+    "install_resume",
+    "install_repair",
+    "install_delete",
+    "install_license",
+    "install_finish_setup",
+  ])
+    assert.ok(calls.includes(command), `${command} was not called`);
+};
 
-await state("runtime-onnx-directml", "complete");
-await state("speech-whisper-base", "complete");
-await state("model-alpha", "complete");
-await activity.waitFor({ state: "detached" });
+const verifySettings = async () => {
+  const { page, dialog, row, summary } = await openPage(`${harness}?settings`);
+  const manage = page.getByRole("button", { name: "Manage components" });
+  await page.getByText("None installed").waitFor();
+  for (const close of [
+    () => dialog.getByRole("button", { name: "Done" }).click(),
+    () => page.keyboard.press("Escape"),
+  ]) {
+    await manage.click();
+    await dialog.waitFor();
+    assert.equal(await dialog.locator("input:checked").count(), 0);
+    await close();
+    await dialog.waitFor({ state: "detached" });
+    assert.ok(
+      await page.getByRole("dialog", { name: "Settings" }).isVisible(),
+      "closing the components dialog closed settings",
+    );
+  }
+  await manage.click();
+  await row("speech-whisper-base").getByRole("checkbox").check();
+  await summary("1 component · 60 MB");
+  await dialog.getByRole("button", { name: "Install", exact: true }).click();
+  await dialog.getByRole("button", { name: "Done" }).click();
+  await page.getByText("1 installed · 60 MB").waitFor();
 
-await row("runtime-media-python")
-  .getByRole("button", { name: "Install" })
-  .click();
-await state("runtime-media-python", "preparing");
-await row("runtime-media-python")
-  .getByRole("button", { name: "Pause" })
-  .click();
-await state("runtime-media-python", "paused");
-await activity.getByRole("status").filter({ hasText: "1 paused" }).waitFor();
-await row("runtime-media-python")
-  .getByRole("button", { name: "Resume" })
-  .click();
-await state("runtime-media-python", "complete");
+  await manage.click();
+  await row("model-hunyuan3d-2mv").getByRole("checkbox").check();
+  await summary("2 components · 20 MB");
+  const install = dialog.getByRole("button", { name: "Install", exact: true });
+  const licenses = page.getByRole("dialog", { name: "Accept licenses" });
+  await install.click();
+  await licenses
+    .getByLabel("Hunyuan3D-2mv license")
+    .filter({ hasText: "Full license text for model-hunyuan3d-2mv." })
+    .waitFor();
+  const size = await licenses.boundingBox();
+  await licenses.getByRole("button", { name: /^NVIDIA CUDA 12/ }).click();
+  await licenses
+    .getByLabel("NVIDIA CUDA 12 and cuDNN 9 license")
+    .filter({ hasText: "Full license text for runtime-cuda." })
+    .waitFor();
+  assert.deepEqual(
+    await licenses.boundingBox(),
+    size,
+    "the license dialog resized",
+  );
+  if (process.env.MACHDOCH_SCREENSHOTS)
+    await page.screenshot({
+      path: path.join(process.env.MACHDOCH_SCREENSHOTS, "licenses.png"),
+    });
+  const starts = () =>
+    page.evaluate(
+      () =>
+        globalThis.__installCalls.filter((call) => call === "install_start")
+          .length,
+    );
+  const started = await starts();
+  await licenses.getByRole("button", { name: "Cancel" }).click();
+  await licenses.waitFor({ state: "detached" });
+  await summary("2 components · 20 MB");
+  assert.equal(await starts(), started, "cancelling started the install");
 
-await row("runtime-onnx-directml")
-  .getByRole("button", { name: "Delete" })
-  .click();
-await state("runtime-onnx-directml", "missing");
-assert.match(
-  confirmations.at(-1) ?? "",
-  /Delete ONNX Runtime DirectML \(36 MB\).*Alpha upscaler will stop working/,
-);
+  await install.click();
+  await licenses.getByRole("button", { name: "Accept and install" }).click();
+  await licenses.waitFor({ state: "detached" });
+  await row("model-hunyuan3d-2mv")
+    .and(dialog.locator('[data-state="complete"]'))
+    .waitFor();
+  await row("runtime-cuda")
+    .and(dialog.locator('[data-state="complete"]'))
+    .waitFor();
+  const calls = await page.evaluate(() => globalThis.__installCalls);
+  assert.ok(!calls.includes("install_finish_setup"));
+};
 
-await dialog.getByRole("button", { name: "Done" }).click();
-await dialog.waitFor({ state: "detached" });
-const calls = await page.evaluate(() => globalThis.__installCalls);
-for (const command of [
-  "install_start",
-  "install_pause",
-  "install_resume",
-  "install_repair",
-  "install_delete",
-  "install_license",
-  "install_finish_setup",
-])
-  assert.ok(calls.includes(command), `${command} was not called`);
-const settings = await browser.newPage({
-  viewport: { width: 1280, height: 700 },
-});
-settings.setDefaultTimeout(15_000);
-settings.on("pageerror", (error) => errors.push(error.message));
-await settings.goto(`${pathToFileURL(page_).href}?settings`);
-const panel = settings.getByLabel("Components", { exact: true });
-await panel.getByRole("button", { name: "Install selected" }).click();
-const settingsActivity = panel.getByRole("region", { name: "Activity" });
-await settingsActivity
-  .getByRole("status")
-  .filter({ hasText: "2 active · 0 KB of 96 MB" })
-  .waitFor();
-await panel
-  .getByRole("button", { name: "Verify all" })
-  .scrollIntoViewIfNeeded();
-const viewport = await settings
-  .locator("[data-slot=scroll-area-viewport]")
-  .boundingBox();
-const pinned = await settingsActivity.boundingBox();
-assert.ok(viewport && pinned, "the settings activity bar is not rendered");
-assert.ok(
-  Math.abs(pinned.y - viewport.y) <= 1,
-  `the activity bar is ${pinned.y - viewport.y}px from the top of the settings view`,
-);
-if (process.env.INSTALL_STEP_SCREENSHOT)
-  await settings.screenshot({ path: process.env.INSTALL_STEP_SCREENSHOT });
-
-assert.deepEqual(errors, []);
+const results = await Promise.allSettled([verifyFirstRun(), verifySettings()]);
 await browser.close();
+for (const result of results)
+  if (result.status === "rejected") throw result.reason;
+assert.deepEqual(errors, []);
 console.log("Install step verification passed");

@@ -89,7 +89,8 @@ export function enqueueCivitaiDownload(input: {
         };
         const words = parseMediaTriggerWords(metadata.triggerWords);
         resourceId = downloaded.model
-          ? (await importMediaLocalModel(common)).modelId
+          ? (await importMediaLocalModel({ ...common, acceptLicense: false }))
+              .modelId
           : (
               await importMediaModelAddon({
                 ...common,

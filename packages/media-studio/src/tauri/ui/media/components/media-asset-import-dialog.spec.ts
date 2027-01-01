@@ -158,6 +158,45 @@ describe("MediaAssetImportDialog", () => {
     );
   });
 
+  it("asks for the Qwen license before importing a Qwen-Image checkpoint", async () => {
+    const props = createProps();
+    runtimeMocks.openDialog.mockResolvedValue(inspection.sourcePath);
+    const view = render(createElement(MediaAssetImportDialog, props));
+    fireEvent.click(
+      screen.getByRole("button", { name: "Drop or select a file" }),
+    );
+    await waitFor(() => expect(props.onInspectModel).toHaveBeenCalledOnce());
+    view.rerender(
+      createElement(MediaAssetImportDialog, {
+        ...props,
+        modelInspection: { ...inspection, detectedArchitecture: null },
+      }),
+    );
+    fireEvent.change(screen.getByRole("combobox", { name: "Base model" }), {
+      target: { value: "qwen-image-2.1" },
+    });
+    const importModel = screen.getByRole("button", {
+      name: "Import model",
+    }) as HTMLButtonElement;
+    expect(importModel.disabled).toBe(true);
+
+    fireEvent.click(
+      screen.getByRole("checkbox", {
+        name: /accept the Qwen Research License/,
+      }),
+    );
+    fireEvent.click(importModel);
+    await waitFor(() =>
+      expect(props.onImportModel).toHaveBeenCalledWith(
+        expect.objectContaining({
+          architecture: "qwen-image-2.1",
+          acceptLicense: true,
+        }),
+        expect.anything(),
+      ),
+    );
+  });
+
   it("prefills filename metadata and imports without license declarations", async () => {
     const onInspectModel = vi.fn();
     const onImportModel = vi.fn(async () => true);
@@ -204,6 +243,7 @@ describe("MediaAssetImportDialog", () => {
         sourceUrl: null,
         licenseName: null,
         commercialUse: null,
+        acceptLicense: false,
       },
       {
         categoryIds: [],

@@ -125,8 +125,9 @@ pub(crate) fn install_test_parts() {
             std::fs::write(location.join(&path), content).unwrap();
             ComponentSpec {
                 id: id.to_string(),
-                group: Group::Models,
+                group: Group::Parts,
                 name: id.to_string(),
+                purpose: id.to_string(),
                 license: manifest::License {
                     name: "MIT".to_string(),
                     file: path.clone(),
@@ -243,28 +244,63 @@ pub(crate) fn require(component: &str) -> Result<PathBuf, String> {
     Ok(manager.location())
 }
 
-fn selection(manifest: &manifest::Manifest, components: &[String]) -> Vec<String> {
+fn selection(
+    manifest: &manifest::Manifest,
+    components: &[String],
+    backend: Backend,
+) -> Vec<String> {
     let mut ids = manifest.with_requirements(components);
     let runs_models = ids.iter().any(|id| {
         manifest
             .component(id)
-            .filter(|spec| spec.group == Group::Models)
+            .filter(|spec| spec.group != Group::Runtimes)
             .and_then(|spec| spec.hardware.as_ref())
             .is_some_and(|hardware| !hardware.backends.is_empty())
     });
-    let runtime = crate::inference::runtime::component(active_backend()).to_string();
+    let runtime = crate::inference::runtime::component(backend).to_string();
     if runs_models && !ids.contains(&runtime) && manifest.component(&runtime).is_some() {
         ids.insert(0, runtime);
     }
     ids
 }
 
-pub(crate) fn start(component: &str) -> Result<(), String> {
+fn ensure_licenses_accepted(
+    manager: &Manager,
+    ids: &[String],
+    accepted: &[String],
+) -> Result<(), String> {
+    let manifest = manager.manifest();
+    let unaccepted = ids
+        .iter()
+        .filter(|id| !accepted.contains(id))
+        .filter_map(|id| manifest.component(id))
+        .filter(|component| component.license.requires_acceptance)
+        .find(|component| {
+            let state = manager.status_of(component).state;
+            state != FileState::Complete && !state.in_progress()
+        });
+    match unaccepted {
+        Some(component) => Err(format!(
+            "{} requires accepting the {}. Install it under Settings > Components.",
+            component.name, component.license.name
+        )),
+        None => Ok(()),
+    }
+}
+
+pub(crate) fn ensure_license_accepted(component: &str) -> Result<(), String> {
+    ensure_licenses_accepted(manager()?, &[component.to_string()], &[])
+}
+
+pub(crate) fn start(component: &str, license_accepted: bool) -> Result<(), String> {
     let manager = manager()?;
-    let ids = selection(&manager.manifest(), &[component.to_string()]);
+    let requested = [component.to_string()];
+    let ids = selection(&manager.manifest(), &requested, active_backend());
     if ids.is_empty() {
         return Err(format!("{component} is not available on this device."));
     }
+    let accepted: &[String] = if license_accepted { &requested } else { &[] };
+    ensure_licenses_accepted(manager, &ids, accepted)?;
     ensure_space(manager, &ids)?;
     manager.start(&ids);
     Ok(())
@@ -327,10 +363,11 @@ pub(crate) fn free_bytes() -> Option<u64> {
 pub(crate) async fn install_and_wait(component: &str) -> Result<PathBuf, String> {
     let manager = manager()?;
     let manifest = manager.manifest();
-    let ids = selection(&manifest, &[component.to_string()]);
+    let ids = selection(&manifest, &[component.to_string()], active_backend());
     if ids.is_empty() {
         return Err(format!("{component} is not available on this device."));
     }
+    ensure_licenses_accepted(manager, &ids, &[])?;
     ensure_space(manager, &ids)?;
     manager.start(&ids);
     manager.wait_installed(&ids).await?;
@@ -394,6 +431,7 @@ pub(crate) struct ComponentView {
     id: String,
     group: Group,
     name: String,
+    purpose: String,
     license_name: String,
     license_requires_acceptance: bool,
     download_bytes: u64,
@@ -444,21 +482,25 @@ fn build_overview(manager: &Manager, settings: &Settings, default_location: Path
     let device = Device::detect().clone();
     let backend = resolve_backend(settings.backend);
     let location = manager.location();
-    let components = manager
-        .manifest()
+    let manifest = manager.manifest();
+    let components = manifest
         .components
         .iter()
         .map(|component| ComponentView {
             id: component.id.clone(),
             group: component.group,
             name: component.name.clone(),
+            purpose: component.purpose.clone(),
             license_name: component.license.name.clone(),
             license_requires_acceptance: component.license.requires_acceptance,
             download_bytes: component.download_bytes(),
             disk_bytes: component.disk_bytes(),
             remaining_bytes: manager.remaining_bytes([component]),
             recommended: component.recommended,
-            requires: component.requires.clone(),
+            requires: selection(&manifest, std::slice::from_ref(&component.id), backend)
+                .into_iter()
+                .filter(|id| id != &component.id)
+                .collect(),
             fit: fit(component, &device, backend),
             status: manager.status_of(component),
         })
@@ -477,8 +519,13 @@ fn build_overview(manager: &Manager, settings: &Settings, default_location: Path
     }
 }
 
-fn start_selection(manager: &Arc<Manager>, components: &[String]) -> Result<(), String> {
-    let ids = selection(&manager.manifest(), components);
+fn start_selection(
+    manager: &Arc<Manager>,
+    components: &[String],
+    accepted_licenses: &[String],
+) -> Result<(), String> {
+    let ids = selection(&manager.manifest(), components, active_backend());
+    ensure_licenses_accepted(manager, &ids, accepted_licenses)?;
     ensure_space(manager, &ids)?;
     manager.start(&ids);
     Ok(())
@@ -556,8 +603,12 @@ pub(crate) async fn install_overview(app: AppHandle) -> Result<Overview, String>
 }
 
 #[tauri::command]
-pub(crate) fn install_start(app: AppHandle, components: Vec<String>) -> Result<Overview, String> {
-    start_selection(manager()?, &components)?;
+pub(crate) fn install_start(
+    app: AppHandle,
+    components: Vec<String>,
+    accepted_licenses: Vec<String>,
+) -> Result<Overview, String> {
+    start_selection(manager()?, &components, &accepted_licenses)?;
     overview(&app)
 }
 

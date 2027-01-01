@@ -87,14 +87,16 @@ const read = () => snapshot;
 export const useInstallSnapshot = (): InstallSnapshot =>
   useSyncExternalStore(subscribe, read, read);
 
+export type RunInstallCommand = (task: () => Promise<InstallOverview>) => void;
+
 export function useInstallCommand(): {
-  run: (task: () => Promise<InstallOverview>) => void;
+  run: RunInstallCommand;
   pending: boolean;
   error: string | null;
 } {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const run = useCallback((task: () => Promise<InstallOverview>) => {
+  const run = useCallback<RunInstallCommand>((task) => {
     setPending(true);
     setError(null);
     task()

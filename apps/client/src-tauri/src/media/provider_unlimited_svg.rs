@@ -376,6 +376,7 @@ mod tests {
                 "reviewToken": inspection.review_token,
                 "displayName": "Image model",
                 "architecture": inspection.detected_architecture.unwrap(),
+                "acceptLicense": true,
             }))
             .unwrap(),
         )

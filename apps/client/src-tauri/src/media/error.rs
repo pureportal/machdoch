@@ -170,6 +170,8 @@ impl MediaError {
                     "{}. Review the image and gate settings.",
                     sanitize_diagnostic(&diagnostic).trim_end_matches('.')
                 )
+            } else if code == MediaErrorCode::ModelLicenseRequired {
+                sanitize_diagnostic(&diagnostic)
             } else {
                 message.to_string()
             },
@@ -784,6 +786,14 @@ mod tests {
             );
             assert_eq!(error.code, MediaErrorCode::DiskFull);
         }
+    }
+
+    #[test]
+    fn unaccepted_license_errors_say_where_to_accept() {
+        let diagnostic = "NVIDIA CUDA 12 and cuDNN 9 requires accepting the NVIDIA Software License Agreement. Install it under Settings > Components.";
+        let error = MediaError::from_internal("media_install_workflow_model", diagnostic);
+        assert_eq!(error.code, MediaErrorCode::ModelLicenseRequired);
+        assert_eq!(error.message, diagnostic);
     }
 
     #[test]

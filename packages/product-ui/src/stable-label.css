@@ -1,0 +1,23 @@
+.m-stable-label {
+  display: inline-grid;
+  min-width: 0;
+  max-width: 100%;
+  align-items: center;
+  text-align: center;
+}
+
+.m-stable-label > * {
+  min-width: 0;
+  max-width: 100%;
+  grid-area: 1 / 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.m-stable-label > [data-label] {
+  visibility: hidden;
+}
+
+.m-stable-label > [data-label]::before {
+  content: attr(data-label);
+}

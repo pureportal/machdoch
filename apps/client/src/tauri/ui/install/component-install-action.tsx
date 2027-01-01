@@ -9,6 +9,7 @@ import {
   needsRepair,
   problemOf,
 } from "./install-api";
+import { InstallButton } from "./install-button";
 import { useInstallCommand, useInstallSnapshot } from "./install-store";
 
 export function ComponentInstallAction({
@@ -31,7 +32,7 @@ export function ComponentInstallAction({
     installedRef.current = installed;
   }, [component, installed, onInstalled]);
 
-  if (!component || installed) return null;
+  if (!overview || !component || installed) return null;
 
   const ids = [component.id];
   const active = isActive(component.state);
@@ -69,14 +70,16 @@ export function ComponentInstallAction({
             Resume
           </Button>
         ) : (
-          <Button
+          <InstallButton
             size="xs"
             variant="outline"
             disabled={component.fit === "unsupported"}
-            onClick={() => run(() => installApi.start(ids))}
+            ids={ids}
+            components={overview.components}
+            run={run}
           >
             {component.state === "outdated" ? "Update" : "Install"}
-          </Button>
+          </InstallButton>
         )}
       </div>
       {active ? (

@@ -165,6 +165,7 @@ export const MediaAssetImportDialog = ({
   const [triggerWords, setTriggerWords] = useState("");
   const [sourceUrl, setSourceUrl] = useState("");
   const [licenseName, setLicenseName] = useState("");
+  const [licenseAccepted, setLicenseAccepted] = useState(false);
   const [commercialUse, setCommercialUse] = useState<
     "" | "allowed" | "review-required"
   >("");
@@ -181,6 +182,8 @@ export const MediaAssetImportDialog = ({
     !importIsAddon && openMediaModelProfile(architecture)?.distillation
       ? openMediaModelProfile(architecture)!
       : null;
+  const requiresLicenseAcceptance =
+    architecture === "qwen-image-2.1" && !importIsAddon;
   const availableArchitectures = modelInspection?.availableArchitectures ?? [];
   const studentMatchesFolder =
     availableArchitectures.length === 0 ||
@@ -552,7 +555,8 @@ export const MediaAssetImportDialog = ({
       !displayName.trim() ||
       (importType === "embedding" &&
         parseMediaTriggerWords(triggerWords).length !== 1) ||
-      !architecture
+      !architecture ||
+      (requiresLicenseAcceptance && !licenseAccepted)
     ) {
       return;
     }
@@ -570,6 +574,7 @@ export const MediaAssetImportDialog = ({
             studentProfile?.license.name ?? (licenseName.trim() || null),
           commercialUse:
             studentProfile?.license.commercialUse ?? (commercialUse || null),
+          acceptLicense: requiresLicenseAcceptance && licenseAccepted,
         },
         generationMetadata(),
       );
@@ -837,16 +842,28 @@ export const MediaAssetImportDialog = ({
                       >
                         {studentProfile.license.name}
                       </MediaExternalLink>
-                    ) : architecture === "qwen-image-2.1" && !importIsAddon ? (
-                      <a
-                        href="https://huggingface.co/Qwen/Qwen-Image-2.1/blob/main/LICENSE"
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="text-xs text-sky-300 underline sm:col-span-2"
-                      >
-                        Qwen Research License · Commercial use requires a
-                        separate license
-                      </a>
+                    ) : requiresLicenseAcceptance ? (
+                      <label className="flex items-center gap-2 text-xs text-slate-300 sm:col-span-2">
+                        <input
+                          type="checkbox"
+                          checked={licenseAccepted}
+                          onChange={(event) =>
+                            setLicenseAccepted(event.target.checked)
+                          }
+                        />
+                        <span>
+                          I accept the{" "}
+                          <a
+                            href="https://huggingface.co/Qwen/Qwen-Image-2.1/blob/main/LICENSE"
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="text-sky-300 underline"
+                          >
+                            Qwen Research License
+                          </a>{" "}
+                          · Commercial use requires a separate license
+                        </span>
+                      </label>
                     ) : (
                       <>
                         <label className="space-y-1 text-xs text-slate-400">
@@ -1013,7 +1030,8 @@ export const MediaAssetImportDialog = ({
                         !displayName.trim() ||
                         (importType === "embedding" &&
                           parseMediaTriggerWords(triggerWords).length !== 1) ||
-                        !architecture))))
+                        !architecture ||
+                        (requiresLicenseAcceptance && !licenseAccepted)))))
               }
               {...SUBMIT_SHORTCUT_ACTION_PROPS}
             >

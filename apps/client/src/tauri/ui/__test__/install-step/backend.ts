@@ -26,8 +26,9 @@ const specs: Spec[] = [
   {
     ...base,
     id: "speech-whisper-base",
-    group: "speech",
+    group: "audio",
     name: "Whisper base",
+    purpose: "Speech to text",
     licenseName: "MIT",
     downloadBytes: 60 * MB,
     diskBytes: 60 * MB,
@@ -42,6 +43,7 @@ const specs: Spec[] = [
     id: "runtime-onnx-directml",
     group: "runtimes",
     name: "ONNX Runtime DirectML",
+    purpose: "Runs local models on any GPU",
     licenseName: "MIT and Microsoft DirectML License",
     downloadBytes: 36 * MB,
     diskBytes: 36 * MB,
@@ -56,6 +58,7 @@ const specs: Spec[] = [
     id: "runtime-media-python",
     group: "runtimes",
     name: "Media runtime",
+    purpose: "Runs local Media Studio models",
     licenseName: "PSF-2.0",
     downloadBytes: 20 * MB,
     diskBytes: 120 * MB,
@@ -67,8 +70,9 @@ const specs: Spec[] = [
   {
     ...base,
     id: "model-hy-mt3-7b",
-    group: "models",
+    group: "audio",
     name: "Hy-MT3 7B",
+    purpose: "Translation for dictation and speech, higher quality",
     licenseName: "Apache-2.0",
     downloadBytes: 15000 * MB,
     diskBytes: 30000 * MB,
@@ -82,25 +86,56 @@ const specs: Spec[] = [
   },
   {
     ...base,
+    id: "runtime-cuda",
+    group: "runtimes",
+    name: "NVIDIA CUDA 12 and cuDNN 9",
+    purpose: "Runs local models on NVIDIA GPUs",
+    licenseName: "NVIDIA Software License Agreement",
+    licenseRequiresAcceptance: true,
+    downloadBytes: 12 * MB,
+    diskBytes: 12 * MB,
+    files: [{ path: "runtimes/cuda/cudnn.dll", size: 12 * MB }],
+  },
+  {
+    ...base,
+    id: "model-hunyuan3d-2mv",
+    group: "3d",
+    name: "Hunyuan3D-2mv",
+    purpose: "3D models from images",
+    licenseName: "Tencent Hunyuan 3D 2.0 Community License",
+    licenseRequiresAcceptance: true,
+    downloadBytes: 8 * MB,
+    diskBytes: 8 * MB,
+    requires: ["runtime-cuda"],
+    files: [{ path: "models/hunyuan3d-2mv/model.safetensors", size: 8 * MB }],
+  },
+  {
+    ...base,
     id: "model-broken",
-    group: "models",
+    group: "image",
     name: "Broken model",
+    purpose: "Image generation",
     licenseName: "MIT",
     downloadBytes: 8 * MB,
     diskBytes: 8 * MB,
     files: [{ path: "models/broken/weights.bin", size: 8 * MB }],
   },
-  ...["Alpha", "Beta", "Gamma", "Delta", "Epsilon"].map((name): Spec => ({
-    ...base,
-    id: `model-${name.toLowerCase()}`,
-    group: "models",
-    name: `${name} upscaler`,
-    licenseName: "MIT",
-    downloadBytes: 4 * MB,
-    diskBytes: 4 * MB,
-    requires: name === "Alpha" ? ["runtime-onnx-directml"] : [],
-    files: [{ path: `models/${name.toLowerCase()}/model.onnx`, size: 4 * MB }],
-  })),
+  ...["Alpha", "Beta", "Gamma", "Delta", "Epsilon"].map(
+    (name): Spec => ({
+      ...base,
+      id: `model-${name.toLowerCase()}`,
+      group: "image",
+      name: `${name} upscaler`,
+      purpose: "Image upscaling",
+      licenseName: "MIT",
+      downloadBytes: 4 * MB,
+      diskBytes: 4 * MB,
+      requires: name === "Alpha" ? ["runtime-onnx-directml"] : [],
+      files: [
+        { path: `models/${name.toLowerCase()}/model.onnx`, size: 4 * MB },
+      ],
+    }),
+  ),
 ];
 
 interface FileRecord {
@@ -159,7 +194,13 @@ const tick = () => {
           .every((other) => files.get(other.path)!.state === "complete");
         if (record.state === "queued" && inputsReady)
           record.state = "preparing";
-        else if (record.state === "preparing") record.state = "complete";
+        else if (record.state === "preparing") {
+          record.received = Math.min(
+            file.size,
+            record.received + Math.ceil(file.size / 4),
+          );
+          if (record.received === file.size) record.state = "complete";
+        }
         continue;
       }
       if (record.state === "queued") record.state = "downloading";
@@ -260,9 +301,19 @@ const handlers: Record<string, (args: Record<string, unknown>) => unknown> = {
     tick();
     return overview();
   },
-  install_start: ({ components }) => {
+  install_start: ({ components, acceptedLicenses }) => {
+    const ids = withRequirements(components as string[]);
+    const unaccepted = overview().components.find(
+      ({ id, state, licenseRequiresAcceptance }) =>
+        ids.includes(id) &&
+        licenseRequiresAcceptance &&
+        state === "missing" &&
+        !(acceptedLicenses as string[]).includes(id),
+    );
+    if (unaccepted)
+      throw new Error(`${unaccepted.name} requires accepting its license.`);
     setStates(
-      pathsOf({ components: withRequirements(components as string[]) }),
+      pathsOf({ components: ids }),
       ["missing", "outdated", "partial", "paused", "failed"],
       "queued",
     );
@@ -323,7 +374,8 @@ const forward = async (command: string, args: Record<string, unknown>) => {
     body: JSON.stringify({ command, args }),
   });
   const reply = (await response.json()) as
-    { ok: true; value: unknown } | { ok: false; error: string };
+    | { ok: true; value: unknown }
+    | { ok: false; error: string };
   if (!reply.ok) throw reply.error;
   return reply.value;
 };
