@@ -6574,15 +6574,15 @@
   "views": [
     {
       "uri": "ui://machdoch-cloud/issue-card",
-      "sha256": "77b568d579b5795a7e8b31f1252c6f4fa3b5ae3ba8b8b4ec0aabca00a2bb478d"
+      "sha256": "107a654f5ed6281e7edc828bc32ba207fc27bf2692f5fd47fb1eedf828b3b55a"
     },
     {
       "uri": "ui://machdoch-cloud/run-progress",
-      "sha256": "d22c5163da292d7eb62c9f61ca8422463a37986ce9c7b652816bb85bd3eecda1"
+      "sha256": "54904bb46296228a595d849cbcc551c9ba344dc247e626ed3b12ec5fd02aa6e7"
     },
     {
       "uri": "ui://machdoch-cloud/board",
-      "sha256": "b67a45489b823b44edbe487da1b830cfc5645cbf35c28f97e24aaed40f7e46bb"
+      "sha256": "1801dbc611413985d9cf20d76a837caccec231d944c3425a4e35c2ab8394c2cc"
     }
   ],
   "events": [
