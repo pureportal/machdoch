@@ -219,6 +219,7 @@ pub fn run() {
             cli_settings_bridge::initialize(app.handle()).map_err(std::io::Error::other)?;
             install::initialize(app.handle()).map_err(std::io::Error::other)?;
             fleet_operations::initialize(app.handle());
+            fleet_control::workspace_terminal::initialize(app.handle());
             settings_transfer::initialize(app.handle()).map_err(std::io::Error::other)?;
             desktop_task::cleanup_stale_task_context_files();
 

@@ -17,6 +17,7 @@ pub(crate) fn run() -> Result<(), String> {
         .build(context)
         .map_err(|error| error.to_string())?;
     super::storage::resume_pending(app.handle())?;
+    crate::install::initialize(app.handle())?;
     crate::fleet_operations::initialize(app.handle());
     let app_handle = app.handle().clone();
     std::thread::spawn(move || {
