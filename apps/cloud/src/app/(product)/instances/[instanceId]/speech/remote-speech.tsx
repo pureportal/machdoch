@@ -37,7 +37,7 @@ export function RemoteSpeech({ instanceId }: { instanceId: string }): React.Reac
     {error && (
       <div
         role="alert"
-        className="flex flex-wrap items-center gap-3 border-b border-destructive/40 px-4 py-2 text-sm text-destructive"
+        className="fixed inset-x-4 top-4 z-50 mx-auto flex max-w-xl flex-wrap items-center gap-3 rounded-lg border border-destructive/40 bg-card px-4 py-2 text-sm text-destructive shadow-lg"
       >
         <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{error}</span>
         <Button

@@ -15,6 +15,7 @@ import {
 import type { CloudWorkspace } from "@/lib/cloud-contract";
 import { holderCan } from "@/lib/cloud-permissions";
 import { api, call, ifMatch } from "@/api/client";
+import { StableText } from "@/components/stable-text";
 import {
   describeAction,
   describeTrigger,
@@ -111,11 +112,11 @@ export function LoopAutomationControls({
             )
           }
         />
-        {runnable(automation) && canWrite && automation.enabled && !killed && (
+        {runnable(automation) && canWrite && (
           <Button
             size="sm"
             variant="outline"
-            disabled={pending}
+            disabled={pending || !automation.enabled || killed}
             onClick={() =>
               void perform(
                 () =>
@@ -134,7 +135,12 @@ export function LoopAutomationControls({
           </Button>
         )}
         {owned && (
-          <Button size="sm" variant="outline" onClick={() => setEditing(true)}>
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={!options.loaded}
+            onClick={() => setEditing(true)}
+          >
             <Pencil />
             Edit
           </Button>
@@ -145,9 +151,17 @@ export function LoopAutomationControls({
             <ConfirmButton
               trigger={
                 <Button size="sm" variant="outline">
-                  {automation.webhookConfigured
-                    ? "Replace webhook address"
-                    : "Create webhook address"}
+                  <StableText
+                    value={
+                      automation.webhookConfigured
+                        ? "Replace webhook address"
+                        : "Create webhook address"
+                    }
+                    options={[
+                      "Create webhook address",
+                      "Replace webhook address",
+                    ]}
+                  />
                 </Button>
               }
               title="Replace webhook address?"

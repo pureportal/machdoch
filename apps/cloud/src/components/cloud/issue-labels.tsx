@@ -18,8 +18,10 @@ import { IntentLink } from "./intent-link";
 import { LabelChip } from "./label-chip";
 import { teamLabels } from "./team-labels";
 import { Plus } from "lucide-react";
+import { cn } from "@/lib/utils";
+import { ErrorToast, useToast } from "./toast";
 
-interface CurrentLabels {
+export interface CurrentLabels {
   labels: IssueLabels["labels"];
   etag: string | null;
 }
@@ -32,15 +34,15 @@ interface Selection {
 
 export function IssueLabels({
   issue,
+  initial,
   writable,
 }: {
   issue: CloudIssue;
+  initial: CurrentLabels;
   writable: boolean;
 }) {
-  const [current, setCurrent] = useState<CurrentLabels>({
-    labels: [],
-    etag: null,
-  });
+  const toast = useToast();
+  const [current, setCurrent] = useState(initial);
   const [selection, setSelection] = useState<Selection | null>(null);
   const [conflict, setConflict] = useState<CurrentLabels | null>(null);
   const [query, setQuery] = useState("");
@@ -117,7 +119,6 @@ export function IssueLabels({
             const controller = new AbortController();
             openingRequest.current = controller;
             setOpening(true);
-            setError("");
             setConflict(null);
             setQuery("");
             void Promise.all([
@@ -133,7 +134,7 @@ export function IssueLabels({
                   });
               })
               .catch((reason: Error) => {
-                if (!controller.signal.aborted) setError(reason.message);
+                if (!controller.signal.aborted) toast(reason.message, "error");
               })
               .finally(() => {
                 if (!controller.signal.aborted) {
@@ -146,11 +147,7 @@ export function IssueLabels({
           <Plus />
         </Button>
       )}
-      {error && (
-        <p role="alert" className="cloud-error w-full">
-          {error}
-        </p>
-      )}
+      <ErrorToast message={error} />
       <FormDialog
         title="Labels"
         submitLabel="Save labels"
@@ -158,6 +155,11 @@ export function IssueLabels({
         onOpenChange={(open) => {
           if (!open) setSelection(null);
         }}
+        message={
+          selection && selection.selected.length >= 30
+            ? "Remove a label to select another."
+            : ""
+        }
         onSubmit={async () => {
           if (!selection) return;
           if (conflict)
@@ -192,118 +194,126 @@ export function IssueLabels({
           await refresh();
         }}
       >
-        <Input
-          aria-label="Find labels"
-          placeholder="Find labels…"
-          value={query}
-          onChange={(event) => setQuery(event.target.value)}
-          maxLength={80}
-        />
-        <div className="grid max-h-72 gap-2 overflow-auto">
-          {selection?.choices
-            .filter(
-              (label) =>
-                (!label.archived ||
-                  selection.original.labels.some(
-                    (assigned) => assigned.id === label.id,
-                  )) &&
-                label.title.toLowerCase().includes(query.toLowerCase()),
-            )
-            .map((label) => (
-              <label className="flex items-center gap-3" key={label.id}>
-                <input
-                  type="checkbox"
-                  checked={selection.selected.includes(label.id)}
-                  disabled={
-                    !selection.selected.includes(label.id) &&
-                    selection.selected.length >= 30
-                  }
-                  onChange={(event) =>
+        <div className="grid">
+          <div
+            className={cn(
+              "grid gap-[18px] [grid-area:1/1]",
+              conflict && "invisible",
+            )}
+          >
+            <Input
+              aria-label="Find labels"
+              placeholder="Find labels…"
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              maxLength={80}
+            />
+            <div className="grid h-72 content-start gap-2 overflow-auto">
+              {selection?.choices
+                .filter(
+                  (label) =>
+                    (!label.archived ||
+                      selection.original.labels.some(
+                        (assigned) => assigned.id === label.id,
+                      )) &&
+                    label.title.toLowerCase().includes(query.toLowerCase()),
+                )
+                .map((label) => (
+                  <label className="flex items-center gap-3" key={label.id}>
+                    <input
+                      type="checkbox"
+                      checked={selection.selected.includes(label.id)}
+                      disabled={
+                        !selection.selected.includes(label.id) &&
+                        selection.selected.length >= 30
+                      }
+                      onChange={(event) =>
+                        setSelection({
+                          ...selection,
+                          selected: event.target.checked
+                            ? [...selection.selected, label.id]
+                            : selection.selected.filter(
+                                (id) => id !== label.id,
+                              ),
+                        })
+                      }
+                    />
+                    <LabelChip label={label} />
+                  </label>
+                ))}
+              {selection &&
+                selection.choices.every((label) => label.archived) &&
+                selection.original.labels.length === 0 && (
+                  <p>No labels available.</p>
+                )}
+            </div>
+          </div>
+          {conflict && selection && (
+            <section
+              aria-label="Latest labels"
+              className="grid content-start gap-3 self-start rounded-lg border p-4 [grid-area:1/1]"
+            >
+              <h3>Latest labels</h3>
+              <div className="flex flex-wrap gap-2">
+                {conflict.labels.length ? (
+                  conflict.labels.map((label) => (
+                    <LabelChip key={label.id} label={label} />
+                  ))
+                ) : (
+                  <span>No labels</span>
+                )}
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => {
                     setSelection({
                       ...selection,
-                      selected: event.target.checked
-                        ? [...selection.selected, label.id]
-                        : selection.selected.filter((id) => id !== label.id),
-                    })
-                  }
-                />
-                <LabelChip label={label} />
-              </label>
-            ))}
-          {selection &&
-            selection.choices.every((label) => label.archived) &&
-            selection.original.labels.length === 0 && (
-              <p>No labels available.</p>
-            )}
+                      original: conflict,
+                      selected: conflict.labels.map((label) => label.id),
+                    });
+                    setConflict(null);
+                  }}
+                >
+                  Use latest
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => {
+                    const previous = new Set(
+                      selection.original.labels.map((label) => label.id),
+                    );
+                    const removed = new Set(
+                      [...previous].filter(
+                        (id) => !selection.selected.includes(id),
+                      ),
+                    );
+                    const added = selection.selected.filter(
+                      (id) => !previous.has(id),
+                    );
+                    setSelection({
+                      ...selection,
+                      original: conflict,
+                      selected: [
+                        ...new Set([
+                          ...conflict.labels
+                            .map((label) => label.id)
+                            .filter((id) => !removed.has(id)),
+                          ...added,
+                        ]),
+                      ],
+                    });
+                    setConflict(null);
+                  }}
+                >
+                  Keep my changes
+                </Button>
+              </div>
+            </section>
+          )}
         </div>
-        {selection && selection.selected.length >= 30 && (
-          <p role="status">Remove a label to select another.</p>
-        )}
-        {conflict && selection && (
-          <section
-            aria-label="Latest labels"
-            className="grid gap-3 rounded-lg border p-4"
-          >
-            <h3>Latest labels</h3>
-            <div className="flex flex-wrap gap-2">
-              {conflict.labels.length ? (
-                conflict.labels.map((label) => (
-                  <LabelChip key={label.id} label={label} />
-                ))
-              ) : (
-                <span>No labels</span>
-              )}
-            </div>
-            <div className="flex flex-wrap gap-2">
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => {
-                  setSelection({
-                    ...selection,
-                    original: conflict,
-                    selected: conflict.labels.map((label) => label.id),
-                  });
-                  setConflict(null);
-                }}
-              >
-                Use latest
-              </Button>
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => {
-                  const previous = new Set(
-                    selection.original.labels.map((label) => label.id),
-                  );
-                  const removed = new Set(
-                    [...previous].filter(
-                      (id) => !selection.selected.includes(id),
-                    ),
-                  );
-                  const added = selection.selected.filter(
-                    (id) => !previous.has(id),
-                  );
-                  setSelection({
-                    ...selection,
-                    original: conflict,
-                    selected: [
-                      ...new Set([
-                        ...conflict.labels
-                          .map((label) => label.id)
-                          .filter((id) => !removed.has(id)),
-                        ...added,
-                      ]),
-                    ],
-                  });
-                  setConflict(null);
-                }}
-              >
-                Keep my changes
-              </Button>
-            </div>
-          </section>
-        )}
       </FormDialog>
     </section>
   );

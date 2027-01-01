@@ -563,6 +563,7 @@ button.cloud-property-value[data-state="open"],
   font-size: 12px;
 }
 .cloud-comment-composer {
+  position: relative;
   display: grid;
   gap: 8px;
   justify-items: end;
@@ -1063,6 +1064,7 @@ html[data-theme="light"] .cloud-burnup {
   gap: 2px;
   max-height: 460px;
   overflow-y: auto;
+  scrollbar-gutter: stable;
   scrollbar-width: thin;
 }
 .cloud-task-timeline li {

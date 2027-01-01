@@ -14,6 +14,8 @@ function PreviewMedia({
   limit: number;
 }) {
   const shown = media.slice(0, limit);
+  const aspectRatio = ({ width, height }: ReleaseMedia) =>
+    width && height ? `${width} / ${height}` : "16 / 9";
   if (!shown.length) return null;
   return (
     <div
@@ -27,6 +29,7 @@ function PreviewMedia({
             <video
               key={entry.id}
               src={`${mediaUrl(entry.id)}#t=1`}
+              style={{ aspectRatio: aspectRatio(entry) }}
               muted
               controls
               preload="metadata"
@@ -35,6 +38,7 @@ function PreviewMedia({
             <img
               key={entry.id}
               src={mediaUrl(entry.id)}
+              style={{ aspectRatio: aspectRatio(entry) }}
               alt={entry.altText || entry.caption}
             />
           ),

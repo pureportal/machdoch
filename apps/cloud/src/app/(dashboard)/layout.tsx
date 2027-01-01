@@ -11,7 +11,7 @@ export default async function DashboardLayout({
 }) {
   const actor = await requirePageSession();
   const runtime = await getCloudRuntime();
-  const [workspace, unread, views, favorites, triage, sidebar] =
+  const [workspace, unread, views, favorites, triage, sidebar, devices] =
     await Promise.all([
       runtime.planning.workspace(actor),
       runtime.inbox.unread(actor),
@@ -19,6 +19,7 @@ export default async function DashboardLayout({
       runtime.favorites.list(actor),
       runtime.triage.counts(actor),
       runtime.sidebar.get(actor),
+      runtime.clients.devices(actor),
     ]);
   return (
     <CloudShell
@@ -28,6 +29,7 @@ export default async function DashboardLayout({
       favorites={favorites}
       triage={triage}
       sidebar={sidebar}
+      devices={devices}
     >
       {children}
     </CloudShell>

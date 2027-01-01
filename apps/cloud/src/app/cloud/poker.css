@@ -5,26 +5,35 @@
 .cloud-poker-heading {
   display: flex;
   align-items: center;
-  flex-wrap: wrap;
   gap: 14px;
-  padding: 22px 24px;
+  min-height: 81px;
+  padding: 0 24px;
   border-bottom: 1px solid var(--border);
 }
 .cloud-poker-heading h2 {
   display: flex;
+  flex-shrink: 0;
   align-items: center;
   gap: 9px;
 }
 .cloud-poker-heading h2 > svg {
   color: var(--primary);
 }
-.cloud-poker-heading > button,
-.cloud-poker-phase {
-  margin-left: auto;
+.cloud-poker-heading > button {
+  flex-shrink: 0;
 }
 .cloud-poker-phase {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-align: right;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   color: var(--muted-foreground);
   font-size: 12px;
+}
+.cloud-poker-phase[data-error] {
+  color: var(--destructive);
 }
 .cloud-poker h3 {
   font-size: 12px;
@@ -48,7 +57,7 @@
   position: relative;
   width: 64px;
   min-height: 96px;
-  padding: 10px 6px;
+  padding: 22px 6px;
   border: 1px solid var(--input);
   border-radius: 10px;
   font-size: 22px;
@@ -64,9 +73,6 @@
   width: 96px;
   font-size: 13px;
   line-height: 1.5;
-}
-.cloud-poker-cards button:has(span:first-child:not(:last-child)) {
-  padding-bottom: 22px;
 }
 .cloud-poker-cards button[aria-pressed="true"] {
   background: color-mix(in srgb, var(--primary) 12%, var(--card));
@@ -237,7 +243,8 @@
     padding: 0;
   }
   .cloud-poker-heading {
-    padding: 18px;
+    min-height: 73px;
+    padding: 0 18px;
   }
   .cloud-poker-table {
     grid-template-columns: minmax(0, 1fr);

@@ -3,7 +3,6 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import {
-  CirclePlus,
   GitPullRequestClosed,
   GitMerge,
   GitPullRequestArrow,
@@ -72,7 +71,6 @@ export function PullRequestActions({
   );
   const [updating, setUpdating] = useState(false);
   const [retargeting, setRetargeting] = useState(false);
-  const [creatingIssue, setCreatingIssue] = useState(false);
   const [updateRequested, setUpdateRequested] = useState(false);
   const [autoMerge, setAutoMerge] = useState(details.autoMerge);
   const [changingAutoMerge, setChangingAutoMerge] = useState(false);
@@ -121,131 +119,11 @@ export function PullRequestActions({
       });
   };
   const updatable =
-    acts &&
-    pullRequest.mergeableState === "behind" &&
-    !conflicts &&
-    !updateRequested;
+    acts && pullRequest.mergeableState === "behind" && !conflicts;
   const retargetTo = acts ? pullRequest.stack?.retargetTo : null;
-  if (
-    !conflictTask &&
-    !fixTasks.length &&
-    !details.canMerge &&
-    !details.issueSuggestion
-  )
-    return null;
+  if (!conflictTask && !fixTasks.length && !details.canMerge) return null;
   return (
     <div className="cloud-pull-request-actions">
-      {details.issueSuggestion && (
-        <Button
-          variant="outline"
-          size="sm"
-          aria-busy={creatingIssue}
-          disabled={creatingIssue}
-          onClick={() => {
-            setCreatingIssue(true);
-            void call(
-              api.POST("/pull-requests/{pullRequestId}/issues", {
-                params: { path: { pullRequestId: pullRequest.id } },
-              }),
-            )
-              .then(onUpdated)
-              .catch((reason: Error) => toast(reason.message, "error"))
-              .finally(() => setCreatingIssue(false));
-          }}
-        >
-          <CirclePlus />
-          Create issue
-        </Button>
-      )}
-      {conflictTask && (
-        <ClientLaunch
-          label="Resolve conflicts"
-          icon={<GitMerge />}
-          variant="outline"
-          branch={pullRequest.headRef}
-          worktreeByDefault
-          startByDefault
-          draft={() => ({
-            title: pullRequestConflictSessionTitle(pullRequest, issues()),
-            prompt: pullRequestConflictPrompt(pullRequest, issues()),
-          })}
-        />
-      )}
-      {fixTasks.map((entry) => (
-        <Button
-          key={entry.task}
-          variant="outline"
-          size="sm"
-          aria-busy={startingFix === entry.task}
-          disabled={startingFix !== null}
-          onClick={() => startFix(entry.task)}
-        >
-          {entry.icon}
-          {entry.label}
-        </Button>
-      ))}
-      {updatable && (
-        <Button
-          variant="outline"
-          size="sm"
-          aria-busy={updating}
-          disabled={updating}
-          onClick={() => {
-            setUpdating(true);
-            void call(
-              api.POST("/pull-requests/{pullRequestId}/update-branch", {
-                params: { path: { pullRequestId: pullRequest.id } },
-                body: { headSha: pullRequest.headSha },
-              }),
-            )
-              .then(() => {
-                setUpdateRequested(true);
-                toast(
-                  `Updating ${pullRequest.headRef} with ${pullRequest.baseRef}`,
-                );
-                onUpdated();
-              })
-              .catch((reason: Error) => toast(reason.message, "error"))
-              .finally(() => setUpdating(false));
-          }}
-        >
-          <GitPullRequestArrow />
-          Update branch
-        </Button>
-      )}
-      {retargetTo && (
-        <Button
-          variant="outline"
-          size="sm"
-          aria-busy={retargeting}
-          disabled={retargeting}
-          onClick={() => {
-            setRetargeting(true);
-            void call(
-              api.POST("/pull-requests/{pullRequestId}/retarget", {
-                params: { path: { pullRequestId: pullRequest.id } },
-                body: { baseRef: retargetTo },
-              }),
-            )
-              .then((retargeted) => {
-                toast(`Retargeted onto ${retargetTo}`);
-                onRetargeted(retargeted);
-              })
-              .catch((reason: Error) => toast(reason.message, "error"))
-              .finally(() => setRetargeting(false));
-          }}
-        >
-          <Waypoints />
-          Retarget to {retargetTo}
-        </Button>
-      )}
-      {details.canMerge && !actingAs && (
-        <Button asChild variant="outline" size="sm">
-          <IntentLink href="/cloud/settings/connected-accounts">
-            Link {label} account
-          </IntentLink>
-        </Button>
-      )}
       {acts && (
         <div className="cloud-pull-request-merge">
           <Select
@@ -325,6 +203,95 @@ export function PullRequestActions({
             }}
           />
         </div>
+      )}
+      {conflictTask && (
+        <ClientLaunch
+          label="Resolve conflicts"
+          icon={<GitMerge />}
+          variant="outline"
+          branch={pullRequest.headRef}
+          worktreeByDefault
+          startByDefault
+          draft={() => ({
+            title: pullRequestConflictSessionTitle(pullRequest, issues()),
+            prompt: pullRequestConflictPrompt(pullRequest, issues()),
+          })}
+        />
+      )}
+      {fixTasks.map((entry) => (
+        <Button
+          key={entry.task}
+          variant="outline"
+          size="sm"
+          aria-busy={startingFix === entry.task}
+          disabled={startingFix !== null}
+          onClick={() => startFix(entry.task)}
+        >
+          {entry.icon}
+          {entry.label}
+        </Button>
+      ))}
+      {updatable && (
+        <Button
+          variant="outline"
+          size="sm"
+          aria-busy={updating}
+          disabled={updating || updateRequested}
+          onClick={() => {
+            setUpdating(true);
+            void call(
+              api.POST("/pull-requests/{pullRequestId}/update-branch", {
+                params: { path: { pullRequestId: pullRequest.id } },
+                body: { headSha: pullRequest.headSha },
+              }),
+            )
+              .then(() => {
+                setUpdateRequested(true);
+                toast(
+                  `Updating ${pullRequest.headRef} with ${pullRequest.baseRef}`,
+                );
+                onUpdated();
+              })
+              .catch((reason: Error) => toast(reason.message, "error"))
+              .finally(() => setUpdating(false));
+          }}
+        >
+          <GitPullRequestArrow />
+          Update branch
+        </Button>
+      )}
+      {retargetTo && (
+        <Button
+          variant="outline"
+          size="sm"
+          aria-busy={retargeting}
+          disabled={retargeting}
+          onClick={() => {
+            setRetargeting(true);
+            void call(
+              api.POST("/pull-requests/{pullRequestId}/retarget", {
+                params: { path: { pullRequestId: pullRequest.id } },
+                body: { baseRef: retargetTo },
+              }),
+            )
+              .then((retargeted) => {
+                toast(`Retargeted onto ${retargetTo}`);
+                onRetargeted(retargeted);
+              })
+              .catch((reason: Error) => toast(reason.message, "error"))
+              .finally(() => setRetargeting(false));
+          }}
+        >
+          <Waypoints />
+          Retarget to {retargetTo}
+        </Button>
+      )}
+      {details.canMerge && !actingAs && (
+        <Button asChild variant="outline" size="sm">
+          <IntentLink href="/cloud/settings/connected-accounts">
+            Link {label} account
+          </IntentLink>
+        </Button>
       )}
     </div>
   );

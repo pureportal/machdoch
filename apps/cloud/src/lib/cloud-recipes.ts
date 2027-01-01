@@ -14,6 +14,12 @@ export interface CloudRecipeApp {
   connectionId: string | null;
 }
 
+export interface CloudRecipeSummary {
+  id: string;
+  name: string;
+  apps: string[];
+}
+
 export interface CloudRecipe {
   id: string;
   name: string;

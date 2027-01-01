@@ -8,8 +8,8 @@ import { api, call, type IssueSummary, type Project } from "@/api/client";
 import { readIssue } from "@/api/issues";
 import { listExecutionProfiles } from "./execution-client";
 import { executionTargetLabels, profileAgentLabel } from "./execution-labels";
-import { Field } from "@/components/field";
-import { Button } from "@/components/ui/button";
+import { Field, fieldMessageId } from "@/components/field";
+import { MessageAction } from "@/components/form-message";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
@@ -197,15 +197,47 @@ export function ScheduleTaskFields({
             : new Date(expiry + "Z").toISOString(),
       };
   }
+  const problem = error || subjectError;
   const serialized = JSON.stringify(action);
   useEffect(() => {
     onChange(JSON.parse(serialized) as TaskAction | null);
   }, [serialized, onChange]);
   return (
     <div className="grid min-w-0 gap-4">
-      <Field label="Execution profile" htmlFor="schedule-profile">
+      <Field
+        label="Execution profile"
+        htmlFor="schedule-profile"
+        error={
+          problem && (
+            <>
+              {problem}{" "}
+              <MessageAction onClick={() => setReload(reload + 1)}>
+                {error ? "Reload profiles" : "Reload task settings"}
+              </MessageAction>
+            </>
+          )
+        }
+        hint={
+          profile ? (
+            `${executionTargetLabels[profile.target]} · ${profileAgentLabel(profile)} · Up to ${profile.maxTokens.toLocaleString()} tokens per task`
+          ) : !loading && !profiles.length ? (
+            <>
+              AI is not set up for this team yet.{" "}
+              <IntentLink
+                className="underline"
+                href="/cloud/settings/execution"
+              >
+                Set up AI
+              </IntentLink>
+            </>
+          ) : (
+            ""
+          )
+        }
+      >
         <Select
           id="schedule-profile"
+          aria-describedby={fieldMessageId("schedule-profile")}
           value={profileId}
           required
           disabled={loading}
@@ -232,37 +264,6 @@ export function ScheduleTaskFields({
           ))}
         </Select>
       </Field>
-      {error && (
-        <div>
-          <p role="alert">{error}</p>
-          <Button
-            type="button"
-            variant="outline"
-            onClick={() => setReload(reload + 1)}
-          >
-            Reload profiles
-          </Button>
-        </div>
-      )}
-      {!loading && !error && !profiles.length && (
-        <p>
-          AI is not set up for this team yet.{" "}
-          <IntentLink className="underline" href="/cloud/settings/execution">
-            Set up AI
-          </IntentLink>
-        </p>
-      )}
-      {profile && (
-        <p className="text-sm text-muted-foreground">
-          {executionTargetLabels[profile.target]} · {profileAgentLabel(profile)}{" "}
-          · Up to {profile.maxTokens.toLocaleString()} tokens per task
-        </p>
-      )}
-      {initial && profile && initial.profileRevision !== profile.revision && (
-        <p role="status">
-          The execution profile changed. Review its settings before saving.
-        </p>
-      )}
       <Field label="Task scope" htmlFor="schedule-task-scope">
         <Select
           id="schedule-task-scope"
@@ -285,7 +286,24 @@ export function ScheduleTaskFields({
               maxLength={200}
             />
           </Field>
-          <Field label="Issue" htmlFor="schedule-issue">
+          <Field
+            label="Issue"
+            htmlFor="schedule-issue"
+            hint={
+              selectedIssue ? (
+                <IntentLink
+                  className="underline"
+                  href={`/cloud/issues/${selectedIssue.id}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  Open {selectedIssue.identifier}
+                </IntentLink>
+              ) : (
+                ""
+              )
+            }
+          >
             <Select
               id="schedule-issue"
               value={issueId}
@@ -307,16 +325,6 @@ export function ScheduleTaskFields({
               ))}
             </Select>
           </Field>
-          {selectedIssue && (
-            <IntentLink
-              className="text-sm underline"
-              href={`/cloud/issues/${selectedIssue.id}`}
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              Open {selectedIssue.identifier}
-            </IntentLink>
-          )}
         </>
       ) : (
         <>
@@ -354,18 +362,6 @@ export function ScheduleTaskFields({
             />
           </Field>
         </>
-      )}
-      {subjectError && (
-        <div>
-          <p role="alert">{subjectError}</p>
-          <Button
-            type="button"
-            variant="outline"
-            onClick={() => setReload(reload + 1)}
-          >
-            Reload task settings
-          </Button>
-        </div>
       )}
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="Maximum tasks" htmlFor="schedule-max-runs">

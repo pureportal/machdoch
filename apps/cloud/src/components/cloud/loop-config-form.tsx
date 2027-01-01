@@ -29,6 +29,8 @@ import {
   overlapLabels,
 } from "@/lib/loop-labels";
 import { api, call, ifMatch } from "@/api/client";
+import { FormMessage } from "@/components/form-message";
+import { StableText } from "@/components/stable-text";
 import { RevisionChangeFields } from "./revision-change-fields";
 import { LoopExecutorFields } from "./loop-executor-fields";
 import { useToast } from "./toast";
@@ -266,14 +268,23 @@ export function LoopConfigForm({
             </Label>
           ))}
         </fieldset>
-        {editable && edited && (
-          <RevisionChangeFields change={change} onChange={setChange} />
-        )}
-        {error && <p role="alert">{error}</p>}
         {editable && (
-          <div className="cloud-release-actions">
-            <Button type="submit">{pending ? "Saving…" : "Save"}</Button>
-          </div>
+          <>
+            <RevisionChangeFields
+              change={change}
+              disabled={!edited}
+              onChange={setChange}
+            />
+            <div className="fleet-form-actions">
+              <FormMessage>{error}</FormMessage>
+              <Button type="submit">
+                <StableText
+                  value={pending ? "Saving…" : "Save"}
+                  options={["Save", "Saving…"]}
+                />
+              </Button>
+            </div>
+          </>
         )}
       </fieldset>
     </form>

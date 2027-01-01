@@ -9,7 +9,9 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { allPages, api, call, ifMatch } from "@/api/client";
+import { StableText } from "@/components/stable-text";
 import { formText } from "./api-client";
+import { useToast } from "./toast";
 
 export function TeamEditor({
   team,
@@ -21,7 +23,7 @@ export function TeamEditor({
   const router = useRouter();
   const [memberIds, setMemberIds] = useState<string[] | null>(null);
   const [pending, setPending] = useState(false);
-  const [error, setError] = useState("");
+  const toast = useToast();
   return (
     <>
       <Button
@@ -29,7 +31,6 @@ export function TeamEditor({
         disabled={pending}
         onClick={() => {
           setPending(true);
-          setError("");
           void allPages((cursor) =>
             call(
               api.GET("/teams/{teamId}/members", {
@@ -43,17 +44,15 @@ export function TeamEditor({
             .then((members) =>
               setMemberIds(members.map((member) => member.userId)),
             )
-            .catch((reason: Error) => setError(reason.message))
+            .catch((reason: Error) => toast(reason.message, "error"))
             .finally(() => setPending(false));
         }}
       >
-        {pending ? "Opening…" : "Edit team"}
+        <StableText
+          value={pending ? "Opening…" : "Edit team"}
+          options={["Edit team", "Opening…"]}
+        />
       </Button>
-      {error && (
-        <p role="alert" className="cloud-error">
-          {error}
-        </p>
-      )}
       <FormDialog
         open={memberIds !== null}
         onOpenChange={(open) => {

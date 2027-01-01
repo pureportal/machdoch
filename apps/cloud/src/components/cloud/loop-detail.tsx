@@ -5,7 +5,10 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { ConfirmButton } from "@/components/confirm-button";
 import { Button } from "@/components/ui/button";
-import type { CloudAutomation } from "@/lib/cloud-automation-contract";
+import type {
+  CloudAutomation,
+  CloudAutomationRun,
+} from "@/lib/cloud-automation-contract";
 import type { CloudWorkspace } from "@/lib/cloud-contract";
 import type { CloudLoop } from "@/lib/cloud-loop-contract";
 import { holderCan } from "@/lib/cloud-permissions";
@@ -21,7 +24,7 @@ import { LoopScheduleControls } from "./loop-schedule-controls";
 import { LoopTrials } from "./loop-trials";
 import { PageHeader } from "./page-header";
 import { RevisionHistory } from "./revision-history";
-import { useToast } from "./toast";
+import { useToast, ErrorToast } from "./toast";
 import { useAutomationOptions } from "./use-automation-options";
 
 export function LoopDetail({
@@ -29,12 +32,14 @@ export function LoopDetail({
   loop,
   automation,
   schedule,
+  runs,
   workerAvailable,
 }: {
   workspace: CloudWorkspace;
   loop: CloudLoop;
   automation: CloudAutomation | null;
   schedule: CloudSchedule | null;
+  runs: CloudAutomationRun[];
   workerAvailable: boolean;
 }) {
   const router = useRouter();
@@ -105,7 +110,7 @@ export function LoopDetail({
             />
           ))}
       </PageHeader>
-      {options.error && <p role="alert">{options.error}</p>}
+      <ErrorToast message={options.error} />
       {automation && (
         <LoopAutomationControls
           workspace={workspace}
@@ -155,7 +160,12 @@ export function LoopDetail({
         />
       )}
       {loop.kind === "automation" && (
-        <LoopRuns loopId={loop.id} owned={owned} canAct={canEdit} />
+        <LoopRuns
+          loopId={loop.id}
+          initial={runs}
+          owned={owned}
+          canAct={canEdit}
+        />
       )}
       <section className="cloud-loop-section" aria-labelledby="loop-revisions">
         <header>

@@ -52,15 +52,12 @@ export function DeviceList({
                 </button>
                 <p className="text-xs text-muted-foreground">
                   {clientAccessSummary(device)}
+                  <span className="text-destructive">
+                    {versionWarning(device.versionStatus, device.managerVersion)
+                      ? ` · ${versionWarning(device.versionStatus, device.managerVersion)}`
+                      : ""}
+                  </span>
                 </p>
-                {versionWarning(device.versionStatus, device.managerVersion) ? (
-                  <p className="text-xs text-destructive">
-                    {versionWarning(
-                      device.versionStatus,
-                      device.managerVersion,
-                    )}
-                  </p>
-                ) : null}
               </div>
             </div>
             <div className="col-span-2 row-start-2 flex items-center gap-3 xl:contents">
@@ -87,8 +84,13 @@ export function DeviceList({
               </span>
             </div>
             <div className="col-start-2 row-start-1 flex items-center justify-end gap-2 xl:col-auto xl:row-auto">
-              {device.status === "online" && device.usable ? (
-                <Button asChild variant="outline" size="sm">
+              {device.usable ? (
+                <Button
+                  asChild
+                  variant="outline"
+                  size="sm"
+                  className={cn(device.status !== "online" && "invisible")}
+                >
                   <a
                     href={`/instances/${encodeURIComponent(device.instanceId)}`}
                     aria-label={`Open ${device.displayName}`}

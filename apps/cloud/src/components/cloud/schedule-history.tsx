@@ -1,33 +1,31 @@
 "use client";
-import { useEffect, useId, useRef, useState } from "react";
+
+import { useEffect, useRef, useState } from "react";
 import { api, call, type ScheduleOccurrence } from "@/api/client";
+import { StableText } from "@/components/stable-text";
 import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { IntentLink } from "./intent-link";
 import { Timestamp } from "./timestamp";
+import { useToast } from "./toast";
 
 export function ScheduleHistory({ id }: { id: string }) {
-  const [open, setOpen] = useState(false),
-    [loading, setLoading] = useState(false),
-    [error, setError] = useState("");
-  const [items, setItems] = useState<ScheduleOccurrence[]>([]),
-    [cursor, setCursor] = useState<string | null>(null);
-  const region = useId(),
-    controller = useRef<AbortController | null>(null);
+  const toast = useToast();
+  const [items, setItems] = useState<ScheduleOccurrence[] | null>(null);
+  const [cursor, setCursor] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
+  const controller = useRef<AbortController | null>(null);
   useEffect(() => () => controller.current?.abort(), []);
-  function load(append = false) {
-    controller.current?.abort();
+  function load(after: string | null) {
+    if (loading) return;
     const abort = new AbortController();
     controller.current = abort;
     setLoading(true);
-    setError("");
     void call(
       api.GET("/schedules/{scheduleId}/occurrences", {
         params: {
           path: { scheduleId: id },
-          query: {
-            limit: 100,
-            ...(append && cursor ? { cursor } : {}),
-          },
+          query: { limit: 100, ...(after ? { cursor: after } : {}) },
         },
         signal: abort.signal,
       }),
@@ -35,44 +33,37 @@ export function ScheduleHistory({ id }: { id: string }) {
       .then((page) => {
         if (abort.signal.aborted) return;
         setItems((previous) =>
-          append ? [...previous, ...page.items] : page.items,
+          after && previous ? [...previous, ...page.items] : page.items,
         );
         setCursor(page.nextCursor);
       })
       .catch((reason: Error) => {
-        if (!abort.signal.aborted) setError(reason.message);
+        if (!abort.signal.aborted) toast(reason.message, "error");
       })
-      .finally(() => {
-        if (!abort.signal.aborted) setLoading(false);
-      });
+      .finally(() => setLoading(false));
   }
   return (
     <>
       <Button
         variant="ghost"
-        aria-expanded={open}
-        aria-controls={region}
-        onClick={() => {
-          if (open) {
-            controller.current?.abort();
-            setOpen(false);
-          } else {
-            setOpen(true);
-            load();
-          }
-        }}
+        aria-haspopup="dialog"
+        aria-busy={loading && !items}
+        onClick={() => load(null)}
       >
         History
       </Button>
-      {open && (
-        <div
-          id={region}
-          aria-label="Schedule history"
-          aria-busy={loading}
-          className="grid gap-2 border-t pt-3"
-        >
-          {!items.length && !loading && !error && <p>No occurrences yet.</p>}
-          {items.map((item) => (
+      <Dialog
+        open={items !== null}
+        onOpenChange={(open) => {
+          if (open) return;
+          controller.current?.abort();
+          setItems(null);
+        }}
+      >
+        <DialogContent aria-describedby={undefined}>
+          <DialogTitle>Schedule history</DialogTitle>
+          {!items?.length && <p>No occurrences yet.</p>}
+          {items?.map((item) => (
             <div
               key={`${item.revision}/${item.at}`}
               className="grid gap-1 text-sm"
@@ -107,18 +98,20 @@ export function ScheduleHistory({ id }: { id: string }) {
               )}
             </div>
           ))}
-          {error && <p role="alert">{error}</p>}
-          {loading ? (
-            <p role="status">Loading…</p>
-          ) : (
-            (cursor || error) && (
-              <Button variant="outline" onClick={() => load(items.length > 0)}>
-                {items.length ? "Load earlier" : "Retry history"}
-              </Button>
-            )
+          {cursor && (
+            <Button
+              variant="outline"
+              aria-busy={loading}
+              onClick={() => load(cursor)}
+            >
+              <StableText
+                value={loading ? "Loading…" : "Load earlier"}
+                options={["Load earlier", "Loading…"]}
+              />
+            </Button>
           )}
-        </div>
-      )}
+        </DialogContent>
+      </Dialog>
     </>
   );
 }

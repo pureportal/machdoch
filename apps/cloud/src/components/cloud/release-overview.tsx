@@ -115,11 +115,12 @@ export function ReleaseOverview({ context }: { context: StudioContext }) {
         <div className="cloud-release-highlights">
           <div className="cloud-automation-template-heading">
             <h3>Highlights</h3>
-            {canWrite && draft.highlights.length < 8 && (
+            {canWrite && (
               <Button
                 type="button"
                 variant="ghost"
                 size="sm"
+                disabled={draft.highlights.length >= 8}
                 onClick={() =>
                   update({
                     highlights: [

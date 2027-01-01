@@ -1,10 +1,11 @@
 "use client";
 
-import { LoadingState } from "@machdoch/product-ui/loading-state";
 import { useEffect, useState } from "react";
 import { api, call, type IssueSummary } from "@/api/client";
+import { LoadPanel } from "@/components/load-panel";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
+import { ErrorToast } from "./toast";
 
 export function RelationPicker({
   issueId,
@@ -59,6 +60,7 @@ export function RelationPicker({
       clearTimeout(timer);
     };
   }, [query, cursor, retry]);
+  const visible = choices.filter((issue) => issue.id !== issueId);
   return (
     <>
       <Input
@@ -74,63 +76,57 @@ export function RelationPicker({
           onSelect(null);
         }}
       />
-      <div
-        className="grid max-h-64 gap-2 overflow-auto"
-        role="radiogroup"
-        aria-label="Issue"
-      >
-        {choices
-          .filter((issue) => issue.id !== issueId)
-          .map((issue) => (
-            <label
-              key={issue.id}
-              className="flex min-w-0 cursor-pointer items-start gap-3 rounded-md border p-3"
-            >
-              <input
-                type="radio"
-                name="related-issue"
-                value={issue.id}
-                checked={selected?.id === issue.id}
-                onChange={() => onSelect(issue)}
-                className="mt-1"
-              />
-              <span className="min-w-0 break-words">
-                <span className="text-muted-foreground">
-                  {issue.identifier}
-                </span>{" "}
-                {issue.title}
-              </span>
-            </label>
-          ))}
+      <ErrorToast message={visible.length ? error : null} />
+      <div className="h-64 overflow-auto" aria-busy={loading}>
+        {visible.length > 0 ? (
+          <div className="grid gap-2">
+            <div className="grid gap-2" role="radiogroup" aria-label="Issue">
+              {visible.map((issue) => (
+                <label
+                  key={issue.id}
+                  className="flex min-w-0 cursor-pointer items-start gap-3 rounded-md border p-3"
+                >
+                  <input
+                    type="radio"
+                    name="related-issue"
+                    value={issue.id}
+                    checked={selected?.id === issue.id}
+                    onChange={() => onSelect(issue)}
+                    className="mt-1"
+                  />
+                  <span className="min-w-0 break-words">
+                    <span className="text-muted-foreground">
+                      {issue.identifier}
+                    </span>{" "}
+                    {issue.title}
+                  </span>
+                </label>
+              ))}
+            </div>
+            {nextCursor && (
+              <Button
+                type="button"
+                variant="outline"
+                disabled={loading}
+                onClick={() => {
+                  setCursor(nextCursor);
+                  setRetry(retry + 1);
+                }}
+              >
+                More issues
+              </Button>
+            )}
+          </div>
+        ) : loading || error ? (
+          <LoadPanel
+            label="Loading issues…"
+            error={error}
+            onRetry={() => setRetry(retry + 1)}
+          />
+        ) : (
+          <p role="status">No issues found.</p>
+        )}
       </div>
-      {loading && <LoadingState label="Loading issues…" compact />}
-      {!loading && !error && !choices.some((issue) => issue.id !== issueId) && (
-        <p role="status">No issues found.</p>
-      )}
-      {error && (
-        <div>
-          <p role="alert" className="cloud-error">
-            {error}
-          </p>
-          <Button
-            type="button"
-            variant="outline"
-            onClick={() => setRetry(retry + 1)}
-          >
-            Retry search
-          </Button>
-        </div>
-      )}
-      {nextCursor && !error && (
-        <Button
-          type="button"
-          variant="outline"
-          disabled={loading}
-          onClick={() => setCursor(nextCursor)}
-        >
-          More issues
-        </Button>
-      )}
     </>
   );
 }

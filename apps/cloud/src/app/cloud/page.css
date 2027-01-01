@@ -161,6 +161,7 @@ a.cloud-meta-item:hover {
   outline-offset: -2px;
 }
 .cloud-view-tabs > :is(a, button) > span {
+  min-width: 2ch;
   color: var(--muted-foreground);
   font-size: 12px;
   font-weight: 400;

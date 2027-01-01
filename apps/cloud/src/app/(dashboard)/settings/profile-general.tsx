@@ -3,10 +3,12 @@
 import { useState } from "react";
 import type { ManagedSettingsPolicyField } from "@machdoch/fleet-protocol";
 import { Field } from "@/components/field";
+import { FormMessage } from "@/components/form-message";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { ShowMore } from "@/components/show-more";
+import { StableText } from "@/components/stable-text";
 import { isDraftFieldSet } from "./profile-drafts";
 import type {
   ProfileGeneralDraft,
@@ -269,18 +271,15 @@ export function ProfileGeneral({
             </div>
           </div>
         </ShowMore>
-        {error ? (
-          <p role="alert" className="break-words text-sm text-destructive">
-            {error}
-          </p>
-        ) : null}
-        <Button
-          type="submit"
-          className="w-full sm:w-fit"
-          disabled={pending || disabled}
-        >
-          {pending ? "Saving…" : "Save profile"}
-        </Button>
+        <div className="fleet-form-actions">
+          <Button type="submit" disabled={pending || disabled}>
+            <StableText
+              value={pending ? "Saving…" : "Save profile"}
+              options={["Save profile", "Saving…"]}
+            />
+          </Button>
+          <FormMessage>{error}</FormMessage>
+        </div>
       </fieldset>
     </form>
   );

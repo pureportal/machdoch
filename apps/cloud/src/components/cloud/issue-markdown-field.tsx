@@ -100,19 +100,26 @@ export function IssueMarkdownField({
 }) {
   const [editing, setEditing] = useState(autoEdit);
   const [draft, setDraft] = useState(value);
+  const [height, setHeight] = useState<number>();
   const input = useRef<HTMLTextAreaElement>(null);
+  const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!editing) setDraft(value);
   }, [value, editing]);
   useEffect(() => {
-    if (!editing || !input.current) return;
-    input.current.focus();
-    input.current.style.height = "auto";
-    input.current.style.height = `${input.current.scrollHeight}px`;
+    if (editing) input.current?.focus({ preventScroll: true });
   }, [editing]);
+  const toggleEditing = (next: boolean) => {
+    setHeight(box.current?.offsetHeight);
+    setEditing(next);
+  };
   if (editing)
     return (
-      <div className={className}>
+      <div
+        ref={box}
+        className={`cloud-markdown-editor ${className ?? ""}`}
+        style={draft === value ? { height } : undefined}
+      >
         <label className="sr-only" htmlFor={id}>
           {label}
         </label>
@@ -123,20 +130,16 @@ export function IssueMarkdownField({
           maxLength={maxLength}
           placeholder={placeholder}
           uploadFile={uploadFile}
-          onChange={(event) => {
-            setDraft(event.target.value);
-            event.target.style.height = "auto";
-            event.target.style.height = `${event.target.scrollHeight}px`;
-          }}
+          onChange={(event) => setDraft(event.target.value)}
           onBlur={() => {
             if (!document.hasFocus()) return;
-            setEditing(false);
+            toggleEditing(false);
             if (draft !== value) onSave(draft);
           }}
           onKeyDown={(event) => {
             if (event.key === "Escape") {
               setDraft(value);
-              setEditing(false);
+              toggleEditing(false);
             }
             if (event.key === "Enter" && (event.metaKey || event.ctrlKey))
               event.currentTarget.blur();
@@ -149,7 +152,7 @@ export function IssueMarkdownField({
       <button
         type="button"
         className={`cloud-markdown-placeholder ${className ?? ""}`}
-        onClick={() => setEditing(true)}
+        onClick={() => toggleEditing(true)}
       >
         {placeholder}
       </button>
@@ -162,14 +165,16 @@ export function IssueMarkdownField({
       }}
     >
       <div
+        ref={box}
         className={`cloud-markdown-view ${className ?? ""}`}
+        style={{ minHeight: height }}
         data-writable={writable || undefined}
         aria-label={label}
         onClick={(event) => {
           if (!writable) return;
           if ((event.target as HTMLElement).closest("a,button,input")) return;
           if (window.getSelection()?.toString()) return;
-          setEditing(true);
+          toggleEditing(true);
         }}
       >
         <CloudMarkdown content={value} components={markdownComponents} />
@@ -178,7 +183,7 @@ export function IssueMarkdownField({
             type="button"
             className="cloud-markdown-edit"
             aria-label={`Edit ${label.toLowerCase()}`}
-            onClick={() => setEditing(true)}
+            onClick={() => toggleEditing(true)}
           >
             <Pencil size={13} />
           </button>

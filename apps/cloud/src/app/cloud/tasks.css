@@ -58,7 +58,7 @@
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 16px;
+  gap: 8px 16px;
   margin: -8px 0 24px;
 }
 .cloud-task-context a {
@@ -70,6 +70,13 @@
 }
 .cloud-task-context a:hover {
   color: var(--primary);
+}
+.cloud-task-context-notice {
+  flex: 1 1 320px;
+  min-height: 18px;
+  color: var(--cloud-warning);
+  font-size: 12px;
+  line-height: 18px;
 }
 .cloud-task-notice {
   margin-bottom: 24px;

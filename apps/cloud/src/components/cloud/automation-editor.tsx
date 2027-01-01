@@ -184,9 +184,11 @@ export function AutomationEditor({
       input.actions.some((action) => action.kind === "delegate"));
   const changed =
     Boolean(automation) && JSON.stringify(input) !== JSON.stringify(initial);
+  const owned =
+    automation !== undefined && automation.ownerId === workspace.actor.id;
   const canTry =
+    owned &&
     changed &&
-    automation?.ownerId === workspace.actor.id &&
     JSON.stringify(input.trigger) === JSON.stringify(initial.trigger);
   const trying = trial && canTry;
   const setAction = (index: number, action: AutomationAction) =>
@@ -204,6 +206,13 @@ export function AutomationEditor({
       title={automation ? "Edit automation" : "New automation"}
       submitLabel={
         trying ? "Start trial" : automation ? "Save" : "Create automation"
+      }
+      submitLabels={
+        automation
+          ? owned
+            ? ["Save", "Start trial"]
+            : ["Save"]
+          : ["Create automation"]
       }
       submitDisabled={invalid || (trying && !change.reason.trim())}
       onSubmit={async () => {
@@ -407,14 +416,19 @@ export function AutomationEditor({
             }
           />
         </Field>
-        {changed && (
-          <RevisionChangeFields change={change} onChange={setChange} />
+        {automation && (
+          <RevisionChangeFields
+            change={change}
+            disabled={!changed}
+            onChange={setChange}
+          />
         )}
-        {canTry && (
+        {owned && (
           <Label className="cloud-automation-check">
             <input
               type="checkbox"
-              checked={trial}
+              checked={trying}
+              disabled={!canTry}
               onChange={(event) => setTrial(event.target.checked)}
             />
             Try on earlier runs first

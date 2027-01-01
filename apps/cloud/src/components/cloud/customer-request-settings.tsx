@@ -3,7 +3,6 @@
 import { Plus, RefreshCw, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
-import { CopyField } from "@/components/copy-field";
 import { Field } from "@/components/field";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -17,6 +16,8 @@ import {
   type RequestIntakeSettings,
 } from "@/lib/cloud-customer-request-contract";
 import { api, call } from "@/api/client";
+import { StableText } from "@/components/stable-text";
+import { SecretDialog } from "./secret-dialog";
 import { useToast } from "./toast";
 
 function useAction() {
@@ -122,7 +123,10 @@ function IntakeSettings({
               }
             >
               <RefreshCw />
-              {state.configured ? "Rotate secret" : "Create secret"}
+              <StableText
+                value={state.configured ? "Rotate secret" : "Create secret"}
+                options={["Create secret", "Rotate secret"]}
+              />
             </Button>
             <Switch
               checked={state.enabled}
@@ -144,15 +148,14 @@ function IntakeSettings({
         ))}
       </ul>
       {secret && (
-        <div className="grid gap-3" role="status">
-          <CopyField label="URL" value={secret.url} monospace />
-          <CopyField label="Secret" value={secret.secret} monospace />
-          <div className="cloud-release-actions">
-            <Button variant="ghost" onClick={() => setSecret(null)}>
-              Done
-            </Button>
-          </div>
-        </div>
+        <SecretDialog
+          title={requestChannelLabels[secret.channel]}
+          values={[
+            { label: "URL", value: secret.url },
+            { label: "Secret", value: secret.secret },
+          ]}
+          onClose={() => setSecret(null)}
+        />
       )}
     </section>
   );

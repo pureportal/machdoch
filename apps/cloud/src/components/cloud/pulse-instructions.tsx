@@ -55,17 +55,16 @@ export function PulseInstructionsEditor({
           rows={18}
           onChange={(event) => setText(event.target.value)}
         />
-        {text !== null && text !== defaultPulseInstructions && (
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            className="justify-self-start"
-            onClick={() => setText(defaultPulseInstructions)}
-          >
-            Restore default
-          </Button>
-        )}
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          className="justify-self-start"
+          disabled={text === null || text === defaultPulseInstructions}
+          onClick={() => setText(defaultPulseInstructions)}
+        >
+          Restore default
+        </Button>
       </FormDialog>
     </>
   );

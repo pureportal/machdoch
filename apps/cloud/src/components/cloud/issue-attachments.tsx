@@ -37,13 +37,15 @@ function Preview({ attachment }: { attachment: CloudAttachment }) {
 
 export function IssueAttachments({
   issueId,
+  initial,
   writable,
 }: {
   issueId: string;
+  initial: CloudAttachment[];
   writable: boolean;
 }) {
   const toast = useToast();
-  const [attachments, setAttachments] = useState<CloudAttachment[]>([]);
+  const [attachments, setAttachments] = useState(initial);
   const [uploads, setUploads] = useState<
     Record<string, { loaded: number; total: number }>
   >({});
@@ -104,6 +106,7 @@ export function IssueAttachments({
           current[key] ? { ...current, [key]: { loaded, total } } : current,
         ),
       )
+        .then(() => load())
         .catch((reason: Error) => toast(reason.message, "error"))
         .finally(() =>
           setUploads((current) => {

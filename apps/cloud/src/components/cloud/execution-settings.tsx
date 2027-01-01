@@ -14,6 +14,7 @@ import { ExecutionSandboxStatus } from "./execution-sandbox";
 import { api, call } from "@/api/client";
 import { executionTargetLabels, profileAgentLabel } from "./execution-labels";
 import { SettingsActions } from "./settings-page";
+import { ErrorToast } from "./toast";
 
 function repositoryName(url: string): string {
   return new URL(url).pathname.slice(1).replace(/\.git$/, "");
@@ -128,17 +129,13 @@ export function ExecutionSettings({
           })}
         </ul>
       </section>
-      {selected && <ExecutionRunners profile={selected} />}
-      {sandboxError && (
-        <p role="alert" className="cloud-error">
-          {sandboxError}
-        </p>
-      )}
+      <ErrorToast message={sandboxError} />
       {sandbox &&
         sandbox.missing.length > 0 &&
         profiles.some((entry) => entry.target === "cloud") && (
           <ExecutionSandboxStatus sandbox={sandbox} />
         )}
+      {selected && <ExecutionRunners profile={selected} />}
       <ExecutionProfileForm
         open={editing !== null}
         profile={editing && editing !== "new" ? editing : null}

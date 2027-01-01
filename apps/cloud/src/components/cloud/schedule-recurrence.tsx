@@ -1,10 +1,13 @@
 "use client";
 
+import { Popover } from "radix-ui";
 import { useEffect, useRef, useState } from "react";
 import type { RecurrenceInput } from "@machdoch/recurrence";
 import { api, call, type RecurrencePreview } from "@/api/client";
 import { recurrenceToApi } from "@/lib/cloud-recurrence-contract";
-import { Field } from "@/components/field";
+import { Field, fieldMessageId } from "@/components/field";
+import { FormMessage } from "@/components/form-message";
+import { StableText } from "@/components/stable-text";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
@@ -147,7 +150,6 @@ export function ScheduleRecurrence({
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
   const abort = useRef<AbortController | null>(null);
-  const feedback = useRef<HTMLDivElement | null>(null);
   let input: RecurrenceInput | null = null;
   try {
     const instant = new Date(start).toISOString();
@@ -199,11 +201,7 @@ export function ScheduleRecurrence({
     setError("");
   }, [serialized, onChange]);
   useEffect(() => () => abort.current?.abort(), []);
-  useEffect(() => {
-    if (!error && preview?.key !== serialized) return;
-    feedback.current?.focus({ preventScroll: true });
-    feedback.current?.scrollIntoView({ block: "center" });
-  }, [error, preview, serialized]);
+  const shownPreview = preview?.key === serialized ? preview.result : null;
   return (
     <div className="grid min-w-0 gap-4">
       <Field label="Repeat" htmlFor="schedule-repeat">
@@ -227,9 +225,15 @@ export function ScheduleRecurrence({
         </Select>
       </Field>
       {frequency === "advanced" ? (
-        <Field label="Recurrence JSON" htmlFor="schedule-json">
+        <Field
+          label="Recurrence JSON"
+          htmlFor="schedule-json"
+          error={input ? "" : "Enter valid recurrence JSON."}
+        >
           <Textarea
             id="schedule-json"
+            aria-describedby={fieldMessageId("schedule-json")}
+            aria-invalid={!input}
             value={advanced}
             onChange={(event) => setAdvanced(event.target.value)}
             rows={8}
@@ -361,62 +365,70 @@ export function ScheduleRecurrence({
           )}
         </>
       )}
-      <div>
-        <Button
-          type="button"
-          variant="outline"
-          disabled={pending || !input}
-          onClick={() => {
-            if (!input) return;
-            abort.current?.abort();
-            const controller = new AbortController();
-            abort.current = controller;
-            const key = serialized;
-            setPending(true);
-            setError("");
-            setPreview(null);
-            void call(
-              api.POST("/recurrence-previews", {
-                body: {
-                  recurrence: recurrenceToApi(input),
-                  count: 5,
-                  fromActivation: true,
-                },
-                signal: controller.signal,
-              }),
-            )
-              .then((result) => {
-                if (!controller.signal.aborted && key === latest.current)
-                  setPreview({ key, result });
-              })
-              .catch((reason: Error) => {
-                if (!controller.signal.aborted && key === latest.current)
-                  setError(reason.message);
-              })
-              .finally(() => {
-                if (!controller.signal.aborted && key === latest.current)
-                  setPending(false);
-              });
-          }}
+      <div className="fleet-form-actions">
+        <Popover.Root
+          open={shownPreview !== null}
+          onOpenChange={(open) => !open && setPreview(null)}
         >
-          {pending ? "Calculating…" : "Preview dates"}
-        </Button>
-      </div>
-      {frequency === "advanced" && !input && (
-        <p role="alert">Enter valid recurrence JSON.</p>
-      )}
-      {(error || preview?.key === serialized) && (
-        <div ref={feedback} tabIndex={-1} className="grid gap-2 outline-none">
-          {error && <p role="alert">{error}</p>}
-          {preview?.key === serialized && (
-            <section aria-label="Upcoming dates" className="grid gap-2 text-sm">
+          <Popover.Anchor asChild>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={pending || !input}
+              onClick={() => {
+                if (!input) return;
+                abort.current?.abort();
+                const controller = new AbortController();
+                abort.current = controller;
+                const key = serialized;
+                setPending(true);
+                setError("");
+                setPreview(null);
+                void call(
+                  api.POST("/recurrence-previews", {
+                    body: {
+                      recurrence: recurrenceToApi(input),
+                      count: 5,
+                      fromActivation: true,
+                    },
+                    signal: controller.signal,
+                  }),
+                )
+                  .then((result) => {
+                    if (!controller.signal.aborted && key === latest.current)
+                      setPreview({ key, result });
+                  })
+                  .catch((reason: Error) => {
+                    if (!controller.signal.aborted && key === latest.current)
+                      setError(reason.message);
+                  })
+                  .finally(() => {
+                    if (!controller.signal.aborted && key === latest.current)
+                      setPending(false);
+                  });
+              }}
+            >
+              <StableText
+                value={pending ? "Calculating…" : "Preview dates"}
+                options={["Preview dates", "Calculating…"]}
+              />
+            </Button>
+          </Popover.Anchor>
+          <Popover.Portal>
+            <Popover.Content
+              className="cloud-menu grid gap-2 p-3"
+              align="start"
+              sideOffset={4}
+              collisionPadding={12}
+              aria-label="Upcoming dates"
+            >
               {waitsForTask ? (
                 <p>
                   The first date will be set after the current task finishes.
                 </p>
-              ) : preview.result.occurrences.length ? (
+              ) : shownPreview?.occurrences.length ? (
                 <ol className="grid gap-2">
-                  {preview.result.occurrences.map((value) => (
+                  {shownPreview.occurrences.map((value) => (
                     <li
                       key={value.at}
                       className="flex flex-wrap justify-between gap-x-4"
@@ -436,13 +448,14 @@ export function ScheduleRecurrence({
               ) : (
                 <p>No upcoming dates.</p>
               )}
-              {!waitsForTask && preview.result.waitingForCompletion && (
+              {!waitsForTask && shownPreview?.waitingForCompletion && (
                 <p>Later dates depend on when the preceding work finishes.</p>
               )}
-            </section>
-          )}
-        </div>
-      )}
+            </Popover.Content>
+          </Popover.Portal>
+        </Popover.Root>
+        <FormMessage>{error}</FormMessage>
+      </div>
     </div>
   );
 }

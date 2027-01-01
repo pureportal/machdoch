@@ -57,6 +57,7 @@ export function ReleaseWriteDialog({
       title={channel ? `Rewrite ${channel.name} post` : "Write with Agent"}
       submitLabel="Start writing"
       submitDisabled={!models?.length}
+      message={models && !models.length && "Add an AI provider first."}
       onSubmit={async (form) => {
         const [providerId = "", ...model] = formText(form, "model").split("/");
         await call(
@@ -76,11 +77,6 @@ export function ReleaseWriteDialog({
         await onStarted();
       }}
     >
-      {models && !models.length && (
-        <p role="alert" className="text-sm text-destructive">
-          Add an AI provider first.
-        </p>
-      )}
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="Model" htmlFor="write-model">
           <Select id="write-model" name="model" disabled={!models?.length}>

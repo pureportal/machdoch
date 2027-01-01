@@ -11,6 +11,7 @@ import { allPages, api, call } from "@/api/client";
 import { CloudRequestError } from "./api-client";
 import { IntentLink } from "./intent-link";
 import { LinkIssueDialog } from "./link-issue-dialog";
+import { ErrorToast, useToast } from "./toast";
 
 export interface IssueRelationsState {
   relations: CloudIssueRelation[];
@@ -80,7 +81,7 @@ export function IssueSubIssues({
   const [adding, setAdding] = useState(false);
   const [title, setTitle] = useState("");
   const [pending, setPending] = useState(false);
-  const [error, setError] = useState("");
+  const toast = useToast();
   const children = state.relations.filter(
     (relation) => relation.kind === "child",
   );
@@ -127,7 +128,6 @@ export function IssueSubIssues({
               const value = title.trim();
               if (!value || pending) return;
               setPending(true);
-              setError("");
               void call(
                 api.POST("/issues", {
                   body: {
@@ -143,7 +143,7 @@ export function IssueSubIssues({
                   setTitle("");
                   await state.refresh();
                 })
-                .catch((reason: Error) => setError(reason.message))
+                .catch((reason: Error) => toast(reason.message, "error"))
                 .finally(() => setPending(false));
             }}
           >
@@ -181,11 +181,7 @@ export function IssueSubIssues({
             Add sub-issues
           </button>
         ))}
-      {(error || state.error) && (
-        <p role="alert" className="cloud-error">
-          {error || state.error}
-        </p>
-      )}
+      <ErrorToast message={state.error} />
     </section>
   );
 }

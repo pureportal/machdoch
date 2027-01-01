@@ -1,6 +1,5 @@
 "use client";
 
-import { LoadingState } from "@machdoch/product-ui/loading-state";
 import { useEffect, useRef, useState } from "react";
 import type {
   ArtifactPreview,
@@ -10,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { formatBytes } from "@/lib/cloud-attachment-contract";
 import { api, call } from "@/api/client";
+import { useToast } from "./toast";
 
 export function TaskFiles({
   runId,
@@ -20,36 +20,38 @@ export function TaskFiles({
   files: TaskArtifact[];
   candidateCommit: string | null;
 }) {
-  const [selected, setSelected] = useState<TaskArtifact | null>(null);
-  const [preview, setPreview] = useState<ArtifactPreview | null>(null);
-  const [error, setError] = useState("");
+  const toast = useToast();
+  const [loadingId, setLoadingId] = useState<string | null>(null);
+  const [preview, setPreview] = useState<{
+    file: TaskArtifact;
+    content: ArtifactPreview;
+  } | null>(null);
+  const request = useRef<AbortController | null>(null);
   const returnFocus = useRef<HTMLElement | null>(null);
   const heading = useRef<HTMLHeadingElement | null>(null);
-  useEffect(() => {
-    setPreview(null);
-    setError("");
-    if (!selected) return;
+  useEffect(() => () => request.current?.abort(), []);
+  if (!files.length) return null;
+  function openPreview(file: TaskArtifact) {
+    request.current?.abort();
     const controller = new AbortController();
+    request.current = controller;
+    setLoadingId(file.id);
     void call(
       api.GET("/runs/{runId}/artifact-previews/{artifactId}", {
-        params: { path: { runId, artifactId: selected.id } },
+        params: { path: { runId, artifactId: file.id } },
         signal: controller.signal,
       }),
     )
-      .then((result) => {
-        if (!controller.signal.aborted) setPreview(result);
+      .then((content) => {
+        if (!controller.signal.aborted) setPreview({ file, content });
       })
-      .catch((reason: unknown) => {
-        if (!controller.signal.aborted)
-          setError(
-            reason instanceof Error
-              ? reason.message
-              : "The file could not be loaded. Close the preview and try again.",
-          );
+      .catch((reason: Error) => {
+        if (!controller.signal.aborted) toast(reason.message, "error");
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setLoadingId(null);
       });
-    return () => controller.abort();
-  }, [runId, selected]);
-  if (!files.length) return null;
+  }
   const download = (file: TaskArtifact) =>
     `/api/v1/runs/${runId}/artifacts/${file.id}`;
   const selectedCommit =
@@ -88,9 +90,10 @@ export function TaskFiles({
                 variant="ghost"
                 size="sm"
                 aria-label={`Preview ${file.name}`}
+                aria-busy={loadingId === file.id}
                 onClick={(event) => {
                   returnFocus.current = event.currentTarget;
-                  setSelected(file);
+                  openPreview(file);
                 }}
               >
                 Preview
@@ -132,9 +135,9 @@ export function TaskFiles({
         </details>
       )}
       <Dialog
-        open={selected !== null}
+        open={preview !== null}
         onOpenChange={(open) => {
-          if (!open) setSelected(null);
+          if (!open) setPreview(null);
         }}
       >
         <DialogContent
@@ -150,34 +153,26 @@ export function TaskFiles({
             }
           }}
         >
-          <DialogTitle>{selected?.name}</DialogTitle>
-          {error ? (
-            <p role="alert" className="cloud-error">
-              {error}
-            </p>
-          ) : preview ? (
+          <DialogTitle>{preview?.file.name}</DialogTitle>
+          {preview && (
             <>
               <pre
                 className="max-h-[60dvh] min-w-0 overflow-auto rounded border border-border p-3 text-xs"
                 tabIndex={0}
               >
-                {preview.text}
+                {preview.content.text}
               </pre>
-              {preview.truncated && (
+              {preview.content.truncated && (
                 <p className="text-sm text-muted-foreground">
                   Preview shortened. Download the full file.
                 </p>
               )}
-              {selected && (
-                <Button variant="outline" asChild>
-                  <a href={download(selected)} download>
-                    Download file
-                  </a>
-                </Button>
-              )}
+              <Button variant="outline" asChild>
+                <a href={download(preview.file)} download>
+                  Download file
+                </a>
+              </Button>
             </>
-          ) : (
-            <LoadingState label="Loading file…" />
           )}
         </DialogContent>
       </Dialog>

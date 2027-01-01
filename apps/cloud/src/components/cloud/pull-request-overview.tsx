@@ -5,12 +5,14 @@ import {
   CircleX,
   type LucideIcon,
 } from "lucide-react";
+import type { ReactNode } from "react";
 import type {
   CloudPullRequestDetails,
   GitCheckRun,
 } from "@/lib/cloud-git-contract";
 import { IntentLink } from "./intent-link";
 import { StateIcon } from "./issue-properties";
+import { PullRequestIssueButton } from "./pull-request-issue-button";
 import { PullRequestStack } from "./pull-request-stack";
 
 const runIcons: Record<GitCheckRun["state"], LucideIcon> = {
@@ -49,8 +51,12 @@ function mergeSummary(details: CloudPullRequestDetails): string {
 
 export function PullRequestOverview({
   details,
+  actions,
+  onUpdated,
 }: {
   details: CloudPullRequestDetails;
+  actions: ReactNode;
+  onUpdated: () => void;
 }) {
   const runs = [...details.checks.runs].sort(
     (left, right) =>
@@ -67,6 +73,7 @@ export function PullRequestOverview({
           </dd>
         </div>
       </dl>
+      {actions}
       {runs.length > 0 && (
         <section aria-labelledby="pull-request-checks">
           <h3 id="pull-request-checks" className="cloud-pull-request-heading">
@@ -92,7 +99,7 @@ export function PullRequestOverview({
         </section>
       )}
       <PullRequestStack pullRequest={details.pullRequest} />
-      {details.issues.length > 0 && (
+      {(details.issues.length > 0 || details.issueSuggestion) && (
         <section aria-labelledby="pull-request-issues">
           <h3 id="pull-request-issues" className="cloud-pull-request-heading">
             Issues
@@ -111,6 +118,12 @@ export function PullRequestOverview({
               </li>
             ))}
           </ul>
+          {details.issueSuggestion && (
+            <PullRequestIssueButton
+              pullRequestId={details.pullRequest.id}
+              onCreated={onUpdated}
+            />
+          )}
         </section>
       )}
     </div>

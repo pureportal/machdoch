@@ -83,6 +83,7 @@ html[data-platform="mac"] .cloud-key-mac {
   overflow-y: auto;
   overscroll-behavior: contain;
   scroll-padding-block: 32px 6px;
+  scrollbar-gutter: stable;
   scrollbar-width: thin;
   scrollbar-color: var(--border) transparent;
 }

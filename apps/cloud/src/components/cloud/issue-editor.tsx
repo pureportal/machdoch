@@ -18,21 +18,26 @@ import type { CloudIssueRelation } from "@/lib/cloud-relation-contract";
 import { IssueDeliveryTimeline } from "./issue-delivery";
 import { IssuePullRequests } from "./issue-pull-requests";
 import { IssueCustomerRequests } from "./issue-customer-requests";
+import type { CloudAttachment } from "@/lib/cloud-attachment-contract";
 import type { CloudAutomation } from "@/lib/cloud-automation-contract";
 import type { CloudComment } from "@/lib/cloud-comment-contract";
 import type { CloudIssue, CloudWorkspace } from "@/lib/cloud-contract";
+import type { CloudIssueGitActivity } from "@/lib/cloud-git-contract";
 import type { IssueChangeSet } from "@/lib/cloud-issue-changes-contract";
 import {
   api,
   call,
   ifMatch,
+  type CustomerRequest,
   type IssueHistoryEntry,
   type Milestone,
 } from "@/api/client";
 import { readIssue } from "@/api/issues";
 import { CloudRequestError } from "./api-client";
 import type { IssueSubscription } from "@/lib/cloud-favorite-contract";
-import { PokerPanel } from "./poker-panel";
+import { listRuns } from "./execution-client";
+import { IssueDisclosure } from "./issue-disclosure";
+import { latestPokerRound, PokerPanel } from "./poker-panel";
 import { IssueComments } from "./comments";
 import { TaskList } from "./task-list";
 import { IssueDelegate } from "./issue-delegate";
@@ -40,7 +45,7 @@ import { IssueAutomations } from "./issue-automations";
 import { IssueHeader } from "./issue-header";
 import { triageChangedEvent } from "./events";
 import { TriageActions } from "./triage-actions";
-import { IssueLabels } from "./issue-labels";
+import { IssueLabels, type CurrentLabels } from "./issue-labels";
 import { DueDateField } from "./due-date-field";
 import { IssueMarkdownField } from "./issue-markdown-field";
 import { IssueAttachments } from "./issue-attachments";
@@ -144,6 +149,10 @@ interface IssueActivity {
   history: IssueHistoryEntry[];
   relations: CloudIssueRelation[];
   subscription: IssueSubscription;
+  attachments: CloudAttachment[];
+  labels: CurrentLabels;
+  git: CloudIssueGitActivity;
+  requests: CustomerRequest[];
 }
 
 export function IssueEditor({
@@ -166,9 +175,7 @@ export function IssueEditor({
   const [saveState, setSaveState] = useState<"idle" | "saving" | "saved">(
     "idle",
   );
-  const [conflict, setConflict] = useState("");
   const [history, setHistory] = useState(activity.history);
-  const [opened, setOpened] = useState<string[]>([]);
   const [criteriaOpen, setCriteriaOpen] = useState(false);
   const latest = useRef(initial);
   const queue = useRef(Promise.resolve());
@@ -240,7 +247,6 @@ export function IssueEditor({
     const base = latest.current[field];
     setIssue({ ...latest.current, [field]: value });
     setSaveState("saving");
-    setConflict("");
     const send = (revision: number) =>
       call(
         api.PATCH("/issues/{issueId}", {
@@ -269,7 +275,7 @@ export function IssueEditor({
       })
       .catch(async (reason: Error) => {
         setSaveState("idle");
-        setConflict(reason.message);
+        toast(reason.message, "error");
         await reload().catch(() => undefined);
       });
   }
@@ -280,10 +286,6 @@ export function IssueEditor({
     (entry) => entry.id === issue.projectId,
   );
   const cycle = workspace.cycles.find((entry) => entry.id === issue.cycleId);
-  const open = (section: string) =>
-    setOpened((current) =>
-      current.includes(section) ? current : [...current, section],
-    );
   return (
     <div className="cloud-issue-page">
       <IssueHeader
@@ -304,13 +306,11 @@ export function IssueEditor({
           !issue.archived && (
             <>
               <IssueAutomations issueId={issue.id} automations={automations} />
-              {!["triage", "complete", "canceled"].includes(issue.state) && (
-                <IssueDelegate
-                  issue={issue}
-                  workspace={workspace}
-                  onAssign={changeProperties}
-                />
-              )}
+              <IssueDelegate
+                issue={issue}
+                workspace={workspace}
+                onAssign={changeProperties}
+              />
             </>
           )
         }
@@ -396,33 +396,24 @@ export function IssueEditor({
               Add acceptance criteria
             </button>
           )}
-          {conflict && (
-            <div role="alert" className="cloud-error">
-              <p>{conflict}</p>
-            </div>
-          )}
-          <IssueAttachments issueId={issue.id} writable={writable} />
+          <IssueAttachments
+            issueId={issue.id}
+            initial={activity.attachments}
+            writable={writable}
+          />
           <IssueSubIssues issue={issue} writable={writable} state={relations} />
-          <details
-            className="cloud-issue-disclosure"
-            onToggle={(event) => {
-              if (event.currentTarget.open) open("tasks");
-            }}
-          >
-            <summary>AI tasks</summary>
-            {opened.includes("tasks") && (
-              <TaskList issue={issue} workspace={workspace} />
+          <IssueDisclosure label="AI tasks" load={() => listRuns(issue.id)}>
+            {(runs) => (
+              <TaskList issue={issue} workspace={workspace} initial={runs} />
             )}
-          </details>
-          <details
-            className="cloud-issue-disclosure"
-            onToggle={(event) => {
-              if (event.currentTarget.open) open("poker");
-            }}
+          </IssueDisclosure>
+          <IssueDisclosure
+            label="Planning poker"
+            load={() => latestPokerRound(issue.id)}
           >
-            <summary>Planning poker</summary>
-            {opened.includes("poker") && (
+            {(round) => (
               <PokerPanel
+                initial={round}
                 issue={issue}
                 workspace={workspace}
                 dirty={false}
@@ -431,7 +422,7 @@ export function IssueEditor({
                 }}
               />
             )}
-          </details>
+          </IssueDisclosure>
           <IssueComments
             relations={relations.relations}
             issue={issue}
@@ -579,7 +570,11 @@ export function IssueEditor({
             <header>
               <h2>Labels</h2>
             </header>
-            <IssueLabels issue={issue} writable={writable} />
+            <IssueLabels
+              issue={issue}
+              initial={activity.labels}
+              writable={writable}
+            />
           </section>
           <section className="cloud-aside-section" aria-label="Project">
             <header>
@@ -645,8 +640,12 @@ export function IssueEditor({
             writable={writable}
             state={relations}
           />
-          <IssuePullRequests issueId={issue.id} />
-          <IssueCustomerRequests issueId={issue.id} writable={writable} />
+          <IssuePullRequests issueId={issue.id} initial={activity.git} />
+          <IssueCustomerRequests
+            issueId={issue.id}
+            initial={activity.requests}
+            writable={writable}
+          />
           <IssueDeliveryTimeline issueId={issue.id} />
         </aside>
       </div>

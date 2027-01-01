@@ -414,10 +414,11 @@ function Devices({ devices }: { devices: NotificationDevice[] }) {
     >
       <header>
         <h2 id="notification-devices">Devices</h2>
-        {permission !== null && permission !== "unsupported" && (
+        {permission !== "unsupported" && (
           <Button
             variant="outline"
             size="sm"
+            className={permission === null ? "invisible" : undefined}
             disabled={permission === "denied" || pending === "enable"}
             title={
               permission === "denied"

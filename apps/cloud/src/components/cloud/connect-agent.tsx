@@ -4,6 +4,7 @@ import type { ConnectTarget } from "@pureportal/catalog";
 import { Check, Copy, ExternalLink } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
+import { useToast } from "./toast";
 
 function CopyField({
   target,
@@ -12,7 +13,7 @@ function CopyField({
 }) {
   const text = target.kind === "command" ? target.command : target.text;
   const [copied, setCopied] = useState(false);
-  const [error, setError] = useState("");
+  const toast = useToast();
   return (
     <div className="cloud-connect-copy">
       <h2>{target.label}</h2>
@@ -25,21 +26,15 @@ function CopyField({
           onClick={() =>
             void navigator.clipboard
               .writeText(text)
-              .then(() => {
-                setError("");
-                setCopied(true);
-              })
-              .catch(() => setError("Copying failed. Select the text instead."))
+              .then(() => setCopied(true))
+              .catch(() =>
+                toast("Copying failed. Select the text instead.", "error"),
+              )
           }
         >
           {copied ? <Check aria-hidden="true" /> : <Copy aria-hidden="true" />}
         </Button>
       </div>
-      {error && (
-        <p role="alert" className="cloud-error">
-          {error}
-        </p>
-      )}
     </div>
   );
 }

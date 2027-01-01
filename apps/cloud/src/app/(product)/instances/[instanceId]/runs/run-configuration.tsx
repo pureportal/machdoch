@@ -4,6 +4,7 @@ import { useRef, useState } from "react";
 import type { RunSnapshot } from "@machdoch/fleet-protocol";
 import { ConfirmButton } from "@/components/confirm-button";
 import { Field } from "@/components/field";
+import { FormMessage, MessageAction } from "@/components/form-message";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 
@@ -34,7 +35,12 @@ export function RunConfiguration({
   const editorRef = useRef<HTMLTextAreaElement>(null);
   const reloaded = useRef(false);
   const changed = editor !== null && revision !== snapshot.revision;
-  const visibleError = validationError ?? (changed ? null : error);
+  const message =
+    validationError ??
+    error ??
+    (servicesRunning && !pending
+      ? "Stop project services to change their configuration."
+      : null);
   const open = (nextSnapshot: RunSnapshot): void => {
     setEditor(JSON.stringify(nextSnapshot.document, null, 2));
     setRevision(nextSnapshot.revision);
@@ -96,24 +102,37 @@ export function RunConfiguration({
           <p className="text-sm text-muted-foreground">
             Stored environment values are redacted and preserved when unchanged.
           </p>
-          {visibleError ? (
-            <p
-              role="alert"
-              className="text-sm text-destructive [overflow-wrap:anywhere]"
-            >
-              {visibleError}
-            </p>
-          ) : null}
-          {changed ? (
-            <p role="status" className="text-sm">
-              Configuration changed. Reload it before saving.
-            </p>
-          ) : null}
-          {servicesRunning && !pending ? (
-            <p className="text-sm">
-              Stop project services to change their configuration.
-            </p>
-          ) : null}
+          <FormMessage className="max-sm:min-h-[2lh]">
+            {changed ? (
+              <>
+                Configuration changed.{" "}
+                <ConfirmButton
+                  trigger={
+                    <MessageAction disabled={pending}>
+                      Reload configuration
+                    </MessageAction>
+                  }
+                  title="Reload configuration?"
+                  description="Your unsaved changes will be discarded."
+                  actionLabel="Reload configuration"
+                  destructive={false}
+                  onConfirm={async () => {
+                    const latest = await onReload();
+                    reloaded.current = true;
+                    open(latest);
+                  }}
+                  onCloseAutoFocus={(event) => {
+                    if (!reloaded.current) return;
+                    event.preventDefault();
+                    editorRef.current?.focus();
+                    reloaded.current = false;
+                  }}
+                />
+              </>
+            ) : (
+              message
+            )}
+          </FormMessage>
           <div className="flex flex-wrap gap-2">
             <Button
               className="min-h-11"
@@ -122,35 +141,6 @@ export function RunConfiguration({
             >
               Save configuration
             </Button>
-            {changed ? (
-              <ConfirmButton
-                trigger={
-                  <Button
-                    type="button"
-                    className="min-h-11"
-                    variant="outline"
-                    disabled={pending}
-                  >
-                    Reload configuration
-                  </Button>
-                }
-                title="Reload configuration?"
-                description="Your unsaved changes will be discarded."
-                actionLabel="Reload configuration"
-                destructive={false}
-                onConfirm={async () => {
-                  const latest = await onReload();
-                  reloaded.current = true;
-                  open(latest);
-                }}
-                onCloseAutoFocus={(event) => {
-                  if (!reloaded.current) return;
-                  event.preventDefault();
-                  editorRef.current?.focus();
-                  reloaded.current = false;
-                }}
-              />
-            ) : null}
             <Button
               className="min-h-11"
               variant="outline"

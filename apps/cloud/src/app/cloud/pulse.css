@@ -25,28 +25,12 @@
 .cloud-pulse-details[open] > summary {
   margin-bottom: 6px;
 }
-.cloud-pulse-writing {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  height: 32px;
-  padding: 0 10px;
-  color: var(--muted-foreground);
-  font-size: 12.5px;
-}
-.cloud-pulse-writing > svg {
-  animation: cloud-spin 1s linear infinite;
-}
 .cloud-pulse-instructions textarea {
   min-height: 360px;
   font-family: var(--font-mono, ui-monospace, monospace);
   font-size: 12.5px;
 }
 .cloud-empty-inline {
-  color: var(--muted-foreground);
-  font-size: 13px;
-}
-.cloud-field-note {
   color: var(--muted-foreground);
   font-size: 13px;
 }

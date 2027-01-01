@@ -2,7 +2,7 @@
 
 import { holderCan } from "@/lib/cloud-permissions";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useLayoutEffect, useState } from "react";
 import {
   Archive,
   ArchiveRestore,
@@ -20,6 +20,7 @@ import {
   MessageSquare,
   Sparkles,
 } from "lucide-react";
+import { StableText } from "@/components/stable-text";
 import {
   availableIssueAgentActions,
   issueAgentActions,
@@ -47,7 +48,7 @@ function useIssueNavigation(issueId: string) {
   const [list, setList] = useState<{ ids: string[]; href: string } | null>(
     null,
   );
-  useEffect(() => {
+  useLayoutEffect(() => {
     try {
       const stored = JSON.parse(
         sessionStorage.getItem(issueNavigationKey) ?? "null",
@@ -184,10 +185,37 @@ export function IssueHeader({
         )}
         {issue.archived && <span className="cloud-issue-flag">Archived</span>}
         <span role="status" className="cloud-issue-save-state">
-          {saveState}
+          <StableText value={saveState} options={["Saving…", "Saved"]} />
         </span>
       </nav>
       <div className="cloud-issue-actions">
+        {navigation.total > 1 && (
+          <span className="cloud-issue-navigation">
+            <span>
+              {navigation.index + 1} / {navigation.total}
+            </span>
+            <Button
+              variant="ghost"
+              size="icon"
+              aria-label="Next issue"
+              aria-keyshortcuts="J"
+              disabled={!navigation.next}
+              onClick={() => go(navigation.next)}
+            >
+              <ChevronDown />
+            </Button>
+            <Button
+              variant="ghost"
+              size="icon"
+              aria-label="Previous issue"
+              aria-keyshortcuts="K"
+              disabled={!navigation.previous}
+              onClick={() => go(navigation.previous)}
+            >
+              <ChevronUp />
+            </Button>
+          </span>
+        )}
         <PropertyMenu
           label="Copy"
           align="end"
@@ -232,33 +260,6 @@ export function IssueHeader({
             <Copy size={14} />
           </button>
         </PropertyMenu>
-        {navigation.total > 1 && (
-          <span className="cloud-issue-navigation">
-            <span>
-              {navigation.index + 1} / {navigation.total}
-            </span>
-            <Button
-              variant="ghost"
-              size="icon"
-              aria-label="Next issue"
-              aria-keyshortcuts="J"
-              disabled={!navigation.next}
-              onClick={() => go(navigation.next)}
-            >
-              <ChevronDown />
-            </Button>
-            <Button
-              variant="ghost"
-              size="icon"
-              aria-label="Previous issue"
-              aria-keyshortcuts="K"
-              disabled={!navigation.previous}
-              onClick={() => go(navigation.previous)}
-            >
-              <ChevronUp />
-            </Button>
-          </span>
-        )}
         {delegate}
         {holderCan(workspace.actor, "ai.tasks") && (
           <ClientLaunch

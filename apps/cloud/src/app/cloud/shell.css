@@ -14,7 +14,13 @@
   top: 0;
   height: 100dvh;
   padding: 12px 10px 10px;
+  container-type: inline-size;
   background: var(--cloud-sidebar);
+}
+@media (min-width: 801px) {
+  body:has(.cloud-shell) {
+    background: var(--cloud-sidebar);
+  }
 }
 .cloud-brand {
   display: flex;
@@ -88,11 +94,13 @@ body:has(.cloud-shell[data-cloud-tint]) .cloud-sidebar {
 }
 .cloud-navigation-groups {
   display: grid;
+  grid-template-columns: calc(100cqi - 4px);
   align-content: start;
   gap: 14px;
   flex: 1;
-  overflow-y: auto;
+  overflow: hidden auto;
   min-height: 0;
+  margin-right: -10px;
   padding: 2px;
   scrollbar-width: thin;
   scrollbar-color: var(--border) transparent;
@@ -259,10 +267,12 @@ body:has(.cloud-shell[data-cloud-tint]) .cloud-sidebar {
 .cloud-page-help .app-markdown p:has(> .app-markdown-image) {
   overflow-x: auto;
 }
-.cloud-page-help .app-markdown-image {
+.cloud-page-help .app-markdown p > .app-markdown-image:only-child {
   width: 100%;
   min-width: 520px;
+  height: auto;
   margin-block: 4px;
+  aspect-ratio: 640 / 88;
 }
 html[data-theme="light"] .cloud-page-help .app-markdown-image {
   filter: invert(1) hue-rotate(180deg);

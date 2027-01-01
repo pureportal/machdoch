@@ -1,7 +1,6 @@
 "use client";
 
 import { pollWhileVisible } from "@machdoch/product-ui/view-visibility";
-import { LoadingState } from "@machdoch/product-ui/loading-state";
 import { LoaderCircle, Sparkles } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import type {
@@ -11,13 +10,18 @@ import type {
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
 import { api, call } from "@/api/client";
+import { FormMessage } from "@/components/form-message";
+import { LoadPanel } from "@/components/load-panel";
+import { ErrorToast } from "./toast";
 import { parseAgentModelValue, useAgentModels } from "./use-agent-models";
 
 const pollMs = 3_000;
 
 export interface ReviewGuideHandle {
   state: GitReviewGuideState | null;
+  settled: boolean;
   error: string;
+  reload: () => void;
   replace: (guide: GitReviewGuide) => void;
 }
 
@@ -26,6 +30,7 @@ export function useReviewGuide(
   headSha: string,
 ): ReviewGuideHandle {
   const [state, setState] = useState<GitReviewGuideState | null>(null);
+  const [settled, setSettled] = useState(false);
   const [error, setError] = useState("");
   const load = useCallback(
     (signal?: AbortSignal) =>
@@ -42,6 +47,9 @@ export function useReviewGuide(
         })
         .catch((reason: Error) => {
           if (!signal?.aborted) setError(reason.message);
+        })
+        .finally(() => {
+          if (!signal?.aborted) setSettled(true);
         }),
     [pullRequestId],
   );
@@ -60,7 +68,11 @@ export function useReviewGuide(
       setState((current) => ({ enabled: current?.enabled ?? true, guide })),
     [],
   );
-  return { state, error, replace };
+  const reload = useCallback(() => {
+    setError("");
+    void load();
+  }, [load]);
+  return { state, settled, error, reload, replace };
 }
 
 function GuideRequest({
@@ -103,11 +115,6 @@ function GuideRequest({
           .finally(() => setPending(false));
       }}
     >
-      {(error || failure) && (
-        <p role="alert" className="cloud-error">
-          {error || failure}
-        </p>
-      )}
       <Select
         aria-label="Model"
         name="model"
@@ -125,6 +132,7 @@ function GuideRequest({
         <Sparkles aria-hidden="true" />
         Generate walkthrough
       </Button>
+      <FormMessage>{error || failure}</FormMessage>
     </form>
   );
 }
@@ -136,15 +144,32 @@ export function PullRequestGuide({
   pullRequestId: string;
   handle: ReviewGuideHandle;
 }) {
-  const { state, error, replace } = handle;
-  if (error)
+  const { state, error, reload, replace } = handle;
+  if (!state)
     return (
-      <p role="alert" className="cloud-error">
-        {error}
-      </p>
+      <LoadPanel label="Loading walkthrough…" error={error} onRetry={reload} />
     );
-  if (!state) return <LoadingState label="Loading walkthrough…" />;
-  const guide = state.guide;
+  return (
+    <>
+      <ErrorToast message={error} />
+      <GuideContent
+        pullRequestId={pullRequestId}
+        guide={state.guide}
+        onStarted={replace}
+      />
+    </>
+  );
+}
+
+function GuideContent({
+  pullRequestId,
+  guide,
+  onStarted,
+}: {
+  pullRequestId: string;
+  guide: GitReviewGuide | null;
+  onStarted: (guide: GitReviewGuide) => void;
+}) {
   if (guide?.state === "waiting")
     return (
       <p className="cloud-review-guide-writing" role="status">
@@ -179,7 +204,7 @@ export function PullRequestGuide({
     <GuideRequest
       pullRequestId={pullRequestId}
       failure={guide?.error ?? null}
-      onStarted={replace}
+      onStarted={onStarted}
     />
   );
 }

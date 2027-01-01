@@ -10,6 +10,12 @@
   padding-bottom: 20px;
   border-bottom: 1px solid var(--border);
 }
+.cloud-standalone-only {
+  display: contents;
+}
+html[data-embedded] .cloud-standalone-only {
+  display: none;
+}
 .cloud-remote-toolbar {
   display: flex;
   justify-content: space-between;
@@ -37,7 +43,9 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.cloud-remote-surface:has(.cloud-remote-toolbar) .tts-layout {
+html:not([data-embedded])
+  .cloud-remote-surface:has(.cloud-remote-toolbar)
+  .tts-layout {
   min-height: calc(100dvh - 126px);
 }
 @media (max-width: 800px) {

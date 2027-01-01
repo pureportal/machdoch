@@ -2,9 +2,11 @@
 
 import { ImageUp, Trash2 } from "lucide-react";
 import { useId, useRef, useState } from "react";
+import { StableText } from "@/components/stable-text";
 import { Button } from "@/components/ui/button";
 import type { BrandTheme } from "@/lib/organization-brand";
 import { brandLogoTypes, rasterizeBrandLogo } from "./brand-logo-image";
+import { useToast } from "./toast";
 
 export function BrandLogoField({
   label,
@@ -21,15 +23,17 @@ export function BrandLogoField({
   const input = useRef<HTMLInputElement>(null);
   const [dragging, setDragging] = useState(false);
   const [processing, setProcessing] = useState(false);
-  const [error, setError] = useState("");
+  const toast = useToast();
   const accept = (file: File | undefined) => {
     if (!file) return;
     setProcessing(true);
-    setError("");
     void rasterizeBrandLogo(file)
       .then(onChange)
       .catch((reason: unknown) =>
-        setError(reason instanceof Error ? reason.message : "Upload failed."),
+        toast(
+          reason instanceof Error ? reason.message : "Upload failed.",
+          "error",
+        ),
       )
       .finally(() => setProcessing(false));
   };
@@ -66,23 +70,27 @@ export function BrandLogoField({
             disabled={processing}
             onClick={() => input.current?.click()}
           >
-            {processing
-              ? "Processing…"
-              : logo
-                ? "Replace image"
-                : "Upload image"}
+            <StableText
+              value={
+                processing
+                  ? "Processing…"
+                  : logo
+                    ? "Replace image"
+                    : "Upload image"
+              }
+              options={["Upload image", "Replace image", "Processing…"]}
+            />
           </Button>
-          {logo && (
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              aria-label={`Remove ${label} image`}
-              onClick={() => onChange(null)}
-            >
-              <Trash2 />
-            </Button>
-          )}
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            className={logo ? undefined : "invisible"}
+            aria-label={`Remove ${label} image`}
+            onClick={() => onChange(null)}
+          >
+            <Trash2 />
+          </Button>
         </div>
         <input
           ref={input}
@@ -96,11 +104,6 @@ export function BrandLogoField({
           }}
         />
       </div>
-      {error && (
-        <p role="alert" className="text-xs text-destructive">
-          {error}
-        </p>
-      )}
     </div>
   );
 }

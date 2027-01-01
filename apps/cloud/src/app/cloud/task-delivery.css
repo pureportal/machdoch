@@ -3,6 +3,7 @@
   grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
   gap: 14px;
+  min-height: 82px;
   margin-bottom: 18px;
   padding: 16px 18px;
   border: 1px solid var(--border);

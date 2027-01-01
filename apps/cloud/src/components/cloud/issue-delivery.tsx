@@ -23,6 +23,7 @@ import { formatAge } from "@/lib/format";
 import { api, call } from "@/api/client";
 import { CloudMarkdown } from "./cloud-markdown";
 import { IntentLink } from "./intent-link";
+import { ErrorToast } from "./toast";
 
 const pollMs = 15_000;
 const lanes = 4;
@@ -222,7 +223,8 @@ export function IssueDeliveryTimeline({ issueId }: { issueId: string }) {
       <header>
         <h2>Delivery</h2>
       </header>
-      {error && (
+      <ErrorToast message={delivery ? error : null} />
+      {!delivery && (
         <p role="alert" className="cloud-aside-changes-note">
           {error}
         </p>

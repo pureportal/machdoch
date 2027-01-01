@@ -10,10 +10,16 @@ import {
   api,
   call,
   type EventType,
+  type WebhookDelivery,
   type WebhookSubscription,
 } from "@/api/client";
+import { FormMessage } from "@/components/form-message";
+import { LoadPanel } from "@/components/load-panel";
+import { StableText } from "@/components/stable-text";
+import { SecretDialog } from "./secret-dialog";
 import { Timestamp } from "./timestamp";
-import { WebhookDeliveries } from "./webhook-deliveries";
+import { useToast } from "./toast";
+import { WebhookDeliveries, listWebhookDeliveries } from "./webhook-deliveries";
 
 function message(reason: unknown, fallback: string): string {
   return reason instanceof Error ? reason.message : fallback;
@@ -24,10 +30,17 @@ export function WebhookSettings() {
   const [subscriptions, setSubscriptions] = useState<
     WebhookSubscription[] | null
   >(null);
-  const [opened, setOpened] = useState<string | null>(null);
+  const [opened, setOpened] = useState<{
+    id: string;
+    deliveries: WebhookDelivery[];
+  } | null>(null);
+  const [opening, setOpening] = useState(false);
   const [pending, setPending] = useState<string | null>(null);
   const [secret, setSecret] = useState("");
   const [error, setError] = useState("");
+  const [loadError, setLoadError] = useState("");
+  const [attempt, setAttempt] = useState(0);
+  const toast = useToast();
   const load = useCallback(async (signal?: AbortSignal) => {
     const options = signal ? { signal } : {};
     const [types, rows] = await Promise.all([
@@ -53,12 +66,13 @@ export function WebhookSettings() {
   }, []);
   useEffect(() => {
     const controller = new AbortController();
+    setLoadError("");
     load(controller.signal).catch((reason: unknown) => {
       if (!controller.signal.aborted)
-        setError(message(reason, "Loading failed."));
+        setLoadError(message(reason, "Loading failed."));
     });
     return () => controller.abort();
-  }, [load]);
+  }, [load, attempt]);
   async function create(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
@@ -85,9 +99,22 @@ export function WebhookSettings() {
       setPending(null);
     }
   }
+  async function toggleDeliveries(id: string) {
+    if (opened?.id === id) {
+      setOpened(null);
+      return;
+    }
+    setOpening(true);
+    try {
+      setOpened({ id, deliveries: await listWebhookDeliveries(id) });
+    } catch (reason) {
+      toast(message(reason, "Loading failed."), "error");
+    } finally {
+      setOpening(false);
+    }
+  }
   async function remove(subscription: WebhookSubscription) {
     setPending(subscription.id);
-    setError("");
     try {
       await call(
         api.DELETE("/webhook-subscriptions/{id}", {
@@ -96,11 +123,19 @@ export function WebhookSettings() {
       );
       await load();
     } catch (reason) {
-      setError(message(reason, "Deleting failed."));
+      toast(message(reason, "Deleting failed."), "error");
     } finally {
       setPending(null);
     }
   }
+  if (!subscriptions)
+    return (
+      <LoadPanel
+        label="Loading webhooks…"
+        error={loadError}
+        onRetry={() => setAttempt((value) => value + 1)}
+      />
+    );
   const descriptions = new Map(
     eventTypes.map((entry) => [entry.type, entry.description]),
   );
@@ -125,33 +160,31 @@ export function WebhookSettings() {
             </label>
           ))}
         </fieldset>
-        <Button type="submit" disabled={pending !== null}>
-          {pending === "create" ? "Creating…" : "Create webhook"}
-        </Button>
-        {error && (
-          <p role="alert" className="cloud-error">
-            {error}
-          </p>
-        )}
-        {secret && (
-          <Field label="Signing secret" htmlFor="webhook-secret">
-            <Input
-              id="webhook-secret"
-              readOnly
-              value={secret}
-              onFocus={(event) => event.target.select()}
+        <div className="fleet-form-actions col-span-full">
+          <Button type="submit" disabled={pending !== null}>
+            <StableText
+              value={pending === "create" ? "Creating…" : "Create webhook"}
+              options={["Create webhook", "Creating…"]}
             />
-          </Field>
-        )}
+          </Button>
+          <FormMessage>{error}</FormMessage>
+        </div>
       </form>
-      {subscriptions && !subscriptions.length && (
+      {secret && (
+        <SecretDialog
+          title="Webhook"
+          values={[{ label: "Signing secret", value: secret }]}
+          onClose={() => setSecret("")}
+        />
+      )}
+      {!subscriptions.length && (
         <div className="cloud-empty">
           <Webhook aria-hidden="true" />
           <p>No webhooks.</p>
         </div>
       )}
       <div className="cloud-connections">
-        {subscriptions?.map((subscription) => (
+        {subscriptions.map((subscription) => (
           <article key={subscription.id}>
             <div>
               <h2>{subscription.url}</h2>
@@ -164,19 +197,13 @@ export function WebhookSettings() {
               <p>
                 Created <Timestamp value={subscription.createdAt} />
               </p>
-              {opened === subscription.id && (
-                <WebhookDeliveries subscriptionId={subscription.id} />
-              )}
             </div>
             <div className="cloud-editor-actions">
               <Button
                 variant="outline"
-                aria-expanded={opened === subscription.id}
-                onClick={() =>
-                  setOpened((current) =>
-                    current === subscription.id ? null : subscription.id,
-                  )
-                }
+                aria-expanded={opened?.id === subscription.id}
+                disabled={opening}
+                onClick={() => void toggleDeliveries(subscription.id)}
               >
                 Deliveries
               </Button>
@@ -185,9 +212,20 @@ export function WebhookSettings() {
                 disabled={pending !== null}
                 onClick={() => void remove(subscription)}
               >
-                {pending === subscription.id ? "Deleting…" : "Delete"}
+                <StableText
+                  value={pending === subscription.id ? "Deleting…" : "Delete"}
+                  options={["Delete", "Deleting…"]}
+                />
               </Button>
             </div>
+            {opened?.id === subscription.id && (
+              <div className="min-w-0 basis-full">
+                <WebhookDeliveries
+                  subscriptionId={subscription.id}
+                  initial={opened.deliveries}
+                />
+              </div>
+            )}
           </article>
         ))}
       </div>

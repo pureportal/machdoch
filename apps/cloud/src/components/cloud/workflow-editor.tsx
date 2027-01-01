@@ -12,7 +12,9 @@ import { WorkflowStatusList } from "./workflow-status-list";
 import { FormDialog } from "@/components/form-dialog";
 import { Button } from "@/components/ui/button";
 import { api, call, ifMatch } from "@/api/client";
+import { cn } from "@/lib/utils";
 import { CloudRequestError } from "./api-client";
+import { useToast } from "./toast";
 
 function editable(workflow: CloudTeamWorkflow): WorkflowDefinition {
   return {
@@ -52,7 +54,7 @@ export function WorkflowEditor({ teamId }: { teamId: string }) {
   const [impact, setImpact] = useState<WorkflowImpact | null>(null);
   const [confirmed, setConfirmed] = useState(false);
   const [conflict, setConflict] = useState<CloudTeamWorkflow | null>(null);
-  const [error, setError] = useState("");
+  const toast = useToast();
   const [opening, setOpening] = useState(false);
   const request = useRef<AbortController | null>(null);
   const existingIds = useRef(new Set<string>());
@@ -76,7 +78,6 @@ export function WorkflowEditor({ teamId }: { teamId: string }) {
           const abort = new AbortController();
           request.current = abort;
           setOpening(true);
-          setError("");
           void readWorkflow(teamId, abort.signal)
             .then((workflow) => {
               if (abort.signal.aborted) return;
@@ -87,7 +88,7 @@ export function WorkflowEditor({ teamId }: { teamId: string }) {
               setConflict(null);
             })
             .catch((reason: Error) => {
-              if (!abort.signal.aborted) setError(reason.message);
+              if (!abort.signal.aborted) toast(reason.message, "error");
             })
             .finally(() => {
               if (!abort.signal.aborted) {
@@ -99,11 +100,6 @@ export function WorkflowEditor({ teamId }: { teamId: string }) {
       >
         Edit
       </Button>
-      {error && (
-        <p role="alert" className="cloud-error">
-          {error}
-        </p>
-      )}
       <FormDialog
         open={draft !== null}
         onOpenChange={(open) => {
@@ -163,11 +159,11 @@ export function WorkflowEditor({ teamId }: { teamId: string }) {
         }}
       >
         {draft && (
-          <>
+          <div className="grid">
             {conflict && (
               <section
                 aria-label="Latest workflow"
-                className="rounded-md border p-3"
+                className="grid content-start gap-3 rounded-md border p-3 [grid-area:1/1]"
               >
                 <ul>
                   {conflict.statuses
@@ -193,55 +189,64 @@ export function WorkflowEditor({ teamId }: { teamId: string }) {
                 </Button>
               </section>
             )}
-            <WorkflowStatusList
-              key={draft.revision}
-              draft={draft}
-              teamId={teamId}
-              existingIds={existingIds.current}
-              onChange={change}
-            />
-            {impact &&
-              (impact.changedIssues > 0 || impact.pausedSchedules > 0) && (
-                <section
-                  aria-label="Workflow impact"
-                  className="grid gap-2 rounded-md border p-3"
-                >
-                  {impact.changedIssues > 0 && (
-                    <p>
-                      {impact.changedIssues}{" "}
-                      {impact.changedIssues === 1
-                        ? "issue changes"
-                        : "issues change"}{" "}
-                      category.
-                    </p>
-                  )}
-                  {impact.pausedSchedules > 0 && (
-                    <p>
-                      {impact.pausedSchedules}{" "}
-                      {impact.pausedSchedules === 1
-                        ? "schedule pauses"
-                        : "schedules pause"}
-                      .
-                    </p>
-                  )}
-                  {impact.changedTasks > 0 && (
-                    <p>
-                      {impact.changedTasks} active{" "}
-                      {impact.changedTasks === 1 ? "task keeps" : "tasks keep"}{" "}
-                      their original instructions.
-                    </p>
-                  )}
-                  <label className="flex items-center gap-2">
-                    <input
-                      type="checkbox"
-                      checked={confirmed}
-                      onChange={(event) => setConfirmed(event.target.checked)}
-                    />
-                    Apply these changes
-                  </label>
-                </section>
+            <div
+              className={cn(
+                "grid content-start gap-[18px] [grid-area:1/1]",
+                conflict && "invisible",
               )}
-          </>
+            >
+              <WorkflowStatusList
+                key={draft.revision}
+                draft={draft}
+                teamId={teamId}
+                existingIds={existingIds.current}
+                onChange={change}
+              />
+              {impact &&
+                (impact.changedIssues > 0 || impact.pausedSchedules > 0) && (
+                  <section
+                    aria-label="Workflow impact"
+                    className="grid gap-2 rounded-md border p-3"
+                  >
+                    {impact.changedIssues > 0 && (
+                      <p>
+                        {impact.changedIssues}{" "}
+                        {impact.changedIssues === 1
+                          ? "issue changes"
+                          : "issues change"}{" "}
+                        category.
+                      </p>
+                    )}
+                    {impact.pausedSchedules > 0 && (
+                      <p>
+                        {impact.pausedSchedules}{" "}
+                        {impact.pausedSchedules === 1
+                          ? "schedule pauses"
+                          : "schedules pause"}
+                        .
+                      </p>
+                    )}
+                    {impact.changedTasks > 0 && (
+                      <p>
+                        {impact.changedTasks} active{" "}
+                        {impact.changedTasks === 1
+                          ? "task keeps"
+                          : "tasks keep"}{" "}
+                        their original instructions.
+                      </p>
+                    )}
+                    <label className="flex items-center gap-2">
+                      <input
+                        type="checkbox"
+                        checked={confirmed}
+                        onChange={(event) => setConfirmed(event.target.checked)}
+                      />
+                      Apply these changes
+                    </label>
+                  </section>
+                )}
+            </div>
+          </div>
         )}
       </FormDialog>
     </>

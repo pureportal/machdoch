@@ -97,13 +97,11 @@ export function AgentStatusBar() {
               : reopen(tab)
           }
         >
-          {tab.running && (
-            <LoaderCircle
-              size={12}
-              className="animate-spin"
-              aria-label="Running"
-            />
-          )}
+          <LoaderCircle
+            size={12}
+            className={tab.running ? "animate-spin" : "invisible"}
+            aria-label="Running"
+          />
           <span>{tab.title}</span>
         </button>
       ))}

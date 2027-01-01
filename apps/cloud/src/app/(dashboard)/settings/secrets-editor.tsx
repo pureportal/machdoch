@@ -8,6 +8,9 @@ import { Field } from "@/components/field";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { jsonBody } from "@machdoch/product-ui/fleet-api";
+import { FormMessage } from "@/components/form-message";
+import { StableText } from "@/components/stable-text";
+import { cn } from "@/lib/utils";
 import type { UpdateProfile } from "./profile-editor";
 import { profilePolicy } from "./profile-drafts";
 import type {
@@ -149,13 +152,13 @@ function SecretRow({
           <p className="break-words font-mono text-sm font-medium [overflow-wrap:anywhere]">
             {descriptor.label}
           </p>
-          {saved ? (
-            <p className="font-mono text-xs text-muted-foreground">
-              ••••{saved.lastFour}
-            </p>
-          ) : referenced ? (
+          {referenced && !saved ? (
             <p className="text-xs text-destructive">Referenced but not set</p>
-          ) : null}
+          ) : (
+            <p className="min-h-4 font-mono text-xs text-muted-foreground">
+              {saved ? `••••${saved.lastFour}` : null}
+            </p>
+          )}
         </div>
       </div>
       <Input
@@ -169,43 +172,50 @@ function SecretRow({
       />
       <div className="flex gap-1">
         <Button type="submit" size="sm" disabled={pending || !value.trim()}>
-          {pending ? "Saving…" : "Save"}
-        </Button>
-        {saved ? (
-          <ConfirmButton
-            trigger={
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                aria-label={`Remove ${descriptor.label}`}
-              >
-                <Trash2 />
-              </Button>
-            }
-            title={`Remove ${descriptor.label}?`}
-            description={
-              referenced
-                ? "The secret will be removed from this profile. MCP servers that reference it stop working on devices until it is set again."
-                : "The secret will be removed from this profile."
-            }
-            actionLabel="Remove secret"
-            onConfirm={() =>
-              onUpdate(path, {
-                method: "DELETE",
-                body: jsonBody({ expectedRevision: profile.revision }),
-              })
-            }
+          <StableText
+            value={pending ? "Saving…" : "Save"}
+            options={["Save", "Saving…"]}
           />
-        ) : null}
+        </Button>
+        <ConfirmButton
+          trigger={
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              className={cn(!saved && "invisible")}
+              aria-label={`Remove ${descriptor.label}`}
+            >
+              <Trash2 />
+            </Button>
+          }
+          title={`Remove ${descriptor.label}?`}
+          description={
+            referenced
+              ? "The secret will be removed from this profile. MCP servers that reference it stop working on devices until it is set again."
+              : "The secret will be removed from this profile."
+          }
+          actionLabel="Remove secret"
+          onConfirm={() =>
+            onUpdate(path, {
+              method: "DELETE",
+              body: jsonBody({ expectedRevision: profile.revision }),
+            })
+          }
+        />
       </div>
-      {saved ? (
-        <label className="flex min-h-8 w-fit items-center gap-2 text-xs text-muted-foreground xl:col-span-3">
+      <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1 xl:col-span-3">
+        <label
+          className={cn(
+            "flex min-h-8 w-fit items-center gap-2 text-xs text-muted-foreground",
+            !saved && "opacity-50",
+          )}
+        >
           <input
             type="checkbox"
             className="size-4 accent-primary"
             checked={enforced}
-            disabled={pending}
+            disabled={pending || !saved}
             aria-label={`Enforce ${descriptor.label}`}
             onChange={(event) => {
               const checked = event.target.checked;
@@ -239,18 +249,16 @@ function SecretRow({
                   : "Default · a device key takes precedence"}
           </span>
         </label>
-      ) : null}
-      {error ? (
-        <p
-          role="alert"
-          className="break-words text-sm text-destructive xl:col-span-3"
-        >
+        <FormMessage className="max-sm:basis-full sm:flex-1">
           {error}
-        </p>
-      ) : null}
+        </FormMessage>
+      </div>
     </form>
   );
 }
+
+const secretIdHint =
+  "Starts with mcp_ followed by up to 60 lowercase letters, digits, _ or -, for example mcp_github.";
 
 function AddMcpSecret({
   profile,
@@ -321,32 +329,26 @@ function AddMcpSecret({
         disabled={pending || !valid || !value.trim()}
       >
         <Plus />
-        {pending ? "Saving…" : "Add MCP secret"}
+        <StableText
+          value={pending ? "Saving…" : "Add MCP secret"}
+          options={["Add MCP secret", "Saving…"]}
+        />
       </Button>
       <p
         id="mcp-secret-id-hint"
-        className={`text-xs md:col-span-3 ${malformed ? "text-destructive" : "text-muted-foreground"}`}
+        aria-live="polite"
+        className={`text-xs [overflow-wrap:anywhere] md:col-span-3 ${malformed || error ? "text-destructive" : "text-muted-foreground"}`}
       >
-        Starts with mcp_ followed by up to 60 lowercase letters, digits, _ or -,
-        for example mcp_github.
+        <StableText
+          value={
+            error ||
+            (duplicate
+              ? `${normalized} is already listed above. Set its value there.`
+              : secretIdHint)
+          }
+          options={[secretIdHint]}
+        />
       </p>
-      {duplicate ? (
-        <p
-          role="status"
-          className="text-sm text-muted-foreground md:col-span-3"
-        >
-          <span className="font-mono">{normalized}</span> is already listed
-          above. Set its value there.
-        </p>
-      ) : null}
-      {error ? (
-        <p
-          role="alert"
-          className="break-words text-sm text-destructive md:col-span-3"
-        >
-          {error}
-        </p>
-      ) : null}
     </form>
   );
 }

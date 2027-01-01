@@ -11,8 +11,10 @@ import {
   type ConnectedApp,
   type ConnectedAppToolCall,
 } from "@/api/client";
+import { StableText } from "@/components/stable-text";
 import { connectionTrust, scopeLabels } from "./connection-labels";
 import { Timestamp } from "./timestamp";
+import { ErrorToast, useToast } from "./toast";
 
 export function ConnectedAppList({
   kind,
@@ -22,9 +24,14 @@ export function ConnectedAppList({
   version?: number;
 }) {
   const [apps, setApps] = useState<ConnectedApp[] | null>(null);
-  const [opened, setOpened] = useState<string | null>(null);
+  const [opened, setOpened] = useState<{
+    id: string;
+    calls: ConnectedAppToolCall[];
+  } | null>(null);
+  const [opening, setOpening] = useState(false);
   const [pending, setPending] = useState<string | null>(null);
   const [error, setError] = useState("");
+  const toast = useToast();
   const linkedId = useSearchParams().get("app");
   const load = useCallback(
     async (signal?: AbortSignal) => {
@@ -36,6 +43,7 @@ export function ConnectedAppList({
           }),
         ),
       );
+      setError("");
       setApps(kind ? all.filter((app) => app.kind === kind) : all);
     },
     [kind],
@@ -47,9 +55,30 @@ export function ConnectedAppList({
     });
     return () => controller.abort();
   }, [load, version]);
+  async function toggleToolCalls(id: string) {
+    if (opened?.id === id) {
+      setOpened(null);
+      return;
+    }
+    setOpening(true);
+    try {
+      const page = await call(
+        api.GET("/connected-apps/{connectionId}/tool-calls", {
+          params: { path: { connectionId: id }, query: { limit: 50 } },
+        }),
+      );
+      setOpened({ id, calls: page.items });
+    } catch (reason) {
+      toast(
+        reason instanceof Error ? reason.message : "Loading failed.",
+        "error",
+      );
+    } finally {
+      setOpening(false);
+    }
+  }
   async function revoke(app: ConnectedApp) {
     setPending(app.id);
-    setError("");
     try {
       await call(
         api.DELETE("/connected-apps/{connectionId}", {
@@ -58,7 +87,10 @@ export function ConnectedAppList({
       );
       await load();
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : "Revoking failed.");
+      toast(
+        reason instanceof Error ? reason.message : "Revoking failed.",
+        "error",
+      );
     } finally {
       setPending(null);
     }
@@ -66,7 +98,8 @@ export function ConnectedAppList({
   const Icon = kind === "personal_access_token" ? KeyRound : Plug;
   return (
     <>
-      {error && (
+      <ErrorToast message={apps ? error : null} />
+      {!apps && error && (
         <p role="alert" className="cloud-error">
           {error}
         </p>
@@ -120,16 +153,14 @@ export function ConnectedAppList({
                   ? "1 tool call in the last 30 days"
                   : `${app.toolCalls} tool calls in the last 30 days`}
               </p>
-              {opened === app.id && <ToolCalls connectionId={app.id} />}
             </div>
             <div className="cloud-editor-actions">
               {app.toolCalls > 0 && (
                 <Button
                   variant="outline"
-                  aria-expanded={opened === app.id}
-                  onClick={() =>
-                    setOpened((current) => (current === app.id ? null : app.id))
-                  }
+                  aria-expanded={opened?.id === app.id}
+                  disabled={opening}
+                  onClick={() => void toggleToolCalls(app.id)}
                 >
                   Tool calls
                 </Button>
@@ -139,9 +170,17 @@ export function ConnectedAppList({
                 disabled={pending !== null}
                 onClick={() => void revoke(app)}
               >
-                {pending === app.id ? "Revoking…" : "Revoke"}
+                <StableText
+                  value={pending === app.id ? "Revoking…" : "Revoke"}
+                  options={["Revoke", "Revoking…"]}
+                />
               </Button>
             </div>
+            {opened?.id === app.id && (
+              <div className="min-w-0 basis-full">
+                <ToolCalls calls={opened.calls} />
+              </div>
+            )}
           </article>
         ))}
       </div>
@@ -153,32 +192,10 @@ function scrollIntoView(node: HTMLElement | null) {
   node?.scrollIntoView({ block: "center" });
 }
 
-function ToolCalls({ connectionId }: { connectionId: string }) {
-  const [calls, setCalls] = useState<ConnectedAppToolCall[] | null>(null);
-  const [error, setError] = useState("");
-  useEffect(() => {
-    const controller = new AbortController();
-    void call(
-      api.GET("/connected-apps/{connectionId}/tool-calls", {
-        params: { path: { connectionId }, query: { limit: 50 } },
-        signal: controller.signal,
-      }),
-    )
-      .then((page) => setCalls(page.items))
-      .catch((reason: Error) => {
-        if (!controller.signal.aborted) setError(reason.message);
-      });
-    return () => controller.abort();
-  }, [connectionId]);
-  if (error)
-    return (
-      <p role="alert" className="cloud-error">
-        {error}
-      </p>
-    );
+function ToolCalls({ calls }: { calls: ConnectedAppToolCall[] }) {
   return (
     <ul>
-      {calls?.map((entry) => (
+      {calls.map((entry) => (
         <li key={entry.requestId}>
           {entry.tool} · {entry.write ? "Write" : "Read"} ·{" "}
           <Timestamp value={entry.at} />

@@ -150,17 +150,16 @@ function PostCard({
       "Post saved",
     );
   const approvalNeeded = channel.requiresApproval && post.state === "draft";
+  const locked = pending || dirty;
   const empty = isEmpty(post);
   const canSchedule =
     release.canPublish &&
     canWrite &&
-    !dirty &&
     ["draft", "approved", "scheduled"].includes(post.state) &&
     !approvalNeeded;
   const canMarkPosted =
     release.canPublish &&
     canWrite &&
-    !dirty &&
     channel.enabled &&
     !["publishing", "published"].includes(post.state);
   async function copyText() {
@@ -315,24 +314,27 @@ function PostCard({
           )}
           {canWrite && (
             <div className="cloud-post-actions">
-              {editable && dirty && (
-                <Button disabled={pending} onClick={() => void save()}>
+              {editable && (
+                <Button
+                  disabled={pending || !dirty}
+                  onClick={() => void save()}
+                >
                   Save
                 </Button>
               )}
-              {editable && !dirty && (
+              {editable && (
                 <Button
                   variant="ghost"
-                  disabled={pending}
+                  disabled={locked}
                   onClick={() => context.write(channel)}
                 >
                   <Sparkles />
                   Rewrite
                 </Button>
               )}
-              {approvalNeeded && !dirty && (
+              {approvalNeeded && (
                 <Button
-                  disabled={pending || empty}
+                  disabled={locked || empty}
                   onClick={() =>
                     void change(
                       { action: "approve", revision: post.revision },
@@ -355,7 +357,7 @@ function PostCard({
                   />
                   <Button
                     variant="outline"
-                    disabled={pending || !when || empty}
+                    disabled={locked || !when || empty}
                     onClick={() =>
                       void change(
                         {
@@ -371,7 +373,7 @@ function PostCard({
                     Schedule
                   </Button>
                   <Button
-                    disabled={pending || empty}
+                    disabled={locked || empty}
                     onClick={() =>
                       void change(
                         { action: "publish", revision: post.revision },
@@ -419,21 +421,20 @@ function PostCard({
                   </Button>
                 )}
               <span className="cloud-automation-spacer" />
-              {composed.text && (
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  aria-label="Copy text"
-                  title="Copy text"
-                  onClick={() => void copyText()}
-                >
-                  <Copy />
-                </Button>
-              )}
+              <Button
+                variant="ghost"
+                size="icon"
+                aria-label="Copy text"
+                title="Copy text"
+                disabled={!composed.text}
+                onClick={() => void copyText()}
+              >
+                <Copy />
+              </Button>
               {canMarkPosted && postedUrl === null && (
                 <Button
                   variant="ghost"
-                  disabled={pending}
+                  disabled={locked}
                   onClick={() => setPostedUrl("")}
                 >
                   <Link2 />
@@ -463,7 +464,7 @@ function PostCard({
                 value={postedUrl}
                 onChange={(event) => setPostedUrl(event.target.value)}
               />
-              <Button type="submit" disabled={pending}>
+              <Button type="submit" disabled={locked}>
                 Save
               </Button>
               <Button

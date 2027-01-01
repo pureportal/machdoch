@@ -16,6 +16,7 @@ import { MarkdownTextarea } from "./markdown-textarea";
 import { uploadAttachment } from "./attachment-upload";
 import { CloudRequestError, formText } from "./api-client";
 import { api, call, ifMatch, type IssueHistoryEntry } from "@/api/client";
+import { StableText } from "@/components/stable-text";
 import {
   collapseActivity,
   issueChangeEntries,
@@ -24,6 +25,9 @@ import {
 } from "./issue-activity";
 import { PersonAvatar } from "./person-avatar";
 import { RelativeTime } from "./relative-time";
+import { ErrorToast, useToast } from "./toast";
+
+const pageSize = 50;
 
 export function IssueComments({
   issue,
@@ -43,9 +47,9 @@ export function IssueComments({
   const [comments, setComments] = useState(initialComments);
   const [cursor, setCursor] = useState<string | null>(null);
   const [older, setOlder] = useState<string | null>(null);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [pending, setPending] = useState(false);
-  const [error, setError] = useState("");
+  const toast = useToast();
   const [connectionError, setConnectionError] = useState("");
   const [editing, setEditing] = useState<CloudComment | null>(null);
   const [deleting, setDeleting] = useState<CloudComment | null>(null);
@@ -63,7 +67,7 @@ export function IssueComments({
         api.GET("/issues/{issueId}/comments", {
           params: {
             path: { issueId: issue.id },
-            query: { cursor: cursor ?? undefined, limit: 50 },
+            query: { cursor: cursor ?? undefined, limit: pageSize },
           },
           signal,
         }),
@@ -113,6 +117,8 @@ export function IssueComments({
       .catch(() => undefined);
     return () => abort.abort();
   }, [issue.id, comments.length, issue.assigneeId]);
+  const mayHaveOlder =
+    older !== null || (loading && comments.length >= pageSize);
   const rows = useMemo(() => {
     const changes = cursor
       ? []
@@ -150,10 +156,13 @@ export function IssueComments({
                 }),
               )
                 .then(setSubscription)
-                .catch((reason: Error) => setError(reason.message))
+                .catch((reason: Error) => toast(reason.message, "error"))
             }
           >
-            {subscription.subscribed ? "Unsubscribe" : "Subscribe"}
+            <StableText
+              value={subscription.subscribed ? "Unsubscribe" : "Subscribe"}
+              options={["Subscribe", "Unsubscribe"]}
+            />
           </Button>
         )}
         {subscription.subscribers.length > 0 && (
@@ -173,25 +182,29 @@ export function IssueComments({
           </span>
         )}
       </header>
-      {older && (
-        <Button
-          variant="ghost"
-          size="sm"
-          disabled={loading}
-          onClick={() => setCursor(older)}
-        >
-          Older comments
-        </Button>
-      )}
-      {cursor && (
-        <Button
-          variant="ghost"
-          size="sm"
-          disabled={loading}
-          onClick={() => setCursor(null)}
-        >
-          Latest activity
-        </Button>
+      {(mayHaveOlder || cursor) && (
+        <div className="flex flex-wrap gap-2">
+          {mayHaveOlder && (
+            <Button
+              variant="ghost"
+              size="sm"
+              disabled={loading}
+              onClick={() => setCursor(older)}
+            >
+              Older comments
+            </Button>
+          )}
+          {cursor && (
+            <Button
+              variant="ghost"
+              size="sm"
+              disabled={loading}
+              onClick={() => setCursor(null)}
+            >
+              Latest activity
+            </Button>
+          )}
+        </div>
       )}
       <ol className="cloud-activity-list">
         {rows.map((row) =>
@@ -241,16 +254,7 @@ export function IssueComments({
           ),
         )}
       </ol>
-      {error && (
-        <p role="alert" className="cloud-error">
-          {error}
-        </p>
-      )}
-      {connectionError && (
-        <p role="alert" className="cloud-error">
-          {connectionError}
-        </p>
-      )}
+      <ErrorToast message={connectionError} />
       {writable && (
         <form
           className="cloud-comment-composer"
@@ -268,11 +272,10 @@ export function IssueComments({
               "body",
             ).trim();
             if (!body) {
-              setError("Enter a comment.");
+              toast("Enter a comment.", "error");
               return;
             }
             setPending(true);
-            setError("");
             void call(
               api.POST("/issues/{issueId}/comments", {
                 params: { path: { issueId: issue.id } },
@@ -281,11 +284,11 @@ export function IssueComments({
             )
               .then(async ({ agentError }) => {
                 if (draft.current) draft.current.value = "";
-                if (agentError) setError(agentError);
+                if (agentError) toast(agentError, "error");
                 if (cursor) setCursor(null);
                 else await refresh();
               })
-              .catch((reason: Error) => setError(reason.message))
+              .catch((reason: Error) => toast(reason.message, "error"))
               .finally(() => setPending(false));
           }}
         >

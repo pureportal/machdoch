@@ -21,6 +21,13 @@ export interface ClientAccessPolicy {
   agentUsers: readonly string[];
 }
 
+export interface ClientDevice {
+  instanceId: string;
+  displayName: string;
+  status: "online" | "offline" | "revoked";
+  usable: boolean;
+}
+
 export function canUseClient(
   user: ClientUser,
   client: ClientAccessPolicy,

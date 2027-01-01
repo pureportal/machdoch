@@ -1,7 +1,6 @@
 "use client";
 
-import { LoadingState } from "@machdoch/product-ui/loading-state";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { api, call, type CloudLabel } from "@/api/client";
 import { labelColors } from "@/lib/cloud-label-contract";
 import { Plus } from "lucide-react";
@@ -14,6 +13,7 @@ import { Select } from "@/components/ui/select";
 import { formText } from "./api-client";
 import { LabelChip } from "./label-chip";
 import { teamLabels } from "./team-labels";
+import { useToast } from "./toast";
 
 export function LabelManager({
   teamId,
@@ -24,82 +24,70 @@ export function LabelManager({
   teamName: string;
   writable: boolean;
 }) {
-  const [open, setOpen] = useState(false);
-  const [labels, setLabels] = useState<CloudLabel[]>([]);
+  const toast = useToast();
+  const [labels, setLabels] = useState<CloudLabel[] | null>(null);
   const [editing, setEditing] = useState<{ label: CloudLabel | null } | null>(
     null,
   );
-  const [error, setError] = useState("");
-  const [loading, setLoading] = useState(false);
-  const sequence = useRef(0);
-  const refresh = useCallback(
-    async (signal?: AbortSignal) => {
-      const current = ++sequence.current;
-      const result = await teamLabels(teamId, signal);
-      if (current === sequence.current && !signal?.aborted) {
-        setLabels(result);
-        setError("");
-      }
-    },
-    [teamId],
-  );
-  useEffect(() => {
-    if (!open) return;
+  const [opening, setOpening] = useState(false);
+  const request = useRef<AbortController | null>(null);
+  useEffect(() => () => request.current?.abort(), []);
+  function open() {
+    if (request.current) return;
     const controller = new AbortController();
-    setLoading(true);
-    void refresh(controller.signal)
+    request.current = controller;
+    setOpening(true);
+    void teamLabels(teamId, controller.signal)
+      .then((result) => {
+        if (!controller.signal.aborted) setLabels(result);
+      })
       .catch((reason: Error) => {
-        if (!controller.signal.aborted) setError(reason.message);
+        if (!controller.signal.aborted) toast(reason.message, "error");
       })
       .finally(() => {
-        if (!controller.signal.aborted) setLoading(false);
+        if (controller.signal.aborted) return;
+        request.current = null;
+        setOpening(false);
       });
-    return () => {
-      controller.abort();
-      sequence.current++;
-    };
-  }, [open, refresh]);
+  }
   return (
     <>
       <Button
         variant="outline"
         size="sm"
         aria-label={`${writable ? "Edit" : "View"} ${teamName} labels`}
-        onClick={() => setOpen(true)}
+        aria-disabled={opening}
+        aria-busy={opening}
+        onClick={open}
       >
         {writable ? "Edit" : "View"}
       </Button>
-      <Dialog open={open} onOpenChange={setOpen}>
+      <Dialog
+        open={labels !== null}
+        onOpenChange={(open) => !open && setLabels(null)}
+      >
         <DialogContent aria-describedby={undefined}>
           <DialogTitle>{teamName} labels</DialogTitle>
-          {loading && <LoadingState label="Loading labels…" compact />}
-          {error && (
-            <p role="alert" className="cloud-error">
-              {error}
-            </p>
-          )}
-          {!loading && !error && (
-            <div className="cloud-label-list">
-              {labels.length === 0 && (
-                <p className="text-sm text-muted-foreground">No labels yet.</p>
-              )}
-              {labels.map((label) =>
-                writable ? (
-                  <button
-                    key={label.id}
-                    type="button"
-                    aria-label={`Edit label ${label.title}`}
-                    data-archived={label.archived ? "" : undefined}
-                    onClick={() => setEditing({ label })}
-                  >
-                    <LabelChip label={label} />
-                  </button>
-                ) : (
-                  <LabelChip key={label.id} label={label} />
-                ),
-              )}
-            </div>
-          )}
+          <div className="cloud-label-list">
+            {labels?.length === 0 && (
+              <p className="text-sm text-muted-foreground">No labels yet.</p>
+            )}
+            {labels?.map((label) =>
+              writable ? (
+                <button
+                  key={label.id}
+                  type="button"
+                  aria-label={`Edit label ${label.title}`}
+                  data-archived={label.archived ? "" : undefined}
+                  onClick={() => setEditing({ label })}
+                >
+                  <LabelChip label={label} />
+                </button>
+              ) : (
+                <LabelChip key={label.id} label={label} />
+              ),
+            )}
+          </div>
           {writable && (
             <Button
               variant="outline"
@@ -133,7 +121,7 @@ export function LabelManager({
               }),
             );
           else await call(api.POST("/labels", { body: { ...body, teamId } }));
-          await refresh();
+          setLabels(await teamLabels(teamId));
         }}
       >
         <Field label="Name" htmlFor={`label-name-${teamId}`}>

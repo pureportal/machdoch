@@ -10,6 +10,7 @@ import {
   Sparkles,
   X,
 } from "lucide-react";
+import { StableText } from "@/components/stable-text";
 import { maximumChatAttachments } from "@/lib/cloud-attachment-contract";
 import {
   maximumChatContext,
@@ -312,7 +313,12 @@ export function AgentConversation({
               void conversation.loadOlder();
             }}
           >
-            {conversation.loadingOlder ? "Loading…" : "Earlier messages"}
+            <StableText
+              value={
+                conversation.loadingOlder ? "Loading…" : "Earlier messages"
+              }
+              options={["Earlier messages", "Loading…"]}
+            />
           </Button>
         )}
         {!chatId && (
@@ -322,10 +328,10 @@ export function AgentConversation({
             </span>
             <h2>Ask Agent</h2>
             <p>{agentDescription}</p>
-            {writable && (!settings || available) && (
+            {writable && (
               <div
                 className="cloud-agent-suggestions"
-                data-pending={!settings || undefined}
+                data-pending={!available || undefined}
               >
                 {suggestions[pageEntity?.kind ?? "workspace"].map(
                   (question) => (
@@ -393,24 +399,6 @@ export function AgentConversation({
           </button>
         )}
       </div>
-      {(conversation.error || uploadError) && (
-        <p role="alert" className="cloud-error cloud-agent-error">
-          {conversation.error || uploadError}
-        </p>
-      )}
-      {settings && !available && (
-        <p className="cloud-agent-unavailable">
-          No AI providers are available.
-          {canConfigure && (
-            <>
-              {" "}
-              <IntentLink href="/cloud/settings/ai" className="underline">
-                Configure providers
-              </IntentLink>
-            </>
-          )}
-        </p>
-      )}
       <form
         className="cloud-agent-composer"
         data-dragging={dragging || undefined}
@@ -434,6 +422,26 @@ export function AgentConversation({
           attach([...event.dataTransfer.files]);
         }}
       >
+        {conversation.error || uploadError ? (
+          <p role="alert" className="cloud-agent-notice cloud-error">
+            {conversation.error || uploadError}
+          </p>
+        ) : (
+          settings &&
+          !available && (
+            <p className="cloud-agent-notice">
+              No AI providers are available.
+              {canConfigure && (
+                <>
+                  {" "}
+                  <IntentLink href="/cloud/settings/ai" className="underline">
+                    Configure providers
+                  </IntentLink>
+                </>
+              )}
+            </p>
+          )
+        )}
         {files.length > 0 && (
           <ul className="cloud-agent-attachments" aria-label="Attached files">
             {files.map((file) => (

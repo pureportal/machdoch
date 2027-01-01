@@ -1,3 +1,4 @@
+import { ToastProvider } from "@/components/cloud/toast";
 import { requireCloudWorkspace } from "@/server/cloud/page-auth";
 
 export default async function RemoteClientLayout({
@@ -6,5 +7,9 @@ export default async function RemoteClientLayout({
   children: React.ReactNode;
 }) {
   await requireCloudWorkspace();
-  return <div className="cloud-remote-surface">{children}</div>;
+  return (
+    <ToastProvider>
+      <div className="cloud-remote-surface">{children}</div>
+    </ToastProvider>
+  );
 }

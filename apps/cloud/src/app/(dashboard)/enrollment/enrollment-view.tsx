@@ -2,12 +2,15 @@
 
 import { KeyRound } from "lucide-react";
 import { PageHeader } from "@/components/cloud/page-header";
+import { ErrorToast } from "@/components/cloud/toast";
 import { ShowMore } from "@/components/show-more";
 import { EnrollmentKeyForm } from "@/components/enrollment/enrollment-key-form";
 import { useEnrollmentKeys } from "@/components/enrollment/use-enrollment-keys";
+import { StableText } from "@/components/stable-text";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { formatTime } from "@/lib/format";
+import { cn } from "@/lib/utils";
 
 export function EnrollmentView(): React.ReactElement {
   const enrollment = useEnrollmentKeys();
@@ -15,6 +18,7 @@ export function EnrollmentView(): React.ReactElement {
     enrollment;
   return (
     <section>
+      <ErrorToast message={grants.length ? loadError : null} />
       <PageHeader title="Enrollment" />
       <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
         <Card>
@@ -34,25 +38,24 @@ export function EnrollmentView(): React.ReactElement {
               disabled={loading || pending || revoking !== null}
               onClick={() => void reload()}
             >
-              {loadError ? "Retry" : "Refresh"}
+              <StableText
+                value={loadError ? "Retry" : "Refresh"}
+                options={["Refresh", "Retry"]}
+              />
             </Button>
           </CardHeader>
           <CardContent className="grid gap-3">
-            {loadError ? (
-              <p role="alert" className="text-sm text-destructive">
-                {loadError}
-              </p>
-            ) : null}
             {grants.length === 0 ? (
-              !loadError ? (
-                <div
-                  role="status"
-                  className="flex items-center gap-3 rounded-lg bg-muted/40 p-4 text-sm text-muted-foreground"
-                >
-                  <KeyRound className="size-4" aria-hidden="true" />
-                  {loading ? "Loading keys…" : "No unused keys."}
-                </div>
-              ) : null
+              <div
+                role="status"
+                className={cn(
+                  "flex items-center gap-3 rounded-lg bg-muted/40 p-4 text-sm",
+                  loadError ? "text-destructive" : "text-muted-foreground",
+                )}
+              >
+                <KeyRound className="size-4" aria-hidden="true" />
+                {loadError || (loading ? "Loading keys…" : "No unused keys.")}
+              </div>
             ) : (
               grants.map((item) => (
                 <div
@@ -78,7 +81,10 @@ export function EnrollmentView(): React.ReactElement {
                     aria-label={`Revoke key ${item.grantId}`}
                     onClick={() => void revoke(item.grantId)}
                   >
-                    {revoking === item.grantId ? "Revoking…" : "Revoke"}
+                    <StableText
+                      value={revoking === item.grantId ? "Revoking…" : "Revoke"}
+                      options={["Revoke", "Revoking…"]}
+                    />
                   </Button>
                 </div>
               ))

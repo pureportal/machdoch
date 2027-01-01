@@ -2,13 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { api } from "@machdoch/product-ui/fleet-api";
-
-export interface ClientDevice {
-  instanceId: string;
-  displayName: string;
-  status: "online" | "offline" | "revoked";
-  usable: boolean;
-}
+import type { ClientDevice } from "@/lib/client-access";
 
 const refreshMs = 30_000;
 
@@ -25,8 +19,11 @@ export function sortDevices(devices: ClientDevice[]): ClientDevice[] {
     );
 }
 
-export function useClientDevices(enabled: boolean): ClientDevice[] {
-  const [devices, setDevices] = useState<ClientDevice[]>([]);
+export function useClientDevices(
+  enabled: boolean,
+  initial: ClientDevice[] = [],
+): ClientDevice[] {
+  const [devices, setDevices] = useState(() => sortDevices(initial));
   useEffect(() => {
     if (!enabled) {
       setDevices([]);

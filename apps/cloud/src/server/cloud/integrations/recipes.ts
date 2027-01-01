@@ -16,7 +16,11 @@ import {
 } from "@pureportal/host";
 import { automationInputSchema } from "../../../lib/cloud-automation-contract";
 import type { CloudActor } from "../../../lib/cloud-contract";
-import type { CloudRecipe, CloudRecipeApp } from "../../../lib/cloud-recipes";
+import type {
+  CloudRecipe,
+  CloudRecipeApp,
+  CloudRecipeSummary,
+} from "../../../lib/cloud-recipes";
 import { CloudError } from "../access";
 import type { CloudAutomations } from "../automation/automations";
 import { loggedError } from "../logged-error";
@@ -90,6 +94,14 @@ export class CloudRecipes {
     private readonly automations: CloudAutomations,
     private readonly toolSteps: CloudToolSteps,
   ) {}
+
+  catalog(): CloudRecipeSummary[] {
+    return CLOUD_RECIPES.map((recipe) => ({
+      id: recipe.id,
+      name: recipe.name,
+      apps: connectedApps(recipe).map(appName),
+    }));
+  }
 
   async list(actor: CloudActor): Promise<CloudRecipe[]> {
     return this.describe(actor, CLOUD_RECIPES);

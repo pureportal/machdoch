@@ -1,6 +1,5 @@
 "use client";
 
-import { LoadingState } from "@machdoch/product-ui";
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { ArrowLeft, RefreshCw } from "lucide-react";
@@ -13,6 +12,8 @@ import {
 } from "@machdoch/fleet-protocol";
 import { api, jsonBody } from "@machdoch/product-ui/fleet-api";
 import { pollWhileVisible } from "@machdoch/product-ui/view-visibility";
+import { ErrorToast, useToast } from "@/components/cloud/toast";
+import { LoadPanel } from "@/components/load-panel";
 import { Button } from "@/components/ui/button";
 import { RunConfiguration } from "./run-configuration";
 import { ServiceCard } from "./service-card";
@@ -58,7 +59,7 @@ export function RunsView({
   const [statusError, setStatusError] = useState<string | null>(null);
   const [data, setData] = useState<StatusResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
+  const toast = useToast();
   const [pending, setPending] = useState(false);
   const [editing, setEditing] = useState(false);
   const [backend, setBackend] = useState("");
@@ -137,7 +138,6 @@ export function RunsView({
     setEditing(false);
     setError(null);
     setStatusError(null);
-    setNotice(null);
     setBackend("");
     const stop = pollWhileVisible(async () => {
       try {
@@ -166,7 +166,6 @@ export function RunsView({
     busy.current = true;
     setPending(true);
     setError(null);
-    setNotice(null);
     try {
       await operation(controller.signal);
       if (controller.signal.aborted) return false;
@@ -255,7 +254,7 @@ export function RunsView({
       },
     });
     if (await save(document, data.snapshot.revision)) {
-      setNotice("Service saved.");
+      toast("Service saved.");
       return true;
     }
     return false;
@@ -360,13 +359,13 @@ export function RunsView({
             <RefreshCw /> Refresh
           </Button>
         </header>
-        {workspaces.length > 0 ? (
+        {workspaceLoading || workspaces.length > 0 ? (
           <label className="grid min-w-0 gap-2 text-sm font-medium">
             Project
             <select
               className={inputClass}
               value={workspace}
-              disabled={pending || editing}
+              disabled={pending || editing || workspaceLoading}
               onChange={(event) => setWorkspace(event.target.value)}
             >
               {workspaces.map((option) => (
@@ -377,28 +376,7 @@ export function RunsView({
             </select>
           </label>
         ) : null}
-        {visibleError ? (
-          <div
-            role="alert"
-            className="flex min-w-0 flex-wrap items-center gap-3 rounded-lg border border-destructive p-3 text-sm"
-          >
-            <p className="min-w-0 flex-1 [overflow-wrap:anywhere]">
-              {visibleError}
-            </p>
-            <Button
-              variant="outline"
-              disabled={pending || workspaceLoading}
-              onClick={retry}
-            >
-              Retry
-            </Button>
-          </div>
-        ) : null}
-        {notice ? (
-          <p role="status" className="text-sm">
-            {notice}
-          </p>
-        ) : null}
+        <ErrorToast message={data ? visibleError : null} />
         {data ? (
           <>
             <ShowMore>
@@ -499,6 +477,32 @@ export function RunsView({
                 </label>
               </details>
             ) : null}
+            <AddServiceForm
+              key={`add-service-${workspace}`}
+              pending={pending}
+              blocked={editingBlocked}
+              servicesRunning={servicesRunning}
+              onAdd={add}
+            />
+            <RunConfiguration
+              key={workspace}
+              snapshot={data.snapshot}
+              pending={pending}
+              blocked={editingBlocked}
+              servicesRunning={servicesRunning}
+              error={error}
+              onSave={save}
+              onReload={async () => {
+                const snapshot = await refresh(active.current?.signal);
+                if (!snapshot)
+                  throw new Error(
+                    "Configuration could not be loaded. Try again.",
+                  );
+                return snapshot;
+              }}
+              onEditingChange={setEditing}
+              onClearError={() => setError(null)}
+            />
             {data.previews.length ? (
               <section className={cardClass} aria-label="Private previews">
                 <h2 className="font-medium">Private previews</h2>
@@ -538,39 +542,17 @@ export function RunsView({
                 </div>
               </section>
             ) : null}
-            <AddServiceForm
-              key={`add-service-${workspace}`}
-              pending={pending}
-              blocked={editingBlocked}
-              servicesRunning={servicesRunning}
-              onAdd={add}
-            />
-            <RunConfiguration
-              key={workspace}
-              snapshot={data.snapshot}
-              pending={pending}
-              blocked={editingBlocked}
-              servicesRunning={servicesRunning}
-              error={error}
-              onSave={save}
-              onReload={async () => {
-                const snapshot = await refresh(active.current?.signal);
-                if (!snapshot)
-                  throw new Error(
-                    "Configuration could not be loaded. Try again.",
-                  );
-                return snapshot;
-              }}
-              onEditingChange={setEditing}
-              onClearError={() => setError(null)}
-            />
           </>
-        ) : visibleError ? null : !workspaceLoading && !workspace ? (
+        ) : !visibleError && !workspaceLoading && !workspace ? (
           <p role="status" className="text-sm text-muted-foreground">
             No projects.
           </p>
         ) : (
-          <LoadingState label="Loading services…" />
+          <LoadPanel
+            label="Loading services…"
+            error={visibleError}
+            onRetry={retry}
+          />
         )}
       </div>
     </main>

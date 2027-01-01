@@ -4,6 +4,7 @@ import { useState } from "react";
 import type { GitReviewSettings } from "@/lib/cloud-git-contract";
 import { api, call, ifMatch } from "@/api/client";
 import { Switch } from "@/components/ui/switch";
+import { useToast } from "./toast";
 
 type ReviewToggleKey = keyof Omit<GitReviewSettings, "revision">;
 
@@ -37,7 +38,7 @@ export function GitReviewSettingsSection({
   onChanged: () => Promise<void>;
 }) {
   const [pending, setPending] = useState(false);
-  const [error, setError] = useState("");
+  const toast = useToast();
   return (
     <section
       className="cloud-settings-section"
@@ -59,7 +60,6 @@ export function GitReviewSettingsSection({
                   disabled={pending}
                   onClick={() => {
                     setPending(true);
-                    setError("");
                     const { revision, ...toggles } = settings;
                     void call(
                       api.PUT("/git-review-settings", {
@@ -71,7 +71,7 @@ export function GitReviewSettingsSection({
                       }),
                     )
                       .then(onChanged)
-                      .catch((reason: Error) => setError(reason.message))
+                      .catch((reason: Error) => toast(reason.message, "error"))
                       .finally(() => setPending(false));
                   }}
                 />
@@ -80,11 +80,6 @@ export function GitReviewSettingsSection({
           </ul>
         </fieldset>
       ))}
-      {error && (
-        <p role="alert" className="cloud-error">
-          {error}
-        </p>
-      )}
     </section>
   );
 }

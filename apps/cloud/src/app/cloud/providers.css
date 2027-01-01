@@ -65,7 +65,9 @@
 }
 .cloud-sign-in {
   display: grid;
+  align-content: center;
   gap: 16px;
+  min-height: 236px;
   padding-block: 8px;
 }
 .cloud-sign-in > a {

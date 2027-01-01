@@ -11,7 +11,7 @@ import {
 import type { AutomationInput } from "@/lib/cloud-automation-contract";
 import type { CloudWorkspace } from "@/lib/cloud-contract";
 import { actionKinds, triggerKinds } from "./automation-display";
-import { AutomationDescribe } from "./automation-describe";
+import { AutomationDescribe, needsAiProvider } from "./automation-describe";
 import { defaultTrigger } from "./automation-trigger-fields";
 import type { AutomationOptions } from "./use-automation-options";
 
@@ -48,7 +48,7 @@ export function AutomationGallery({
 }) {
   const missing = (template: AutomationTemplate) =>
     template.requires.includes("agent") && !options.models.length
-      ? "Needs an AI provider"
+      ? needsAiProvider
       : template.requires.includes("profile") &&
           !options.profiles.some((profile) => profile.teamId === teamId)
         ? "Needs an execution profile"
@@ -116,8 +116,12 @@ export function AutomationGallery({
           Start from scratch
         </Button>
       </div>
-      {options.models.length > 0 && holderCan(workspace.actor, "ai.chat") && (
-        <AutomationDescribe teamId={teamId} models={options.models} />
+      {holderCan(workspace.actor, "ai.chat") && (
+        <AutomationDescribe
+          teamId={teamId}
+          models={options.models}
+          unavailable={options.loaded && !options.models.length}
+        />
       )}
       {(Object.keys(categoryLabels) as AutomationTemplateCategory[]).map(
         (category) => (
@@ -127,7 +131,7 @@ export function AutomationGallery({
               {automationTemplates
                 .filter((template) => template.category === category)
                 .map((template) => {
-                  const reason = missing(template);
+                  const reason = options.loaded ? missing(template) : null;
                   const trigger = triggerKinds.find(
                     (entry) => entry.kind === template.trigger,
                   );
@@ -146,19 +150,20 @@ export function AutomationGallery({
                     >
                       <Icon size={16} aria-hidden="true" />
                       <span>{template.name}</span>
-                      {reason ? (
-                        <small>{reason}</small>
-                      ) : (
-                        trigger &&
-                        action && (
-                          <small className="cloud-automation-template-flow">
+                      <small className="cloud-automation-template-detail">
+                        {trigger && action && (
+                          <span
+                            className="cloud-automation-template-flow"
+                            aria-hidden={reason ? true : undefined}
+                          >
                             {trigger.label}
                             <ArrowRight size={11} aria-hidden="true" />
                             {action.label}
                             {actions.length > 1 && ` +${actions.length - 1}`}
-                          </small>
-                        )
-                      )}
+                          </span>
+                        )}
+                        {reason && <span>{reason}</span>}
+                      </small>
                     </button>
                   );
                 })}

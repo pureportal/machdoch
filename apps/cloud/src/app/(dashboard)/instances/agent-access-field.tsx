@@ -1,6 +1,7 @@
 "use client";
 
 import { useId, useState } from "react";
+import { FormMessage } from "@/components/form-message";
 import { api, jsonBody } from "@machdoch/product-ui/fleet-api";
 import { Select } from "@/components/ui/select";
 import {
@@ -99,11 +100,7 @@ export function AgentAccessField({
           ))}
         </fieldset>
       ) : null}
-      {error ? (
-        <p role="alert" className="text-sm text-destructive">
-          {error}
-        </p>
-      ) : null}
+      <FormMessage>{error}</FormMessage>
     </div>
   );
 }

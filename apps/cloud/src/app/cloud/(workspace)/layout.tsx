@@ -14,13 +14,15 @@ export default async function WorkspaceLayout({
   children: React.ReactNode;
 }) {
   const { runtime, actor, workspace } = await requireCloudWorkspace();
-  const [unread, views, favorites, triage, sidebar] = await Promise.all([
-    runtime.inbox.unread(actor),
-    runtime.views.list(actor),
-    runtime.favorites.list(actor),
-    runtime.triage.counts(actor),
-    runtime.sidebar.get(actor),
-  ]);
+  const [unread, views, favorites, triage, sidebar, devices] =
+    await Promise.all([
+      runtime.inbox.unread(actor),
+      runtime.views.list(actor),
+      runtime.favorites.list(actor),
+      runtime.triage.counts(actor),
+      runtime.sidebar.get(actor),
+      runtime.clients.devices(actor),
+    ]);
   return (
     <CloudShell
       workspace={workspace}
@@ -29,6 +31,7 @@ export default async function WorkspaceLayout({
       favorites={favorites}
       triage={triage}
       sidebar={sidebar}
+      devices={devices}
     >
       {children}
     </CloudShell>

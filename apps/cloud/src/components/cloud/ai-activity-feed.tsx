@@ -19,6 +19,7 @@ import { Button } from "@/components/ui/button";
 import { IntentLink } from "./intent-link";
 import { PageHeader } from "./page-header";
 import { RelativeTime } from "./relative-time";
+import { ErrorToast } from "./toast";
 import { ViewTabs } from "./view-tabs";
 
 export type AiActivityScope =
@@ -33,6 +34,7 @@ const filterLabels: Record<AiActivityFilter, string> = {
   clients: "Clients",
 };
 const pollMs = 10_000;
+const mimoriiFailure = "Mimorii is not receiving AI activity.";
 const dayFormat = new Intl.DateTimeFormat("en", {
   weekday: "long",
   month: "long",
@@ -208,6 +210,10 @@ export function AiActivityView({
     ...older.filter((entry) => !shown.has(entry.id)),
   ];
   const mimorii = latest.mimorii;
+  const failing = Boolean(mimorii?.enabled && mimorii.failing);
+  const initiallyFailing = Boolean(
+    initial.mimorii?.enabled && initial.mimorii.failing,
+  );
   return (
     <>
       <PageHeader title="AI activity">
@@ -231,9 +237,13 @@ export function AiActivityView({
           </Button>
         )}
       </PageHeader>
-      {mimorii?.enabled && mimorii.failing && (
+      <ErrorToast message={error} />
+      <ErrorToast
+        message={failing && !initiallyFailing ? mimoriiFailure : null}
+      />
+      {initiallyFailing && (
         <p role="alert" className="cloud-error">
-          Mimorii is not receiving AI activity.
+          {mimoriiFailure}
           {admin && (
             <>
               {" "}
@@ -274,11 +284,6 @@ export function AiActivityView({
           </Button>
         </div>
       </div>
-      {error && (
-        <p role="alert" className="cloud-error">
-          {error}
-        </p>
-      )}
       {!entries.length ? (
         <div className="cloud-empty">
           <BrainCircuit aria-hidden="true" />

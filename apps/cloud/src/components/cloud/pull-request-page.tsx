@@ -1,7 +1,6 @@
 "use client";
 
 import { pollWhileVisible } from "@machdoch/product-ui/view-visibility";
-import { LoadingState } from "@machdoch/product-ui/loading-state";
 import { useCallback, useEffect, useState } from "react";
 import type {
   CloudPullRequest,
@@ -11,6 +10,7 @@ import { pullRequestHeader } from "@/lib/pull-request-header";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useAgentPageEntity } from "./agent/agent-shell";
 import { api, call } from "@/api/client";
+import { LoadPanel } from "@/components/load-panel";
 import { PullRequestActions } from "./pull-request-actions";
 import { PullRequestComposer } from "./pull-request-composer";
 import { PullRequestFiles } from "./pull-request-files";
@@ -19,6 +19,7 @@ import { PullRequestHeader } from "./pull-request-header";
 import { PullRequestOverview } from "./pull-request-overview";
 import { PullRequestTimeline } from "./pull-request-timeline";
 import { RelativeTime } from "./relative-time";
+import { ErrorToast } from "./toast";
 
 const pollMs = 30_000;
 const pullRequestTabs = [
@@ -79,22 +80,27 @@ export function PullRequestPage({
   }, [load]);
   const pullRequest = details?.pullRequest ?? initial;
   const guide = useReviewGuide(id, pullRequest.headSha);
-  const showGuide = Boolean(
-    guide.error || guide.state?.enabled || guide.state?.guide,
-  );
+  const showGuide =
+    guide.settled &&
+    (!guide.state || guide.state.enabled || guide.state.guide !== null);
   const activeTab = tab === "walkthrough" && !showGuide ? "conversation" : tab;
+  const settled = guide.settled ? details : null;
   return (
     <>
       <PullRequestHeader
         pullRequest={pullRequest}
-        summary={details && pullRequestHeader(details)}
+        summary={settled && pullRequestHeader(settled)}
       />
-      {error && !details ? (
-        <p role="alert" className="cloud-error">
-          {error}
-        </p>
-      ) : !details ? (
-        <LoadingState label="Loading pull request…" />
+      <ErrorToast message={details ? error : null} />
+      {!settled ? (
+        <LoadPanel
+          label="Loading pull request…"
+          error={details ? null : error}
+          onRetry={() => {
+            setError("");
+            void load();
+          }}
+        />
       ) : (
         <div className="cloud-pull-request-page">
           <Tabs
@@ -106,7 +112,7 @@ export function PullRequestPage({
               <TabsTrigger value="conversation">
                 Conversation
                 <span className="cloud-tab-count">
-                  {details.conversation.length + details.comments.length}
+                  {settled.conversation.length + settled.comments.length}
                 </span>
               </TabsTrigger>
               {showGuide && (
@@ -115,7 +121,7 @@ export function PullRequestPage({
               <TabsTrigger value="commits">
                 Commits
                 <span className="cloud-tab-count">
-                  {details.commits.length}
+                  {settled.commits.length}
                 </span>
               </TabsTrigger>
               <TabsTrigger value="files">
@@ -136,11 +142,11 @@ export function PullRequestPage({
               </TabsTrigger>
             </TabsList>
             <TabsContent value="conversation">
-              <PullRequestTimeline details={details} />
-              {details.canMerge && details.actingAs && (
+              <PullRequestTimeline details={settled} />
+              {settled.canMerge && settled.actingAs && (
                 <PullRequestComposer
                   pullRequestId={pullRequest.id}
-                  actingAs={details.actingAs}
+                  actingAs={settled.actingAs}
                   onPosted={() => void load()}
                 />
               )}
@@ -154,11 +160,11 @@ export function PullRequestPage({
               </TabsContent>
             )}
             <TabsContent value="commits">
-              {!details.commits.length ? (
+              {!settled.commits.length ? (
                 <p className="cloud-pull-request-muted">No commits.</p>
               ) : (
                 <ol className="cloud-pull-request-commits">
-                  {details.commits.map((commit) => (
+                  {settled.commits.map((commit) => (
                     <li key={commit.sha}>
                       <span className="cloud-commit-message">
                         {commit.message.split("\n", 1)[0]}
@@ -190,16 +196,25 @@ export function PullRequestPage({
             </TabsContent>
           </Tabs>
           <aside className="cloud-pull-request-aside" aria-label="Details">
-            <PullRequestOverview details={details} />
-            <PullRequestActions
-              details={details}
-              launch={launch}
-              onFinished={(merged) =>
-                setDetails({ ...details, pullRequest: merged, canMerge: false })
-              }
+            <PullRequestOverview
+              details={settled}
               onUpdated={() => void load()}
-              onRetargeted={(retargeted) =>
-                setDetails({ ...details, pullRequest: retargeted })
+              actions={
+                <PullRequestActions
+                  details={settled}
+                  launch={launch}
+                  onFinished={(merged) =>
+                    setDetails({
+                      ...settled,
+                      pullRequest: merged,
+                      canMerge: false,
+                    })
+                  }
+                  onUpdated={() => void load()}
+                  onRetargeted={(retargeted) =>
+                    setDetails({ ...settled, pullRequest: retargeted })
+                  }
+                />
               }
             />
           </aside>

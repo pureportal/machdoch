@@ -16,6 +16,7 @@ import {
 } from "@/components/ui/dialog";
 import { formatTime } from "@/lib/format";
 import { versionWarning } from "@/lib/product-version";
+import { cn } from "@/lib/utils";
 import { AgentAccessField, type ClientMember } from "./agent-access-field";
 import { clientOwner, type FleetInstance } from "./fleet-overview";
 
@@ -42,6 +43,7 @@ export function DeviceDetails({
     status: "current" | "installing";
     version: string;
   } | null>(null);
+  const updatable = manager && device.remoteUpdate;
   const updateInstalled =
     update?.status === "installing" &&
     device.productVersion === update.version;
@@ -76,17 +78,21 @@ export function DeviceDetails({
                 : formatTime(device.lastSeenAt)}
           </dd>
         </dl>
-        {update ? (
-          <p role="status" className="text-sm text-muted-foreground">
-            {updateInstalled
-              ? `Updated to v${update.version}.`
-              : update.status === "installing"
-                ? `Updating to v${update.version}.`
-                : `v${update.version} is the latest version.`}
-          </p>
-        ) : warning ? (
-          <p role="status" className="text-sm text-destructive">
-            {warning}
+        {updatable || warning ? (
+          <p
+            role="status"
+            className={cn(
+              "min-h-[1lh] text-sm",
+              update ? "text-muted-foreground" : "text-destructive",
+            )}
+          >
+            {update
+              ? updateInstalled
+                ? `Updated to v${update.version}.`
+                : update.status === "installing"
+                  ? `Updating to v${update.version}.`
+                  : `v${update.version} is the latest version.`
+              : warning}
           </p>
         ) : null}
         {manager && !device.ownerUserId && device.status !== "revoked" ? (
@@ -124,12 +130,15 @@ export function DeviceDetails({
               }}
             />
           ) : null}
-          {manager && device.status === "online" && device.remoteUpdate ? (
+          {updatable ? (
             <ConfirmButton
               trigger={
                 <Button
                   variant="outline"
-                  disabled={update?.status === "installing" && !updateInstalled}
+                  disabled={
+                    device.status !== "online" ||
+                    (update?.status === "installing" && !updateInstalled)
+                  }
                 >
                   <Download />
                   Update

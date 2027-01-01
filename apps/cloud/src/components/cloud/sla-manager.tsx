@@ -1,6 +1,5 @@
 "use client";
 
-import { LoadingState } from "@machdoch/product-ui/loading-state";
 import { Plus, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import {
@@ -14,11 +13,13 @@ import { teamLabels } from "./team-labels";
 import { slaDuration, slaPriorities } from "@/lib/issue-sla";
 import { Field } from "@/components/field";
 import { FormDialog } from "@/components/form-dialog";
+import { LoadPanel } from "@/components/load-panel";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { formReference, formText } from "./api-client";
 import { priorityNames } from "./issue-properties";
+import { useToast } from "./toast";
 
 function policyScope(policy: SlaPolicy) {
   return (
@@ -47,6 +48,8 @@ export function SlaSettings({
   const [policies, setPolicies] = useState<SlaPolicy[] | null>(null);
   const [editing, setEditing] = useState<Editing | null>(null);
   const [error, setError] = useState("");
+  const [attempt, setAttempt] = useState(0);
+  const toast = useToast();
   const refresh = useCallback(async (signal?: AbortSignal) => {
     const result = await allPages((cursor) =>
       call(
@@ -56,17 +59,16 @@ export function SlaSettings({
         }),
       ),
     );
-    if (signal?.aborted) return;
-    setPolicies(result);
-    setError("");
+    if (!signal?.aborted) setPolicies(result);
   }, []);
   useEffect(() => {
     const controller = new AbortController();
+    setError("");
     void refresh(controller.signal).catch((reason: Error) => {
       if (!controller.signal.aborted) setError(reason.message);
     });
     return () => controller.abort();
-  }, [refresh]);
+  }, [refresh, attempt]);
   async function remove(policy: SlaPolicy) {
     try {
       await call(
@@ -76,7 +78,7 @@ export function SlaSettings({
       );
       await refresh();
     } catch (reason) {
-      setError((reason as Error).message);
+      toast((reason as Error).message, "error");
     }
   }
   async function create(team: SlaTeam) {
@@ -88,19 +90,21 @@ export function SlaSettings({
         labels: labels.filter((label) => !label.archived),
       });
     } catch (reason) {
-      setError((reason as Error).message);
+      toast((reason as Error).message, "error");
     }
   }
-  if (!policies && !error) return <LoadingState label="Loading SLAs…" />;
+  if (!policies)
+    return (
+      <LoadPanel
+        label="Loading SLAs…"
+        error={error}
+        onRetry={() => setAttempt(attempt + 1)}
+      />
+    );
   return (
     <div className="cloud-settings">
-      {error && (
-        <p role="alert" className="cloud-error">
-          {error}
-        </p>
-      )}
       {teams.map((team) => {
-        const teamPolicies = (policies ?? []).filter(
+        const teamPolicies = policies.filter(
           (policy) => policy.teamId === team.id,
         );
         return (

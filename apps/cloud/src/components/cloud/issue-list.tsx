@@ -21,6 +21,7 @@ import {
 } from "@/lib/issue-filter-model";
 import { Button } from "@/components/ui/button";
 import { api, call } from "@/api/client";
+import { StableText } from "@/components/stable-text";
 import { IntentLink } from "./intent-link";
 import { IssueBoard } from "./issue-board";
 import { IssueBulkBar } from "./issue-bulk-bar";
@@ -324,7 +325,10 @@ export function IssueList({
             disabled={loadingMore}
             onClick={() => void loadMore()}
           >
-            {loadingMore ? "Loading…" : "Load more"}
+            <StableText
+              value={loadingMore ? "Loading…" : "Load more"}
+              options={["Load more", "Loading…"]}
+            />
           </Button>
         </div>
       )}

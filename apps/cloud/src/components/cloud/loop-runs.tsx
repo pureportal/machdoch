@@ -42,8 +42,11 @@ function RunDetailDialog({
     [runId],
   );
   useEffect(() => {
-    void load().catch((reason: Error) => toast(reason.message, "error"));
-  }, [load, toast]);
+    void load().catch((reason: Error) => {
+      toast(reason.message, "error");
+      onClose();
+    });
+  }, [load, toast, onClose]);
   const active = run?.state === "queued" || run?.state === "running";
   useEffect(() => {
     if (!active) return;
@@ -68,7 +71,7 @@ function RunDetailDialog({
   }
 
   return (
-    <Dialog open onOpenChange={(open) => !open && onClose()}>
+    <Dialog open={run !== null} onOpenChange={(open) => !open && onClose()}>
       <DialogContent size="xl" aria-describedby={undefined}>
         <DialogTitle>Run</DialogTitle>
         {run && (
@@ -233,17 +236,20 @@ function RunDetailDialog({
 
 export function LoopRuns({
   loopId,
+  initial,
   owned,
   canAct,
 }: {
   loopId: string;
+  initial: CloudAutomationRun[];
   owned: boolean;
   canAct: boolean;
 }) {
   const toast = useToast();
-  const [runs, setRuns] = useState<CloudAutomationRun[]>([]);
+  const [runs, setRuns] = useState(initial);
   const [openRunId, setOpenRunId] = useState<string | null>(null);
   const [starting, setStarting] = useState(false);
+  const closeRun = useCallback(() => setOpenRunId(null), []);
   const load = useCallback(async () => {
     const page = await call(
       api.GET("/automation-runs", {
@@ -298,7 +304,7 @@ export function LoopRuns({
           runId={openRunId}
           owned={owned}
           canAct={canAct}
-          onClose={() => setOpenRunId(null)}
+          onClose={closeRun}
           onChanged={load}
         />
       )}

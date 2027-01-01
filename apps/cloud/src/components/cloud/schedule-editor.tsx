@@ -14,7 +14,7 @@ import {
 } from "@/lib/cloud-schedule-contract";
 import { Field } from "@/components/field";
 import { FormDialog } from "@/components/form-dialog";
-import { Button } from "@/components/ui/button";
+import { MessageAction } from "@/components/form-message";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
@@ -48,7 +48,7 @@ export function ScheduleEditor({
   const [conflict, setConflict] = useState(false);
   const [loadError, setLoadError] = useState("");
   const [loading, setLoading] = useState(false);
-  const [taskNeedsReview, setTaskNeedsReview] = useState(false);
+  const [taskProblem, setTaskProblem] = useState("");
   const [taskReload, setTaskReload] = useState(0);
   const [workflowReload, setWorkflowReload] = useState(0);
   const [recurrence, setRecurrence] = useState<RecurrenceInput | null>(
@@ -61,6 +61,68 @@ export function ScheduleEditor({
     schedule?.missed ?? "skip",
   );
   const issueOptions = useRef<HTMLDetailsElement | null>(null);
+  const savedAction =
+    current?.action.kind === "run-task" ? current.action : undefined;
+  const profileChanged =
+    savedAction !== undefined &&
+    actionKind === "run-task" &&
+    taskAction?.run.profileId === savedAction.run.profileId &&
+    taskAction.profileRevision !== savedAction.profileRevision;
+  function loadCurrentVersion() {
+    setLoading(true);
+    setLoadError("");
+    void call(
+      api.GET("/schedules/{scheduleId}", {
+        params: { path: { scheduleId: current!.id } },
+      }),
+    )
+      .then((record) => {
+        const next = scheduleFromApi(record);
+        if (next.enabled)
+          throw new Error("The schedule is active. Pause it before editing.");
+        setCurrent(next);
+        setActionKind(next.action.kind);
+        setTaskAction(next.action.kind === "run-task" ? next.action : null);
+        setTeamId(next.teamId);
+        setMissed(next.missed);
+        setRecurrence(next.recurrence);
+        setConflict(false);
+      })
+      .catch((error: Error) => setLoadError(error.message))
+      .finally(() => setLoading(false));
+  }
+  function message() {
+    if (conflict)
+      return (
+        <>
+          {loadError || "The schedule changed. Load it to replace this draft."}{" "}
+          <MessageAction disabled={loading} onClick={loadCurrentVersion}>
+            Load current version
+          </MessageAction>
+        </>
+      );
+    if (taskProblem)
+      return (
+        <>
+          {taskProblem}{" "}
+          <MessageAction
+            onClick={() => {
+              setTaskReload(taskReload + 1);
+              setTaskProblem("");
+            }}
+          >
+            Reload task settings
+          </MessageAction>
+        </>
+      );
+    return (
+      profileChanged && (
+        <span className="text-muted-foreground">
+          The execution profile changed. Review its settings before saving.
+        </span>
+      )
+    );
+  }
   return (
     <FormDialog
       open
@@ -75,8 +137,10 @@ export function ScheduleEditor({
         !recurrence ||
         (actionKind === "run-task" && !taskAction)
       }
+      message={message()}
       onSubmit={async (form) => {
         if (!recurrence || (actionKind === "run-task" && !taskAction)) return;
+        setTaskProblem("");
         const action =
           actionKind === "run-task" && taskAction
             ? taskAction
@@ -122,8 +186,10 @@ export function ScheduleEditor({
             error instanceof CloudRequestError &&
             error.code === "precondition_failed" &&
             current
-          )
+          ) {
             setConflict(true);
+            return false;
+          }
           if (
             error instanceof CloudRequestError &&
             [
@@ -134,8 +200,10 @@ export function ScheduleEditor({
               "acceptance_required",
               "issue_closed",
             ].includes(error.code)
-          )
-            setTaskNeedsReview(true);
+          ) {
+            setTaskProblem(error.message);
+            return false;
+          }
           if (
             error instanceof CloudRequestError &&
             ["invalid_assignee", "invalid_estimate"].includes(error.code) &&
@@ -146,49 +214,6 @@ export function ScheduleEditor({
         }
       }}
     >
-      {conflict && (
-        <div className="grid gap-2">
-          <p role="alert">
-            The schedule changed. Load its current version to replace this
-            draft.
-          </p>
-          <Button
-            type="button"
-            variant="outline"
-            disabled={loading}
-            onClick={() => {
-              setLoading(true);
-              setLoadError("");
-              void call(
-                api.GET("/schedules/{scheduleId}", {
-                  params: { path: { scheduleId: current!.id } },
-                }),
-              )
-                .then((record) => {
-                  const next = scheduleFromApi(record);
-                  if (next.enabled)
-                    throw new Error(
-                      "The schedule is active. Pause it before editing.",
-                    );
-                  setCurrent(next);
-                  setActionKind(next.action.kind);
-                  setTaskAction(
-                    next.action.kind === "run-task" ? next.action : null,
-                  );
-                  setTeamId(next.teamId);
-                  setMissed(next.missed);
-                  setRecurrence(next.recurrence);
-                  setConflict(false);
-                })
-                .catch((error: Error) => setLoadError(error.message))
-                .finally(() => setLoading(false));
-            }}
-          >
-            Load current version
-          </Button>
-          {loadError && <p role="alert">{loadError}</p>}
-        </div>
-      )}
       <div key={current?.revision ?? "new"} className="grid min-w-0 gap-4">
         <Field label="Name" htmlFor="schedule-name">
           <Input
@@ -271,29 +296,13 @@ export function ScheduleEditor({
             />
           </>
         ) : (
-          <div className="grid gap-4">
-            {taskNeedsReview && (
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => {
-                  setTaskReload(taskReload + 1);
-                  setTaskNeedsReview(false);
-                }}
-              >
-                Reload task settings
-              </Button>
-            )}
-            <ScheduleTaskFields
-              workspace={workspace}
-              teamId={teamId}
-              initial={
-                current?.action.kind === "run-task" ? current.action : undefined
-              }
-              onChange={setTaskAction}
-              reloadRevision={taskReload}
-            />
-          </div>
+          <ScheduleTaskFields
+            workspace={workspace}
+            teamId={teamId}
+            initial={savedAction}
+            onChange={setTaskAction}
+            reloadRevision={taskReload}
+          />
         )}
         <ScheduleRecurrence
           waitingForTask={actionKind === "run-task" && !!current?.waitingRunId}

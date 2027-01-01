@@ -14,13 +14,15 @@ import { useToast } from "./toast";
 
 export function IssueCustomerRequests({
   issueId,
+  initial,
   writable,
 }: {
   issueId: string;
+  initial: CustomerRequest[];
   writable: boolean;
 }) {
   const toast = useToast();
-  const [requests, setRequests] = useState<CustomerRequest[]>([]);
+  const [requests, setRequests] = useState(initial);
   const [customers, setCustomers] = useState<Customer[]>([]);
   const load = useCallback(
     (signal?: AbortSignal) =>
@@ -78,7 +80,7 @@ export function IssueCustomerRequests({
       <ul className="cloud-aside-requests">
         {requests.map((request) => (
           <li key={request.id}>
-            {writable && customers.length > 0 ? (
+            {writable ? (
               <Select
                 aria-label={`Customer for ${request.title}`}
                 value={request.customerId ?? ""}
@@ -87,6 +89,14 @@ export function IssueCustomerRequests({
                 }
               >
                 <option value="">{request.requester || "Unknown"}</option>
+                {request.customerId &&
+                  !customers.some(
+                    (customer) => customer.id === request.customerId,
+                  ) && (
+                    <option value={request.customerId}>
+                      {request.customerName}
+                    </option>
+                  )}
                 {customers.map((customer) => (
                   <option key={customer.id} value={customer.id}>
                     {customer.name}

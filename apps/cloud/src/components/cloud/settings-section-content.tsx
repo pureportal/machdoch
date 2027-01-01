@@ -268,6 +268,7 @@ export async function SettingsSectionContent({
     case "integrations":
       return (
         <IntegrationSettings
+          recipes={runtime.integrations.recipes.catalog()}
           manage={holderCan(workspace.actor, "settings.manage")}
         />
       );

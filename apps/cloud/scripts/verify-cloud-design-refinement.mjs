@@ -259,8 +259,9 @@ try {
     exact: true,
   });
   await schedule.getByRole("button", { name: "History", exact: true }).click();
-  await schedule.getByText("No occurrences yet.", { exact: true }).waitFor();
+  await page.getByText("No occurrences yet.", { exact: true }).waitFor();
   await capture("schedule-history-mobile");
+  await page.keyboard.press("Escape");
   await schedule
     .getByRole("button", { name: "Edit schedule", exact: true })
     .click();

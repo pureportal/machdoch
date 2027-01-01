@@ -81,7 +81,7 @@ function ReviewerAvatar({ reviewer }: { reviewer: PullRequestReviewer }) {
 function Signals({ summary }: { summary: PullRequestHeaderSummary }) {
   const CheckIcon = checkIcons[summary.checks.state];
   return (
-    <div className="cloud-pull-request-meta cloud-pull-request-header-signals">
+    <>
       {summary.reviewers.length > 0 && (
         <ul className="cloud-pull-request-reviewers" aria-label="Reviewers">
           {summary.reviewers.map((reviewer) => (
@@ -121,7 +121,7 @@ function Signals({ summary }: { summary: PullRequestHeaderSummary }) {
           Stack {summary.stack.position} of {summary.stack.size}
         </span>
       )}
-    </div>
+    </>
   );
 }
 
@@ -196,7 +196,9 @@ export function PullRequestHeader({
         <span>{pullRequest.repository}</span>
         <RelativeTime value={pullRequest.updatedAt} />
       </div>
-      {summary && <Signals summary={summary} />}
+      <div className="cloud-pull-request-meta cloud-pull-request-header-signals">
+        {summary && <Signals summary={summary} />}
+      </div>
     </div>
   );
 }

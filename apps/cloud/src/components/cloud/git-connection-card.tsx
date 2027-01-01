@@ -17,9 +17,11 @@ import { CopyField } from "@/components/copy-field";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
 import { api, call, ifMatch } from "@/api/client";
+import { StableText } from "@/components/stable-text";
 import { Switch } from "@/components/ui/switch";
 import { GitRepositoryPicker } from "./git-repository-picker";
 import { RelativeTime } from "./relative-time";
+import { useToast } from "./toast";
 
 const webhookEvents: Record<GitProvider, string> = {
   github:
@@ -58,17 +60,16 @@ export function GitConnectionCard({
   const label = gitProviderLabels[connection.provider];
   const [pending, setPending] = useState(false);
   const [disconnecting, setDisconnecting] = useState(false);
-  const [error, setError] = useState("");
+  const toast = useToast();
   const withoutWebhook = connection.repositories.filter(
     (repository) => !repository.webhook,
   );
   const perform = (action: () => Promise<unknown>) => {
     if (pending) return;
     setPending(true);
-    setError("");
     void action()
       .then(onChanged)
-      .catch((reason: Error) => setError(reason.message))
+      .catch((reason: Error) => toast(reason.message, "error"))
       .finally(() => setPending(false));
   };
   const heading = `git-connection-${connection.id}`;
@@ -77,18 +78,29 @@ export function GitConnectionCard({
       <header>
         <div className="min-w-0">
           <h3 id={heading}>{connection.account}</h3>
-          <p>
-            {connection.enabledBy ?? "Former member"} ·{" "}
-            <RelativeTime value={connection.connectedAt} />
-            {connection.apiUrl !== defaultGitApiUrls[connection.provider] &&
-              ` · ${connection.apiUrl}`}
-            {connection.lastDeliveryAt ? (
-              <>
-                {" · Webhook "}
-                <RelativeTime value={connection.lastDeliveryAt} />
-              </>
-            ) : (
-              connection.repositories.length > 0 && " · No webhook deliveries"
+          <p className="relative">
+            <span className={connection.lastError ? "invisible" : undefined}>
+              {connection.enabledBy ?? "Former member"} ·{" "}
+              <RelativeTime value={connection.connectedAt} />
+              {connection.apiUrl !== defaultGitApiUrls[connection.provider] &&
+                ` · ${connection.apiUrl}`}
+              {connection.lastDeliveryAt ? (
+                <>
+                  {" · Webhook "}
+                  <RelativeTime value={connection.lastDeliveryAt} />
+                </>
+              ) : (
+                connection.repositories.length > 0 && " · No webhook deliveries"
+              )}
+            </span>
+            {connection.lastError && (
+              <span
+                role="alert"
+                className="absolute inset-0 truncate text-destructive"
+                title={connection.lastError}
+              >
+                {connection.lastError}
+              </span>
             )}
           </p>
         </div>
@@ -119,7 +131,10 @@ export function GitConnectionCard({
               className="cloud-git-status"
               data-state-kind={connection.lastError ? "error" : "connected"}
             >
-              {connection.lastError ? "Error" : "Connected"}
+              <StableText
+                value={connection.lastError ? "Error" : "Connected"}
+                options={["Connected", "Error"]}
+              />
               <ChevronDown aria-hidden="true" />
             </Button>
           </DropdownMenu.Trigger>
@@ -129,6 +144,11 @@ export function GitConnectionCard({
               align="end"
               sideOffset={4}
             >
+              {connection.lastError && (
+                <DropdownMenu.Label className="max-w-72 px-2 py-1.5 text-xs text-destructive">
+                  {connection.lastError}
+                </DropdownMenu.Label>
+              )}
               {connection.app ? (
                 <DropdownMenu.Item className="cloud-menu-item" asChild>
                   <a
@@ -173,11 +193,6 @@ export function GitConnectionCard({
           </DropdownMenu.Portal>
         </DropdownMenu.Root>
       </header>
-      {connection.lastError && (
-        <p role="alert" className="cloud-error">
-          {connection.lastError}
-        </p>
-      )}
       <ConfirmButton
         open={disconnecting}
         onOpenChange={setDisconnecting}
@@ -302,11 +317,6 @@ export function GitConnectionCard({
             monospace
           />
         </details>
-      )}
-      {error && (
-        <p role="alert" className="cloud-error">
-          {error}
-        </p>
       )}
       <GitRepositoryPicker
         connection={connection}

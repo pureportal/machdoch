@@ -5,6 +5,7 @@ import {
   createContext,
   useCallback,
   useContext,
+  useEffect,
   useMemo,
   useRef,
   useState,
@@ -23,6 +24,14 @@ const visibleMs = { info: 3500, error: 8000 };
 
 export function useToast(): ShowToast {
   return useContext(ToastContext);
+}
+
+export function ErrorToast({ message }: { message: string | null }): null {
+  const toast = useToast();
+  useEffect(() => {
+    if (message) toast(message, "error");
+  }, [message, toast]);
+  return null;
 }
 
 export function ToastProvider({ children }: { children: ReactNode }) {

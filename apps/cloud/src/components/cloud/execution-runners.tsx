@@ -6,14 +6,15 @@ import type {
   ExecutionWorker,
   HostedRunnerStatus,
 } from "@machdoch/fleet-protocol/cloud-execution";
-import { CopyField } from "@/components/copy-field";
 import { Field } from "@/components/field";
 import { FormDialog } from "@/components/form-dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { allPages, api, call } from "@/api/client";
 import { formText } from "./api-client";
+import { SecretDialog } from "./secret-dialog";
 import { Timestamp } from "./timestamp";
+import { ErrorToast } from "./toast";
 
 const hostedStateLabels: Record<HostedRunnerStatus["state"], string> = {
   running: "Running",
@@ -94,7 +95,8 @@ export function ExecutionRunners({ profile }: { profile: ExecutionProfile }) {
           Add runner
         </Button>
       </header>
-      {error && (
+      <ErrorToast message={workers ? error : null} />
+      {!workers && error && (
         <p role="alert" className="cloud-error">
           {error}
         </p>
@@ -151,13 +153,12 @@ export function ExecutionRunners({ profile }: { profile: ExecutionProfile }) {
         </ul>
       )}
       {token && (
-        <div className="cloud-runner-token">
-          <CopyField label="Runner token" value={token} monospace />
-          <Button variant="outline" onClick={() => setToken("")}>
-            Done
-          </Button>
-          <p>Save this token now. It is shown only once.</p>
-        </div>
+        <SecretDialog
+          title="Runner token"
+          note="Save this token now. It is shown only once."
+          values={[{ label: "Token", value: token }]}
+          onClose={() => setToken("")}
+        />
       )}
       <FormDialog
         open={enrolling}
@@ -170,8 +171,8 @@ export function ExecutionRunners({ profile }: { profile: ExecutionProfile }) {
               body: { profileId: profile.id, name: formText(form, "name") },
             }),
           );
-          setToken(result.token);
           await load();
+          setToken(result.token);
         }}
       >
         <Field label="Name" htmlFor="runner-name">
@@ -215,8 +216,8 @@ export function ExecutionRunners({ profile }: { profile: ExecutionProfile }) {
               params: { path: { workerId: rotating.id } },
             }),
           );
-          setToken(result.token);
           await load();
+          setToken(result.token);
         }}
       >
         <p>

@@ -2,7 +2,6 @@
 
 import { pollWhileVisible } from "@machdoch/product-ui/view-visibility";
 import { holderCan } from "@/lib/cloud-permissions";
-import { LoadingState } from "@machdoch/product-ui/loading-state";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Check, Layers, RotateCcw, Eye } from "lucide-react";
 import type { CloudIssue, CloudWorkspace } from "@/lib/cloud-contract";
@@ -14,39 +13,47 @@ import { Field } from "@/components/field";
 import { FormDialog } from "@/components/form-dialog";
 import { PokerVotes } from "./poker-votes";
 import { CloudRequestError, formText } from "./api-client";
+import { ErrorToast, useToast } from "./toast";
+
+export async function latestPokerRound(
+  issueId: string,
+  signal?: AbortSignal,
+): Promise<PokerRound | null> {
+  const rounds = await call(
+    api.GET("/issues/{issueId}/poker-rounds", {
+      params: { path: { issueId }, query: { limit: 1 } },
+      signal,
+    }),
+  );
+  return rounds.items[0] ?? null;
+}
 
 export function PokerPanel({
+  initial,
   issue,
   workspace,
   dirty,
   onDecision,
 }: {
+  initial: PokerRound | null;
   issue: CloudIssue;
   workspace: CloudWorkspace;
   dirty: boolean;
   onDecision: () => Promise<void>;
 }) {
-  const [round, setRound] = useState<PokerRound | null>(null);
+  const [round, setRound] = useState(initial);
   const [pending, setPending] = useState(false);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
+  const toast = useToast();
   const [connectionError, setConnectionError] = useState("");
   const [takingOver, setTakingOver] = useState(false);
   const requestSequence = useRef(0);
   const refresh = useCallback(
     async (signal?: AbortSignal) => {
       const sequence = ++requestSequence.current;
-      const rounds = await call(
-        api.GET("/issues/{issueId}/poker-rounds", {
-          params: { path: { issueId: issue.id }, query: { limit: 1 } },
-          signal,
-        }),
-      );
-      const next = rounds.items[0] ?? null;
+      const next = await latestPokerRound(issue.id, signal);
       if (sequence === requestSequence.current) {
         setRound(next);
         setConnectionError("");
-        setLoading(false);
       }
     },
     [issue.id],
@@ -64,7 +71,6 @@ export function PokerPanel({
         )
           setRound(null);
         setConnectionError((reason as Error).message);
-        setLoading(false);
       }
     }
     const stop = pollWhileVisible(poll, 3000);
@@ -78,12 +84,11 @@ export function PokerPanel({
   async function perform(action: () => Promise<unknown>) {
     if (pending) return;
     setPending(true);
-    setError("");
     try {
       await action();
       await refresh();
     } catch (reason) {
-      setError((reason as Error).message);
+      toast((reason as Error).message, "error");
     } finally {
       setPending(false);
     }
@@ -91,6 +96,12 @@ export function PokerPanel({
   const writable = holderCan(workspace.actor, "issues.edit");
   const facilitator = round?.facilitatorId === workspace.actor.id;
   const active = round?.status === "voting" || round?.status === "revealed";
+  const problem =
+    round &&
+    (connectionError ||
+      (active && round.stale
+        ? "The issue changed. Restart the round before recording an estimate."
+        : ""));
   const unavailable = pending || dirty || Boolean(connectionError);
   const ownVote = round?.votes.find(
     (vote) => vote.userId === workspace.actor.id,
@@ -113,12 +124,17 @@ export function PokerPanel({
           <Layers size={17} aria-hidden="true" />
           {active ? `Round ${round.generation}` : "Planning poker"}
         </h2>
-        {active && (
-          <span className="cloud-poker-phase" role="status">
-            {round.status === "voting" ? "Voting open" : "Votes revealed"}
-          </span>
-        )}
-        {!loading && !active && writable && !issue.archived && (
+        <span
+          className="cloud-poker-phase"
+          role="status"
+          title={problem || undefined}
+          data-error={problem ? "" : undefined}
+        >
+          {problem ||
+            (active &&
+              (round.status === "voting" ? "Voting open" : "Votes revealed"))}
+        </span>
+        {!active && writable && !issue.archived && (
           <Button
             variant="outline"
             disabled={unavailable}
@@ -138,14 +154,9 @@ export function PokerPanel({
           </Button>
         )}
       </header>
-      {loading && <LoadingState label="Loading poker…" compact />}
+      <ErrorToast message={round ? null : connectionError} />
       {round && (
         <>
-          {round.stale && active && (
-            <p role="status" className="cloud-error">
-              The issue changed. Restart the round before recording an estimate.
-            </p>
-          )}
           <div className="cloud-poker-table">
             <div className="cloud-poker-play">
               {round.status === "voting" && (
@@ -304,7 +315,7 @@ export function PokerPanel({
           </div>
         </>
       )}
-      {!loading && !round && !connectionError && (
+      {!round && (
         <div className="cloud-poker-empty">
           <Layers size={28} aria-hidden="true" />
           <p>No round started.</p>
@@ -313,16 +324,6 @@ export function PokerPanel({
       {dirty && writable && (
         <p role="status" className="mt-4 text-muted-foreground">
           Save issue changes to continue planning poker.
-        </p>
-      )}
-      {connectionError && (
-        <p role="alert" className="cloud-error">
-          {connectionError}
-        </p>
-      )}
-      {error && (
-        <p role="alert" className="cloud-error">
-          {error}
         </p>
       )}
       <FormDialog

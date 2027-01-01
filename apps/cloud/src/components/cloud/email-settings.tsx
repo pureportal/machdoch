@@ -9,10 +9,13 @@ import {
 } from "@/api/client";
 import { Field } from "@/components/field";
 import { FormDialog } from "@/components/form-dialog";
+import { LoadPanel } from "@/components/load-panel";
+import { StableText } from "@/components/stable-text";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { CloudRequestError, formText } from "./api-client";
+import { ErrorToast, useToast } from "./toast";
 
 type EmailServer = NonNullable<EmailAdministration["settings"]>;
 const readSettings = (signal?: AbortSignal) =>
@@ -25,14 +28,13 @@ export function EmailSettings({ owner }: { owner: boolean }) {
   );
   const [checking, setChecking] = useState(false);
   const [error, setError] = useState("");
-  const [verified, setVerified] = useState(false);
+  const toast = useToast();
   const [reload, setReload] = useState(0);
   const check = useRef<AbortController | null>(null);
   useEffect(() => () => check.current?.abort(), []);
   useEffect(() => {
     const controller = new AbortController();
     setError("");
-    setVerified(false);
     void readSettings(controller.signal)
       .then((value) => {
         if (!controller.signal.aborted) setData(value);
@@ -45,7 +47,15 @@ export function EmailSettings({ owner }: { owner: boolean }) {
     };
   }, [reload]);
   const settings = data?.settings;
-  if (!owner && !settings && !error) return null;
+  if (!data)
+    return (
+      <LoadPanel
+        label="Loading email settings…"
+        error={error}
+        onRetry={() => setReload((value) => value + 1)}
+      />
+    );
+  if (!owner && !settings) return null;
   return (
     <section
       className="cloud-settings-section"
@@ -56,19 +66,14 @@ export function EmailSettings({ owner }: { owner: boolean }) {
         {owner && (
           <Button
             variant="outline"
-            disabled={!data?.credentialStorageAvailable || checking}
-            aria-busy={!data && !error}
-            onClick={() => setEditing(data?.settings ?? null)}
+            disabled={!data.credentialStorageAvailable || checking}
+            onClick={() => setEditing(settings ?? null)}
           >
-            {!data && !error
-              ? "Loading…"
-              : settings
-                ? "Edit email settings"
-                : "Configure email"}
+            {settings ? "Edit email settings" : "Configure email"}
           </Button>
         )}
       </header>
-      {owner && data && !data.credentialStorageAvailable && (
+      {owner && !data.credentialStorageAvailable && (
         <p>Configure credential storage before adding an email server.</p>
       )}
       {settings && (
@@ -92,8 +97,6 @@ export function EmailSettings({ owner }: { owner: boolean }) {
               const controller = new AbortController();
               check.current = controller;
               setChecking(true);
-              setError("");
-              setVerified(false);
               void call(
                 api.POST("/email-settings/check", {
                   body: {},
@@ -102,10 +105,16 @@ export function EmailSettings({ owner }: { owner: boolean }) {
                 }),
               )
                 .then(() => {
-                  if (!controller.signal.aborted) setVerified(true);
+                  if (!controller.signal.aborted) toast("Connection verified");
                 })
                 .catch((reason: Error) => {
-                  if (!controller.signal.aborted) setError(reason.message);
+                  if (controller.signal.aborted) return;
+                  toast(reason.message, "error");
+                  if (
+                    reason instanceof CloudRequestError &&
+                    reason.code === "precondition_failed"
+                  )
+                    setReload((value) => value + 1);
                 })
                 .finally(() => {
                   if (!controller.signal.aborted) {
@@ -115,24 +124,14 @@ export function EmailSettings({ owner }: { owner: boolean }) {
                 });
             }}
           >
-            {checking ? "Checking…" : "Check connection"}
+            <StableText
+              value={checking ? "Checking…" : "Check connection"}
+              options={["Check connection", "Checking…"]}
+            />
           </Button>
         </>
       )}
-      {verified && <p role="status">Connection verified</p>}
-      {error && (
-        <p role="alert" className="cloud-error">
-          {error}
-        </p>
-      )}
-      {error && (
-        <Button
-          variant="outline"
-          onClick={() => setReload((value) => value + 1)}
-        >
-          Reload email settings
-        </Button>
-      )}
+      <ErrorToast message={error} />
       <FormDialog
         title="Email sign-in"
         submitLabel="Save email settings"
@@ -173,8 +172,6 @@ export function EmailSettings({ owner }: { owner: boolean }) {
             throw reason;
           }
           setData(await readSettings());
-          setVerified(false);
-          setError("");
         }}
       >
         <Field label="Host" htmlFor="email-host">

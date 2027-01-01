@@ -92,9 +92,9 @@ const changeFields = () => ({
   effect: screen.queryByLabelText("Expected effect"),
 });
 
-it("asks for a change reason only after the loop configuration is edited and sends it", async () => {
+it("accepts a change reason only after the loop configuration is edited and sends it", async () => {
   render(<LoopConfigForm loop={loop} options={options} editable />);
-  expect(changeFields().reason).toBeNull();
+  expect(changeFields().reason).toHaveProperty("disabled", true);
 
   fireEvent.change(screen.getByLabelText("Description"), {
     target: { value: "Triage new issues" },
@@ -145,7 +145,7 @@ it("sends the change reason when an existing automation is edited", async () => 
     />,
     { wrapper: ShortcutProvider },
   );
-  expect(changeFields().reason).toBeNull();
+  expect(changeFields().reason).toHaveProperty("disabled", true);
   fireEvent.change(screen.getByLabelText("Name"), {
     target: { value: "Loop v2" },
   });
@@ -412,7 +412,10 @@ it("starts a trial instead of saving when the owner tries the change first", asy
     />,
     { wrapper: ShortcutProvider },
   );
-  expect(screen.queryByLabelText("Try on earlier runs first")).toBeNull();
+  expect(screen.getByLabelText("Try on earlier runs first")).toHaveProperty(
+    "disabled",
+    true,
+  );
   fireEvent.change(screen.getByLabelText("Name"), {
     target: { value: "Loop v2" },
   });

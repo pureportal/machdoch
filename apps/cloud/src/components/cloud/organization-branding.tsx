@@ -14,6 +14,7 @@ import { MachdochLogo } from "@machdoch/product-ui/machdoch-logo";
 import { useState } from "react";
 import { api, call, ifMatch } from "@/api/client";
 import { Field } from "@/components/field";
+import { StableText } from "@/components/stable-text";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import type { CloudOrganization } from "@/lib/cloud-administration-contract";
@@ -412,7 +413,10 @@ export function OrganizationBranding({
             type="submit"
             disabled={saving || missingImage || !dirty || !draft.name.trim()}
           >
-            {saving ? "Saving…" : "Save organization"}
+            <StableText
+              value={saving ? "Saving…" : "Save organization"}
+              options={["Save organization", "Saving…"]}
+            />
           </Button>
         </div>
       )}

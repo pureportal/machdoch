@@ -18,6 +18,7 @@ import {
   Users,
   X,
 } from "lucide-react";
+import { FormMessage } from "@/components/form-message";
 import { CloudMarkdown } from "../cloud-markdown";
 import { agentEntityHref, agentStepSegments } from "@/lib/agent-entity-links";
 import {
@@ -166,6 +167,7 @@ function AgentProgress({
   active: boolean;
 }) {
   const now = useNow(active);
+  const [initiallyOpen] = useState(active);
   if (!turn.startedAt && active)
     return (
       <p className="cloud-agent-progress" role="status">
@@ -195,13 +197,18 @@ function AgentProgress({
       </p>
     );
   return (
-    <details className="cloud-agent-steps" open={active}>
+    <details className="cloud-agent-steps" open={initiallyOpen}>
       <summary className="cloud-agent-progress">
-        {active && (
+        {active ? (
           <LoaderCircle size={13} className="animate-spin" aria-hidden="true" />
+        ) : (
+          <ChevronRight
+            size={13}
+            className="cloud-agent-steps-toggle"
+            aria-hidden="true"
+          />
         )}
         {label}
-        <ChevronRight size={12} aria-hidden="true" />
       </summary>
       <ol>
         {turn.steps.map((step) => (
@@ -384,11 +391,6 @@ function ActionCard({
           ))}
         </dl>
       )}
-      {action.error && (
-        <p className="cloud-error" role="alert">
-          {action.error}
-        </p>
-      )}
       <footer>
         {action.state === "applied" && action.result ? (
           <ActionResult action={action} />
@@ -415,6 +417,7 @@ function ActionCard({
             </>
           )
         )}
+        <FormMessage>{action.error}</FormMessage>
       </footer>
     </section>
   );

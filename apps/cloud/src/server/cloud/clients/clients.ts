@@ -2,6 +2,7 @@ import type { CloudActor } from "../../../lib/cloud-contract";
 import {
   canUseClient,
   type AgentAccess,
+  type ClientDevice,
   type ClientUser,
 } from "../../../lib/client-access";
 import { canOpenSessions } from "../../../lib/fleet-session-routing";
@@ -72,6 +73,22 @@ export class CloudClients {
     return this.database.transaction(async (sql) =>
       clientUserOf(actor, await requireMembership(sql, actor)),
     );
+  }
+
+  async devices(actor: CloudActor): Promise<ClientDevice[]> {
+    const user = await this.clientUser(actor);
+    const { fleetStore, gateways } = getRuntime();
+    return (await fleetStore.listInstances())
+      .filter(
+        (instance) =>
+          instance.revokedAt === null && canUseClient(user, instance),
+      )
+      .map(({ instanceId, displayName }) => ({
+        instanceId,
+        displayName,
+        status: gateways.isOnline(instanceId) ? "online" : "offline",
+        usable: true,
+      }));
   }
 
   async list(

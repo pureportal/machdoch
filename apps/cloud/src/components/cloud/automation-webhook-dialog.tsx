@@ -1,8 +1,7 @@
 "use client";
 
 import type { AutomationWebhook } from "@/lib/cloud-automation-contract";
-import { CopyField } from "@/components/copy-field";
-import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
+import { SecretDialog } from "./secret-dialog";
 
 export function AutomationWebhookDialog({
   webhook,
@@ -12,15 +11,14 @@ export function AutomationWebhookDialog({
   onClose: () => void;
 }) {
   return (
-    <Dialog open onOpenChange={(open) => !open && onClose()}>
-      <DialogContent aria-describedby={undefined}>
-        <DialogTitle>Webhook address</DialogTitle>
-        <p className="text-sm text-muted-foreground">
-          Copy both now. They are shown only once.
-        </p>
-        <CopyField label="POST JSON to" value={webhook.url} monospace />
-        <CopyField label="Signing secret" value={webhook.secret} monospace />
-      </DialogContent>
-    </Dialog>
+    <SecretDialog
+      title="Webhook address"
+      note="Copy both now. They are shown only once."
+      values={[
+        { label: "POST JSON to", value: webhook.url },
+        { label: "Signing secret", value: webhook.secret },
+      ]}
+      onClose={onClose}
+    />
   );
 }

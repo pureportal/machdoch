@@ -8,6 +8,7 @@ import {
   type CloudAiProvider,
   type CloudProviderSettings,
 } from "@machdoch/fleet-protocol/cloud-providers";
+import { StableText } from "@/components/stable-text";
 import { providerLabels } from "@/lib/cloud-provider-presets";
 import { Button } from "@/components/ui/button";
 import { ProviderDialog } from "./provider-form";
@@ -72,10 +73,14 @@ function ProviderRow({
           <Button
             size="sm"
             variant={signedIn ? "outline" : "default"}
+            className={signedIn ? undefined : "border border-primary"}
             disabled={!editable || !login.login}
             onClick={openSignIn}
           >
-            {signedIn ? "Switch account" : "Sign in"}
+            <StableText
+              value={signedIn ? "Switch account" : "Sign in"}
+              options={["Sign in", "Switch account"]}
+            />
           </Button>
         )}
         <ProviderUsage providerId={provider.id} />

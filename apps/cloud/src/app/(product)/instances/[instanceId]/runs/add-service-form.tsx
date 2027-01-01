@@ -1,6 +1,7 @@
 import { Plus } from "lucide-react";
 import { Field } from "@/components/field";
 import { ShowMore } from "@/components/show-more";
+import { StableText } from "@/components/stable-text";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
@@ -78,14 +79,19 @@ export function AddServiceForm({
               </Field>
             </div>
           </ShowMore>
-          {servicesRunning ? (
-            <p className="text-sm text-muted-foreground">
-              Stop running services before changing the configuration.
+          <div className="fleet-form-actions">
+            <Button type="submit" disabled={blocked}>
+              <StableText
+                value={pending ? "Saving…" : "Save service"}
+                options={["Save service", "Saving…"]}
+              />
+            </Button>
+            <p className="min-w-0 flex-1 text-xs leading-[18px] text-muted-foreground">
+              {servicesRunning
+                ? "Stop running services before changing the configuration."
+                : null}
             </p>
-          ) : null}
-          <Button type="submit" className="w-full sm:w-fit" disabled={blocked}>
-            {pending ? "Saving…" : "Save service"}
-          </Button>
+          </div>
         </fieldset>
       </form>
     </details>

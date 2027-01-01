@@ -1,6 +1,5 @@
 "use client";
 
-import { LoadingState } from "@machdoch/product-ui/loading-state";
 import { ArrowDown, ArrowUp, Camera, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ConfirmButton } from "@/components/confirm-button";
@@ -8,6 +7,8 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
 import { api, jsonBody } from "@machdoch/product-ui/fleet-api";
+import { ErrorToast, useToast } from "@/components/cloud/toast";
+import { LoadPanel } from "@/components/load-panel";
 import { formatTime } from "@/lib/format";
 import type {
   SettingsAssignment,
@@ -28,7 +29,7 @@ export function AssignmentsEditor({
   const [assignments, setAssignments] = useState<SettingsAssignment[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [actionError, setActionError] = useState("");
+  const toast = useToast();
   const [pending, setPending] = useState<string | null>(null);
   const submitting = useRef(false);
   const requestId = useRef(0);
@@ -70,12 +71,11 @@ export function AssignmentsEditor({
     onPendingChange(true);
     requestId.current++;
     setPending(instanceId);
-    setActionError("");
     try {
       await action();
       await load();
     } catch (reason) {
-      setActionError(settingsError(reason));
+      toast(settingsError(reason), "error");
     } finally {
       submitting.current = false;
       setPending(null);
@@ -106,21 +106,13 @@ export function AssignmentsEditor({
           Devices on older Machdoch versions only receive the first profile.
         </p>
       </div>
-      {loading ? <LoadingState label="Loading devices…" /> : null}
-      {error ? (
-        <div className="grid justify-items-start gap-3">
-          <p role="alert" className="break-words text-sm text-destructive">
-            {error}
-          </p>
-          <Button variant="outline" onClick={() => void load()}>
-            Retry
-          </Button>
-        </div>
-      ) : null}
-      {actionError ? (
-        <p role="alert" className="break-words text-sm text-destructive">
-          {actionError}
-        </p>
+      <ErrorToast message={assignments.length ? error : null} />
+      {!assignments.length && (loading || error) ? (
+        <LoadPanel
+          label="Loading devices…"
+          error={error}
+          onRetry={() => void load()}
+        />
       ) : null}
       {assignments.map((assignment) => {
         const ids = assignment.layers.map((layer) => layer.profileId);
@@ -203,12 +195,13 @@ export function AssignmentsEditor({
                       </p>
                       <p className="text-xs text-muted-foreground">
                         {layerSummary(layer)}
+                        {layer.syncError ? (
+                          <span className="text-destructive [overflow-wrap:anywhere]">
+                            {" "}
+                            · {layer.syncError}
+                          </span>
+                        ) : null}
                       </p>
-                      {layer.syncError ? (
-                        <p className="break-words text-xs text-destructive [overflow-wrap:anywhere]">
-                          {layer.syncError}
-                        </p>
-                      ) : null}
                     </div>
                     <div className="flex shrink-0 gap-1">
                       <Button

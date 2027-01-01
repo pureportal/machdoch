@@ -92,6 +92,7 @@ function IssuePreview({ entry }: { entry: InboxEntry }) {
         {describeInboxEntry(entry)}
         <RelativeTime value={entry.createdAt} />
       </p>
+      {entry.runState && <TaskState state={entry.runState} />}
       {issue && (
         <>
           <div className="cloud-inbox-preview-properties">
@@ -112,7 +113,6 @@ function IssuePreview({ entry }: { entry: InboxEntry }) {
           )}
         </>
       )}
-      {entry.runState && <TaskState state={entry.runState} />}
       {error && (
         <p role="alert" className="cloud-error">
           {error}
@@ -239,20 +239,19 @@ export function Inbox({ initial }: { initial: InboxEntry[] }) {
         <>
           <header className="cloud-inbox-header">
             <h1>Inbox</h1>
-            {unread > 0 && (
-              <Button
-                variant="ghost"
-                size="icon"
-                aria-label="Mark all read"
-                onClick={() =>
-                  update({ kind: "read-all" }, (current) =>
-                    current.map((entry) => ({ ...entry, read: true })),
-                  )
-                }
-              >
-                <CheckCheck />
-              </Button>
-            )}
+            <Button
+              variant="ghost"
+              size="icon"
+              className={unread ? undefined : "invisible"}
+              aria-label="Mark all read"
+              onClick={() =>
+                update({ kind: "read-all" }, (current) =>
+                  current.map((entry) => ({ ...entry, read: true })),
+                )
+              }
+            >
+              <CheckCheck />
+            </Button>
           </header>
           <ViewTabs
             label="Inbox views"

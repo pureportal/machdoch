@@ -27,7 +27,11 @@ export function ViewTabs<Id extends string>({
           <>
             {tab.icon}
             {tab.label}
-            {!!tab.count && <span>{tab.count}</span>}
+            {tab.count !== undefined && (
+              <span className={tab.count ? undefined : "invisible"}>
+                {tab.count}
+              </span>
+            )}
           </>
         );
         return tab.href ? (

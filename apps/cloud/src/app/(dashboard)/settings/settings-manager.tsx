@@ -1,6 +1,5 @@
 "use client";
 
-import { LoadingState } from "@machdoch/product-ui/loading-state";
 import { Settings2 } from "lucide-react";
 import { useCallback, useReducer, useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -10,6 +9,8 @@ import { Card } from "@/components/ui/card";
 import { Select } from "@/components/ui/select";
 import { PageHeader } from "@/components/cloud/page-header";
 import { SearchField } from "@/components/cloud/search-field";
+import { LoadPanel } from "@/components/load-panel";
+import { StableText } from "@/components/stable-text";
 import { cn } from "@/lib/utils";
 import { CreateProfile } from "./create-profile";
 import { ProfileEditor } from "./profile-editor";
@@ -49,9 +50,14 @@ export function SettingsManager({
           destructive={false}
           trigger={
             <Button variant="outline">
-              {deliveryEnabled
-                ? "Pause profile delivery"
-                : "Enable profile delivery"}
+              <StableText
+                value={
+                  deliveryEnabled
+                    ? "Pause profile delivery"
+                    : "Enable profile delivery"
+                }
+                options={["Pause profile delivery", "Enable profile delivery"]}
+              />
             </Button>
           }
           title={
@@ -78,25 +84,11 @@ export function SettingsManager({
           onCreated={state.acceptProfile}
         />
       </PageHeader>
-      {state.error ? (
-        <div className="flex flex-wrap items-center gap-3">
-          <p role="alert" className="break-words text-sm text-destructive">
-            {state.error}
-          </p>
-          <Button variant="outline" onClick={() => void state.retry()}>
-            Retry
-          </Button>
-        </div>
-      ) : null}
-      <ProposalsQueue
-        profiles={state.profiles}
-        disabled={pending || state.loading}
-        onProfile={state.receiveProfile}
-      />
       <div
         className={cn(
           "grid min-w-0 items-start gap-5",
-          state.profiles.length > 0 && "xl:grid-cols-[200px_minmax(0,1fr)]",
+          (state.loading || state.profiles.length > 0) &&
+            "xl:grid-cols-[200px_minmax(0,1fr)]",
         )}
       >
         {!state.profiles.length ? (
@@ -173,7 +165,14 @@ export function SettingsManager({
             </Card>
           </>
         )}
-        {state.loading ? <LoadingState label="Loading settings…" /> : null}
+        {state.loading || state.error ? (
+          <LoadPanel
+            className="min-h-[70dvh] xl:col-start-2"
+            label="Loading settings…"
+            error={state.error}
+            onRetry={() => void state.retry()}
+          />
+        ) : null}
         {state.profile && state.catalog && generalDraft ? (
           <ProfileEditor
             key={state.profile.profileId}
@@ -196,6 +195,11 @@ export function SettingsManager({
           />
         ) : null}
       </div>
+      <ProposalsQueue
+        profiles={state.profiles}
+        disabled={pending || state.loading}
+        onProfile={state.receiveProfile}
+      />
     </section>
   );
 }

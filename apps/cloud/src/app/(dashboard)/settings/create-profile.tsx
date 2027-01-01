@@ -9,8 +9,17 @@ import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { api, jsonBody } from "@machdoch/product-ui/fleet-api";
 import { FormDialog } from "@/components/form-dialog";
+import { StableText } from "@/components/stable-text";
 import { formatTime } from "@/lib/format";
 import type { EnrollmentDevice, SettingsProfile } from "./types";
+
+const sourceHints = {
+  copy: "Copies the settings a device uploaded. Its values start as defaults that users can change.",
+  empty:
+    "No device has uploaded its settings yet, so the profile starts empty.",
+  failed:
+    "Device settings could not be loaded. You can still start with an empty profile.",
+};
 
 export function CreateProfile({
   disabled,
@@ -77,11 +86,16 @@ export function CreateProfile({
           label="Start from"
           htmlFor="profile-source"
           hint={
-            devicesError
-              ? "Device settings could not be loaded. You can still start with an empty profile."
-              : devices?.length === 0
-                ? "No device has uploaded its settings yet, so the profile starts empty."
-                : "Copies the settings a device uploaded. Its values start as defaults that users can change."
+            <StableText
+              value={
+                devicesError
+                  ? sourceHints.failed
+                  : devices?.length === 0
+                    ? sourceHints.empty
+                    : sourceHints.copy
+              }
+              options={Object.values(sourceHints)}
+            />
           }
         >
           <Select

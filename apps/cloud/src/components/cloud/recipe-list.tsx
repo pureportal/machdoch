@@ -3,7 +3,13 @@
 import { useCallback, useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { api, call } from "@/api/client";
-import type { CloudRecipe, CloudRecipeApp } from "@/lib/cloud-recipes";
+import { StableText } from "@/components/stable-text";
+import type {
+  CloudRecipe,
+  CloudRecipeApp,
+  CloudRecipeSummary,
+} from "@/lib/cloud-recipes";
+import { useToast } from "./toast";
 
 const allowedScopes = ["mcp:read", "mcp:write", "mcp:execute"] as const;
 
@@ -11,16 +17,17 @@ function message(reason: unknown, fallback: string): string {
   return reason instanceof Error ? reason.message : fallback;
 }
 
-function blocker(app: CloudRecipeApp): string {
+function appStatus(app: CloudRecipeApp): string {
   if (app.state === "pending") return `Waits for ${app.name}`;
   if (app.state === "unavailable") return `Can't reach ${app.name}`;
-  return `Connect ${app.name}`;
+  if (app.state === "connect") return `Connect ${app.name}`;
+  return app.name;
 }
 
-export function RecipeList() {
-  const [recipes, setRecipes] = useState<CloudRecipe[] | null>(null);
+export function RecipeList({ catalog }: { catalog: CloudRecipeSummary[] }) {
+  const toast = useToast();
+  const [recipes, setRecipes] = useState<CloudRecipe[]>([]);
   const [pending, setPending] = useState<string | null>(null);
-  const [error, setError] = useState("");
   const load = useCallback(async (signal?: AbortSignal) => {
     const page = await call(
       api.GET("/recipes", {
@@ -34,13 +41,12 @@ export function RecipeList() {
     const controller = new AbortController();
     load(controller.signal).catch((reason: unknown) => {
       if (!controller.signal.aborted)
-        setError(message(reason, "Loading failed."));
+        toast(message(reason, "Loading failed."), "error");
     });
     return () => controller.abort();
-  }, [load]);
+  }, [load, toast]);
   async function toggle(recipe: CloudRecipe) {
     setPending(recipe.id);
-    setError("");
     try {
       const path = { recipeId: recipe.id };
       const updated = await call(
@@ -48,21 +54,17 @@ export function RecipeList() {
           ? api.POST("/recipes/{recipeId}/disable", { params: { path } })
           : api.POST("/recipes/{recipeId}/enable", { params: { path } }),
       );
-      setRecipes(
-        (current) =>
-          current?.map((entry) =>
-            entry.id === updated.id ? updated : entry,
-          ) ?? null,
+      setRecipes((current) =>
+        current.map((entry) => (entry.id === updated.id ? updated : entry)),
       );
     } catch (reason) {
-      setError(message(reason, "Saving failed."));
+      toast(message(reason, "Saving failed."), "error");
     } finally {
       setPending(null);
     }
   }
   async function allow(app: CloudRecipeApp) {
     setPending(app.slug);
-    setError("");
     try {
       const { authorizationUrl } = await call(
         api.POST("/integration-connections/{connectionId}/authorize", {
@@ -72,70 +74,63 @@ export function RecipeList() {
       );
       location.assign(authorizationUrl);
     } catch (reason) {
-      setError(message(reason, "Authorization failed."));
+      toast(message(reason, "Authorization failed."), "error");
       setPending(null);
     }
   }
-  if (!recipes?.length)
-    return error ? (
-      <p role="alert" className="cloud-error">
-        {error}
-      </p>
-    ) : null;
+  if (!catalog.length) return null;
   return (
     <section className="cloud-settings-section">
       <h2>Recipes</h2>
-      {error && (
-        <p role="alert" className="cloud-error">
-          {error}
-        </p>
-      )}
       <div className="cloud-connections">
-        {recipes.map((recipe) => {
-          const blocked = recipe.apps.filter(
-            (app) => app.state !== "connected",
+        {catalog.map((entry) => {
+          const recipe = recipes.find((loaded) => loaded.id === entry.id);
+          const enabled = recipe?.enabled ?? false;
+          const blocked =
+            recipe && !enabled
+              ? recipe.apps.filter((app) => app.state !== "connected")
+              : [];
+          const apps = recipe?.apps.map((app) =>
+            enabled ? app.name : appStatus(app),
           );
           return (
-            <article key={recipe.id}>
+            <article key={entry.id} aria-busy={!recipe}>
               <div>
-                <h3>{recipe.name}</h3>
-                <p>{recipe.apps.map((app) => app.name).join(" · ")}</p>
-                {!recipe.enabled &&
-                  blocked.map((app) =>
-                    app.state === "allow" ? null : (
-                      <p key={app.slug}>{blocker(app)}</p>
-                    ),
-                  )}
+                <h3>{entry.name}</h3>
+                <p>{(apps ?? entry.apps).join(" · ")}</p>
               </div>
-              <div className="cloud-editor-actions">
-                {!recipe.enabled &&
-                  blocked.map((app) =>
-                    app.state === "allow" ? (
-                      <Button
-                        key={app.slug}
-                        variant="outline"
-                        disabled={pending !== null}
-                        onClick={() => void allow(app)}
-                      >
-                        Allow {app.name}
-                      </Button>
-                    ) : null,
-                  )}
+              <div className="cloud-editor-actions sm:flex-row-reverse">
                 <Button
-                  variant={recipe.enabled ? "outline" : "default"}
-                  disabled={
-                    pending !== null || (!recipe.enabled && blocked.length > 0)
-                  }
-                  onClick={() => void toggle(recipe)}
+                  variant={enabled ? "outline" : "default"}
+                  className={enabled ? undefined : "border border-primary"}
+                  disabled={!recipe || pending !== null || blocked.length > 0}
+                  onClick={() => recipe && void toggle(recipe)}
                 >
-                  {pending === recipe.id
-                    ? recipe.enabled
-                      ? "Disabling…"
-                      : "Enabling…"
-                    : recipe.enabled
-                      ? "Disable"
-                      : "Enable"}
+                  <StableText
+                    value={
+                      pending === entry.id
+                        ? enabled
+                          ? "Disabling…"
+                          : "Enabling…"
+                        : enabled
+                          ? "Disable"
+                          : "Enable"
+                    }
+                    options={["Enable", "Enabling…", "Disable", "Disabling…"]}
+                  />
                 </Button>
+                {blocked.map((app) =>
+                  app.state === "allow" ? (
+                    <Button
+                      key={app.slug}
+                      variant="outline"
+                      disabled={pending !== null}
+                      onClick={() => void allow(app)}
+                    >
+                      Allow {app.name}
+                    </Button>
+                  ) : null,
+                )}
               </div>
             </article>
           );

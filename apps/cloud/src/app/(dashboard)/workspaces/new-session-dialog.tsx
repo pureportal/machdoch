@@ -37,6 +37,7 @@ export function NewSessionDialog({
       submitLabel={
         targets.length > 1 ? "Start on least-busy device" : "Start session"
       }
+      submitLabels={["Start on least-busy device", "Start session"]}
       submitDisabled={!targets.length}
       pendingLabel="Starting…"
       onSubmit={() => onStart(targets)}

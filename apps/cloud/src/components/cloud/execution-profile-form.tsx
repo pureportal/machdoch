@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { LoadingState } from "@machdoch/product-ui/loading-state";
 import type { CloudAiProvider } from "@machdoch/fleet-protocol/cloud-providers";
 import {
   clientAgents,
@@ -157,7 +156,10 @@ export function ExecutionProfileForm({
       }}
       title={profile ? "Edit AI setup" : "Set up AI for a project"}
       submitLabel={profile ? "Save" : "Set up"}
-      submitDisabled={!repository || (target !== "client" && !model)}
+      submitDisabled={
+        !repository || detecting || (target !== "client" && !model)
+      }
+      message={error}
       onSubmit={async (form) => {
         const definition = {
           name:
@@ -207,11 +209,6 @@ export function ExecutionProfileForm({
         onSaved();
       }}
     >
-      {error && (
-        <p role="alert" className="cloud-error">
-          {error}
-        </p>
-      )}
       {!profile && !projectId && (
         <Field label="Project" htmlFor="profile-project">
           <Select id="profile-project" name="projectId" required>
@@ -224,29 +221,28 @@ export function ExecutionProfileForm({
         </Field>
       )}
       <Field label="Repository" htmlFor="profile-repository">
-        {repositories === null ? (
-          <LoadingState label="Loading repositories…" />
-        ) : repositories.length ? (
+        {!repositories || repositories.length ? (
           <Select
             id="profile-repository"
             required
+            disabled={!repositories}
             value={repository}
             onChange={(event) => void choose(event.target.value)}
           >
             <option value="" disabled>
-              Choose a repository
+              {repositories ? "Choose a repository" : "Loading repositories…"}
             </option>
             {repository && !selected && (
               <option value={repository}>{repository}</option>
             )}
-            {repositories.map((entry) => (
+            {repositories?.map((entry) => (
               <option key={entry.url} value={entry.url}>
                 {entry.fullName}
               </option>
             ))}
           </Select>
         ) : (
-          <p className="cloud-setup-empty">
+          <p className="cloud-setup-empty flex min-h-9 flex-wrap items-center gap-x-1">
             <IntentLink href="/cloud/settings/git">
               Connect GitHub or GitLab
             </IntentLink>{" "}
@@ -293,11 +289,11 @@ export function ExecutionProfileForm({
           onClick={() => setAutopilot((value) => !value)}
         />
       </div>
-      {detecting ? (
-        <LoadingState label="Finding checks…" />
-      ) : (
-        <ExecutionChecks checks={checks} onChange={setChecks} />
-      )}
+      <ExecutionChecks
+        checks={checks}
+        detecting={detecting}
+        onChange={setChecks}
+      />
       <details className="cloud-setup-more">
         <summary>More options</summary>
         <div className="grid gap-4 pt-4">
@@ -423,7 +419,7 @@ export function ExecutionProfileForm({
         </div>
       </details>
       {profile && <RevisionChangeFields change={change} onChange={setChange} />}
-      {revisions.length > 0 && (
+      {profile && (
         <details className="cloud-setup-more">
           <summary>Revisions</summary>
           <div className="pt-4">

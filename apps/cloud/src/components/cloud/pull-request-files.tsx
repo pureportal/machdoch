@@ -1,11 +1,11 @@
 "use client";
 
 import { gitProviderLabels, type GitProvider } from "@/lib/git-providers";
-import { LoadingState } from "@machdoch/product-ui/loading-state";
 import { useEffect, useState } from "react";
 import { ArrowUpRight } from "lucide-react";
 import type { GitPullRequestFile } from "@/lib/cloud-git-contract";
 import { allPages, api, call } from "@/api/client";
+import { LoadPanel } from "@/components/load-panel";
 
 const expandedFileLimit = 3;
 const statusLetters: Record<string, string> = {
@@ -46,8 +46,10 @@ export function PullRequestFiles({
 }) {
   const [files, setFiles] = useState<GitPullRequestFile[] | null>(null);
   const [error, setError] = useState("");
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     const abort = new AbortController();
+    setError("");
     allPages((cursor) =>
       call(
         api.GET("/pull-requests/{pullRequestId}/files", {
@@ -66,14 +68,15 @@ export function PullRequestFiles({
         if (!abort.signal.aborted) setError(reason.message);
       });
     return () => abort.abort();
-  }, [pullRequestId]);
-  if (error)
+  }, [pullRequestId, attempt]);
+  if (!files)
     return (
-      <p role="alert" className="cloud-error">
-        {error}
-      </p>
+      <LoadPanel
+        label="Loading changed files…"
+        error={error}
+        onRetry={() => setAttempt(attempt + 1)}
+      />
     );
-  if (!files) return <LoadingState label="Loading changed files…" compact />;
   if (!files.length)
     return <p className="cloud-pull-request-loading">No changed files.</p>;
   return (

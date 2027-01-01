@@ -12,9 +12,11 @@ export interface CheckDraft extends ExecutionCheck {
 }
 export function ExecutionChecks({
   checks,
+  detecting,
   onChange,
 }: {
   checks: CheckDraft[];
+  detecting: boolean;
   onChange: (checks: CheckDraft[]) => void;
 }) {
   function update(index: number, change: Partial<ExecutionCheck>) {
@@ -25,7 +27,11 @@ export function ExecutionChecks({
     );
   }
   return (
-    <fieldset className="grid min-w-0 gap-3">
+    <fieldset
+      className="grid min-w-0 gap-3"
+      disabled={detecting}
+      aria-busy={detecting}
+    >
       <legend className="mb-2 font-medium">Checks</legend>
       {checks.map((check, index) => (
         <fieldset

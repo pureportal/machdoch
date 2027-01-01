@@ -11,6 +11,7 @@ import {
   Settings2,
   type LucideIcon,
 } from "lucide-react";
+import type { ClientDevice } from "@/lib/client-access";
 import type { CloudWorkspace } from "@/lib/cloud-contract";
 import {
   favoriteHref,
@@ -26,7 +27,6 @@ import { moveWithin } from "./keyboard/page-focus";
 import { navigationItem, sidebarAccess } from "./navigation";
 import { Section, SidebarLink, useCollapsed } from "./sidebar-parts";
 import { SidebarTeams } from "./sidebar-teams";
-import { useClientDevices } from "./use-client-devices";
 
 const visibleDevices = 6;
 const favoriteIcons: Record<FavoriteKind, LucideIcon> = {
@@ -42,6 +42,7 @@ export function Sidebar({
   favorites,
   triage,
   preferences,
+  devices,
   onNavigate,
   onCustomize,
 }: {
@@ -50,6 +51,7 @@ export function Sidebar({
   favorites: CloudFavorite[];
   triage: Record<string, number>;
   preferences: SidebarPreferences;
+  devices: ClientDevice[];
   onNavigate: () => void;
   onCustomize: () => void;
 }) {
@@ -57,7 +59,6 @@ export function Sidebar({
   const sections = useCollapsed();
   const access = sidebarAccess(workspace);
   const sidebar = resolveSidebar(preferences, access);
-  const devices = useClientDevices(sidebar.sections.devices);
   const teams = workspace.teams.filter(
     (team) => !sidebar.hiddenTeamIds.has(team.id),
   );
@@ -131,7 +132,7 @@ export function Sidebar({
           })}
         </Section>
       )}
-      {devices.length > 0 && (
+      {sidebar.sections.devices && devices.length > 0 && (
         <Section
           label="Clients"
           open={sections.isOpen("devices")}

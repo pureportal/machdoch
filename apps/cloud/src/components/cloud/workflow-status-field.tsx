@@ -8,10 +8,11 @@ import {
 } from "@/lib/cloud-contract";
 import type { CloudTeamWorkflow } from "@/lib/cloud-workflow-contract";
 import { Field } from "@/components/field";
-import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
 import { api, call } from "@/api/client";
+import { MessageAction } from "@/components/form-message";
 import { CloudRequestError, formText } from "./api-client";
+import { useToast } from "./toast";
 
 export function formIssueStatus(form: FormData) {
   const value = formText(form, "status");
@@ -47,7 +48,7 @@ export function WorkflowStatusField({
   );
   const [reloaded, setReloaded] = useState(0);
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState("");
+  const toast = useToast();
   const loadingRef = useRef(false);
   const request = useRef<AbortController | null>(null);
   useEffect(() => () => request.current?.abort(), []);
@@ -55,57 +56,58 @@ export function WorkflowStatusField({
     (status) => !status.archived || status.id === current?.status.id,
   );
   return (
-    <Field label="Status" htmlFor={id}>
-      <Select
-        id={id}
-        name="status"
-        value={value}
-        onChange={(event) => setValue(event.target.value)}
-        required
-        disabled={loading}
-      >
-        <option value="" disabled>
-          Choose status
-        </option>
-        {value &&
-          !choices.some(
-            (status) =>
-              JSON.stringify({ id: status.id, revision: status.revision }) ===
-              value,
-          ) && (
-            <option value={value}>
-              {current?.statusName ?? "Status changed"}
-            </option>
-          )}
-        {issueStates.map((category) => {
-          const group = choices.filter(
-            (status) => status.category === category,
-          );
-          return group.length ? (
-            <optgroup
-              key={category}
-              label={category[0]!.toUpperCase() + category.slice(1)}
-            >
-              {group.map((status) => (
-                <option
-                  key={status.id}
-                  value={JSON.stringify({
-                    id: status.id,
-                    revision: status.revision,
-                  })}
-                >
-                  {status.name}
-                  {status.archived ? " (archived)" : ""}
-                </option>
-              ))}
-            </optgroup>
-          ) : null;
-        })}
-      </Select>
+    <div className="relative">
+      <Field label="Status" htmlFor={id}>
+        <Select
+          id={id}
+          name="status"
+          value={value}
+          onChange={(event) => setValue(event.target.value)}
+          required
+          disabled={loading}
+        >
+          <option value="" disabled>
+            Choose status
+          </option>
+          {value &&
+            !choices.some(
+              (status) =>
+                JSON.stringify({ id: status.id, revision: status.revision }) ===
+                value,
+            ) && (
+              <option value={value}>
+                {current?.statusName ?? "Status changed"}
+              </option>
+            )}
+          {issueStates.map((category) => {
+            const group = choices.filter(
+              (status) => status.category === category,
+            );
+            return group.length ? (
+              <optgroup
+                key={category}
+                label={category[0]!.toUpperCase() + category.slice(1)}
+              >
+                {group.map((status) => (
+                  <option
+                    key={status.id}
+                    value={JSON.stringify({
+                      id: status.id,
+                      revision: status.revision,
+                    })}
+                  >
+                    {status.name}
+                    {status.archived ? " (archived)" : ""}
+                  </option>
+                ))}
+              </optgroup>
+            ) : null;
+          })}
+        </Select>
+      </Field>
       {reloadRequest !== reloaded && (
-        <Button
-          type="button"
-          variant="outline"
+        <MessageAction
+          className="absolute top-0 right-0 text-xs"
           aria-busy={loading}
           aria-disabled={loading}
           onClick={() => {
@@ -114,7 +116,6 @@ export function WorkflowStatusField({
             const controller = new AbortController();
             request.current = controller;
             setLoading(true);
-            setError("");
             void call(
               api.GET("/teams/{teamId}/workflow", {
                 params: { path: { teamId: initial.teamId } },
@@ -128,7 +129,7 @@ export function WorkflowStatusField({
                 setReloaded(reloadRequest);
               })
               .catch((reason: Error) => {
-                if (!controller.signal.aborted) setError(reason.message);
+                if (!controller.signal.aborted) toast(reason.message, "error");
               })
               .finally(() => {
                 if (controller.signal.aborted) return;
@@ -138,14 +139,9 @@ export function WorkflowStatusField({
               });
           }}
         >
-          {loading ? "Loading…" : "Reload statuses"}
-        </Button>
+          Reload statuses
+        </MessageAction>
       )}
-      {error && (
-        <p role="alert" className="cloud-error">
-          {error}
-        </p>
-      )}
-    </Field>
+    </div>
   );
 }

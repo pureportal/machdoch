@@ -9,6 +9,7 @@ import type {
   CloudAutomationRun,
 } from "@/lib/cloud-automation-contract";
 import { api, call } from "@/api/client";
+import { StableText } from "@/components/stable-text";
 import { CloudRequestError } from "./api-client";
 import { PropertyMenu } from "./property-menu";
 import { useToast } from "./toast";
@@ -113,7 +114,10 @@ export function IssueAutomations({
     >
       <Button variant="ghost" size="sm" disabled={running}>
         <Zap />
-        {running ? "Running…" : "Automate"}
+        <StableText
+          value={running ? "Running…" : "Automate"}
+          options={["Automate", "Running…"]}
+        />
       </Button>
     </PropertyMenu>
   );

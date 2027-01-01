@@ -1,6 +1,6 @@
 "use client";
 
-import { Trash2 } from "lucide-react";
+import { Trash2, RotateCcw } from "lucide-react";
 import { Tabs } from "radix-ui";
 import { useRef, useState } from "react";
 import { ConfirmButton } from "@/components/confirm-button";
@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Select } from "@/components/ui/select";
 import { api, ApiError, jsonBody } from "@machdoch/product-ui/fleet-api";
+import { FormMessage } from "@/components/form-message";
 import { AssignmentsEditor } from "./assignments-editor";
 import { EnrollmentSettingsEditor } from "./enrollment-settings-editor";
 import { ContextPacksEditor } from "./context-packs-editor";
@@ -130,44 +131,23 @@ export function ProfileEditor({
           >
             {profile.name}
           </h2>
-          <p className="text-xs text-muted-foreground">
-            Revision {profile.revision}
-          </p>
+          {needsReload ? (
+            <FormMessage className="max-sm:min-h-[2lh]">
+              This profile changed. Reload it before saving.
+            </FormMessage>
+          ) : (
+            <p className="text-xs leading-[18px] text-muted-foreground max-sm:min-h-[2lh]">
+              Revision {profile.revision}
+            </p>
+          )}
         </div>
-        <ConfirmButton
-          trigger={
-            <Button
-              disabled={pending}
-              variant="ghost"
-              size="icon"
-              aria-label={`Delete ${profile.name}`}
-            >
-              <Trash2 />
-            </Button>
-          }
-          title={`Delete ${profile.name}?`}
-          description="Devices it is assigned to stop receiving its settings. Other profiles assigned to them keep applying."
-          actionLabel="Delete profile"
-          onConfirm={async () => {
-            onPendingChange(true);
-            try {
-              await onDelete();
-            } finally {
-              onPendingChange(false);
-            }
-          }}
-        />
-      </div>
-      {needsReload ? (
-        <div className="flex flex-wrap items-center gap-3 border-b border-border p-4">
-          <p role="alert" className="text-sm">
-            This profile changed. Reload it before saving.
-          </p>
+        {needsReload ? (
           <ConfirmButton
             destructive={false}
             trigger={
               <Button variant="outline" disabled={pending}>
-                Reload profile
+                <RotateCcw />
+                <span className="max-sm:sr-only">Reload profile</span>
               </Button>
             }
             title="Reload profile?"
@@ -198,8 +178,31 @@ export function ProfileEditor({
               }
             }}
           />
-        </div>
-      ) : null}
+        ) : null}
+        <ConfirmButton
+          trigger={
+            <Button
+              disabled={pending}
+              variant="ghost"
+              size="icon"
+              aria-label={`Delete ${profile.name}`}
+            >
+              <Trash2 />
+            </Button>
+          }
+          title={`Delete ${profile.name}?`}
+          description="Devices it is assigned to stop receiving its settings. Other profiles assigned to them keep applying."
+          actionLabel="Delete profile"
+          onConfirm={async () => {
+            onPendingChange(true);
+            try {
+              await onDelete();
+            } finally {
+              onPendingChange(false);
+            }
+          }}
+        />
+      </div>
       <Tabs.Root key={reloadCount} value={section} onValueChange={setSection}>
         <div className="border-b p-4 sm:hidden">
           <Select

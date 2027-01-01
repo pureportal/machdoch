@@ -85,7 +85,11 @@ body:has(.cloud-shell, .cloud-auth, .cloud-remote-surface)
   margin: 12px 0;
   overflow-wrap: anywhere;
 }
-.cloud-content :where(p[role="alert"], div[role="alert"]:not(.cloud-empty)) {
+.cloud-content
+  :where(
+    p[role="alert"]:not(.fleet-form-message),
+    div[role="alert"]:not(.cloud-empty)
+  ) {
   padding: 12px 16px;
   border: 1px solid color-mix(in srgb, var(--destructive) 30%, transparent);
   border-radius: 8px;

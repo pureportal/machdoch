@@ -274,16 +274,6 @@
 .cloud-check-grid label:has(input:disabled) {
   color: var(--muted-foreground);
 }
-.cloud-runner-token {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: end;
-  gap: 8px;
-}
-.cloud-runner-token > p {
-  grid-column: 1 / -1;
-  color: var(--muted-foreground);
-}
 .cloud-setup-steps {
   display: grid;
   margin: -8px 0;

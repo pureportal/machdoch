@@ -8,6 +8,7 @@ import { api, call, type PulseJob } from "@/api/client";
 import { maximumPulseProjects } from "@/lib/cloud-pulse-contract";
 import { Field } from "@/components/field";
 import { FormDialog } from "@/components/form-dialog";
+import { StableText } from "@/components/stable-text";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
 import { formText } from "./api-client";
@@ -73,18 +74,25 @@ export function PulseWriter({
     });
     return stop;
   }, [waiting.length, refresh]);
-  if (waiting.length)
-    return (
-      <span className="cloud-pulse-writing" role="status">
-        <LoaderCircle size={14} aria-hidden="true" />
-        Agent is writing…
-      </span>
-    );
+  const writing = waiting.length > 0;
   return (
     <>
-      <Button variant="ghost" size="sm" onClick={() => setOpen(true)}>
-        <Sparkles aria-hidden="true" />
-        {label}
+      <Button
+        variant="ghost"
+        size="sm"
+        aria-busy={writing}
+        disabled={writing}
+        onClick={() => setOpen(true)}
+      >
+        {writing ? (
+          <LoaderCircle className="animate-spin" aria-hidden="true" />
+        ) : (
+          <Sparkles aria-hidden="true" />
+        )}
+        <StableText
+          value={writing ? "Agent is writing…" : label}
+          options={[label, "Agent is writing…"]}
+        />
       </Button>
       <FormDialog
         open={open}
@@ -97,6 +105,11 @@ export function PulseWriter({
         submitLabel="Write"
         pendingLabel="Starting…"
         submitDisabled={!models.choices.length}
+        message={
+          models.loaded &&
+          !models.choices.length &&
+          (models.error || "Add an AI provider to write with Agent.")
+        }
         onSubmit={async (form) => {
           const choice = parseAgentModelValue(formText(form, "model"));
           const selected =
@@ -133,25 +146,19 @@ export function PulseWriter({
           </fieldset>
         )}
         <Field label="Model" htmlFor="pulse-model">
-          {models.loaded && !models.choices.length ? (
-            <p className="cloud-field-note" id="pulse-model">
-              {models.error || "Add an AI provider to write with Agent."}
-            </p>
-          ) : (
-            <Select
-              id="pulse-model"
-              name="model"
-              key={models.preferred}
-              defaultValue={models.preferred}
-              disabled={!models.loaded}
-            >
-              {models.choices.map((choice) => (
-                <option key={choice.value} value={choice.value}>
-                  {choice.label}
-                </option>
-              ))}
-            </Select>
-          )}
+          <Select
+            id="pulse-model"
+            name="model"
+            key={models.preferred}
+            defaultValue={models.preferred}
+            disabled={!models.choices.length}
+          >
+            {models.choices.map((choice) => (
+              <option key={choice.value} value={choice.value}>
+                {choice.label}
+              </option>
+            ))}
+          </Select>
         </Field>
       </FormDialog>
     </>

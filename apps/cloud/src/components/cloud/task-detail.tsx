@@ -24,8 +24,10 @@ import { TaskReport } from "./task-report";
 import { TaskReview } from "./task-review";
 import { TaskChanges } from "./task-changes";
 import { api, call, ifMatch } from "@/api/client";
+import { cn } from "@/lib/utils";
 import { CloudRequestError } from "./api-client";
 import { readRun } from "./execution-client";
+import { ErrorToast } from "./toast";
 
 const activePollMs = 3000;
 const settledPollMs = 30_000;
@@ -37,6 +39,14 @@ function settled(run: RunDetail): boolean {
       ["merged", "closed", "failed", "needs_person", "open"].includes(
         run.delivery.state,
       ))
+  );
+}
+
+function TabCount({ value }: { value: number }) {
+  return (
+    <span className={cn("cloud-tab-count", value === 0 && "invisible")}>
+      {value}
+    </span>
   );
 }
 
@@ -128,7 +138,12 @@ export function TaskDetail({
         <IntentLink href={`/cloud/activity?run=${run.id}`}>
           AI activity <ArrowUpRight size={14} aria-hidden="true" />
         </IntentLink>
+        <p role="status" className="cloud-task-context-notice">
+          {run.contextChanged &&
+            "Planning has changed since this task started."}
+        </p>
       </div>
+      <ErrorToast message={error} />
       <TaskOutcome
         run={run}
         canMerge={holderCan(workspace.actor, "git.act")}
@@ -136,32 +151,17 @@ export function TaskDetail({
         onChanged={refresh}
       />
       <TaskStages run={run} />
-      {run.contextChanged && (
-        <p role="status" className="cloud-error mb-6">
-          Planning has changed since this task started. Review the current{" "}
-          {run.issueId ? "issue" : "project"} before using the result.
-        </p>
-      )}
-      {error && (
-        <p role="alert" className="cloud-error">
-          {error}
-        </p>
-      )}
       <div className="cloud-task-layout">
         <Tabs defaultValue="overview" className="cloud-task-content">
           <TabsList aria-label="Task">
             <TabsTrigger value="overview">Overview</TabsTrigger>
             <TabsTrigger value="changes">
               Changes
-              {run.changes.length > 0 && (
-                <span className="cloud-tab-count">{run.changes.length}</span>
-              )}
+              <TabCount value={run.changes.length} />
             </TabsTrigger>
             <TabsTrigger value="review">
               Review
-              {run.reviews.length > 0 && (
-                <span className="cloud-tab-count">{run.reviews.length}</span>
-              )}
+              <TabCount value={run.reviews.length} />
             </TabsTrigger>
             <TabsTrigger value="activity">Activity</TabsTrigger>
             <TabsTrigger value="files">Files</TabsTrigger>

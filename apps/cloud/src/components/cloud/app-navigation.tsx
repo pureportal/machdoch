@@ -9,6 +9,7 @@ import {
   SquarePen,
   UserRound,
 } from "lucide-react";
+import type { ClientDevice } from "@/lib/client-access";
 import type { CloudWorkspace } from "@/lib/cloud-contract";
 import type { CloudFavorite } from "@/lib/cloud-favorite-contract";
 import type { SidebarPreferences } from "@/lib/cloud-sidebar-contract";
@@ -27,6 +28,7 @@ export interface NavigationData {
   favorites: CloudFavorite[];
   triage: Record<string, number>;
   sidebar: SidebarPreferences;
+  devices: ClientDevice[];
 }
 
 export function AppNavigation({
@@ -35,6 +37,7 @@ export function AppNavigation({
   favorites,
   triage,
   sidebar,
+  devices,
   signingOut,
   onCustomize,
   onSignOut,
@@ -108,6 +111,7 @@ export function AppNavigation({
         favorites={favorites}
         triage={triage}
         preferences={sidebar}
+        devices={devices}
         onNavigate={onNavigate}
         onCustomize={() => {
           onNavigate();

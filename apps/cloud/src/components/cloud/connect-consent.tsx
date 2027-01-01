@@ -1,5 +1,6 @@
 "use client";
 
+import { LoadingState } from "@machdoch/product-ui/loading-state";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import {
@@ -8,6 +9,8 @@ import {
   type AuthorizationRequest,
   type ConnectionScope,
 } from "@/api/client";
+import { FormMessage } from "@/components/form-message";
+import { StableText } from "@/components/stable-text";
 import type { ConnectableOrganization } from "@/server/pureportal/organizations";
 import { connectionTrust, scopeLabels } from "./connection-labels";
 
@@ -66,13 +69,14 @@ export function ConnectConsent({
         {message}
       </p>
     );
-  return request?.status === "ready" ? (
+  if (request?.status !== "ready") return <LoadingState label="Loading…" />;
+  return (
     <Decision
       requestId={requestId}
       request={request}
       organizations={organizations}
     />
-  ) : null;
+  );
 }
 
 function Decision({
@@ -165,11 +169,7 @@ function Decision({
           ))}
         </fieldset>
       )}
-      {error && (
-        <p role="alert" className="cloud-error">
-          {error}
-        </p>
-      )}
+      <FormMessage className="-mt-1 min-h-[2lh]">{error}</FormMessage>
       <div className="cloud-editor-actions">
         <Button
           type="button"
@@ -180,7 +180,10 @@ function Decision({
           {labels.deny}
         </Button>
         <Button type="submit" disabled={pending}>
-          {pending ? labels.pending : labels.allow}
+          <StableText
+            value={pending ? labels.pending : labels.allow}
+            options={[labels.allow, labels.pending]}
+          />
         </Button>
       </div>
     </form>

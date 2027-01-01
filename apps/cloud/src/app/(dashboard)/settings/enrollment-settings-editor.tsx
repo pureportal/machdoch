@@ -2,6 +2,8 @@
 
 import { useEffect, useId, useMemo, useState } from "react";
 import { api } from "@machdoch/product-ui/fleet-api";
+import { FormMessage } from "@/components/form-message";
+import { StableText } from "@/components/stable-text";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -253,37 +255,51 @@ export function EnrollmentSettingsEditor({
             </span>
           </label>
         ))}
-        {loadingDevices ? (
-          <p role="status" className="text-sm text-muted-foreground">
-            Loading devices…
+        {devices.length ? null : devicesError ? (
+          <div className="flex min-h-10 min-w-0 items-center gap-3">
+            <FormMessage className="flex-1">{devicesError}</FormMessage>
+            <Button
+              variant="outline"
+              onClick={() => setDevicesAttempt((value) => value + 1)}
+            >
+              Retry
+            </Button>
+          </div>
+        ) : (
+          <p
+            role="status"
+            className="min-h-10 text-sm text-muted-foreground max-sm:min-h-20"
+          >
+            {loadingDevices
+              ? "Loading devices…"
+              : "No device has uploaded its settings yet. Devices upload them when they connect; under Instances you can request a fresh snapshot."}
           </p>
-        ) : !devices.length && !devicesError ? (
-          <p className="text-sm text-muted-foreground">
-            No device has uploaded its settings yet. Devices upload them when
-            they connect; under Instances you can request a fresh snapshot.
-          </p>
-        ) : null}
+        )}
       </fieldset>
-      <LoadError
-        message={devicesError}
-        disabled={loadingDevices}
-        onRetry={() => setDevicesAttempt((value) => value + 1)}
-      />
-      <LoadError
-        message={failed.join(" ")}
-        disabled={busy}
-        onRetry={() => setDocumentErrors({})}
-      />
-      {loadingDocuments ? (
-        <p role="status" className="text-sm text-muted-foreground">
-          Loading device settings…
-        </p>
-      ) : null}
-      {choicesReset ? (
-        <p role="status" className="text-sm text-muted-foreground">
-          The profile changed, so your conflict choices were reset.
-        </p>
-      ) : null}
+      <div className="-my-2 flex min-h-9 min-w-0 items-center gap-3">
+        {failed.length ? (
+          <>
+            <FormMessage className="max-h-9 flex-1 overflow-y-auto">
+              {failed.join(" ")}
+            </FormMessage>
+            <Button
+              variant="outline"
+              disabled={busy}
+              onClick={() => setDocumentErrors({})}
+            >
+              Retry
+            </Button>
+          </>
+        ) : (
+          <p role="status" className="text-sm text-muted-foreground">
+            {loadingDocuments
+              ? "Loading device settings…"
+              : choicesReset
+                ? "The profile changed, so your conflict choices were reset."
+                : null}
+          </p>
+        )}
+      </div>
       {merge?.additions.length ? (
         <div className="grid gap-2">
           <h4 className="text-sm font-medium">
@@ -355,88 +371,59 @@ export function EnrollmentSettingsEditor({
         </div>
       ) : null}
       {merge ? (
-        <div className="grid justify-items-start gap-2">
-          {!merge.additions.length && !merge.conflicts.length ? (
-            <p className="text-sm">
-              Nothing to merge. The profile already contains these settings.
-            </p>
-          ) : (
-            <>
-              {unresolved.length ? (
-                <p className="text-sm text-muted-foreground">
-                  Choose how to resolve {unresolved.length} conflict
-                  {unresolved.length > 1 ? "s" : ""}.
-                </p>
-              ) : null}
-              {invalidEdits.length ? (
-                <p className="text-sm text-muted-foreground">
-                  Fix the edited version{invalidEdits.length > 1 ? "s" : ""}{" "}
-                  before merging.
-                </p>
-              ) : null}
-              <p className="break-words text-sm [overflow-wrap:anywhere]">
-                This updates every device using {profile.name}.
+        <div className="grid min-w-0 gap-2">
+          <p className="break-words text-sm [overflow-wrap:anywhere]">
+            {!merge.additions.length && !merge.conflicts.length
+              ? "Nothing to merge. The profile already contains these settings."
+              : `This updates every device using ${profile.name}.`}
+          </p>
+          <div className="fleet-form-actions">
+            <Button
+              disabled={
+                busy ||
+                loadingDocuments ||
+                unresolved.length > 0 ||
+                invalidEdits.length > 0 ||
+                !changed
+              }
+              onClick={() => {
+                setSaving(true);
+                setSaveError("");
+                const document = structuredClone(merge.document);
+                // Values added from devices become defaults, not enforcements.
+                if (!profile.document.policy)
+                  document.policy = { enforced: profilePolicy(profile) };
+                void onSave(document, "Merged device settings")
+                  .then(() => {
+                    setSelected([]);
+                    update(() => ({
+                      choices: noChoices,
+                      editErrors: noEditErrors,
+                    }));
+                  })
+                  .catch((cause) => setSaveError(settingsError(cause)))
+                  .finally(() => setSaving(false));
+              }}
+            >
+              <StableText
+                value={saving ? "Merging…" : "Merge settings"}
+                options={["Merge settings", "Merging…"]}
+              />
+            </Button>
+            {saveError ? (
+              <FormMessage>{saveError}</FormMessage>
+            ) : (
+              <p className="min-w-0 flex-1 text-xs leading-[18px] text-muted-foreground">
+                {unresolved.length
+                  ? `Choose how to resolve ${unresolved.length} conflict${unresolved.length > 1 ? "s" : ""}.`
+                  : invalidEdits.length
+                    ? `Fix the edited version${invalidEdits.length > 1 ? "s" : ""} before merging.`
+                    : null}
               </p>
-            </>
-          )}
-          {saveError ? (
-            <p role="alert" className="break-words text-sm text-destructive">
-              {saveError}
-            </p>
-          ) : null}
-          <Button
-            disabled={
-              busy ||
-              loadingDocuments ||
-              unresolved.length > 0 ||
-              invalidEdits.length > 0 ||
-              !changed
-            }
-            onClick={() => {
-              setSaving(true);
-              setSaveError("");
-              const document = structuredClone(merge.document);
-              // Values added from devices become defaults, not enforcements.
-              if (!profile.document.policy)
-                document.policy = { enforced: profilePolicy(profile) };
-              void onSave(document, "Merged device settings")
-                .then(() => {
-                  setSelected([]);
-                  update(() => ({
-                    choices: noChoices,
-                    editErrors: noEditErrors,
-                  }));
-                })
-                .catch((cause) => setSaveError(settingsError(cause)))
-                .finally(() => setSaving(false));
-            }}
-          >
-            {saving ? "Merging…" : "Merge settings"}
-          </Button>
+            )}
+          </div>
         </div>
       ) : null}
-    </div>
-  );
-}
-
-function LoadError({
-  message,
-  disabled,
-  onRetry,
-}: {
-  message: string;
-  disabled: boolean;
-  onRetry: () => void;
-}): React.ReactElement | null {
-  if (!message) return null;
-  return (
-    <div className="grid justify-items-start gap-2">
-      <p role="alert" className="break-words text-sm text-destructive">
-        {message}
-      </p>
-      <Button variant="outline" disabled={disabled} onClick={onRetry}>
-        Retry
-      </Button>
     </div>
   );
 }
@@ -668,16 +655,12 @@ function ItemEditor({
         rows={rows}
         value={String(item[field] ?? "")}
         aria-label={`${title} for ${label}`}
-        aria-describedby={error ? `${id}-error` : undefined}
+        aria-describedby={`${id}-error`}
         onChange={(event) => change(field, event.target.value)}
       />
     </label>
   );
-  const message = error ? (
-    <p id={`${id}-error`} role="alert" className="text-sm text-destructive">
-      {error}
-    </p>
-  ) : null;
+  const message = <FormMessage id={`${id}-error`}>{error}</FormMessage>;
   if (kind === "mcpServer")
     return (
       <div className="grid min-w-0 gap-2">
@@ -688,7 +671,8 @@ function ItemEditor({
             rows={10}
             value={json}
             aria-label={`Server JSON for ${label}`}
-            aria-describedby={error ? `${id}-error` : undefined}
+            aria-describedby={`${id}-error`}
+            aria-invalid={error ? true : undefined}
             onChange={(event) => {
               setJson(event.target.value);
               let parsed: unknown;
@@ -717,7 +701,7 @@ function ItemEditor({
             <Input
               value={String(item.name ?? "")}
               aria-label={`Name for ${label}`}
-              aria-describedby={error ? `${id}-error` : undefined}
+              aria-describedby={`${id}-error`}
               onChange={(event) => change("name", event.target.value)}
             />
           </label>

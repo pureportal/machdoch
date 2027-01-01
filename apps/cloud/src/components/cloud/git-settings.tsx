@@ -21,11 +21,14 @@ import { FormDialog } from "@/components/form-dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { api, call, ifMatch } from "@/api/client";
+import { LoadPanel } from "@/components/load-panel";
 import { CloudRequestError, formText } from "./api-client";
 import { Segmented } from "@/components/ui/segmented";
+import { cn } from "@/lib/utils";
 import { GitConnectionCard } from "./git-connection-card";
 import { GitReviewSettingsSection } from "./git-review-settings";
 import { GitStatusRules } from "./git-status-rules";
+import { ErrorToast } from "./toast";
 
 const tokenHints: Record<GitProvider, string> = {
   github:
@@ -115,7 +118,6 @@ function ProviderSection({
   connections,
   credentialStorageAvailable,
   teams,
-  loading,
   addingTo,
   connectRequested,
   onAddingToChange,
@@ -125,7 +127,6 @@ function ProviderSection({
   connections: GitConnection[];
   credentialStorageAvailable: boolean;
   teams: { id: string; name: string }[];
-  loading: boolean;
   addingTo: string | null;
   connectRequested: boolean;
   onAddingToChange: (connectionId: string | null) => void;
@@ -144,31 +145,32 @@ function ProviderSection({
   const tokenUrl = gitTokenUrl(provider, apiUrl, "connection");
   const app = provider === "github";
   const heading = `${provider}-heading`;
-  const unavailable = loading || !credentialStorageAvailable;
   return (
     <section className="cloud-settings-section" aria-labelledby={heading}>
       <header>
         <h2 id={heading}>{label}</h2>
         <div className="flex flex-wrap gap-2">
           {app && (
-            <Button disabled={unavailable} onClick={() => setCreatingApp(true)}>
+            <Button
+              disabled={!credentialStorageAvailable}
+              onClick={() => setCreatingApp(true)}
+            >
               Connect {label}
             </Button>
           )}
           <Button
             variant={app ? "ghost" : "outline"}
-            disabled={unavailable}
-            aria-busy={loading}
+            disabled={!credentialStorageAvailable}
             onClick={() => setEditing(null)}
           >
-            {loading ? "Loading…" : app ? "Use a token" : `Connect ${label}`}
+            {app ? "Use a token" : `Connect ${label}`}
           </Button>
         </div>
       </header>
       {app && (
         <GitHubAppDialog open={creatingApp} onOpenChange={setCreatingApp} />
       )}
-      {!loading && !credentialStorageAvailable && (
+      {!credentialStorageAvailable && (
         <p>Configure credential storage before connecting {label}.</p>
       )}
       {connections.map((connection) => (
@@ -253,17 +255,15 @@ function ProviderSection({
             autoComplete="off"
             spellCheck={false}
           />
-          {tokenUrl && (
-            <a
-              className="cloud-git-token-link"
-              href={tokenUrl}
-              target="_blank"
-              rel="noreferrer"
-            >
-              Create a token on {label}
-              <ExternalLink size={12} aria-hidden="true" />
-            </a>
-          )}
+          <a
+            className={cn("cloud-git-token-link", !tokenUrl && "invisible")}
+            href={tokenUrl ?? undefined}
+            target="_blank"
+            rel="noreferrer"
+          >
+            Create a token on {label}
+            <ExternalLink size={12} aria-hidden="true" />
+          </a>
         </Field>
         <label className="flex items-center gap-2">
           <input
@@ -367,20 +367,25 @@ export function GitSettings() {
   }, [params, pathname, router]);
   const load = useCallback(async (signal?: AbortSignal) => {
     const value = await call(api.GET("/git-settings", { signal }));
-    if (!signal?.aborted) setData(value);
+    if (signal?.aborted) return;
+    setData(value);
+    setError("");
   }, []);
+  const refresh = useCallback(
+    (signal?: AbortSignal) =>
+      load(signal).catch((reason: Error) => {
+        if (!signal?.aborted) setError(reason.message);
+      }),
+    [load],
+  );
   useEffect(() => {
     const controller = new AbortController();
-    const refresh = () =>
-      load(controller.signal).catch((reason: Error) => {
-        if (!controller.signal.aborted) setError(reason.message);
-      });
-    const stop = pollWhileVisible(() => refresh(), 15_000);
+    const stop = pollWhileVisible(() => refresh(controller.signal), 15_000);
     return () => {
       controller.abort();
       stop();
     };
-  }, [load]);
+  }, [refresh]);
   const opened = useRef(false);
   const fresh = data?.connections.some(
     (connection) =>
@@ -399,40 +404,46 @@ export function GitSettings() {
           {setupError}
         </p>
       )}
-      {gitProviders.map((provider) => (
-        <ProviderSection
-          key={provider}
-          provider={provider}
-          connections={
-            data?.connections.filter(
-              (connection) => connection.provider === provider,
-            ) ?? []
-          }
-          credentialStorageAvailable={data?.credentialStorageAvailable ?? false}
-          teams={data?.automations.map((entry) => entry.team) ?? []}
-          loading={!data && !error}
-          addingTo={addingTo}
-          connectRequested={connectRequested === provider}
-          onAddingToChange={setAddingTo}
-          onChanged={() => load()}
+      {data ? (
+        <>
+          {gitProviders.map((provider) => (
+            <ProviderSection
+              key={provider}
+              provider={provider}
+              connections={data.connections.filter(
+                (connection) => connection.provider === provider,
+              )}
+              credentialStorageAvailable={data.credentialStorageAvailable}
+              teams={data.automations.map((entry) => entry.team)}
+              addingTo={addingTo}
+              connectRequested={connectRequested === provider}
+              onAddingToChange={setAddingTo}
+              onChanged={() => load()}
+            />
+          ))}
+          {data.connections.length > 0 && (
+            <GitReviewSettingsSection
+              settings={data.settings}
+              onChanged={() => load()}
+            />
+          )}
+          {automated && (
+            <GitStatusRules
+              automations={data.automations}
+              onChanged={() => load()}
+            />
+          )}
+          <ErrorToast message={error} />
+        </>
+      ) : (
+        <LoadPanel
+          label="Loading Git settings…"
+          error={error}
+          onRetry={() => {
+            setError("");
+            void refresh();
+          }}
         />
-      ))}
-      {data && data.connections.length > 0 && (
-        <GitReviewSettingsSection
-          settings={data.settings}
-          onChanged={() => load()}
-        />
-      )}
-      {data && automated && (
-        <GitStatusRules
-          automations={data.automations}
-          onChanged={() => load()}
-        />
-      )}
-      {error && (
-        <p role="alert" className="cloud-error">
-          {error}
-        </p>
       )}
     </div>
   );

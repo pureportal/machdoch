@@ -85,17 +85,6 @@
   overflow: hidden;
   field-sizing: content;
 }
-.cloud-markdown-view {
-  position: relative;
-  margin: 0 -10px;
-  padding: 6px 10px;
-  border-radius: 8px;
-  font-size: 14.5px;
-  line-height: 1.7;
-}
-.cloud-markdown-view[data-writable] {
-  cursor: text;
-}
 .cloud-markdown-view[data-writable]:hover {
   background: var(--cloud-subtle);
 }
@@ -136,12 +125,6 @@
 .cloud-markdown-edit:hover {
   background: var(--cloud-hover);
   color: var(--foreground);
-}
-.cloud-markdown-placeholder {
-  justify-self: start;
-  padding: 4px 0;
-  color: var(--muted-foreground);
-  font-size: 14.5px;
 }
 .cloud-markdown-placeholder:hover {
   color: var(--foreground);
@@ -369,6 +352,7 @@
   max-height: calc(100dvh - 24px);
   overflow-y: auto;
   overscroll-behavior: contain;
+  scrollbar-gutter: stable;
   padding-bottom: 56px;
   scrollbar-width: thin;
 }

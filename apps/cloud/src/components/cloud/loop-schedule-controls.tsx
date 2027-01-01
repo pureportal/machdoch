@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import type { CloudWorkspace } from "@/lib/cloud-contract";
 import { holderCan } from "@/lib/cloud-permissions";
 import { api, call } from "@/api/client";
+import { StableText } from "@/components/stable-text";
 import {
   scheduleFromApi,
   type CloudSchedule,
@@ -19,6 +20,7 @@ import {
   type ScheduleTransition,
 } from "./schedule-state-dialog";
 import { Timestamp } from "./timestamp";
+import { useToast } from "./toast";
 
 function scheduleStatus(schedule: CloudSchedule): string {
   if (schedule.archived) return "Archived";
@@ -37,10 +39,10 @@ export function LoopScheduleControls({
   workerAvailable: boolean;
 }) {
   const router = useRouter();
+  const toast = useToast();
   const [editor, setEditor] = useState<CloudSchedule | null>(null);
   const [transition, setTransition] = useState<ScheduleTransition | null>(null);
   const [pending, setPending] = useState(false);
-  const [error, setError] = useState("");
   const returnFocus = useRef<HTMLDivElement>(null);
   const owned =
     schedule.ownerId === workspace.actor.id &&
@@ -55,7 +57,6 @@ export function LoopScheduleControls({
 
   async function openEditor() {
     setPending(true);
-    setError("");
     try {
       const current = scheduleFromApi(
         await call(
@@ -74,10 +75,11 @@ export function LoopScheduleControls({
       }
       setEditor(current);
     } catch (reason) {
-      setError(
+      toast(
         reason instanceof Error
           ? reason.message
           : "The schedule could not be loaded. Try again.",
+        "error",
       );
     } finally {
       setPending(false);
@@ -108,14 +110,17 @@ export function LoopScheduleControls({
               })
             }
           >
-            {schedule.enabled ? "Pause" : "Enable"}
+            <StableText
+              value={schedule.enabled ? "Pause" : "Enable"}
+              options={["Pause", "Enable"]}
+            />
           </Button>
         )}
-        {owned && !schedule.enabled && !schedule.archived && (
+        {owned && !schedule.archived && (
           <Button
             size="sm"
             variant="outline"
-            disabled={pending}
+            disabled={pending || schedule.enabled}
             onClick={() => void openEditor()}
           >
             Edit
@@ -134,12 +139,14 @@ export function LoopScheduleControls({
               })
             }
           >
-            {schedule.archived ? "Restore" : "Archive"}
+            <StableText
+              value={schedule.archived ? "Restore" : "Archive"}
+              options={["Archive", "Restore"]}
+            />
           </Button>
         )}
         <ScheduleHistory id={schedule.id} />
       </div>
-      {error && <p role="alert">{error}</p>}
       {!workerAvailable && schedule.enabled && (
         <p role="alert">
           Scheduled work is delayed. The schedule worker is unavailable.

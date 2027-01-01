@@ -16,6 +16,7 @@ import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { formText } from "./api-client";
 import { api, call } from "@/api/client";
+import { useToast } from "./toast";
 
 type Editing =
   | { kind: "create"; category: ProjectStatusCategory }
@@ -31,7 +32,7 @@ export function ProjectStatusManager({
 }) {
   const router = useRouter();
   const [editing, setEditing] = useState<Editing | null>(null);
-  const [error, setError] = useState("");
+  const toast = useToast();
   async function swap(first: CloudProjectStatus, second: CloudProjectStatus) {
     try {
       await call(
@@ -46,19 +47,13 @@ export function ProjectStatusManager({
           body: { position: first.position },
         }),
       );
-      setError("");
     } catch (reason) {
-      setError((reason as Error).message);
+      toast((reason as Error).message, "error");
     }
     router.refresh();
   }
   return (
     <div className="cloud-settings">
-      {error && (
-        <p role="alert" className="cloud-error">
-          {error}
-        </p>
-      )}
       <section className="cloud-settings-section" aria-label="Statuses">
         {projectStatuses.map((category) => {
           const group = statuses.filter(

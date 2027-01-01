@@ -107,11 +107,14 @@ function PullRequestItem({ pullRequest }: { pullRequest: CloudPullRequest }) {
   );
 }
 
-export function IssuePullRequests({ issueId }: { issueId: string }) {
-  const [activity, setActivity] = useState<CloudIssueGitActivity>({
-    pullRequests: [],
-    commits: [],
-  });
+export function IssuePullRequests({
+  issueId,
+  initial,
+}: {
+  issueId: string;
+  initial: CloudIssueGitActivity;
+}) {
+  const [activity, setActivity] = useState(initial);
   const load = useCallback(
     (signal?: AbortSignal) =>
       call(

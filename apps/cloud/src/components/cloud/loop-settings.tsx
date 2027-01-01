@@ -3,7 +3,6 @@
 import { RefreshCw } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { CopyField } from "@/components/copy-field";
 import { Field } from "@/components/field";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -30,8 +29,11 @@ import {
   rejectionLabels,
 } from "@/lib/loop-labels";
 import { api, call, ifMatch } from "@/api/client";
+import { FormMessage } from "@/components/form-message";
+import { StableText } from "@/components/stable-text";
 import { targetOptions } from "./loop-executor-fields";
 import { RelativeTime } from "./relative-time";
+import { SecretDialog } from "./secret-dialog";
 import { useToast } from "./toast";
 import { useAutomationOptions } from "./use-automation-options";
 
@@ -303,9 +305,14 @@ function LoopSettingsForm({
             ))}
           </fieldset>
         )}
-        {error && <p role="alert">{error}</p>}
-        <div className="cloud-release-actions">
-          <Button type="submit">{pending ? "Saving…" : "Save"}</Button>
+        <div className="fleet-form-actions">
+          <Button type="submit">
+            <StableText
+              value={pending ? "Saving…" : "Save"}
+              options={["Save", "Saving…"]}
+            />
+          </Button>
+          <FormMessage>{error}</FormMessage>
         </div>
       </fieldset>
     </form>
@@ -369,7 +376,10 @@ function LoopSourceList({ sources }: { sources: LoopSourceState[] }) {
               }
             >
               <RefreshCw />
-              {state.configured ? "Rotate secret" : "Create secret"}
+              <StableText
+                value={state.configured ? "Rotate secret" : "Create secret"}
+                options={["Create secret", "Rotate secret"]}
+              />
             </Button>
             <Switch
               checked={state.enabled}
@@ -391,15 +401,14 @@ function LoopSourceList({ sources }: { sources: LoopSourceState[] }) {
         ))}
       </ul>
       {secret && (
-        <div className="grid gap-3" role="status">
-          <CopyField label="URL" value={secret.url} monospace />
-          <CopyField label="Secret" value={secret.secret} monospace />
-          <div className="cloud-release-actions">
-            <Button variant="ghost" onClick={() => setSecret(null)}>
-              Done
-            </Button>
-          </div>
-        </div>
+        <SecretDialog
+          title={loopSourceLabels[secret.source]}
+          values={[
+            { label: "URL", value: secret.url },
+            { label: "Secret", value: secret.secret },
+          ]}
+          onClose={() => setSecret(null)}
+        />
       )}
     </section>
   );

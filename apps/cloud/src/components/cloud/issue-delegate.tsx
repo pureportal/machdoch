@@ -42,14 +42,16 @@ export function IssueDelegate({
       });
     return () => abort.abort();
   }, [toast]);
-  if (issue.aiAssigned) return null;
+  const assignable =
+    !issue.aiAssigned &&
+    !["triage", "complete", "canceled"].includes(issue.state);
   const button = (
-    <Button variant="ghost" size="sm" disabled={!projects}>
+    <Button variant="ghost" size="sm" disabled={!projects || !assignable}>
       <Bot />
       Assign to AI
     </Button>
   );
-  if (!projects) return button;
+  if (!projects || !assignable) return button;
   const assign = () => onAssign({ aiAssigned: true });
   if (issue.projectId && projects.has(issue.projectId))
     return (

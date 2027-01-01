@@ -80,6 +80,7 @@
   overflow: hidden;
 }
 .cloud-agent-panel-header {
+  min-height: 43px;
   display: flex;
   align-items: center;
   gap: 2px;
@@ -121,6 +122,7 @@
   min-height: 0;
   padding: 16px 14px 8px;
   overflow-y: auto;
+  scrollbar-gutter: stable;
   scrollbar-width: thin;
 }
 .cloud-agent-turns {
@@ -182,11 +184,12 @@
   gap: 6px;
   color: var(--muted-foreground);
   font-size: 12px;
+  font-variant-numeric: tabular-nums;
 }
-.cloud-agent-steps > summary > svg:last-child {
+.cloud-agent-steps > summary > .cloud-agent-steps-toggle {
   transition: transform 120ms ease;
 }
-.cloud-agent-steps[open] > summary > svg:last-child {
+.cloud-agent-steps[open] > summary > .cloud-agent-steps-toggle {
   transform: rotate(90deg);
 }
 .cloud-agent-steps ol {
@@ -317,10 +320,12 @@
   display: flex;
   align-items: center;
   gap: 6px;
+  min-height: 36px;
 }
-.cloud-agent-action .cloud-error {
-  margin: 0;
-  font-size: 12px;
+.cloud-agent-action footer > .fleet-form-message {
+  flex: 1 1 0;
+  max-height: 36px;
+  overflow-y: auto;
 }
 .cloud-agent-action-state,
 .cloud-agent-muted {
@@ -344,6 +349,11 @@
   display: flex;
   align-items: center;
   gap: 10px;
+  min-height: 24px;
+}
+.cloud-agent-handoff-timeline {
+  height: 180px;
+  overflow: hidden;
 }
 .cloud-agent-handoff header > span:first-child {
   flex: 1;
@@ -431,15 +441,30 @@
   background: var(--cloud-hover);
   color: var(--foreground);
 }
-.cloud-agent-error,
-.cloud-agent-unavailable {
-  margin: 0 14px 8px;
+.cloud-agent-composer > .cloud-agent-notice {
+  position: absolute;
+  inset: auto -1px calc(100% + 7px);
+  max-height: 96px;
+  margin: 0;
+  padding: 8px 12px;
+  overflow-y: auto;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--card);
   font-size: 12px;
+  overflow-wrap: anywhere;
 }
-.cloud-agent-unavailable {
+.cloud-agent-notice:not(.cloud-error) {
   color: var(--muted-foreground);
 }
+.cloud-agent-conversation:has(.cloud-agent-notice):not(
+    :has(.cloud-agent-welcome)
+  )
+  .cloud-agent-transcript {
+  padding-bottom: 64px;
+}
 .cloud-agent-composer {
+  position: relative;
   display: grid;
   gap: 6px;
   margin: 0 12px 12px;
@@ -572,6 +597,7 @@
   min-height: 0;
   padding: 14px 10px;
   overflow-y: auto;
+  scrollbar-gutter: stable;
   border-right: 1px solid var(--border);
 }
 .cloud-agent-history nav {
@@ -608,6 +634,7 @@
   min-height: 0;
 }
 .cloud-agent-main-header {
+  min-height: 55px;
   padding: 14px 24px;
   border-bottom: 1px solid var(--border);
 }

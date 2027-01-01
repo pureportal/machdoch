@@ -2,12 +2,13 @@
 
 import { Fragment, useEffect, useState } from "react";
 import { FileDiff } from "lucide-react";
-import { LoadingState } from "@machdoch/product-ui/loading-state";
 import type { ReviewFinding } from "@machdoch/fleet-protocol/cloud-delivery";
 import type { DiffFile } from "@/lib/unified-diff";
 import { Button } from "@/components/ui/button";
 import { api, call } from "@/api/client";
+import { LoadPanel } from "@/components/load-panel";
 import { ReviewFindingItem } from "./task-review";
+import { ErrorToast } from "./toast";
 
 const visibleLines = 400;
 const statusLabels: Record<DiffFile["status"], string> = {
@@ -149,14 +150,15 @@ export function TaskChanges({
   findings: ReviewFinding[];
 }) {
   const [diff, setDiff] = useState<{
+    commit: string;
     files: DiffFile[];
     truncated: boolean;
   } | null>(null);
   const [error, setError] = useState("");
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     if (!candidateCommit) return;
     const controller = new AbortController();
-    setDiff(null);
     setError("");
     void call(
       api.GET("/runs/{runId}/changes", {
@@ -165,13 +167,14 @@ export function TaskChanges({
       }),
     )
       .then((result) => {
-        if (!controller.signal.aborted) setDiff(result);
+        if (!controller.signal.aborted)
+          setDiff({ ...result, commit: candidateCommit });
       })
       .catch((reason: unknown) => {
         if (!controller.signal.aborted) setError((reason as Error).message);
       });
     return () => controller.abort();
-  }, [runId, candidateCommit]);
+  }, [runId, candidateCommit, attempt]);
   if (!candidateCommit)
     return (
       <div className="cloud-empty">
@@ -179,22 +182,24 @@ export function TaskChanges({
         <p>Changes appear here once the AI has a candidate.</p>
       </div>
     );
-  if (error)
+  if (!diff)
     return (
-      <p role="alert" className="cloud-error">
-        {error}
-      </p>
+      <LoadPanel
+        label="Loading changes…"
+        error={error}
+        onRetry={() => setAttempt(attempt + 1)}
+      />
     );
-  if (!diff) return <LoadingState label="Loading changes…" />;
   const additions = diff.files.reduce((sum, file) => sum + file.additions, 0);
   const deletions = diff.files.reduce((sum, file) => sum + file.deletions, 0);
   return (
     <div className="cloud-diff">
+      <ErrorToast message={error} />
       <p className="cloud-diff-summary">
         {diff.files.length} {diff.files.length === 1 ? "file" : "files"} changed
         <span data-kind="addition">+{additions.toLocaleString()}</span>
         <span data-kind="deletion">−{deletions.toLocaleString()}</span>
-        <code>{candidateCommit.slice(0, 7)}</code>
+        <code>{diff.commit.slice(0, 7)}</code>
       </p>
       {diff.truncated && (
         <p className="cloud-task-notice">

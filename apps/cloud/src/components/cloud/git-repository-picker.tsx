@@ -68,6 +68,7 @@ export function GitRepositoryPicker({
       open={open}
       onOpenChange={onOpenChange}
       submitDisabled={!options.length}
+      message={error}
       onSubmit={async (form) => {
         await call(
           api.POST("/git-connections/{connectionId}/repositories", {
@@ -78,31 +79,26 @@ export function GitRepositoryPicker({
         await onAdded();
       }}
     >
-      {error ? (
-        <p role="alert" className="cloud-error">
-          {error}
-        </p>
-      ) : available && !options.length ? (
-        <p>
-          {connection.app
-            ? "Every installed repository is added."
-            : "No other repository is available to this token."}
-        </p>
-      ) : (
-        <Field label="Repository" htmlFor={id}>
-          <Select id={id} name="fullName" required disabled={!available}>
-            {available ? (
-              options.map((repository) => (
-                <option key={repository.fullName} value={repository.fullName}>
-                  {repository.fullName}
-                </option>
-              ))
-            ) : (
-              <option>Loading…</option>
-            )}
-          </Select>
-        </Field>
-      )}
+      <Field
+        label="Repository"
+        htmlFor={id}
+        hint={
+          !available || options.length
+            ? ""
+            : connection.app
+              ? "Every installed repository is added."
+              : "No other repository is available to this token."
+        }
+      >
+        <Select id={id} name="fullName" required disabled={!options.length}>
+          {!available && !error && <option>Loading…</option>}
+          {options.map((repository) => (
+            <option key={repository.fullName} value={repository.fullName}>
+              {repository.fullName}
+            </option>
+          ))}
+        </Select>
+      </Field>
       {connection.app && (
         <a
           className="cloud-git-token-link"

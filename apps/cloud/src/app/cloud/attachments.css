@@ -87,7 +87,7 @@
   align-items: center;
   justify-content: center;
   gap: 8px;
-  min-height: 140px;
+  min-height: 153px;
   color: var(--muted-foreground);
   font-size: 12px;
 }
@@ -171,7 +171,11 @@
 }
 .cloud-agent-answer .app-markdown-image,
 .cloud-agent-action .app-markdown-image {
-  max-height: 360px;
+  display: inline-block;
+  max-width: 100%;
+  height: min(45dvh, 18rem);
+  object-fit: scale-down;
+  object-position: left center;
   border-radius: 8px;
 }
 .cloud-agent-prompt .cloud-agent-attachments {

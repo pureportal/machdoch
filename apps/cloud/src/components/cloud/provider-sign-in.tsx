@@ -11,6 +11,8 @@ import { CircleCheck, ExternalLink, LoaderCircle } from "lucide-react";
 import type { CloudCliLogin } from "@machdoch/fleet-protocol/cloud-providers";
 import { CopyField } from "@/components/copy-field";
 import { Field } from "@/components/field";
+import { FormMessage } from "@/components/form-message";
+import { StableText } from "@/components/stable-text";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -95,6 +97,7 @@ export function CliSignInDialog({
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
   const waiting = login?.state === "waiting";
+  const signedIn = login?.state === "signed_in";
   useEffect(() => {
     if (!waiting) return;
     const timer = setInterval(() => void refresh(), pollMs);
@@ -114,83 +117,81 @@ export function CliSignInDialog({
       <DialogContent aria-describedby={undefined}>
         <DialogTitle>Sign in to {providerName}</DialogTitle>
         <div className="cloud-sign-in">
-          {login?.state === "signed_in" ? (
+          {signedIn ? (
             <p className="cloud-sign-in-done" role="status">
               <CircleCheck size={18} aria-hidden="true" />
               Signed in{login.account ? ` as ${login.account}` : ""}
             </p>
-          ) : waiting ? (
-            <>
-              {login.url ? (
-                <Button asChild>
-                  <a href={login.url} target="_blank" rel="noreferrer">
-                    <ExternalLink />
-                    Open sign-in page
-                  </a>
-                </Button>
-              ) : (
-                <p className="cloud-sign-in-pending" role="status">
-                  <LoaderCircle className="animate-spin" aria-hidden="true" />
-                  Starting sign-in…
-                </p>
-              )}
-              {login.code && (
-                <CopyField label="Code" value={login.code} monospace />
-              )}
-              {login.acceptsCode && (
-                <form className="cloud-sign-in-code" onSubmit={onSubmit}>
-                  <Field
-                    label="Code"
-                    htmlFor="cli-sign-in-code"
-                    hint="Paste the code shown after you sign in."
-                  >
-                    <Input
-                      id="cli-sign-in-code"
-                      value={code}
-                      onChange={(event) => setCode(event.target.value)}
-                      autoComplete="off"
-                      spellCheck={false}
-                      maxLength={4096}
-                    />
-                  </Field>
-                  <Button type="submit" disabled={busy || !code.trim()}>
-                    Continue
-                  </Button>
-                </form>
-              )}
-              {login.url && (
-                <p className="cloud-sign-in-pending" role="status">
-                  <LoaderCircle className="animate-spin" aria-hidden="true" />
-                  Waiting for sign-in…
-                </p>
-              )}
-            </>
           ) : (
-            login?.message && (
-              <p className="cloud-error" role="alert">
-                {login.message}
-              </p>
+            waiting && (
+              <>
+                {login.url ? (
+                  <Button asChild>
+                    <a href={login.url} target="_blank" rel="noreferrer">
+                      <ExternalLink />
+                      Open sign-in page
+                    </a>
+                  </Button>
+                ) : (
+                  <p className="cloud-sign-in-pending" role="status">
+                    <LoaderCircle className="animate-spin" aria-hidden="true" />
+                    Starting sign-in…
+                  </p>
+                )}
+                {login.code && (
+                  <CopyField label="Code" value={login.code} monospace />
+                )}
+                {login.acceptsCode && (
+                  <form className="cloud-sign-in-code" onSubmit={onSubmit}>
+                    <Field
+                      label="Code"
+                      htmlFor="cli-sign-in-code"
+                      hint="Paste the code shown after you sign in."
+                    >
+                      <Input
+                        id="cli-sign-in-code"
+                        value={code}
+                        onChange={(event) => setCode(event.target.value)}
+                        autoComplete="off"
+                        spellCheck={false}
+                        maxLength={4096}
+                      />
+                    </Field>
+                    <Button type="submit" disabled={busy || !code.trim()}>
+                      Continue
+                    </Button>
+                  </form>
+                )}
+                {login.url && (
+                  <p className="cloud-sign-in-pending" role="status">
+                    <LoaderCircle className="animate-spin" aria-hidden="true" />
+                    Waiting for sign-in…
+                  </p>
+                )}
+              </>
             )
-          )}
-          {error && (
-            <p className="cloud-error" role="alert">
-              {error}
-            </p>
           )}
         </div>
         <DialogFooter>
-          {login?.state === "signed_in" ? (
-            <Button onClick={onClose}>Done</Button>
-          ) : (
-            !waiting && (
-              <Button
-                disabled={busy || !login}
-                onClick={() => void act(start())}
-              >
-                {login?.state === "failed" ? "Try again" : "Start sign-in"}
-              </Button>
-            )
-          )}
+          <FormMessage>
+            {error ?? (signedIn || waiting ? null : login?.message)}
+          </FormMessage>
+          <Button
+            className={waiting ? "invisible" : undefined}
+            disabled={!signedIn && (busy || !login)}
+            onClick={signedIn ? onClose : () => void act(start())}
+          >
+            <StableText
+              value={
+                signedIn
+                  ? "Done"
+                  : login?.state === "failed"
+                    ? "Try again"
+                    : "Start sign-in"
+              }
+              options={["Start sign-in", "Try again", "Done"]}
+            />
+          </Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

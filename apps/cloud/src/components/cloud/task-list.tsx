@@ -21,8 +21,10 @@ import { IntentLink } from "./intent-link";
 import { PageHeader } from "./page-header";
 import { TaskResults } from "./task-results";
 import { api, call } from "@/api/client";
+import { StableText } from "@/components/stable-text";
 import { CloudRequestError, formText } from "./api-client";
 import { listExecutionProfiles, listRuns } from "./execution-client";
+import { ErrorToast, useToast } from "./toast";
 
 type ProjectPurpose = Extract<
   RunInput["subject"],
@@ -35,11 +37,11 @@ function enabledProfiles(profiles: ExecutionProfile[]): ExecutionProfile[] {
 
 export function TaskList({
   workspace,
-  initial = [],
+  initial,
   issue,
 }: {
   workspace: CloudWorkspace;
-  initial?: CloudRun[];
+  initial: CloudRun[];
   issue?: CloudIssue;
 }) {
   const [runs, setRuns] = useState(initial);
@@ -48,6 +50,7 @@ export function TaskList({
   const [starting, setStarting] = useState(false);
   const [open, setOpen] = useState(false);
   const [error, setError] = useState("");
+  const toast = useToast();
   const [projectId, setProjectId] = useState(
     issue?.projectId ?? workspace.projects[0]?.id ?? "",
   );
@@ -114,18 +117,17 @@ export function TaskList({
   function start() {
     if (starting) return;
     if (issue && !issue.projectId) {
-      setError("Add the issue to a project before starting a task.");
+      toast("Add the issue to a project before starting a task.", "error");
       return;
     }
     if (issue && available.length === 1) {
-      setError("");
       setStarting(true);
       void queue(available[0]!.id, {
         kind: "issue",
         id: issue.id,
         revision: issue.revision,
       })
-        .catch((reason: Error) => setError(reason.message))
+        .catch((reason: Error) => toast(reason.message, "error"))
         .finally(() => setStarting(false));
       return;
     }
@@ -145,7 +147,10 @@ export function TaskList({
             onClick={start}
           >
             <Bot />
-            {starting ? "Starting…" : "Start AI task"}
+            <StableText
+              value={starting ? "Starting…" : "Start AI task"}
+              options={["Start AI task", "Starting…"]}
+            />
           </Button>
         )
       ) : (
@@ -158,11 +163,7 @@ export function TaskList({
           )}
         </PageHeader>
       )}
-      {error && (
-        <p role="alert" className="cloud-error">
-          {error}
-        </p>
-      )}
+      <ErrorToast message={error} />
       {!runs.length ? (
         <div className="cloud-empty">
           <Bot aria-hidden="true" />

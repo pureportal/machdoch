@@ -1,5 +1,6 @@
 import { expect, it } from "vitest";
-import { sortDevices, type ClientDevice } from "./use-client-devices";
+import type { ClientDevice } from "@/lib/client-access";
+import { sortDevices } from "./use-client-devices";
 
 it("lists usable clients online first by name", () => {
   const device = (

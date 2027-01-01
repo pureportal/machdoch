@@ -115,7 +115,7 @@ try {
   await dialog
     .getByRole("button", { name: "Preview dates", exact: true })
     .click();
-  const dates = dialog.getByRole("region", { name: "Upcoming dates" });
+  const dates = page.getByRole("dialog", { name: "Upcoming dates" });
   await dates.waitFor();
   assert.equal(await dates.locator("time").count(), 1);
   const initialDate = Date.parse(
@@ -203,14 +203,14 @@ try {
   await dialog
     .getByRole("button", { name: "Preview dates", exact: true })
     .click();
-  await dialog
+  await page
     .getByText("The first date will be set after the current task finishes.", {
       exact: true,
     })
     .waitFor();
   assert.equal(
-    await dialog
-      .getByRole("region", { name: "Upcoming dates" })
+    await page
+      .getByRole("dialog", { name: "Upcoming dates" })
       .locator("time")
       .count(),
     0,

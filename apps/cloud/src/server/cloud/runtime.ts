@@ -205,6 +205,7 @@ export interface CloudRuntime {
   comments: CloudComments;
   aiProviders: CloudAiProviders;
   cliLogins: CloudCliLogins;
+  clients: CloudClients;
   chat: {
     store: CloudChatStore;
     actions: CloudAgentActions;
@@ -719,6 +720,7 @@ export function createCloudRuntime(
     comments,
     aiProviders,
     cliLogins: new CloudCliLogins(aiProviders),
+    clients,
     chat: {
       store: chatStore,
       actions: agentActions,

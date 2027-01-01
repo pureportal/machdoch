@@ -80,14 +80,14 @@ try {
   await dialog
     .getByRole("button", { name: "Preview dates", exact: true })
     .click();
-  await dialog.getByRole("region", { name: "Upcoming dates" }).waitFor();
+  await page.getByRole("dialog", { name: "Upcoming dates" }).waitFor();
   assert.equal(
-    await dialog.locator('time[datetime="2026-10-25T00:30:00.000Z"]').count(),
+    await page.locator('time[datetime="2026-10-25T00:30:00.000Z"]').count(),
     1,
   );
   await dialog.getByLabel("Time", { exact: true }).fill("09:00");
-  await dialog
-    .getByRole("region", { name: "Upcoming dates" })
+  await page
+    .getByRole("dialog", { name: "Upcoming dates" })
     .waitFor({ state: "hidden" });
   await page.unroute("**/api/v1/recurrence/preview");
   dropCreation = true;

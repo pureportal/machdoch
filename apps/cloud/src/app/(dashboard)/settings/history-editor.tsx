@@ -1,11 +1,12 @@
 "use client";
 
-import { LoadingState } from "@machdoch/product-ui/loading-state";
 import { RotateCcw } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ConfirmButton } from "@/components/confirm-button";
 import { Button } from "@/components/ui/button";
 import { api, jsonBody } from "@machdoch/product-ui/fleet-api";
+import { ErrorToast } from "@/components/cloud/toast";
+import { LoadPanel } from "@/components/load-panel";
 import { formatTime } from "@/lib/format";
 import type { UpdateProfile } from "./profile-editor";
 import type { SettingsProfile, SettingsProfileVersion } from "./types";
@@ -45,16 +46,13 @@ export function HistoryEditor({
   return (
     <div className="grid gap-4">
       <h3 className="font-medium">History</h3>
-      {loading ? <LoadingState label="Loading history…" /> : null}
-      {error ? (
-        <div className="grid justify-items-start gap-3">
-          <p role="alert" className="break-words text-sm text-destructive">
-            {error}
-          </p>
-          <Button variant="outline" onClick={() => void load()}>
-            Retry
-          </Button>
-        </div>
+      <ErrorToast message={versions.length ? error : null} />
+      {!versions.length && (loading || error) ? (
+        <LoadPanel
+          label="Loading history…"
+          error={error}
+          onRetry={() => void load()}
+        />
       ) : null}
       {!loading && !error && !versions.length ? (
         <p className="text-sm text-muted-foreground">No history.</p>

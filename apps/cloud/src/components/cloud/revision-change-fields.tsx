@@ -6,9 +6,11 @@ import { Input } from "@/components/ui/input";
 
 export function RevisionChangeFields({
   change,
+  disabled = false,
   onChange,
 }: {
   change: RevisionChange;
+  disabled?: boolean;
   onChange: (change: RevisionChange) => void;
 }) {
   return (
@@ -17,6 +19,7 @@ export function RevisionChangeFields({
         <Input
           id="revision-change-reason"
           maxLength={1000}
+          disabled={disabled}
           value={change.reason}
           onChange={(event) =>
             onChange({ ...change, reason: event.target.value })
@@ -27,6 +30,7 @@ export function RevisionChangeFields({
         <Input
           id="revision-change-effect"
           maxLength={1000}
+          disabled={disabled}
           value={change.expectedEffect}
           onChange={(event) =>
             onChange({ ...change, expectedEffect: event.target.value })

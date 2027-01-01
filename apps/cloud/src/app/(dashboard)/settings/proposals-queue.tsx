@@ -20,6 +20,9 @@ import {
   type SettingsItem,
 } from "@/lib/settings-items";
 import type { FleetManagedSettingsDocument } from "@machdoch/fleet-protocol";
+import { ErrorToast } from "@/components/cloud/toast";
+import { FormMessage } from "@/components/form-message";
+import { StableText } from "@/components/stable-text";
 import type {
   SettingsProfile,
   SettingsProfileSummary,
@@ -77,9 +80,10 @@ export function ProposalsQueue({
       requestId.current++;
     };
   }, [load]);
-  if (!proposals.length && !error) return null;
+  if (!proposals.length) return <ErrorToast message={error} />;
   return (
     <Card className="grid min-w-0 gap-4 p-4 sm:p-5">
+      <ErrorToast message={error} />
       <div className="grid gap-1">
         <div className="flex items-center gap-2">
           <Inbox className="size-4 shrink-0 text-muted-foreground" />
@@ -93,16 +97,6 @@ export function ProposalsQueue({
           way.
         </p>
       </div>
-      {error ? (
-        <div className="flex flex-wrap items-center gap-3">
-          <p role="alert" className="break-words text-sm text-destructive">
-            {error}
-          </p>
-          <Button variant="outline" size="sm" onClick={() => void load()}>
-            Retry
-          </Button>
-        </div>
-      ) : null}
       {proposals.map((proposal) => (
         <ProposalRow
           key={proposal.proposalId}
@@ -276,10 +270,8 @@ function ProposalRow({
           ) : null}
         </div>
         {loadError ? (
-          <div className="flex min-w-0 flex-wrap items-center gap-2">
-            <p role="alert" className="break-words text-sm text-destructive">
-              {loadError}
-            </p>
+          <div className="flex min-h-9 min-w-0 items-center gap-2">
+            <FormMessage>{loadError}</FormMessage>
             <Button
               variant="outline"
               size="sm"
@@ -289,7 +281,10 @@ function ProposalRow({
             </Button>
           </div>
         ) : profileId && !target ? (
-          <p role="status" className="text-sm text-muted-foreground">
+          <p
+            role="status"
+            className="flex min-h-9 items-center text-sm text-muted-foreground"
+          >
             Checking {summary?.name}…
           </p>
         ) : target && existing ? (
@@ -373,19 +368,17 @@ function ProposalRow({
           accepting.
         </p>
       ) : null}
-      {error ? (
-        <p role="alert" className="break-words text-sm text-destructive">
-          {error}
-        </p>
-      ) : null}
-      <div className="flex flex-wrap gap-2">
+      <div className="fleet-form-actions">
         <Button
           size="sm"
           disabled={busy || !target}
           aria-label={`Accept ${kind} ${name}`}
           onClick={() => void accept()}
         >
-          {pending ? "Accepting…" : "Accept"}
+          <StableText
+            value={pending ? "Accepting…" : "Accept"}
+            options={["Accept", "Accepting…"]}
+          />
         </Button>
         <ConfirmButton
           trigger={
@@ -409,6 +402,7 @@ function ProposalRow({
             onResolved(null);
           }}
         />
+        <FormMessage>{error}</FormMessage>
       </div>
     </article>
   );

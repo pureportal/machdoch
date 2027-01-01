@@ -98,7 +98,7 @@ export function DeviceWorkspaces({
         >
           <Monitor className="size-4" aria-hidden="true" />
         </span>
-        <div className="grid min-w-0 flex-1 gap-1">
+        <div className="grid min-h-9.5 min-w-0 flex-1 content-center gap-1">
           <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
             <h2
               id={headingId}
@@ -117,37 +117,46 @@ export function DeviceWorkspaces({
               {device.online ? "Online" : "Offline"}
               <span aria-hidden="true">·</span>v{device.productVersion}
             </span>
-            {runningSessions > 0 ? (
-              <span className="text-xs text-primary">
-                {runningSessions} running
-              </span>
-            ) : null}
+            <span
+              className={cn(
+                "text-xs tabular-nums text-primary",
+                runningSessions === 0 && "invisible",
+              )}
+            >
+              {runningSessions} running
+            </span>
           </div>
-          {device.telemetry ? (
+          {device.error ? (
+            <p
+              className="truncate text-xs text-amber-700 dark:text-amber-300"
+              title={device.error}
+            >
+              {device.error}
+            </p>
+          ) : device.telemetry ? (
             <DeviceResources telemetry={device.telemetry} />
           ) : null}
         </div>
-        {device.online ? (
-          <Button asChild size="sm" variant="outline">
-            <IntentLink href={deviceHref}>
-              <ExternalLink aria-hidden="true" />
-              Open
-            </IntentLink>
-          </Button>
-        ) : null}
+        <Button
+          asChild
+          size="sm"
+          variant="outline"
+          className={cn(!device.online && "invisible")}
+        >
+          <IntentLink href={deviceHref}>
+            <ExternalLink aria-hidden="true" />
+            Open
+          </IntentLink>
+        </Button>
       </header>
-      {warning || device.error ? (
-        <div className="grid gap-1 border-b bg-amber-500/5 px-4 py-2.5 text-xs text-amber-700 sm:px-5 dark:text-amber-300">
-          {[warning, device.error].filter(Boolean).map((message) => (
-            <p key={message} className="flex items-start gap-2">
-              <TriangleAlert
-                className="mt-px size-3.5 shrink-0"
-                aria-hidden="true"
-              />
-              <span className="[overflow-wrap:anywhere]">{message}</span>
-            </p>
-          ))}
-        </div>
+      {warning ? (
+        <p className="flex items-start gap-2 border-b bg-amber-500/5 px-4 py-2.5 text-xs text-amber-700 sm:px-5 dark:text-amber-300">
+          <TriangleAlert
+            className="mt-px size-3.5 shrink-0"
+            aria-hidden="true"
+          />
+          <span className="[overflow-wrap:anywhere]">{warning}</span>
+        </p>
       ) : null}
       {workspaces.length || sessions.length ? (
         <div className="grid xl:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] xl:divide-x">

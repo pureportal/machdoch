@@ -42,6 +42,7 @@ import { RelativeTime } from "./relative-time";
 import { ScheduleEditor } from "./schedule-editor";
 import { SearchField } from "./search-field";
 import { Timestamp } from "./timestamp";
+import { ErrorToast } from "./toast";
 import { UpgradeLink } from "./upgrade-link";
 import { useAutomationOptions } from "./use-automation-options";
 import { ViewTabs } from "./view-tabs";
@@ -196,7 +197,7 @@ export function LoopList({
           </DropdownMenu.Root>
         )}
       </PageHeader>
-      {options.error && <p role="alert">{options.error}</p>}
+      <ErrorToast message={options.error} />
       <div className="cloud-toolbar">
         <ViewTabs
           label="Owner"

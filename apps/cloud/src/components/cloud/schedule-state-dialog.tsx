@@ -6,7 +6,7 @@ import {
   type CloudSchedule,
 } from "@/lib/cloud-schedule-contract";
 import { FormDialog } from "@/components/form-dialog";
-import { Button } from "@/components/ui/button";
+import { MessageAction } from "@/components/form-message";
 import { CloudRequestError } from "./api-client";
 
 const transitionPaths = {
@@ -33,9 +33,8 @@ export function ScheduleStateDialog({
   returnFocus: RefObject<HTMLElement | null>;
 }) {
   const [current, setCurrent] = useState(transition.schedule),
-    [conflict, setConflict] = useState(false),
-    [loading, setLoading] = useState(false),
-    [error, setError] = useState("");
+    [conflict, setConflict] = useState(""),
+    [loading, setLoading] = useState(false);
   const controller = useRef<AbortController | null>(null);
   useEffect(() => () => controller.current?.abort(), []);
   const { field, target } = transition;
@@ -57,12 +56,45 @@ export function ScheduleStateDialog({
         : "This creates issues in the selected team, starting with the next scheduled date.";
   if (field === "enabled" && target && current.action.kind === "run-task")
     consequence = `This authorizes up to ${current.action.maxRuns - current.admittedRuns} more AI tasks with ${(current.action.maxTokens - current.usedTokens - current.reservedTokens).toLocaleString()} tokens currently available until ${new Date(current.action.expiresAt).toISOString().replace("T", " ").replace(".000Z", " UTC")}. ${current.recurrence.kind === "fixed-delay" ? "The next task waits for the preceding task to finish." : "Dates that overlap an active task are skipped."}`;
+  function loadCurrentVersion() {
+    controller.current?.abort();
+    const abort = new AbortController();
+    controller.current = abort;
+    setLoading(true);
+    void call(
+      api.GET("/schedules/{scheduleId}", {
+        params: { path: { scheduleId: current.id } },
+        signal: abort.signal,
+      }),
+    )
+      .then((record) => {
+        if (abort.signal.aborted) return;
+        setCurrent(scheduleFromApi(record));
+        setConflict("");
+      })
+      .catch((reason: Error) => {
+        if (!abort.signal.aborted) setConflict(reason.message);
+      })
+      .finally(() => {
+        if (!abort.signal.aborted) setLoading(false);
+      });
+  }
   return (
     <FormDialog
       open
       title={label}
       submitLabel={label}
-      submitDisabled={conflict || loading}
+      submitDisabled={conflict !== "" || loading}
+      message={
+        conflict && (
+          <>
+            {conflict}{" "}
+            <MessageAction disabled={loading} onClick={loadCurrentVersion}>
+              Load current version
+            </MessageAction>
+          </>
+        )
+      }
       onOpenChange={(open) => {
         if (!open) onClose();
       }}
@@ -90,48 +122,15 @@ export function ScheduleStateDialog({
           if (
             reason instanceof CloudRequestError &&
             reason.code === "precondition_failed"
-          )
-            setConflict(true);
+          ) {
+            setConflict(reason.message);
+            return false;
+          }
           throw reason;
         }
       }}
     >
       <p>{consequence}</p>
-      {conflict && (
-        <Button
-          type="button"
-          variant="outline"
-          disabled={loading}
-          onClick={() => {
-            controller.current?.abort();
-            const abort = new AbortController();
-            controller.current = abort;
-            setLoading(true);
-            setError("");
-            void call(
-              api.GET("/schedules/{scheduleId}", {
-                params: { path: { scheduleId: current.id } },
-                signal: abort.signal,
-              }),
-            )
-              .then((record) => {
-                if (!abort.signal.aborted) {
-                  setCurrent(scheduleFromApi(record));
-                  setConflict(false);
-                }
-              })
-              .catch((reason: Error) => {
-                if (!abort.signal.aborted) setError(reason.message);
-              })
-              .finally(() => {
-                if (!abort.signal.aborted) setLoading(false);
-              });
-          }}
-        >
-          Load current version
-        </Button>
-      )}
-      {error && <p role="alert">{error}</p>}
     </FormDialog>
   );
 }

@@ -16,6 +16,7 @@ import { FormDialog } from "@/components/form-dialog";
 import { Button } from "@/components/ui/button";
 import { api, call } from "@/api/client";
 import { IntentLink } from "./intent-link";
+import { useToast } from "./toast";
 
 const icons: Record<OutcomeTone, LucideIcon> = {
   success: CircleCheck,
@@ -38,7 +39,8 @@ export function TaskOutcome({
   const outcome = taskOutcome(run);
   const Icon = icons[outcome.tone];
   const [merging, setMerging] = useState(false);
-  const [error, setError] = useState("");
+  const [publishing, setPublishing] = useState(false);
+  const toast = useToast();
   const delivery = run.delivery;
   return (
     <section
@@ -50,11 +52,6 @@ export function TaskOutcome({
       <div className="cloud-task-outcome-text">
         <h2>{outcome.title}</h2>
         {outcome.detail && <p>{outcome.detail}</p>}
-        {error && (
-          <p role="alert" className="cloud-error">
-            {error}
-          </p>
-        )}
       </div>
       <div className="cloud-task-outcome-actions">
         {delivery?.pullRequestId && (
@@ -81,17 +78,17 @@ export function TaskOutcome({
         )}
         {outcome.actions.includes("publish") && canPublish && (
           <Button
+            disabled={publishing}
             onClick={() => {
-              setError("");
+              setPublishing(true);
               void call(
                 api.POST("/runs/{runId}/publish", {
                   params: { path: { runId: run.id } },
                 }),
               )
                 .then(onChanged)
-                .catch((reason: unknown) =>
-                  setError((reason as Error).message),
-                );
+                .catch((reason: Error) => toast(reason.message, "error"))
+                .finally(() => setPublishing(false));
             }}
           >
             Try again

@@ -99,12 +99,22 @@
   border-radius: 12px;
   background: var(--card);
 }
+.cloud-connections article > div:first-child {
+  flex: 1 1 0;
+  min-width: 0;
+}
+@media (max-width: 639px) {
+  .cloud-connections article > div {
+    flex-basis: 100%;
+  }
+}
 .cloud-connections article[aria-current] {
   border-color: var(--primary);
 }
 .cloud-connections h2 {
   font-size: 15px;
   font-weight: 600;
+  overflow-wrap: anywhere;
 }
 .cloud-connections ul {
   margin: 14px 0;

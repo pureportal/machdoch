@@ -177,6 +177,7 @@
   width: 100%;
 }
 .cloud-pull-request-header-signals {
+  min-height: 20px;
   margin-top: 8px;
 }
 .cloud-pull-request-reviewers {
@@ -531,9 +532,6 @@ a.cloud-delivery-title:hover {
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
-}
-.cloud-review-guide-request > [role="alert"] {
-  flex-basis: 100%;
 }
 .cloud-review-guide-request select {
   width: auto;

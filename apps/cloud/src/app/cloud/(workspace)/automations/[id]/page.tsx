@@ -18,13 +18,16 @@ export default async function LoopPage({
   const { workspace } = await requireCloudWorkspace();
   try {
     const loop = await runtime.automations.loops.get(actor, id.data);
-    const [automation, schedule, status] = await Promise.all([
+    const [automation, schedule, runs, status] = await Promise.all([
       loop.kind === "automation"
         ? runtime.automations.service.get(actor, loop.id)
         : Promise.resolve(null),
       loop.kind === "schedule"
         ? runtime.schedules.get(actor, loop.id)
         : Promise.resolve(null),
+      loop.kind === "automation"
+        ? runtime.automations.service.runs(actor, { automationId: loop.id })
+        : Promise.resolve([]),
       runtime.schedules.status(actor),
     ]);
     return (
@@ -33,6 +36,7 @@ export default async function LoopPage({
         loop={loop}
         automation={automation}
         schedule={schedule}
+        runs={runs}
         workerAvailable={status.available}
       />
     );

@@ -1,3 +1,6 @@
+:root {
+  --cloud-markdown-toolbar-height: 37px;
+}
 .cloud-markdown-input {
   display: grid;
   width: 100%;
@@ -71,25 +74,78 @@
 .cloud-markdown-input > textarea:disabled {
   opacity: 0.6;
 }
+.cloud-markdown-view,
+.cloud-markdown-placeholder,
+.cloud-markdown-editor textarea {
+  padding: 6px 9px;
+  font-size: 14.5px;
+  line-height: 24px;
+}
+.cloud-markdown-view,
+.cloud-markdown-placeholder,
+.cloud-markdown-editor {
+  margin: 0 -10px;
+}
+.cloud-markdown-view,
+.cloud-markdown-placeholder {
+  position: relative;
+  border: 1px solid transparent;
+  border-radius: 10px;
+}
+.cloud-markdown-view[data-writable],
+.cloud-markdown-placeholder {
+  padding-bottom: calc(6px + var(--cloud-markdown-toolbar-height));
+  cursor: text;
+}
+.cloud-markdown-placeholder {
+  color: var(--muted-foreground);
+  text-align: start;
+}
+.cloud-markdown-editor {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr);
+}
+.cloud-markdown-editor .cloud-markdown-input {
+  grid-template-rows: minmax(0, 1fr) auto;
+}
+.cloud-markdown-editor textarea {
+  height: 100%;
+  min-height: 0;
+  field-sizing: content;
+}
+.cloud-markdown-editor .cloud-markdown-toolbar {
+  order: 1;
+  border-top: 1px solid var(--border);
+  border-bottom: 0;
+}
 .cloud-comment-composer .cloud-markdown-input {
   border: 0;
   background: transparent;
   box-shadow: none;
 }
 .cloud-comment-composer .cloud-markdown-toolbar {
+  position: absolute;
+  inset: auto 46px 10px 10px;
   display: none;
+  padding: 0;
+  border-bottom: 0;
 }
 .cloud-comment-composer:focus-within .cloud-markdown-toolbar {
   display: flex;
 }
 @media (pointer: coarse) {
+  :root {
+    --cloud-markdown-toolbar-height: 45px;
+  }
   .cloud-markdown-toolbar button {
     width: 36px;
     height: 36px;
   }
 }
 @media (max-width: 800px) {
-  .cloud-markdown-input > textarea {
+  .cloud-markdown-input > textarea,
+  .cloud-markdown-view,
+  .cloud-markdown-placeholder {
     font-size: 16px;
   }
 }

@@ -13,10 +13,13 @@ import { mimoriiLogsUrl } from "@/lib/cloud-activity-contract";
 import { ConfirmButton } from "@/components/confirm-button";
 import { Field } from "@/components/field";
 import { FormDialog } from "@/components/form-dialog";
+import { LoadPanel } from "@/components/load-panel";
+import { StableText } from "@/components/stable-text";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { CloudRequestError, formText } from "./api-client";
 import { RelativeTime } from "./relative-time";
+import { ErrorToast, useToast } from "./toast";
 
 type MimoriiConnection = NonNullable<MimoriiAdministration["settings"]>;
 const numberFormat = new Intl.NumberFormat("en");
@@ -29,8 +32,9 @@ export function MimoriiSettings() {
     undefined,
   );
   const [testing, setTesting] = useState(false);
-  const [tested, setTested] = useState(false);
   const [error, setError] = useState("");
+  const [attempt, setAttempt] = useState(0);
+  const toast = useToast();
   async function load() {
     setData(await readSettings());
   }
@@ -39,7 +43,9 @@ export function MimoriiSettings() {
     const refresh = () =>
       readSettings(controller.signal)
         .then((value) => {
-          if (!controller.signal.aborted) setData(value);
+          if (controller.signal.aborted) return;
+          setData(value);
+          setError("");
         })
         .catch((reason: Error) => {
           if (!controller.signal.aborted) setError(reason.message);
@@ -49,8 +55,19 @@ export function MimoriiSettings() {
       controller.abort();
       stop();
     };
-  }, []);
-  const settings = data?.settings;
+  }, [attempt]);
+  if (!data)
+    return (
+      <LoadPanel
+        label="Loading Mimorii settings…"
+        error={error}
+        onRetry={() => {
+          setError("");
+          setAttempt((value) => value + 1);
+        }}
+      />
+    );
+  const settings = data.settings;
   return (
     <section
       className="cloud-settings-section"
@@ -60,14 +77,14 @@ export function MimoriiSettings() {
         <h2 id="mimorii-heading">Connection</h2>
         <Button
           variant="outline"
-          disabled={!data?.credentialStorageAvailable}
-          aria-busy={!data && !error}
+          disabled={!data.credentialStorageAvailable}
           onClick={() => setEditing(settings ?? null)}
         >
-          {!data && !error ? "Loading…" : settings ? "Edit" : "Connect"}
+          {settings ? "Edit" : "Connect"}
         </Button>
       </header>
-      {data && !data.credentialStorageAvailable && (
+      <ErrorToast message={error} />
+      {!data.credentialStorageAvailable && (
         <p>Configure credential storage before connecting Mimorii.</p>
       )}
       {settings && (
@@ -93,25 +110,17 @@ export function MimoriiSettings() {
             </div>
             <div>
               <dt>Delivered</dt>
-              <dd>{numberFormat.format(settings.deliveredEntries)}</dd>
+              <dd>
+                {numberFormat.format(settings.deliveredEntries)}
+                {settings.rejectedEntries > 0 &&
+                  ` · ${numberFormat.format(settings.rejectedEntries)} rejected`}
+              </dd>
             </div>
             <div>
               <dt>Waiting</dt>
               <dd>{numberFormat.format(settings.pending)}</dd>
             </div>
-            {settings.rejectedEntries > 0 && (
-              <div>
-                <dt>Rejected</dt>
-                <dd>{numberFormat.format(settings.rejectedEntries)}</dd>
-              </div>
-            )}
           </dl>
-          {settings.lastError && (
-            <p role="alert" className="cloud-error">
-              {settings.lastError}
-              {settings.retryAt && " Retrying automatically."}
-            </p>
-          )}
           <div className="flex flex-wrap gap-2">
             <Button
               variant="outline"
@@ -120,15 +129,16 @@ export function MimoriiSettings() {
               onClick={() => {
                 if (testing) return;
                 setTesting(true);
-                setTested(false);
-                setError("");
                 void call(api.POST("/mimorii-settings/check", { body: {} }))
-                  .then(() => setTested(true))
-                  .catch((reason: Error) => setError(reason.message))
+                  .then(() => toast("Mimorii received the test entry."))
+                  .catch((reason: Error) => toast(reason.message, "error"))
                   .finally(() => setTesting(false));
               }}
             >
-              {testing ? "Sending…" : "Send test entry"}
+              <StableText
+                value={testing ? "Sending…" : "Send test entry"}
+                options={["Send test entry", "Sending…"]}
+              />
             </Button>
             <Button variant="outline" asChild>
               <a
@@ -152,18 +162,17 @@ export function MimoriiSettings() {
                     headers: ifMatch(settings.revision),
                   }),
                 );
-                setTested(false);
                 await load();
               }}
             />
           </div>
+          {settings.lastError && (
+            <p role="alert" className="cloud-error">
+              {settings.lastError}
+              {settings.retryAt && " Retrying automatically."}
+            </p>
+          )}
         </>
-      )}
-      {tested && <p role="status">Mimorii received the test entry.</p>}
-      {error && (
-        <p role="alert" className="cloud-error">
-          {error}
-        </p>
       )}
       <FormDialog
         title={settings ? "Edit Mimorii connection" : "Connect Mimorii"}
@@ -198,8 +207,6 @@ export function MimoriiSettings() {
             }
             throw reason;
           }
-          setTested(false);
-          setError("");
           await load();
         }}
       >

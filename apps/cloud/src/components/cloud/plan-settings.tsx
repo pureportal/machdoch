@@ -18,12 +18,15 @@ import {
 import { ExternalLink } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { api, call } from "@/api/client";
+import { FormMessage } from "@/components/form-message";
+import { LoadPanel } from "@/components/load-panel";
 import { Button } from "@/components/ui/button";
 import {
   planFeatures,
   planSlug,
   type PlanFeature,
 } from "@/lib/cloud-plan-contract";
+import { cn } from "@/lib/utils";
 
 const planNames: Record<Plan, string> = {
   free: "Free",
@@ -97,6 +100,10 @@ function ExternalButton({ href, label }: { href: string; label: string }) {
   );
 }
 
+function failureText(failure: unknown): string {
+  return failure instanceof Error ? failure.message : "Try again.";
+}
+
 export function PlanSettings() {
   const router = useRouter();
   const plan = usePlan(billingSource);
@@ -111,19 +118,24 @@ export function PlanSettings() {
   const restore = useRestore(billingSource);
   const failure = checkout.error ?? restore.error ?? plan.error;
   const paid = plan.data !== null && plan.data.plan !== "free";
+  const ready =
+    plan.data !== null && (paid || offers.data !== null || !offers.loading);
   return (
     <div className="cloud-settings">
       <section className="cloud-settings-section" aria-labelledby="plan-name">
         <header>
           <h2 id="plan-name">
-            {plan.data
-              ? planNames[plan.data.plan]
-              : plan.loading
-                ? "Loading…"
-                : "Plan"}
+            {plan.data ? planNames[plan.data.plan] : "Plan"}
           </h2>
         </header>
-        {plan.data?.plan === "free" && (
+        {!ready && (
+          <LoadPanel
+            label="Loading plan…"
+            error={plan.error === null ? null : failureText(plan.error)}
+            onRetry={plan.reload}
+          />
+        )}
+        {ready && !paid && (
           <ul className="cloud-member-list">
             {offers.data?.map((offer) => (
               <li key={offer.offerId}>
@@ -147,18 +159,8 @@ export function PlanSettings() {
             ))}
           </ul>
         )}
-        {checkout.status === "refused" && (
-          <p role="alert" className="cloud-error">
-            The purchase was refused.
-          </p>
-        )}
-        {failure !== null && (
-          <p role="alert" className="cloud-error">
-            {failure instanceof Error ? failure.message : "Try again."}
-          </p>
-        )}
-        {plan.data && (
-          <div className="flex flex-wrap gap-2">
+        {ready && (
+          <div className="fleet-form-actions">
             {paid && links.plan && (
               <ExternalButton href={links.plan} label="Manage plan" />
             )}
@@ -172,10 +174,18 @@ export function PlanSettings() {
             >
               Restore purchase
             </Button>
+            <FormMessage>
+              {failure !== null
+                ? failureText(failure)
+                : checkout.status === "refused" && "The purchase was refused."}
+            </FormMessage>
           </div>
         )}
         <nav
-          className="flex flex-wrap gap-4 text-[13px] text-muted-foreground"
+          className={cn(
+            "flex-wrap gap-4 text-[13px] text-muted-foreground",
+            ready || plan.error !== null ? "flex" : "hidden",
+          )}
           aria-label="Legal"
         >
           {[

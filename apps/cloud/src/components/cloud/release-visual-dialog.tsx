@@ -21,6 +21,7 @@ import {
   type VisualInput,
 } from "@/lib/cloud-release-media-contract";
 import { api, call } from "@/api/client";
+import { StableText } from "@/components/stable-text";
 import { mediaUrl } from "./release-display";
 import type { StudioContext } from "./release-studio";
 import { useToast } from "./toast";
@@ -325,7 +326,10 @@ export function ReleaseVisualDialog({
               }
             }}
           >
-            {saving ? "Saving…" : "Add to media"}
+            <StableText
+              value={saving ? "Saving…" : "Add to media"}
+              options={["Add to media", "Saving…"]}
+            />
           </Button>
         </DialogFooter>
       </DialogContent>

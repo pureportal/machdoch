@@ -1,6 +1,7 @@
 import { ExternalLink, Play, RotateCw, Square, Terminal } from "lucide-react";
 import type { RunCommand, RunSnapshot } from "@machdoch/fleet-protocol";
 import { ShowMore } from "@/components/show-more";
+import { StableText } from "@/components/stable-text";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 
@@ -58,11 +59,15 @@ export function ServiceCard({
         <div className="flex flex-wrap gap-2">
           <Button
             variant={running ? "outline" : "default"}
+            className={running ? undefined : "border border-primary"}
             disabled={blocked || changing}
             onClick={() => command(running ? "stop" : "start")}
           >
             {running ? <Square /> : <Play />}
-            {changing ? `${status.state}…` : running ? "Stop" : "Start"}
+            <StableText
+              value={changing ? `${status.state}…` : running ? "Stop" : "Start"}
+              options={["Start", "Stop", "restarting…"]}
+            />
           </Button>
           <Button
             variant="outline"
@@ -126,7 +131,7 @@ export function ServiceCard({
           <pre
             tabIndex={0}
             aria-label={`${configuration.name} logs`}
-            className="max-h-80 overflow-auto whitespace-pre-wrap break-all rounded-xl bg-muted p-4 text-xs leading-relaxed"
+            className="h-80 overflow-auto whitespace-pre-wrap break-all rounded-xl bg-muted p-4 text-xs leading-relaxed"
           >
             {status.logs.length
               ? status.logs

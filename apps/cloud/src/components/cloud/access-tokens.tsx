@@ -5,8 +5,11 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Field } from "@/components/field";
 import { api, call, type ConnectionScope } from "@/api/client";
+import { FormMessage } from "@/components/form-message";
+import { StableText } from "@/components/stable-text";
 import { ConnectedAppList } from "./connected-app-list";
 import { scopeLabels } from "./connection-labels";
+import { SecretDialog } from "./secret-dialog";
 
 const dayMs = 86_400_000;
 
@@ -62,26 +65,24 @@ export function AccessTokens() {
         <label>
           <input type="checkbox" name="write" /> {scopeLabels["mcp:write"]}
         </label>
-        <Button type="submit" disabled={pending}>
-          {pending ? "Creating…" : "Create token"}
-        </Button>
-        {error && (
-          <p role="alert" className="cloud-error">
-            {error}
-          </p>
-        )}
-        {token && (
-          <Field label="Token" htmlFor="token-value">
-            <Input
-              id="token-value"
-              readOnly
-              value={token}
-              onFocus={(event) => event.target.select()}
+        <div className="fleet-form-actions col-span-full">
+          <Button type="submit" disabled={pending}>
+            <StableText
+              value={pending ? "Creating…" : "Create token"}
+              options={["Create token", "Creating…"]}
             />
-          </Field>
-        )}
+          </Button>
+          <FormMessage>{error}</FormMessage>
+        </div>
       </form>
       <ConnectedAppList kind="personal_access_token" version={version} />
+      {token && (
+        <SecretDialog
+          title="Access token"
+          values={[{ label: "Token", value: token }]}
+          onClose={() => setToken("")}
+        />
+      )}
     </div>
   );
 }

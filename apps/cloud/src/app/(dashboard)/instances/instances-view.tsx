@@ -1,11 +1,12 @@
 "use client";
 
-import { LoadingState } from "@machdoch/product-ui/loading-state";
 import { Monitor, RefreshCw } from "lucide-react";
 import { useRef, useState } from "react";
 import { AddClient } from "@/components/enrollment/add-client";
 import { PageHeader } from "@/components/cloud/page-header";
 import { SearchField } from "@/components/cloud/search-field";
+import { ErrorToast } from "@/components/cloud/toast";
+import { LoadPanel } from "@/components/load-panel";
 import { ShowMore } from "@/components/show-more";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -64,45 +65,23 @@ export function InstancesView({
         >
           <RefreshCw className={cn(loading && "motion-safe:animate-spin")} />
         </Button>
-        {Boolean(instances?.length) && (
-          <AddClient
-            cloudUrl={cloudUrl}
-            manager={manager}
-            onClose={() => void load()}
-          />
-        )}
+        <AddClient
+          cloudUrl={cloudUrl}
+          manager={manager}
+          onClose={() => void load()}
+        />
       </PageHeader>
-      {error ? (
-        <div
-          role="alert"
-          className="flex flex-wrap items-center gap-3 rounded-xl border border-destructive/25 bg-destructive/5 p-4 text-sm"
-        >
-          <div className="min-w-0 flex-1">
-            <p className="text-destructive">{error}</p>
-            {instances !== null ? (
-              <p className="mt-1 text-muted-foreground">
-                Showing the last known device status.
-              </p>
-            ) : null}
-          </div>
-          <Button
-            variant="outline"
-            disabled={loading}
-            onClick={() => void load()}
-          >
-            Retry
-          </Button>
-        </div>
-      ) : null}
+      <ErrorToast
+        message={
+          error && instances !== null
+            ? `${error} Showing the last known device status.`
+            : null
+        }
+      />
       {instances?.length === 0 ? (
         <div className="cloud-empty">
           <Monitor aria-hidden="true" />
           <p>No clients yet.</p>
-          <AddClient
-            cloudUrl={cloudUrl}
-            manager={manager}
-            onClose={() => void load()}
-          />
         </div>
       ) : (
         <>
@@ -176,15 +155,12 @@ export function InstancesView({
                 </ShowMore>
               </div>
             ) : null}
-            {instances === null && loading ? (
-              <LoadingState label="Loading devices…" />
-            ) : instances === null ? (
-              <div
-                role="status"
-                className="grid min-h-60 place-items-center p-6 text-sm text-muted-foreground"
-              >
-                Devices could not be loaded.
-              </div>
+            {instances === null ? (
+              <LoadPanel
+                label="Loading devices…"
+                error={loading ? null : error || "Devices could not be loaded."}
+                onRetry={() => void load()}
+              />
             ) : devices.length === 0 ? (
               <div
                 role="status"

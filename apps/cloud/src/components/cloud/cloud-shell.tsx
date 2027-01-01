@@ -6,6 +6,7 @@ import dynamic from "next/dynamic";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useMemo, useState, type ReactNode } from "react";
 import { holderCan } from "@/lib/cloud-permissions";
+import { resolveSidebar } from "@/lib/cloud-sidebar-contract";
 import type { SavedView } from "@/lib/cloud-view-contract";
 import { AgentPanelHost } from "./agent/agent-panel-host";
 import { AgentShellProvider } from "./agent/agent-shell";
@@ -23,6 +24,7 @@ import { SettingsNavigation } from "./settings-navigation";
 import { TeamKeysProvider } from "./team-keys";
 import { ToastProvider, useToast } from "./toast";
 import { Topbar } from "./topbar";
+import { useClientDevices } from "./use-client-devices";
 import {
   useFavorites,
   useTriageCounts,
@@ -71,6 +73,7 @@ function ShellLayout({
   favorites: initialFavorites,
   triage: initialTriage,
   sidebar: initialSidebar,
+  devices: initialDevices,
   children,
 }: CloudShellProps) {
   const pathname = usePathname();
@@ -81,6 +84,11 @@ function ShellLayout({
   const favorites = useFavorites(initialFavorites);
   const triage = useTriageCounts(initialTriage);
   const [sidebar, setSidebar] = useState(initialSidebar);
+  const access = sidebarAccess(workspace);
+  const devices = useClientDevices(
+    resolveSidebar(sidebar, access).sections.devices,
+    initialDevices,
+  );
   const [customizing, setCustomizing] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
@@ -88,11 +96,7 @@ function ShellLayout({
   useProductViewport();
   const section = inSettings
     ? null
-    : navigationSection(
-        sidebarAccess(workspace),
-        pathname,
-        new URLSearchParams(search),
-      );
+    : navigationSection(access, pathname, new URLSearchParams(search));
   const canChat = holderCan(workspace.actor, "ai.chat");
   const closeMenu = () => setMenuOpen(false);
 
@@ -120,6 +124,7 @@ function ShellLayout({
       favorites={favorites}
       triage={triage}
       sidebar={sidebar}
+      devices={devices}
       signingOut={signingOut}
       onCustomize={() => setCustomizing(true)}
       onSignOut={signOut}
@@ -140,7 +145,7 @@ function ShellLayout({
         scope=".cloud-shell[data-cloud-brand]"
       />
       <BrandFavicon identity={workspace.organization} />
-      <ShellShortcuts access={sidebarAccess(workspace)} />
+      <ShellShortcuts access={access} />
       <a className="fleet-skip-link" href={`#${contentId}`}>
         Skip to content
       </a>

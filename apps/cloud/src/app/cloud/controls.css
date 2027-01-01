@@ -67,6 +67,9 @@
   overflow-y: auto;
   scrollbar-width: thin;
 }
+:is(.cloud-menu-search, .cloud-filter-menu-head) ~ .cloud-menu-list {
+  scrollbar-gutter: stable;
+}
 .cloud-menu-empty {
   padding: 16px;
   color: var(--muted-foreground);

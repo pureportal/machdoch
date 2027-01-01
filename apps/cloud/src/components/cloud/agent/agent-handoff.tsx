@@ -34,6 +34,7 @@ import { readRun } from "../execution-client";
 import { IntentLink } from "../intent-link";
 import { TaskState } from "../task-state";
 import { TaskTimeline } from "../task-timeline";
+import { ErrorToast } from "../toast";
 
 const brokeredPlacements = ["sandbox", "runner_pool"] as const;
 
@@ -128,6 +129,12 @@ export function AgentHandoffButton({
         submitLabel="Run"
         pendingLabel="Starting…"
         submitDisabled={!options?.subject}
+        message={
+          error ||
+          (options && !options.subject
+            ? "Add an issue or project to this conversation."
+            : "")
+        }
         onSubmit={async (form) => {
           if (!options) return;
           await call(
@@ -144,16 +151,6 @@ export function AgentHandoffButton({
           await onStarted();
         }}
       >
-        {error && (
-          <p role="alert" className="cloud-error">
-            {error}
-          </p>
-        )}
-        {options && !options.subject && (
-          <p className="cloud-agent-muted">
-            Add an issue or project to this conversation.
-          </p>
-        )}
         <Field label="Task" htmlFor={`handoff-task-${turn.id}`}>
           <Textarea
             id={`handoff-task-${turn.id}`}
@@ -295,15 +292,11 @@ export function AgentHandoffRun({ handoff }: { handoff: AgentHandoff }) {
           <ArrowUpRight size={14} aria-hidden="true" />
         </IntentLink>
       </header>
-      {run && run.timeline.length > 0 && (
-        <TaskTimeline entries={run.timeline.slice(-6)} live={live} />
-      )}
-      {run?.delivery && <code>{run.delivery.branch}</code>}
-      {error && (
-        <p role="alert" className="cloud-error">
-          {error}
-        </p>
-      )}
+      <ErrorToast message={error} />
+      <div className="cloud-agent-handoff-timeline">
+        {run && <TaskTimeline entries={run.timeline.slice(-6)} live={live} />}
+      </div>
+      <code className="min-h-[1lh]">{run?.delivery?.branch}</code>
     </section>
   );
 }

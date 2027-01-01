@@ -88,6 +88,13 @@ export function ProviderDialog({
       onOpenChange={(open) => !open && onClose()}
       title={provider ? "Edit AI provider" : "Add AI provider"}
       submitLabel={provider ? "Save provider" : "Add provider"}
+      message={
+        accessChanges && (
+          <span className="text-muted-foreground">
+            Active AI work using this provider will stop.
+          </span>
+        )
+      }
       onSubmit={async (form) => {
         if (!models.length) throw new Error("Choose at least one model.");
         const configuration = {
@@ -280,11 +287,6 @@ export function ProviderDialog({
           />
           Enabled
         </label>
-      )}
-      {accessChanges && (
-        <p role="status" className="text-muted-foreground">
-          Active AI work using this provider will stop.
-        </p>
       )}
     </FormDialog>
   );

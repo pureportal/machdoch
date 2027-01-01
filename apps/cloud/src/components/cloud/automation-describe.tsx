@@ -6,9 +6,12 @@ import { Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { api, call } from "@/api/client";
+import { StableText } from "@/components/stable-text";
 import { fetchAgentModelPreference } from "./use-agent-models";
 import { useToast } from "./toast";
 import type { AgentModelOption } from "./use-automation-options";
+
+export const needsAiProvider = "Needs an AI provider";
 
 export function automationRequestPrompt(description: string): string {
   return [
@@ -21,9 +24,11 @@ export function automationRequestPrompt(description: string): string {
 export function AutomationDescribe({
   teamId,
   models,
+  unavailable,
 }: {
   teamId: string;
   models: AgentModelOption[];
+  unavailable: boolean;
 }) {
   const router = useRouter();
   const toast = useToast();
@@ -62,7 +67,12 @@ export function AutomationDescribe({
     <form className="cloud-automation-describe" onSubmit={submit}>
       <Textarea
         aria-label="Describe the automation"
-        placeholder="When a bug is marked urgent, assign it to me and ask Agent for a fix plan"
+        placeholder={
+          unavailable
+            ? needsAiProvider
+            : "When a bug is marked urgent, assign it to me and ask Agent for a fix plan"
+        }
+        disabled={unavailable}
         value={text}
         maxLength={4000}
         rows={2}
@@ -72,9 +82,15 @@ export function AutomationDescribe({
             submit(event);
         }}
       />
-      <Button type="submit" disabled={!text.trim() || pending}>
+      <Button
+        type="submit"
+        disabled={!models.length || !text.trim() || pending}
+      >
         <Sparkles aria-hidden="true" />
-        {pending ? "Starting…" : "Build with Agent"}
+        <StableText
+          value={pending ? "Starting…" : "Build with Agent"}
+          options={["Build with Agent", "Starting…"]}
+        />
       </Button>
     </form>
   );
