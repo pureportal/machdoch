@@ -10,6 +10,7 @@ import type {
   ComponentType,
   JSX,
   KeyboardEvent,
+  MouseEvent,
   ReactNode,
   Ref,
 } from "react";
@@ -299,6 +300,12 @@ const RUNNING_TASK_MESSAGE_ACTIONS = [
 
 const QUEUE_ACTION = RUNNING_TASK_MESSAGE_ACTIONS[2];
 const STEER_UNAVAILABLE_REASON = "This run can't take messages right now.";
+
+const keepFocusOnPress = (event: MouseEvent<HTMLDivElement>): void => {
+  if (event.currentTarget.contains(event.target as Node)) {
+    event.preventDefault();
+  }
+};
 
 const getRunningTaskMessageActionMeta = (
   action: RunningTaskMessageAction | undefined,
@@ -667,7 +674,7 @@ export const AgentComposer = ({
   const statusBar =
     variant === "session" &&
     (isExecuting || queuePanelVisible || queuePauseVisible) ? (
-      <div className="m-composer-status-bar">
+      <div className="m-composer-status-bar" onMouseDown={keepFocusOnPress}>
         {isExecuting ? (
           <>
             <span className="m-composer-status-running">Running</span>
@@ -1578,6 +1585,7 @@ export const AgentComposer = ({
       modelPicker={modelPicker}
       workspacePicker={workspacePicker}
       toolbarActions={toolbarActions}
+      statusBar={statusBar}
       controls={
         <>
           {toolbarControls}
@@ -1588,8 +1596,6 @@ export const AgentComposer = ({
         </>
       }
     >
-      {statusBar}
-
       <ContextAttachmentsList
         attachments={contextAttachments}
         onOpen={onOpenContextAttachment}

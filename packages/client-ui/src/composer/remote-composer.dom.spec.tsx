@@ -182,6 +182,50 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+describe("composer status bar", () => {
+  it("keeps the running actions and queue outside the scrolling content", () => {
+    harness(vi.fn(), "", {
+      runningTaskId: "task",
+      composer: {
+        isExecuting: true,
+        queuedMessages: [
+          {
+            id: "queued",
+            content: "Run the tests next",
+            attachments: [],
+            status: "queued",
+            createdAt: 1,
+          },
+        ],
+      },
+    });
+    const scrollingContent = input().closest(".m-composer-surface-content");
+    expect(scrollingContent).not.toBeNull();
+    for (const name of [
+      "Steer",
+      "Stop & Send",
+      "Queue",
+      "Open queue: 1 queued message",
+      "Pause queue",
+    ]) {
+      expect(
+        scrollingContent?.contains(screen.getByRole("button", { name })),
+      ).toBe(false);
+    }
+  });
+
+  it("keeps the focus in place when a running action is pressed", () => {
+    harness(vi.fn(), "", {
+      runningTaskId: "task",
+      composer: { isExecuting: true },
+    });
+    const pressMovesFocus = fireEvent.mouseDown(
+      screen.getByRole("button", { name: "Stop & Send" }),
+    );
+    expect(pressMovesFocus).toBe(false);
+  });
+});
+
 describe("composer adaptive control", () => {
   it("explains the Goal restriction and restores the saved adaptive preference when Goal is deselected", () => {
     const onCommand = vi.fn<ProductCommandHandler>().mockResolvedValue(true);

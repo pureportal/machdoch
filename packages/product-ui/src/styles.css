@@ -2629,7 +2629,9 @@
   .m-product-layout[data-view="ralph"] {
     grid-template-columns: minmax(0, 1fr);
   }
-  .m-product-main .m-composer-surface {
+  .m-product-main .m-composer-surface-content {
+    margin: calc(-1 * var(--composer-padding));
+    padding: var(--composer-padding);
     max-height: calc(var(--m-viewport-height, 100dvh) * 0.6);
     overflow-y: auto;
     overscroll-behavior: contain;

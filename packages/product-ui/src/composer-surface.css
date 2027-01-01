@@ -7,13 +7,14 @@
   --composer-label-size: 0.75rem;
   --composer-input-size: 0.875rem;
   --composer-gap: 6px;
+  --composer-padding: 8px;
   position: relative;
   container: composer / inline-size;
   min-width: 0;
   border: 1px solid var(--app-border-strong);
   border-radius: 14px;
   background: var(--app-surface);
-  padding: 8px;
+  padding: var(--composer-padding);
   box-shadow: var(--app-elevated-shadow);
 }
 

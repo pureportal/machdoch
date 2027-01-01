@@ -159,7 +159,7 @@
   --composer-label-size: 0.6875rem;
   --composer-input-size: 0.8125rem;
   --composer-gap: 4px;
-  padding: 6px;
+  --composer-padding: 6px;
   box-shadow: none !important;
 }
 

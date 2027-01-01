@@ -7,6 +7,7 @@ export interface ComposerSurfaceProps {
   workspacePicker?: ReactNode;
   controls: ReactNode;
   toolbarActions?: ReactNode;
+  statusBar?: ReactNode;
   children: ReactNode;
   busy?: boolean;
   disabled?: boolean;
@@ -18,6 +19,7 @@ export function ComposerSurface({
   workspacePicker,
   controls,
   toolbarActions,
+  statusBar,
   children,
   busy = false,
   disabled = false,
@@ -62,30 +64,33 @@ export function ComposerSurface({
       aria-disabled={disabled}
       data-options-open={optionsOpen}
     >
-      <div ref={toolbarRef} className="m-composer-surface-toolbar app-composer-toolbar">
-        <div className="m-composer-surface-model">{modelPicker}</div>
-        {workspacePicker ? (
-          <div className="m-composer-surface-workspace">{workspacePicker}</div>
-        ) : null}
-        <button
-          type="button"
-          className="m-composer-options-toggle"
-          aria-label="Composer options"
-          aria-expanded={optionsOpen}
-          aria-controls={optionsId}
-          onClick={() => setOptionsOpen((open) => !open)}
-        >
-          <SlidersHorizontal aria-hidden="true" />
-        </button>
-        <div id={optionsId} className="m-composer-surface-controls">
-          {controls}
+      {statusBar}
+      <div className="m-composer-surface-content">
+        <div ref={toolbarRef} className="m-composer-surface-toolbar app-composer-toolbar">
+          <div className="m-composer-surface-model">{modelPicker}</div>
+          {workspacePicker ? (
+            <div className="m-composer-surface-workspace">{workspacePicker}</div>
+          ) : null}
+          <button
+            type="button"
+            className="m-composer-options-toggle"
+            aria-label="Composer options"
+            aria-expanded={optionsOpen}
+            aria-controls={optionsId}
+            onClick={() => setOptionsOpen((open) => !open)}
+          >
+            <SlidersHorizontal aria-hidden="true" />
+          </button>
+          <div id={optionsId} className="m-composer-surface-controls">
+            {controls}
+          </div>
+          {toolbarActions ? (
+            <div className="m-composer-surface-actions">{toolbarActions}</div>
+          ) : null}
         </div>
-        {toolbarActions ? (
-          <div className="m-composer-surface-actions">{toolbarActions}</div>
-        ) : null}
-      </div>
-      <div className="m-composer-surface-body app-composer-body">
-        {children}
+        <div className="m-composer-surface-body app-composer-body">
+          {children}
+        </div>
       </div>
     </div>
   );
