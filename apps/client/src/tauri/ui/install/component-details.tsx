@@ -141,17 +141,10 @@ export function ComponentDetails({
   run: RunInstallCommand;
 }): JSX.Element {
   return (
-    <div id={id} className="grid gap-3 pt-2 pr-4 pb-4 pl-12 text-xs">
-      {problem ? (
-        <p
-          className={cn(
-            "break-words",
-            isActive(component.state) ? "text-amber-300" : "text-red-300",
-          )}
-        >
-          {problem}
-        </p>
-      ) : null}
+    <div
+      id={id}
+      className="grid grid-cols-1 gap-3 pt-2 pr-4 pb-2 pl-12 text-xs"
+    >
       <dl className="grid grid-cols-[max-content_minmax(0,1fr)] gap-x-6 gap-y-2 [&>dt]:text-slate-400">
         <dt>License</dt>
         <dd className="contents">
@@ -175,13 +168,21 @@ export function ComponentDetails({
         ) : null}
       </dl>
       <ul
-        className="grid divide-y divide-(--app-border) border-t border-slate-800"
+        className="grid grid-cols-1 divide-y divide-(--app-border) border-t border-slate-800"
         aria-label={`${component.name} files`}
       >
         {component.files.map((file) => (
           <FileRow key={file.path} file={file} run={run} />
         ))}
       </ul>
+      <p
+        className={cn(
+          "h-8 overflow-y-auto break-words",
+          isActive(component.state) ? "text-amber-300" : "text-red-300",
+        )}
+      >
+        {problem}
+      </p>
     </div>
   );
 }

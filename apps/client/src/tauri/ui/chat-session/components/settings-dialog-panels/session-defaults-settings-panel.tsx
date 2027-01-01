@@ -11,9 +11,8 @@ import { SettingsToggle } from "./settings-toggle";
 import {
   rebaseDirtySettingsDraft,
   SettingPanel,
-  SettingsAutoSaveStatus,
+  SettingsStickySaveStatus,
   SettingsCard,
-  SettingsStatus,
   useDebouncedAutoSave,
 } from "./shared";
 import type { DesktopSettingsControls } from "./types";
@@ -86,23 +85,6 @@ export const SessionDefaultsSettingsPanel = ({
 
   return (
     <div className="grid gap-5">
-      {dirty ||
-      setup.saving ||
-      (setup.message && setup.message.tone !== "success") ? (
-        <div className="sticky top-0 z-10 rounded-xl border border-slate-800 bg-slate-950/95 px-4 pb-4 shadow-lg shadow-black/20">
-          <SettingsAutoSaveStatus
-            dirty={dirty}
-            dirtyText="Session defaults will save automatically"
-            cleanText="Session defaults are up to date"
-            saving={setup.saving}
-            onSaveNow={save}
-          />
-          <SettingsStatus
-            message={setup.message?.tone === "success" ? null : setup.message}
-          />
-        </div>
-      ) : null}
-
       <SettingsCard title="Context">
         <SettingPanel label="Adaptive context & compute">
           <SettingsToggle
@@ -169,6 +151,14 @@ export const SessionDefaultsSettingsPanel = ({
           />
         </SettingPanel>
       </SettingsCard>
+
+      <SettingsStickySaveStatus
+        dirty={dirty}
+        dirtyText="Session defaults will save automatically"
+        saving={setup.saving}
+        message={setup.message?.tone === "success" ? null : setup.message}
+        onSaveNow={save}
+      />
     </div>
   );
 };

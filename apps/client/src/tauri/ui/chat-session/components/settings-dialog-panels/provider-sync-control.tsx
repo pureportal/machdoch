@@ -1,6 +1,7 @@
 import { RefreshCw } from "lucide-react";
 import { useEffect, useRef, useState, type JSX } from "react";
 import { Button } from "@machdoch/media-studio/tauri/ui/components/ui/button.js";
+import { MessageRow } from "@machdoch/product-ui/message-row";
 import { cn } from "@machdoch/media-studio/tauri/ui/lib/utils.js";
 import {
   doctorProviderSync,
@@ -10,7 +11,6 @@ import {
   setProviderSyncEnabled,
   type ProviderSyncStatus,
 } from "../../../runtime";
-import { SettingsStatus } from "./shared";
 import type { SettingsStatusMessage } from "./types";
 
 export interface ProviderSyncControlProps {
@@ -188,25 +188,27 @@ export const ProviderSyncControl = ({
         </Button>
       </div>
 
-      {enabled &&
-      status?.targets.some(
-        (target) => target.state === "filesystem-current",
-      ) ? (
-        <p className="text-xs leading-5 text-slate-400">
-          Existing provider runs keep their MCP settings. Start a new run to use
-          changes.
-        </p>
-      ) : null}
-
-      {status !== null || message?.tone !== "error" ? (
-        <p className="text-xs text-slate-500">
-          {unavailable
-            ? "Choose a workspace before enabling provider sync."
-            : status === null
-              ? "Loading provider sync status…"
-              : `Sync ${enabled ? "enabled" : "disabled"}${status.daemon.running ? ` · daemon ${status.daemon.pid ?? "running"}` : " · daemon stopped"}`}
-        </p>
-      ) : null}
+      <div className="flex min-h-9 items-center gap-3">
+        <MessageRow tone={message?.tone ?? "hint"} lines={2} fill>
+          {message?.text ??
+            (unavailable
+              ? "Choose a workspace before enabling provider sync."
+              : status === null
+                ? "Loading provider sync status…"
+                : `Sync ${enabled ? "enabled" : "disabled"}${status.daemon.running ? ` · daemon ${status.daemon.pid ?? "running"}` : " · daemon stopped"}`)}
+        </MessageRow>
+        {status === null && message?.tone === "error" && !unavailable ? (
+          <Button
+            type="button"
+            variant="outline"
+            disabled={busy}
+            onClick={() => setReloadSequence((sequence) => sequence + 1)}
+            className="h-8 rounded-lg border-slate-700 bg-slate-900 px-3 text-xs"
+          >
+            Retry
+          </Button>
+        ) : null}
+      </div>
 
       {showDiagnostics ? (
         <div className="flex flex-wrap gap-2">
@@ -252,17 +254,14 @@ export const ProviderSyncControl = ({
           ))}
         </div>
       ) : null}
-      <SettingsStatus message={message} />
-      {status === null && message?.tone === "error" && !unavailable ? (
-        <Button
-          type="button"
-          variant="outline"
-          disabled={busy}
-          onClick={() => setReloadSequence((sequence) => sequence + 1)}
-          className="h-8 justify-self-start rounded-lg border-slate-700 bg-slate-900 px-3 text-xs"
-        >
-          Retry
-        </Button>
+      {enabled &&
+      status?.targets.some(
+        (target) => target.state === "filesystem-current",
+      ) ? (
+        <p className="text-xs leading-5 text-slate-400">
+          Existing provider runs keep their MCP settings. Start a new run to use
+          changes.
+        </p>
       ) : null}
     </div>
   );

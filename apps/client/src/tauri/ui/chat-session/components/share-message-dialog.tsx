@@ -8,6 +8,7 @@ import {
   DialogTitle,
 } from "@machdoch/media-studio/tauri/ui/components/ui/dialog.js";
 import { SearchableSelect } from "@machdoch/media-studio/tauri/ui/components/ui/searchable-select.js";
+import { cn } from "@machdoch/media-studio/tauri/ui/lib/utils.js";
 import {
   getSessionTitle,
   type ChatSessionRecord,
@@ -123,11 +124,18 @@ export const ShareMessageDialog = ({
                 options={messageOptions}
                 onChange={(messageId) => onDraftChange({ ...draft, messageId })}
               />
-              {selectedMessage ? (
-                <p className="line-clamp-4 rounded-lg border border-slate-800 bg-slate-950/60 px-3 py-2 text-xs leading-5 whitespace-pre-wrap text-slate-400">
-                  {getRenderedMessageContent(selectedMessage).trim()}
+              <div
+                className={cn(
+                  "h-[6.125rem] rounded-lg border border-slate-800 bg-slate-950/60 px-3 py-2",
+                  !selectedMessage && "invisible",
+                )}
+              >
+                <p className="line-clamp-4 text-xs leading-5 whitespace-pre-wrap text-slate-400">
+                  {selectedMessage
+                    ? getRenderedMessageContent(selectedMessage).trim()
+                    : null}
                 </p>
-              ) : null}
+              </div>
             </div>
             <div className="grid gap-1.5">
               <span

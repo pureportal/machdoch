@@ -61,15 +61,13 @@ export const QuickChatPanel = ({
               <DialogPrimitive.Title className="text-sm leading-5 font-semibold">
                 Quick Chat
               </DialogPrimitive.Title>
-              {location.length > 0 ? (
-                <p
-                  aria-label="Current view"
-                  title={location.join(" › ")}
-                  className="truncate text-[11px] leading-4 text-slate-500"
-                >
-                  {location.join(" › ")}
-                </p>
-              ) : null}
+              <p
+                aria-label="Current view"
+                title={location.join(" › ")}
+                className="h-4 truncate text-[11px] leading-4 text-slate-500"
+              >
+                {location.join(" › ")}
+              </p>
             </div>
             <Button
               type="button"

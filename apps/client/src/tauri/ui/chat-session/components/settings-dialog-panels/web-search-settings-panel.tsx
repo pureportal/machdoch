@@ -54,7 +54,7 @@ export const WebSearchSettingsPanel = ({
 
       <SettingsProviderChoice
         label="Manage API key"
-        detail={
+        warning={
           credentialDirty
             ? "Save or restore the edited key before switching providers."
             : undefined

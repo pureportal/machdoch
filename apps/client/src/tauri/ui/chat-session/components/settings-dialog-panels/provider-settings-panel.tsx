@@ -26,7 +26,7 @@ export const ProviderSettingsPanel = ({
       <SettingsCard title="Model provider keys">
         <SettingsProviderChoice
           label="Provider"
-          detail={
+          warning={
             credentialDirty
               ? "Save or restore the edited key before switching providers."
               : undefined

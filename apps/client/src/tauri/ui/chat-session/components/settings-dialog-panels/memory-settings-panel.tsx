@@ -56,11 +56,9 @@ export const MemorySettingsPanel = ({
         onForget={setup.onForgetGlobal}
       />
 
-      {setup.saving ? (
-        <p role="status" aria-live="polite" className="text-sm text-slate-400">
-          Updating memory…
-        </p>
-      ) : null}
+      <p role="status" aria-live="polite" className="sr-only">
+        {setup.saving ? "Updating memory…" : null}
+      </p>
 
       <SettingsStatus message={setup.message} />
     </SettingsCard>

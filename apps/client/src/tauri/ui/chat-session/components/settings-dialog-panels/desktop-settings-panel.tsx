@@ -1,5 +1,6 @@
 import { SettingsToggle } from "./settings-toggle";
 import { UpdateSettingsControl } from "../../../update/update-settings-control";
+import { BusyLabel } from "@machdoch/product-ui/stable-label";
 import { SettingsNumberInput } from "./settings-number-input";
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { useEffect, useMemo, useRef, useState, type JSX } from "react";
@@ -21,7 +22,8 @@ import type { UserDesktopSettings } from "../../../runtime";
 import {
   ChoiceButtons,
   SettingPanel,
-  SettingsAutoSaveStatus,
+  SettingFieldMessage,
+  SettingsStickySaveStatus,
   SettingsCard,
   SettingsStatus,
   rebaseDirtySettingsDraft,
@@ -339,34 +341,7 @@ export const DesktopSettingsPanel = ({
 
   return (
     <div className="grid gap-5">
-      {dirty ||
-      setup.saving ||
-      (setup.message && setup.message.tone !== "success") ||
-      cacheMessage ? (
-        <div className="sticky top-0 z-10 rounded-xl border border-slate-800 bg-slate-950/95 px-4 pb-4 shadow-lg shadow-black/20">
-          <SettingsAutoSaveStatus
-            dirty={dirty}
-            dirtyText={
-              shortcutInvalid
-                ? "Fix the shortcut before saving"
-                : "Desktop changes will save automatically"
-            }
-            cleanText="Desktop settings are up to date"
-            saving={setup.saving}
-            onSaveNow={
-              shortcutInvalid ? undefined : () => setup.onSave(normalizedDraft)
-            }
-          />
-          <div className="mt-3 grid gap-2">
-            <SettingsStatus
-              message={setup.message?.tone === "success" ? null : setup.message}
-            />
-            <SettingsStatus message={cacheMessage} />
-          </div>
-        </div>
-      ) : null}
-
-      <UpdateSettingsControl />
+      <SettingsStatus message={cacheMessage} />
 
       <SettingsCard title="Startup">
         <div className="grid gap-0">
@@ -381,14 +356,7 @@ export const DesktopSettingsPanel = ({
             />
           </SettingPanel>
 
-          <SettingPanel
-            label="Startup behavior"
-            detail={
-              draft.autostartEnabled
-                ? undefined
-                : "Available when launch on sign-in is enabled."
-            }
-          >
+          <SettingPanel label="Startup behavior">
             <ChoiceButtons
               label="Startup behavior"
               value={desktopAutostartMode}
@@ -402,6 +370,11 @@ export const DesktopSettingsPanel = ({
                 setDraft(applyDesktopAutostartMode(draft, mode));
               }}
             />
+            {draft.autostartEnabled ? null : (
+              <SettingFieldMessage tone="hint">
+                Available when launch on sign-in is enabled.
+              </SettingFieldMessage>
+            )}
           </SettingPanel>
 
           <SettingPanel
@@ -486,10 +459,13 @@ export const DesktopSettingsPanel = ({
                 : "Available when Quick Chat is enabled."
             }
           >
-            <div className="grid gap-1.5">
+            <>
               <Input
                 aria-label="Quick Chat global shortcut"
                 aria-invalid={shortcutInvalid ? true : undefined}
+                aria-describedby={
+                  shortcutInvalid ? "quick-chat-shortcut-error" : undefined
+                }
                 type="text"
                 value={draft.quickVoiceShortcut}
                 disabled={setup.saving || !draft.quickVoiceEnabled}
@@ -505,13 +481,13 @@ export const DesktopSettingsPanel = ({
                 className="h-10 rounded-lg border-slate-800 bg-slate-950 text-slate-100"
               />
               {shortcutInvalid ? (
-                <p role="alert" className="text-xs text-rose-300">
+                <SettingFieldMessage id="quick-chat-shortcut-error">
                   {shortcutConflict
                     ? "This shortcut is already used in Machdoch. Choose another shortcut."
                     : "Enter a shortcut before saving."}
-                </p>
+                </SettingFieldMessage>
               ) : null}
-            </div>
+            </>
           </SettingPanel>
 
           <SettingPanel
@@ -578,13 +554,31 @@ export const DesktopSettingsPanel = ({
                   disabled={clearingCache}
                   onClick={clearCache}
                 >
-                  {clearingCache ? "Clearing..." : "Clear cache"}
+                  <BusyLabel busy={clearingCache} busyLabel="Clearing...">
+                    Clear cache
+                  </BusyLabel>
                 </Button>
               </SettingPanel>
             ) : null}
           </div>
         </SettingsCard>
       ) : null}
+
+      <UpdateSettingsControl />
+
+      <SettingsStickySaveStatus
+        dirty={dirty}
+        dirtyText={
+          shortcutInvalid
+            ? "Fix the shortcut before saving"
+            : "Desktop changes will save automatically"
+        }
+        saving={setup.saving}
+        message={setup.message?.tone === "success" ? null : setup.message}
+        onSaveNow={
+          shortcutInvalid ? undefined : () => setup.onSave(normalizedDraft)
+        }
+      />
     </div>
   );
 };

@@ -1,6 +1,8 @@
-import { useEffect, useRef, type JSX } from "react";
+import { useEffect, useRef, useState, type JSX } from "react";
+import { MessageRow } from "@machdoch/product-ui/message-row";
 import { Button } from "@machdoch/media-studio/tauri/ui/components/ui/button.js";
 import { ProgressBar } from "@machdoch/media-studio/tauri/ui/components/ui/progress-bar.js";
+import { cn } from "@machdoch/media-studio/tauri/ui/lib/utils.js";
 import {
   formatBytes,
   installApi,
@@ -25,6 +27,8 @@ export function ComponentInstallAction({
     overview?.components.find((entry) => entry.id === componentId) ?? null;
   const installed = component?.state === "complete";
   const installedRef = useRef<boolean | null>(null);
+  const [offered, setOffered] = useState(false);
+  if (component && !installed && !offered) setOffered(true);
 
   useEffect(() => {
     if (!component) return;
@@ -32,7 +36,7 @@ export function ComponentInstallAction({
     installedRef.current = installed;
   }, [component, installed, onInstalled]);
 
-  if (!overview || !component || installed) return null;
+  if (!overview || !component || (installed && !offered)) return null;
 
   const ids = [component.id];
   const active = isActive(component.state);
@@ -40,11 +44,17 @@ export function ComponentInstallAction({
   const problem = error ?? pollError ?? (repair ? problemOf(component) : null);
 
   return (
-    <div className="grid gap-1.5 py-2" data-install-action={component.id}>
+    <div
+      className={cn("relative py-2", installed && "invisible")}
+      data-install-action={component.id}
+    >
       <div className="flex flex-wrap items-center gap-2">
-        <span className="min-w-0 flex-1 text-xs text-slate-300">
+        <span className="text-xs text-slate-300">
           {component.name} · {formatBytes(component.downloadBytes)}
         </span>
+        <MessageRow lines={2} fill>
+          {problem}
+        </MessageRow>
         {repair ? (
           <Button
             size="xs"
@@ -87,12 +97,8 @@ export function ComponentInstallAction({
           label={`${component.name} progress`}
           value={component.state === "preparing" ? null : component.received}
           max={component.downloadBytes}
+          className="absolute inset-x-0 bottom-0"
         />
-      ) : null}
-      {problem ? (
-        <p role="alert" className="text-xs text-red-300">
-          {problem}
-        </p>
       ) : null}
     </div>
   );

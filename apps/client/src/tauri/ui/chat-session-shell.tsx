@@ -1140,15 +1140,14 @@ export const ChatSession = (): JSX.Element => {
           <p className="text-sm text-slate-400">
             {appShellLoadError ?? "Loading your workspace layout..."}
           </p>
-          {appShellLoadError ? (
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => setAppShellLoadAttempt((attempt) => attempt + 1)}
-            >
-              Retry
-            </Button>
-          ) : null}
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => setAppShellLoadAttempt((attempt) => attempt + 1)}
+            className={appShellLoadError ? undefined : "invisible"}
+          >
+            Retry
+          </Button>
         </div>
       </div>
     );

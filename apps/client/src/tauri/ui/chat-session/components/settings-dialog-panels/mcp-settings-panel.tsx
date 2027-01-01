@@ -99,24 +99,25 @@ const McpPageLayout = ({
           <McpDraftActions editor={editor} />
         </header>
 
-        {setup.message ? (
-          <div className="shrink-0 border-b border-slate-900 px-6 py-3">
-            <SettingsStatus message={setup.message} />
-          </div>
-        ) : null}
+        <SettingsStatus message={setup.message} />
 
         {jsonVisible ? (
           <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-6 py-5">
             <McpConfigJsonEditor editor={editor} className="flex-1" />
           </div>
         ) : (
-          <div className="app-management-panes grid min-h-0 min-w-0 flex-1 grid-rows-[minmax(11rem,30vh)_minmax(0,1fr)] lg:grid-cols-[18rem_minmax(0,1fr)] lg:grid-rows-1">
+          <div
+            className={cn(
+              "app-management-panes grid min-h-0 min-w-0 flex-1 grid-rows-[minmax(11rem,30vh)_minmax(0,1fr)] lg:grid-cols-[18rem_minmax(0,1fr)] lg:grid-rows-1",
+              setup.loading && parsed.servers.length === 0 && "invisible",
+            )}
+          >
             <aside className="flex min-h-0 min-w-0 flex-col overflow-y-auto border-b border-slate-900 bg-slate-950/70 lg:overflow-hidden lg:border-r lg:border-b-0">
-              {integrations ? (
-                <div className="grid shrink-0 gap-3 border-b border-slate-900 p-2 lg:max-h-[55%] lg:overflow-y-auto">
+              {integrations === undefined ? null : (
+                <div className="grid shrink-0 content-start gap-3 border-slate-900 p-2 max-lg:order-last max-lg:border-t lg:h-[55%] lg:overflow-y-auto lg:border-b">
                   {integrations}
                 </div>
-              ) : null}
+              )}
               {parsed.servers.length > 0 ? (
                 <div className="shrink-0 p-2 lg:min-h-0 lg:flex-1 lg:shrink lg:overflow-y-auto">
                   <McpServerList

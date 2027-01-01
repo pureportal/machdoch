@@ -174,38 +174,37 @@ export const VoiceInputOverlay = ({
             {phase}
           </p>
 
-          {showStatus ? (
-            <p
-              aria-live="polite"
-              className={cn(
-                "max-w-xs text-sm",
-                compactStatusTone === "error"
-                  ? "text-rose-300"
-                  : compactStatusTone === "success"
-                    ? "text-emerald-300"
-                    : "text-slate-400",
-              )}
-            >
-              {compactStatus}
-            </p>
-          ) : null}
-
-          {!recording && !transcribing && idleBadgeText ? (
-            <div className="flex items-center justify-center">
-              <span className="rounded-full border border-slate-800 bg-slate-900/80 px-3 py-1 text-xs text-slate-400">
+          <div
+            aria-live="polite"
+            className={cn(
+              "h-10 max-w-xs overflow-y-auto text-sm",
+              compactStatusTone === "error"
+                ? "text-rose-300"
+                : compactStatusTone === "success"
+                  ? "text-emerald-300"
+                  : "text-slate-400",
+            )}
+          >
+            {showStatus ? (
+              compactStatus
+            ) : !recording && !transcribing && idleBadgeText ? (
+              <span className="inline-block rounded-full border border-slate-800 bg-slate-900/80 px-3 py-1 text-xs text-slate-400">
                 {idleBadgeText}
               </span>
-            </div>
-          ) : null}
+            ) : null}
+          </div>
         </div>
 
-        {showIdleStartAction && !recording && !transcribing ? (
+        {showIdleStartAction ? (
           <Button
             type="button"
             variant="ghost"
             size="sm"
             onClick={onPrimaryAction}
-            className="rounded-full border border-slate-800 bg-slate-900/70 px-4 text-slate-200 hover:bg-slate-800 hover:text-white"
+            className={cn(
+              "rounded-full border border-slate-800 bg-slate-900/70 px-4 text-slate-200 hover:bg-slate-800 hover:text-white",
+              (recording || transcribing) && "invisible",
+            )}
           >
             <Mic className="h-4 w-4" />
             Start

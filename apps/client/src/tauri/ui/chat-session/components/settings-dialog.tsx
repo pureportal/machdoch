@@ -1,7 +1,9 @@
 import { CivitaiSettingsPanel } from "@machdoch/media-studio/tauri/ui/media/components/civitai-settings-panel.js";
 import { canUseDeviceSettings } from "../../device-settings-platform";
 import { isTauri } from "@tauri-apps/api/core";
-import { AlertTriangle, LoaderCircle, X, type LucideIcon } from "lucide-react";
+import { AlertTriangle, X, type LucideIcon } from "lucide-react";
+import { MessageRow } from "@machdoch/product-ui/message-row";
+import { BusyLabel } from "@machdoch/product-ui/stable-label";
 import {
   useEffect,
   useId,
@@ -63,6 +65,7 @@ import {
   SettingsAdvancedVisibilityProvider,
   SettingsCard,
   SettingsSectionTitleProvider,
+  SettingsStatus,
 } from "./settings-dialog-panels/shared";
 import { SettingsToggle } from "./settings-dialog-panels/settings-toggle";
 import type {
@@ -263,6 +266,7 @@ export const SettingsDialog = (props: SettingsDialogProps): JSX.Element => {
   const stayButtonRef = useRef<HTMLButtonElement>(null);
   const confirmationTitleId = useId();
   const confirmationDescriptionId = useId();
+  const dialogError = actionError ?? props.error;
   const pendingGuard = pendingNavigation
     ? (navigationGuard ?? pendingNavigation.guard)
     : null;
@@ -1379,6 +1383,11 @@ export const SettingsDialog = (props: SettingsDialogProps): JSX.Element => {
                   {activeSection.label}
                 </h2>
                 <div className="ml-auto flex shrink-0 items-center gap-2">
+                  {navigationGuard ? (
+                    <span className="rounded-full border border-amber-500/25 bg-amber-500/10 px-2.5 py-1 text-xs font-medium text-amber-200">
+                      Changes pending
+                    </span>
+                  ) : null}
                   <span
                     aria-hidden="true"
                     className="text-[13px] text-slate-400"
@@ -1398,22 +1407,15 @@ export const SettingsDialog = (props: SettingsDialogProps): JSX.Element => {
                       );
                     }}
                   />
-                  {navigationGuard ? (
-                    <span className="rounded-full border border-amber-500/25 bg-amber-500/10 px-2.5 py-1 text-xs font-medium text-amber-200">
-                      Changes pending
-                    </span>
-                  ) : null}
+
                   {renderCloseButton("hidden md:inline-flex")}
                 </div>
               </header>
-              {actionError || props.error ? (
-                <p
-                  role="alert"
-                  className="shrink-0 border-b border-rose-500/20 bg-rose-500/10 px-5 py-2.5 text-sm text-rose-200 md:px-8"
-                >
-                  {actionError ?? props.error}
-                </p>
-              ) : null}
+              <SettingsStatus
+                message={
+                  dialogError ? { tone: "error", text: dialogError } : null
+                }
+              />
               <ScrollArea
                 key={activeSectionId}
                 type="auto"
@@ -1452,7 +1454,9 @@ export const SettingsDialog = (props: SettingsDialogProps): JSX.Element => {
                 onClick={requestClose}
                 className="h-9 rounded-lg border-slate-700 bg-slate-900 px-4 text-slate-200 hover:bg-slate-800"
               >
-                {closeActionRunning ? "Closing…" : (closeText ?? "Cancel")}
+                <BusyLabel busy={closeActionRunning} busyLabel="Closing…">
+                  {closeText ?? "Cancel"}
+                </BusyLabel>
               </Button>
               {primaryAction ? (
                 <Button
@@ -1467,12 +1471,14 @@ export const SettingsDialog = (props: SettingsDialogProps): JSX.Element => {
                   {...SUBMIT_SHORTCUT_ACTION_PROPS}
                   className="h-9 rounded-lg bg-sky-600 px-4 text-white hover:bg-sky-700"
                 >
-                  {primaryActionRunning ? (
-                    <LoaderCircle className="size-4 animate-spin" />
-                  ) : null}
-                  {primaryActionRunning
-                    ? (primaryAction.pendingLabel ?? `${primaryAction.label}…`)
-                    : primaryAction.label}
+                  <BusyLabel
+                    busy={primaryActionRunning}
+                    busyLabel={
+                      primaryAction.pendingLabel ?? `${primaryAction.label}…`
+                    }
+                  >
+                    {primaryAction.label}
+                  </BusyLabel>
                 </Button>
               ) : null}
             </footer>
@@ -1506,14 +1512,7 @@ export const SettingsDialog = (props: SettingsDialogProps): JSX.Element => {
               </div>
             </div>
 
-            {navigationError ? (
-              <p
-                role="alert"
-                className="rounded-lg border border-rose-500/25 bg-rose-500/10 px-3 py-2 text-sm text-rose-200"
-              >
-                {navigationError}
-              </p>
-            ) : null}
+            <MessageRow lines={2}>{navigationError}</MessageRow>
 
             <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
               <Button
@@ -1526,27 +1525,21 @@ export const SettingsDialog = (props: SettingsDialogProps): JSX.Element => {
               >
                 Stay here
               </Button>
-              {pendingGuard.canDiscard !== false ? (
-                <Button
-                  type="button"
-                  variant="destructive"
-                  disabled={discarding}
-                  onClick={() => void confirmNavigation()}
-                >
-                  {discarding ? (
-                    <LoaderCircle className="size-4 animate-spin" />
-                  ) : null}
-                  {discarding
-                    ? "Finishing…"
-                    : pendingNavigation.target === "primary"
-                      ? (primaryAction?.discardLabel ??
-                        "Discard changes and finish")
-                      : pendingNavigation.target === "close" &&
-                          closeDiscardLabel
-                        ? closeDiscardLabel
-                        : (pendingGuard.confirmLabel ?? "Discard changes")}
-                </Button>
-              ) : null}
+              <Button
+                type="button"
+                variant="destructive"
+                disabled={discarding || pendingGuard.canDiscard === false}
+                onClick={() => void confirmNavigation()}
+              >
+                <BusyLabel busy={discarding} busyLabel="Finishing…">
+                  {pendingNavigation.target === "primary"
+                    ? (primaryAction?.discardLabel ??
+                      "Discard changes and finish")
+                    : pendingNavigation.target === "close" && closeDiscardLabel
+                      ? closeDiscardLabel
+                      : (pendingGuard.confirmLabel ?? "Discard changes")}
+                </BusyLabel>
+              </Button>
             </div>
           </div>
         </div>

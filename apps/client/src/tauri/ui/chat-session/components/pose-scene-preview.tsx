@@ -4,6 +4,7 @@ import {
   isMediaPoseMap,
   type MediaPoseMap,
 } from "@machdoch/media-studio/core/media/contracts.js";
+import { MessageRow } from "@machdoch/product-ui/message-row";
 import { PoseSceneCanvas } from "./pose-scene-canvas";
 
 const sceneSignature = (scene: MediaPoseMap): string =>
@@ -110,11 +111,7 @@ export function PoseScenePreview({
           onCommit={(next) => void commit(next)}
         />
       ) : null}
-      {error ? (
-        <div role="alert" className="text-xs text-red-300">
-          {error}
-        </div>
-      ) : null}
+      <MessageRow className="w-full text-center">{error}</MessageRow>
     </section>
   );
 }

@@ -1,4 +1,5 @@
 import { useRef, useState, type JSX, type PointerEvent } from "react";
+import { StableLabel } from "@machdoch/product-ui/stable-label";
 import {
   MEDIA_POSE_BONES,
   mediaPoseJoints,
@@ -217,18 +218,22 @@ export function PoseSceneCanvas({
           );
         })}
       </svg>
-      {selected !== null && scene.people[selected] ? (
-        <div className="flex items-center gap-2 text-xs text-slate-200">
-          <span>Figure {selected + 1}</span>
-          <button
-            type="button"
-            onClick={() => setEditing(!editing)}
-            className="rounded border border-slate-600 px-2 py-1 text-sky-300"
-          >
-            {editing ? "Done" : "Edit joints"}
-          </button>
-        </div>
-      ) : null}
+      <div className="flex h-7 items-center gap-2 text-xs text-slate-200">
+        {selected !== null && scene.people[selected] ? (
+          <>
+            <span>Figure {selected + 1}</span>
+            <button
+              type="button"
+              onClick={() => setEditing(!editing)}
+              className="rounded border border-slate-600 px-2 py-1 text-sky-300"
+            >
+              <StableLabel options={["Done", "Edit joints"]}>
+                {editing ? "Done" : "Edit joints"}
+              </StableLabel>
+            </button>
+          </>
+        ) : null}
+      </div>
     </div>
   );
 }

@@ -21,6 +21,7 @@ import {
   ChoiceButtons,
   SettingPanel,
   SettingsCard,
+  SettingFieldMessage,
   SettingsStatus,
 } from "./shared";
 import { useSettingsNavigationGuard } from "./navigation-guard";
@@ -295,16 +296,12 @@ export const WorkspaceSettingsPanel = ({
             void setup.onDefaultModeChange(mode);
           }}
         />
+        {effectiveModeNotice ? (
+          <SettingFieldMessage tone="warning">
+            {effectiveModeNotice}
+          </SettingFieldMessage>
+        ) : null}
       </SettingPanel>
-
-      {effectiveModeNotice ? (
-        <p
-          role="note"
-          className="border-b border-slate-800/75 py-4 text-sm leading-6 text-amber-200"
-        >
-          {effectiveModeNotice}
-        </p>
-      ) : null}
 
       <SettingPanel label="Reasoning effort">
         <ChoiceButtons
@@ -319,16 +316,12 @@ export const WorkspaceSettingsPanel = ({
             void setup.onReasoningModeChange(reasoning);
           }}
         />
+        {effectiveReasoningNotice ? (
+          <SettingFieldMessage tone="warning">
+            {effectiveReasoningNotice}
+          </SettingFieldMessage>
+        ) : null}
       </SettingPanel>
-
-      {effectiveReasoningNotice ? (
-        <p
-          role="note"
-          className="border-b border-slate-800/75 py-4 text-sm leading-6 text-amber-200"
-        >
-          {effectiveReasoningNotice}
-        </p>
-      ) : null}
 
       {reasoningExecutionModes.length > 1 ? (
         <SettingPanel label="Reasoning mode">
@@ -344,16 +337,12 @@ export const WorkspaceSettingsPanel = ({
               void setup.onReasoningExecutionModeChange(reasoningMode);
             }}
           />
+          {effectiveReasoningExecutionModeNotice ? (
+            <SettingFieldMessage tone="warning">
+              {effectiveReasoningExecutionModeNotice}
+            </SettingFieldMessage>
+          ) : null}
         </SettingPanel>
-      ) : null}
-
-      {effectiveReasoningExecutionModeNotice ? (
-        <p
-          role="note"
-          className="border-b border-slate-800/75 py-4 text-sm leading-6 text-amber-200"
-        >
-          {effectiveReasoningExecutionModeNotice}
-        </p>
       ) : null}
 
       <SettingPanel label="Context size">
@@ -367,28 +356,28 @@ export const WorkspaceSettingsPanel = ({
           disabled={setup.saving || !setup.workspaceRoot}
           onChange={(value) => void setup.onContextWindowChange(value)}
         />
+        {effectiveContextNotice ? (
+          <SettingFieldMessage tone="warning">
+            {effectiveContextNotice}
+          </SettingFieldMessage>
+        ) : null}
       </SettingPanel>
 
-      {effectiveContextNotice ? (
-        <p
-          role="note"
-          className="border-b border-slate-800/75 py-4 text-sm leading-6 text-amber-200"
-        >
-          {effectiveContextNotice}
-        </p>
-      ) : null}
-
-      {!setup.workspaceRoot || setup.saving ? (
-        <p
-          role="status"
-          aria-live="polite"
-          className="border-t border-slate-800 pt-4 text-sm leading-6 text-slate-400"
-        >
-          {!setup.workspaceRoot
-            ? "Select a workspace to change these defaults."
-            : "Saving workspace defaults…"}
-        </p>
-      ) : null}
+      <p
+        role="status"
+        aria-live="polite"
+        className={
+          setup.workspaceRoot
+            ? "sr-only"
+            : "border-t border-slate-800 py-4 text-sm leading-6 text-slate-400"
+        }
+      >
+        {!setup.workspaceRoot
+          ? "Select a workspace to change these defaults."
+          : setup.saving
+            ? "Saving workspace defaults…"
+            : null}
+      </p>
 
       <SettingsStatus message={setup.message} />
     </SettingsCard>

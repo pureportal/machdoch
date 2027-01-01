@@ -11,7 +11,6 @@ import {
   SettingPanel,
   SettingsAutoSaveStatus,
   SettingsCard,
-  SettingsStatus,
   rebaseDirtySettingsDraft,
   useDebouncedAutoSave,
 } from "./shared";
@@ -181,12 +180,10 @@ export const WorkspaceRunSettingsPanel = ({
         dirtyText="Run timeout changes not saved"
         cleanText="Run timeouts saved"
         saving={setup.saving}
+        message={setup.message?.tone === "success" ? null : setup.message}
         onSaveNow={async () => {
           await setup.onSave(normalizedDraft);
         }}
-      />
-      <SettingsStatus
-        message={setup.message?.tone === "success" ? null : setup.message}
       />
     </SettingsCard>
   );

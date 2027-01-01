@@ -251,9 +251,9 @@ export function ComponentRow({
                 : component.downloadBytes,
             )}
           </span>
-          {state === "missing" ? null : (
-            <span>{progress ?? STATE_LABELS[state]}</span>
-          )}
+          <span className="h-4">
+            {state === "missing" ? null : (progress ?? STATE_LABELS[state])}
+          </span>
         </span>
         <Button
           size="icon-sm"

@@ -96,7 +96,9 @@ export const AppearanceSettingsPanel = ({
         />
         {chatZoom ? <ChatZoomOptions chatZoom={chatZoom} /> : null}
       </div>
-      {setup.saving ? <p role="status">Saving…</p> : null}
+      <p role="status" className="sr-only">
+        {setup.saving ? "Saving…" : null}
+      </p>
       <SettingsStatus
         message={saveError ? { tone: "error", text: saveError } : null}
       />

@@ -22,6 +22,8 @@ import {
   type JSX,
 } from "react";
 import { Button } from "@machdoch/media-studio/tauri/ui/components/ui/button.js";
+import { MessageRow } from "@machdoch/product-ui/message-row";
+import { BusyLabel } from "@machdoch/product-ui/stable-label";
 import { Input } from "@machdoch/media-studio/tauri/ui/components/ui/input.js";
 import {
   SUBMIT_SHORTCUT_ACTION_PROPS,
@@ -895,13 +897,13 @@ const EncryptedSettingsFilePanel = ({
             ) : (
               <Check className="size-4" />
             )}
-            {busy ? "Refreshing settings…" : "Done"}
+            <BusyLabel busy={busy} busyLabel="Refreshing settings…">
+              Done
+            </BusyLabel>
           </Button>
-          {localError ? (
-            <p role="alert" className="text-sm text-rose-300">
-              {localError}
-            </p>
-          ) : null}
+          <MessageRow lines={2} className="w-full">
+            {localError}
+          </MessageRow>
         </div>
       </SettingsCard>
     );
@@ -931,12 +933,7 @@ const EncryptedSettingsFilePanel = ({
               None of the selected categories are in this file.
             </p>
           )}
-          {localError ? (
-            <p role="alert" className="text-sm text-rose-300">
-              {localError}
-            </p>
-          ) : null}
-          <div className="flex flex-wrap justify-between gap-3 border-t border-slate-800 pt-4">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-800 pt-4">
             <Button
               type="button"
               variant="ghost"
@@ -946,6 +943,9 @@ const EncryptedSettingsFilePanel = ({
             >
               Cancel
             </Button>
+            <MessageRow lines={2} fill>
+              {localError}
+            </MessageRow>
             {review.token ? (
               <Button
                 type="button"
@@ -953,8 +953,9 @@ const EncryptedSettingsFilePanel = ({
                 onClick={() => void commitImport()}
                 className="bg-rose-500 text-white hover:bg-rose-400"
               >
-                {busy ? <LoaderCircle className="size-4 animate-spin" /> : null}
-                {busy ? "Importing settings…" : "Replace selected settings"}
+                <BusyLabel busy={busy} busyLabel="Importing settings…">
+                  Replace selected settings
+                </BusyLabel>
               </Button>
             ) : (
               <Button
@@ -1072,12 +1073,7 @@ const EncryptedSettingsFilePanel = ({
               </>
             ) : null}
           </div>
-          {localError ? (
-            <p role="alert" className="text-sm text-rose-300">
-              {localError}
-            </p>
-          ) : null}
-          <div className="flex flex-wrap justify-between gap-3 border-t border-slate-800 pt-4">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-800 pt-4">
             <Button
               type="button"
               variant="ghost"
@@ -1087,6 +1083,9 @@ const EncryptedSettingsFilePanel = ({
             >
               Back
             </Button>
+            <MessageRow lines={2} fill>
+              {localError}
+            </MessageRow>
             <Button
               type="button"
               disabled={
@@ -1103,14 +1102,16 @@ const EncryptedSettingsFilePanel = ({
               {...SUBMIT_SHORTCUT_ACTION_PROPS}
               className="bg-sky-600 text-white hover:bg-sky-700"
             >
-              {busy ? <LoaderCircle className="size-4 animate-spin" /> : null}
-              {busy
-                ? exporting
-                  ? "Encrypting and writing…"
-                  : "Authenticating and validating…"
-                : exporting
-                  ? "Export encrypted file"
-                  : "Review encrypted file"}
+              <BusyLabel
+                busy={busy}
+                busyLabel={
+                  exporting
+                    ? "Encrypting and writing…"
+                    : "Authenticating and validating…"
+                }
+              >
+                {exporting ? "Export encrypted file" : "Review encrypted file"}
+              </BusyLabel>
             </Button>
           </div>
         </div>
@@ -1796,11 +1797,9 @@ export const SettingsTransferPanel = (): JSX.Element => {
             </span>
           </button>
         </div>
-        {localError ? (
-          <p role="alert" className="text-sm text-rose-300">
-            {localError}
-          </p>
-        ) : null}
+        <MessageRow lines={2} className="mb-2">
+          {localError}
+        </MessageRow>
       </SettingsCard>
     );
   }
@@ -1883,12 +1882,7 @@ export const SettingsTransferPanel = (): JSX.Element => {
               disabled={busy}
               onToggle={toggleInterface}
             />
-            {localError ? (
-              <p role="alert" className="text-sm text-rose-300">
-                {localError}
-              </p>
-            ) : null}
-            <div className="flex flex-wrap justify-between gap-3 border-t border-slate-800 pt-4">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-800 pt-4">
               <Button
                 type="button"
                 variant="ghost"
@@ -1898,6 +1892,9 @@ export const SettingsTransferPanel = (): JSX.Element => {
               >
                 Back
               </Button>
+              <MessageRow lines={2} fill>
+                {localError}
+              </MessageRow>
               <Button
                 type="button"
                 onClick={() => start(configurationMode)}
@@ -1910,7 +1907,6 @@ export const SettingsTransferPanel = (): JSX.Element => {
                 {...SUBMIT_SHORTCUT_ACTION_PROPS}
                 className="bg-sky-600 text-white hover:bg-sky-700"
               >
-                {busy ? <LoaderCircle className="size-4 animate-spin" /> : null}
                 {configurationMode === "send"
                   ? "Make available"
                   : "Find senders"}
@@ -2021,7 +2017,9 @@ export const SettingsTransferPanel = (): JSX.Element => {
                     ) : (
                       <Copy className="size-4" />
                     )}
-                    {copied ? "Copied" : "Copy code"}
+                    <BusyLabel busy={copied} busyLabel="Copied">
+                      Copy code
+                    </BusyLabel>
                   </Button>
                 </div>
               </div>
@@ -2133,9 +2131,12 @@ export const SettingsTransferPanel = (): JSX.Element => {
               ) : (
                 <Check className="size-4" />
               )}
-              {pendingPhaseAction === "pairing"
-                ? "Confirmed locally — waiting for other PC"
-                : "Codes match"}
+              <BusyLabel
+                busy={pendingPhaseAction === "pairing"}
+                busyLabel="Confirmed locally — waiting for other PC"
+              >
+                Codes match
+              </BusyLabel>
             </Button>
           </div>
         ) : null}
@@ -2164,11 +2165,14 @@ export const SettingsTransferPanel = (): JSX.Element => {
                     : "bg-sky-600 text-white hover:bg-sky-700",
                 )}
               >
-                {pendingPhaseAction === "review"
-                  ? "Approved locally — waiting for other PC"
-                  : activeMode === "receive"
+                <BusyLabel
+                  busy={pendingPhaseAction === "review"}
+                  busyLabel="Approved locally — waiting for other PC"
+                >
+                  {activeMode === "receive"
                     ? "Replace selected settings"
                     : "Transfer these categories"}
+                </BusyLabel>
               </Button>
             ) : null}
           </div>
@@ -2204,11 +2208,11 @@ export const SettingsTransferPanel = (): JSX.Element => {
                 >
                   <div
                     aria-hidden="true"
-                    className="h-full rounded-full bg-sky-400 transition-[width]"
-                    style={{ width: `${progress}%` }}
+                    className="h-full rounded-full bg-sky-400 transition-transform"
+                    style={{ transform: `translateX(${progress - 100}%)` }}
                   />
                 </div>
-                <p className="text-xs text-slate-500">
+                <p className="text-xs tabular-nums text-slate-500">
                   {Math.round(progress)}%
                 </p>
               </div>
@@ -2221,23 +2225,22 @@ export const SettingsTransferPanel = (): JSX.Element => {
           </div>
         ) : null}
 
-        {localError ? (
-          <p role="alert" className="text-sm text-rose-300">
+        <div className="flex min-h-9 items-center gap-3">
+          {!commitCritical ? (
+            <Button
+              type="button"
+              variant="outline"
+              disabled={busy}
+              onClick={cancel}
+              className="border-slate-700 bg-slate-950 text-slate-300 hover:border-rose-500/40 hover:bg-rose-500/10 hover:text-rose-200"
+            >
+              <X className="size-4" /> Cancel
+            </Button>
+          ) : null}
+          <MessageRow lines={2} fill>
             {localError}
-          </p>
-        ) : null}
-
-        {!commitCritical ? (
-          <Button
-            type="button"
-            variant="outline"
-            disabled={busy}
-            onClick={cancel}
-            className="justify-self-start border-slate-700 bg-slate-950 text-slate-300 hover:border-rose-500/40 hover:bg-rose-500/10 hover:text-rose-200"
-          >
-            <X className="size-4" /> Cancel
-          </Button>
-        ) : null}
+          </MessageRow>
+        </div>
       </div>
     </SettingsCard>
   );

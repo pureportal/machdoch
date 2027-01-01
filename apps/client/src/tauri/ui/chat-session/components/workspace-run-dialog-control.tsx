@@ -120,15 +120,15 @@ export const WorkspaceRunDialogControl = ({
                   "text-violet-300",
               )}
             />
+            {healthCheckFailed ? (
+              <CircleAlert
+                aria-hidden="true"
+                data-run-health="failed"
+                className="absolute -top-1 -right-1 size-3 rounded-full bg-slate-950 text-rose-300"
+              />
+            ) : null}
           </span>
           <span className="relative z-10">Run</span>
-          {healthCheckFailed ? (
-            <CircleAlert
-              aria-hidden="true"
-              data-run-health="failed"
-              className="relative z-10 size-3.5 text-rose-300"
-            />
-          ) : null}
         </Button>
       </DialogTrigger>
       <DialogContent

@@ -108,51 +108,44 @@ export const SessionHeader = ({
     );
   };
 
-  const actions: SessionHeaderAction[] = [
-    ...(canPinSession
-      ? [
-          {
-            label: isPinned ? "Unpin session" : "Pin session",
-            icon: Pin,
-            pressed: isPinned,
-            onSelect: onTogglePinnedSession,
-          },
-        ]
-      : []),
-    ...(canBranchSession
-      ? [
-          {
-            label: "Branch session",
-            icon: GitBranch,
-            onSelect: onBranchSession,
-          },
-        ]
-      : []),
-    ...(showClearSessionHistory
-      ? [
-          {
-            label: "Clear Quick Chat history",
-            icon: Trash2,
-            buttonText: "Clear",
-            disabled: !canClearSessionHistory,
-            onSelect: onClearSessionHistory,
-          },
-        ]
-      : []),
-    ...(canRenameSession
-      ? [{ label: "Rename session", icon: PencilLine, onSelect: onStartRename }]
-      : []),
-    ...(canDeleteSession
-      ? [
-          {
-            label: "Delete session",
-            icon: Trash2,
-            destructive: true,
-            onSelect: onDeleteSession,
-          },
-        ]
-      : []),
-  ];
+  const actions: SessionHeaderAction[] = showClearSessionHistory
+    ? [
+        {
+          label: "Clear Quick Chat history",
+          icon: Trash2,
+          buttonText: "Clear",
+          disabled: !canClearSessionHistory,
+          onSelect: onClearSessionHistory,
+        },
+      ]
+    : [
+        {
+          label: isPinned ? "Unpin session" : "Pin session",
+          icon: Pin,
+          pressed: isPinned,
+          disabled: !canPinSession,
+          onSelect: onTogglePinnedSession,
+        },
+        {
+          label: "Branch session",
+          icon: GitBranch,
+          disabled: !canBranchSession,
+          onSelect: onBranchSession,
+        },
+        {
+          label: "Rename session",
+          icon: PencilLine,
+          disabled: !canRenameSession,
+          onSelect: onStartRename,
+        },
+        {
+          label: "Delete session",
+          icon: Trash2,
+          destructive: true,
+          disabled: !canDeleteSession,
+          onSelect: onDeleteSession,
+        },
+      ];
 
   return (
     <SessionHeaderLayout

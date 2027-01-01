@@ -1,4 +1,5 @@
 import { Download, LoaderCircle } from "lucide-react";
+import { cn } from "@machdoch/media-studio/tauri/ui/lib/utils.js";
 import type { useDesktopUpdate } from "./use-desktop-update";
 
 export function UpdateStatus({
@@ -51,7 +52,13 @@ export function UpdateStatus({
             aria-hidden="true"
           />
         ) : null}
-        <span className="truncate" role="status">
+        <span
+          className={cn(
+            "truncate text-left tabular-nums",
+            downloading && "w-[23ch]",
+          )}
+          role="status"
+        >
           {label}
         </span>
       </button>

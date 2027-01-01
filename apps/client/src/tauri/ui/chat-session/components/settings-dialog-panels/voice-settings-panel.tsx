@@ -1,6 +1,7 @@
 import { RefreshCw } from "lucide-react";
 import { useEffect, useState, type JSX } from "react";
 import { Button } from "@machdoch/media-studio/tauri/ui/components/ui/button.js";
+import { MessageRow } from "@machdoch/product-ui/message-row";
 import { getProviderLabel } from "@machdoch/product-ui/provider-labels";
 import {
   USER_SPEECH_TO_TEXT_PROVIDER_ORDER,
@@ -118,7 +119,7 @@ export const VoiceSettingsPanel = ({
         <div className="grid gap-0">
           <SettingsProviderChoice
             label="Speech input"
-            detail={
+            warning={
               setup.speechToTextProviderAvailability.some(
                 (provider) => provider.configured,
               )
@@ -176,29 +177,26 @@ export const VoiceSettingsPanel = ({
                 onChange={(event) => setKeyTermsDraft(event.target.value)}
                 className="w-full resize-y rounded-lg border border-slate-800 bg-slate-950 px-3 py-2 text-sm text-slate-100 outline-none transition-colors focus:border-sky-500/40"
               />
-              {keyTermsError ? (
-                <p
-                  id="speech-key-terms-error"
-                  role="alert"
-                  className="text-sm text-rose-300"
-                >
+              <div className="flex min-h-9 items-center gap-3">
+                <MessageRow id="speech-key-terms-error" lines={2} fill>
                   {keyTermsError}
-                </p>
-              ) : null}
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                className="justify-self-end"
-                disabled={
-                  persistenceBusy || !keyTermsChanged || Boolean(keyTermsError)
-                }
-                onClick={() => {
-                  void setup.onSpeechKeyTermsSave(keyTerms);
-                }}
-              >
-                Save terms
-              </Button>
+                </MessageRow>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={
+                    persistenceBusy ||
+                    !keyTermsChanged ||
+                    Boolean(keyTermsError)
+                  }
+                  onClick={() => {
+                    void setup.onSpeechKeyTermsSave(keyTerms);
+                  }}
+                >
+                  Save terms
+                </Button>
+              </div>
             </div>
           </SettingPanel>
 

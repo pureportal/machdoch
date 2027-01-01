@@ -8,6 +8,7 @@ import { Input } from "@machdoch/media-studio/tauri/ui/components/ui/input.js";
 import { FolderOpen, LoaderCircle } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Button } from "@machdoch/media-studio/tauri/ui/components/ui/button.js";
+import { MessageRow } from "@machdoch/product-ui/message-row";
 
 interface AssetStorageStatus {
   folder: string;
@@ -128,18 +129,15 @@ export function AssetStorageSettingsPanel() {
     <div className="min-w-0 space-y-5">
       <div className="space-y-2">
         <h3 className="text-sm font-medium text-slate-200">Asset folder</h3>
-        {status ? (
-          <p className="break-all rounded-lg border border-slate-700 bg-slate-900 px-3 py-2.5 text-sm text-slate-300">
-            {status.folder}
-          </p>
-        ) : (
-          !error && (
+        <p className="min-h-10.5 break-all rounded-lg border border-slate-700 bg-slate-900 px-3 py-2.5 text-sm text-slate-300">
+          {status?.folder}
+          {!status && !error ? (
             <LoaderCircle
               aria-label="Loading asset storage"
               className="h-4 w-4 animate-spin text-slate-400"
             />
-          )
-        )}
+          ) : null}
+        </p>
       </div>
       {moving && (
         <div className="space-y-3" role="status" aria-live="polite">
@@ -162,16 +160,16 @@ export function AssetStorageSettingsPanel() {
           <p className="break-all text-sm text-slate-400">
             {status.destination}
           </p>
-          {status.error && (
-            <p role="alert" className="text-sm text-rose-300">
-              {status.error}
-            </p>
-          )}
-          {status.phase === "paused" && (
-            <Button disabled={busy} onClick={() => void move(true)}>
-              Resume move
-            </Button>
-          )}
+          <div className="flex min-h-9 items-center gap-3">
+            {status.phase === "paused" && (
+              <Button disabled={busy} onClick={() => void move(true)}>
+                Resume move
+              </Button>
+            )}
+            <MessageRow lines={2} fill>
+              {status.error ?? error}
+            </MessageRow>
+          </div>
         </div>
       )}
       {!moving && folder && (
@@ -187,8 +185,7 @@ export function AssetStorageSettingsPanel() {
           <div className="flex flex-wrap gap-2">
             {folderKind === "assets" && (
               <Button disabled={busy} onClick={() => void move(false)}>
-                {busy && <LoaderCircle className="h-4 w-4 animate-spin" />}Move
-                assets
+                Move assets
               </Button>
             )}
             <Button
@@ -208,39 +205,42 @@ export function AssetStorageSettingsPanel() {
           </div>
         </div>
       )}
-      {error && (
-        <p role="alert" className="text-sm text-rose-300">
-          {error}
-        </p>
-      )}
       {!moving && isRemoteMedia() ? (
-        <label className="grid gap-2 text-sm">
-          Move assets to
-          <Input
-            aria-label="Move assets to"
-            value={folderKind === "assets" ? (folder ?? "") : ""}
-            disabled={busy || !status}
-            onChange={(event) => {
-              setFolderKind("assets");
-              setFolder(event.target.value || null);
-            }}
-          />
-        </label>
+        <>
+          <label className="grid gap-2 text-sm">
+            Move assets to
+            <Input
+              aria-label="Move assets to"
+              value={folderKind === "assets" ? (folder ?? "") : ""}
+              disabled={busy || !status}
+              onChange={(event) => {
+                setFolderKind("assets");
+                setFolder(event.target.value || null);
+              }}
+            />
+          </label>
+          <MessageRow lines={2}>{error}</MessageRow>
+        </>
       ) : !moving ? (
-        <Button
-          variant="outline"
-          disabled={busy || !status}
-          onClick={() => void chooseFolder("assets")}
-        >
-          <FolderOpen className="h-4 w-4" />
-          Choose folder
-        </Button>
+        <div className="flex min-h-9 items-center gap-3">
+          <Button
+            variant="outline"
+            disabled={busy || !status}
+            onClick={() => void chooseFolder("assets")}
+          >
+            <FolderOpen className="h-4 w-4" />
+            Choose folder
+          </Button>
+          <MessageRow lines={2} fill>
+            {error}
+          </MessageRow>
+        </div>
       ) : null}
-      {!moving && status && (
+      {!moving && (
         <div className="space-y-2">
           <h3 className="text-sm font-medium text-slate-200">Model folder</h3>
-          <p className="break-all rounded-lg border border-slate-700 bg-slate-900 px-3 py-2.5 text-sm text-slate-300">
-            {status.modelsFolder}
+          <p className="min-h-10.5 break-all rounded-lg border border-slate-700 bg-slate-900 px-3 py-2.5 text-sm text-slate-300">
+            {status?.modelsFolder}
           </p>
           {isRemoteMedia() ? (
             <Input

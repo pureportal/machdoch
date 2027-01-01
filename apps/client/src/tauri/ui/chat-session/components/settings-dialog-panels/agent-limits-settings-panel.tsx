@@ -32,7 +32,6 @@ import {
   SettingPanel,
   SettingsAutoSaveStatus,
   SettingsCard,
-  SettingsStatus,
   rebaseDirtySettingsDraft,
   useDebouncedAutoSave,
 } from "./shared";
@@ -868,24 +867,20 @@ export const AgentLimitsSettingsPanel = ({
         dirtyText={dirtyText}
         cleanText="Agent execution settings are up to date"
         saving={setup.saving}
-        onSaveNow={reviewDraftValid ? saveDirtySettings : undefined}
-      />
-
-      <SettingsStatus
         message={
-          modelCatalogError
-            ? { tone: "error", text: modelCatalogError }
-            : normalizedReviewDraft.mode === "dedicated" &&
-                !reviewProviderConfigured
-              ? {
-                  tone: "error",
-                  text: `${getProviderLabel(reviewProvider)} needs an API key before it can run review passes.`,
-                }
-              : null
+          setup.message && setup.message.tone !== "success"
+            ? setup.message
+            : modelCatalogError
+              ? { tone: "error", text: modelCatalogError }
+              : normalizedReviewDraft.mode === "dedicated" &&
+                  !reviewProviderConfigured
+                ? {
+                    tone: "error",
+                    text: `${getProviderLabel(reviewProvider)} needs an API key before it can run review passes.`,
+                  }
+                : null
         }
-      />
-      <SettingsStatus
-        message={setup.message?.tone === "success" ? null : setup.message}
+        onSaveNow={reviewDraftValid ? saveDirtySettings : undefined}
       />
     </div>
   );

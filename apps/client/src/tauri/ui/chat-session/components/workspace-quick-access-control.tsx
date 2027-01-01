@@ -8,6 +8,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@machdoch/media-studio/tauri/ui/components/ui/dialog.js";
+import { FloatingNotification } from "@machdoch/media-studio/tauri/ui/components/ui/notification.js";
 import { cn } from "@machdoch/media-studio/tauri/ui/lib/utils.js";
 import { openWorkspaceFile, openWorkspacePath } from "../../runtime";
 import { useWorkspaceGit } from "../../workspace-management/use-workspace-git";
@@ -91,12 +92,9 @@ const QuickAccessBody = ({
         ) : null}
       </DialogHeader>
       {openError ? (
-        <p
-          role="alert"
-          className="border-b border-red-950 bg-red-950/30 px-4 py-2 text-xs text-red-200"
-        >
+        <FloatingNotification tone="error" onDismiss={() => setOpenError(null)}>
           {openError}
-        </p>
+        </FloatingNotification>
       ) : null}
       <div className="flex min-h-0 flex-1 flex-col p-3">
         <WorkspaceGitPanel

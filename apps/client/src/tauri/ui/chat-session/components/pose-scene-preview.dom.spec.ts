@@ -134,6 +134,6 @@ describe("Pose chat preview", () => {
         ).length,
       ).toBeGreaterThan(1),
     );
-    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.getByRole("alert").textContent).toBe("");
   });
 });

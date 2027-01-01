@@ -27,7 +27,7 @@ const RunningTerminals = ({
     (terminal) => terminal.sessionActive,
   ).length;
   return running > 0 ? (
-    <span className="rounded-full bg-emerald-500/15 px-1.5 leading-4 text-emerald-300">
+    <span className="absolute top-0.5 left-4 min-w-3.5 rounded-full bg-emerald-950 px-1 text-[9px] leading-3.5 text-emerald-300">
       {running}
     </span>
   ) : null;
@@ -45,7 +45,7 @@ export const WorkspaceDockToggles = ({
   const terminalOpen = dock.layout.terminalOpen;
   const toggleClass = (open: boolean) =>
     cn(
-      "h-7 shrink-0 gap-1.5 rounded-lg px-2 text-[11px] text-slate-400 hover:bg-slate-900 hover:text-white",
+      "relative h-7 shrink-0 gap-1.5 rounded-lg px-2 text-[11px] text-slate-400 hover:bg-slate-900 hover:text-white",
       open && "bg-slate-900 text-slate-100",
     );
 

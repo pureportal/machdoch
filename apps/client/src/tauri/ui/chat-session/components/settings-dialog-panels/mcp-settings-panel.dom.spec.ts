@@ -210,24 +210,26 @@ describe("MCP settings interactions", () => {
     const dialog = within(
       screen.getByRole("dialog", { name: "Add custom MCP server" }),
     );
-    expect(dialog.queryByRole("alert")).toBeNull();
+    const shownError = (): HTMLElement | undefined =>
+      dialog.queryAllByRole("alert").find((row) => row.textContent);
+    expect(shownError()).toBeUndefined();
     const command = dialog.getByLabelText("Command", { exact: true });
     fireEvent.blur(command);
     expect(command.getAttribute("aria-invalid")).toBe("true");
     expect(command.getAttribute("aria-describedby")).toBe(
-      dialog.getByRole("alert").id,
+      shownError()?.firstElementChild?.id,
     );
 
     fireEvent.change(dialog.getByRole("combobox", { name: "Transport" }), {
       target: { value: "streamable-http" },
     });
-    expect(dialog.queryByRole("alert")).toBeNull();
+    expect(shownError()).toBeUndefined();
     const url = dialog.getByLabelText("URL", { exact: true });
     fireEvent.change(url, { target: { value: "invalid" } });
     fireEvent.blur(url);
     expect(url.getAttribute("aria-invalid")).toBe("true");
     fireEvent.change(url, { target: { value: "http://localhost:9999/mcp" } });
-    expect(dialog.queryByRole("alert")).toBeNull();
+    expect(shownError()).toBeUndefined();
     expect(
       (dialog.getByRole("button", { name: "Add server" }) as HTMLButtonElement)
         .disabled,

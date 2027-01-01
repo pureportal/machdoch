@@ -1,4 +1,11 @@
-import { ArrowUpRight, Check, Eye, EyeOff, LoaderCircle } from "lucide-react";
+import {
+  ArrowUpRight,
+  Check,
+  Eye,
+  EyeOff,
+  LoaderCircle,
+  Undo2,
+} from "lucide-react";
 import {
   createContext,
   useContext,
@@ -12,12 +19,9 @@ import {
 } from "react";
 import { Button } from "@machdoch/media-studio/tauri/ui/components/ui/button.js";
 import { Input } from "@machdoch/media-studio/tauri/ui/components/ui/input.js";
-import { AppNotification } from "@machdoch/media-studio/tauri/ui/components/ui/notification.js";
+import { FloatingNotification } from "@machdoch/media-studio/tauri/ui/components/ui/notification.js";
 import { ControlTooltip } from "@machdoch/media-studio/tauri/ui/components/ui/tooltip.js";
-import {
-  SUBMIT_SHORTCUT_ACTION_PROPS,
-  SubmitShortcut,
-} from "@machdoch/media-studio/tauri/ui/components/ui/submit-shortcut.js";
+import { SubmitShortcut } from "@machdoch/media-studio/tauri/ui/components/ui/submit-shortcut.js";
 import { cn } from "@machdoch/media-studio/tauri/ui/lib/utils.js";
 import { useSettingsNavigationGuard } from "./navigation-guard";
 import type { SettingsStatusMessage } from "./types";
@@ -248,10 +252,36 @@ export const SettingPanel = ({
           <p className="text-xs leading-5 text-slate-400">{detail}</p>
         ) : null}
       </div>
-      <div className={cn("min-w-0", contentClassName)}>{children}</div>
+      <div className={cn("relative min-w-0", contentClassName)}>{children}</div>
     </div>
   );
 };
+
+export const SettingFieldMessage = ({
+  id,
+  tone = "error",
+  children,
+}: {
+  id?: string;
+  tone?: "error" | "warning" | "hint";
+  children: string;
+}): JSX.Element => (
+  <p
+    id={id}
+    role={tone === "error" ? "alert" : "note"}
+    title={children}
+    className={cn(
+      "absolute left-0 top-full w-max max-w-full truncate text-[11px] leading-3.5",
+      {
+        error: "text-rose-300",
+        warning: "text-amber-200",
+        hint: "text-slate-400",
+      }[tone],
+    )}
+  >
+    {children}
+  </p>
+);
 
 export interface ChoiceOption<TValue extends string> {
   value: TValue;
@@ -320,6 +350,7 @@ export function ChoiceButtons<TValue extends string>({
 export interface SettingsProviderChoiceProps<TValue extends string> {
   label: string;
   detail?: string;
+  warning?: string | undefined;
   value: TValue;
   options: ReadonlyArray<ChoiceOption<TValue>>;
   disabled?: boolean;
@@ -331,6 +362,7 @@ export interface SettingsProviderChoiceProps<TValue extends string> {
 export function SettingsProviderChoice<TValue extends string>({
   label,
   detail,
+  warning,
   value,
   options,
   disabled,
@@ -354,6 +386,9 @@ export function SettingsProviderChoice<TValue extends string>({
           void onChange(nextValue);
         }}
       />
+      {warning ? (
+        <SettingFieldMessage tone="warning">{warning}</SettingFieldMessage>
+      ) : null}
     </SettingPanel>
   );
 }
@@ -363,11 +398,25 @@ export const SettingsStatus = ({
 }: {
   message: SettingsStatusMessage | null;
 }): JSX.Element | null => {
-  if (!message) {
+  const messageKey = message && `${message.tone}:${message.text}`;
+  const [dismissedKey, setDismissedKey] = useState<string | null>(null);
+
+  if (messageKey === null && dismissedKey !== null) {
+    setDismissedKey(null);
+  }
+
+  if (!message || messageKey === dismissedKey) {
     return null;
   }
 
-  return <AppNotification tone={message.tone}>{message.text}</AppNotification>;
+  return (
+    <FloatingNotification
+      tone={message.tone}
+      onDismiss={() => setDismissedKey(messageKey)}
+    >
+      {message.text}
+    </FloatingNotification>
+  );
 };
 
 const getApiKeyValidationMessage = (
@@ -391,6 +440,7 @@ export interface SettingsAutoSaveStatusProps {
   cleanText: string;
   saving: boolean;
   savingText?: string;
+  message?: SettingsStatusMessage | null;
   onSaveNow?: () => Promise<void> | void;
   saveLabel?: string;
 }
@@ -401,6 +451,7 @@ export const SettingsAutoSaveStatus = ({
   cleanText,
   saving,
   savingText = "Saving changes…",
+  message = null,
   onSaveNow,
   saveLabel = "Save now",
 }: SettingsAutoSaveStatusProps): JSX.Element => {
@@ -416,29 +467,34 @@ export const SettingsAutoSaveStatus = ({
   }, [dirty, saving]);
 
   const visible = dirty || saving || (changed && Boolean(cleanText));
+  const shownMessage = saving ? null : message;
   return (
-    <div
-      className={cn(
-        "flex flex-wrap items-center justify-between gap-2",
-        visible && "py-3",
-      )}
-    >
+    <div className="flex h-11 items-center justify-between gap-2">
       <p
-        role="status"
-        aria-live="polite"
-        className="flex items-center gap-2 text-sm leading-6 text-slate-400"
+        role={shownMessage?.tone === "error" ? "alert" : "status"}
+        aria-live={shownMessage?.tone === "error" ? "assertive" : "polite"}
+        className={cn(
+          "flex min-w-0 items-center gap-2 text-sm leading-5 text-slate-400",
+          shownMessage?.tone === "error" && "text-rose-300",
+        )}
       >
-        {visible ? (
+        {shownMessage ? (
+          <span className="line-clamp-2" title={shownMessage.text}>
+            {shownMessage.text}
+          </span>
+        ) : visible ? (
           <>
             {saving ? (
               <LoaderCircle
                 aria-hidden="true"
-                className="size-4 animate-spin"
+                className="size-4 shrink-0 animate-spin"
               />
             ) : !dirty ? (
-              <Check aria-hidden="true" className="size-4" />
+              <Check aria-hidden="true" className="size-4 shrink-0" />
             ) : null}
-            {saving ? savingText : dirty ? dirtyText : cleanText}
+            <span className="line-clamp-2">
+              {saving ? savingText : dirty ? dirtyText : cleanText}
+            </span>
           </>
         ) : null}
       </p>
@@ -451,7 +507,7 @@ export const SettingsAutoSaveStatus = ({
           onClick={() => {
             void onSaveNow();
           }}
-          className="border-slate-700 bg-slate-900 text-slate-200 hover:bg-slate-800 hover:text-white"
+          className="shrink-0 border-slate-700 bg-slate-900 text-slate-200 hover:bg-slate-800 hover:text-white"
         >
           {saveLabel}
         </Button>
@@ -459,6 +515,21 @@ export const SettingsAutoSaveStatus = ({
     </div>
   );
 };
+
+export const SettingsStickySaveStatus = (
+  props: Omit<SettingsAutoSaveStatusProps, "cleanText">,
+): JSX.Element => (
+  <div
+    className={cn(
+      "sticky bottom-0 z-10 rounded-xl border px-4",
+      props.dirty || props.saving || props.message
+        ? "border-slate-800 bg-slate-950/95 shadow-lg shadow-black/20"
+        : "pointer-events-none border-transparent",
+    )}
+  >
+    <SettingsAutoSaveStatus {...props} cleanText="" />
+  </div>
+);
 
 export interface CredentialPortalAction {
   label: string;
@@ -600,9 +671,14 @@ export const SettingsCredentialForm = ({
   return (
     <>
       <SettingPanel label={keyLabel ?? `${providerLabel} API key`}>
-        <SubmitShortcut asChild>
-          <div className="grid gap-2">
-            <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
+        <SubmitShortcut
+          asChild
+          onSubmitShortcut={() => {
+            if (keyDirty && !saving) void persistDraftKey();
+          }}
+        >
+          <div className="flex items-center gap-2">
+            <div className="relative min-w-0 flex-1">
               <Input
                 type={keyVisible ? "text" : "password"}
                 value={draftKey}
@@ -626,49 +702,15 @@ export const SettingsCredentialForm = ({
                 spellCheck={false}
                 aria-label={keyLabel ?? `${providerLabel} API key`}
                 aria-invalid={validationMessage ? true : undefined}
-                className="h-10 rounded-lg border-slate-800 bg-slate-950 text-slate-100 placeholder:text-slate-500"
+                className="h-10 rounded-lg border-slate-800 bg-slate-950 pr-10 text-slate-100 placeholder:text-slate-500"
               />
-              <div className="flex items-center gap-2 sm:justify-end">
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="icon"
-                  aria-label={`${keyVisible ? "Hide" : "Show"} ${providerLabel} API key`}
-                  tooltip={`${keyVisible ? "Hide" : "Show"} ${providerLabel} API key`}
-                  onClick={() => setKeyVisible((visible) => !visible)}
-                  disabled={draftKey.trim().length === 0}
-                  className="h-10 w-10 rounded-lg border-slate-800 bg-slate-950 text-slate-300 hover:bg-slate-900 hover:text-slate-100 disabled:opacity-40"
-                >
-                  {keyVisible ? (
-                    <EyeOff className="h-4 w-4" />
-                  ) : (
-                    <Eye className="h-4 w-4" />
-                  )}
-                </Button>
-                {portalAction ? (
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon"
-                    aria-label={portalAction.label}
-                    tooltip={portalAction.title ?? portalAction.label}
-                    onClick={() => {
-                      void portalAction.onClick();
-                    }}
-                    className="h-10 w-10 rounded-lg border border-slate-800 bg-slate-950 text-slate-400 hover:bg-slate-900 hover:text-slate-100"
-                  >
-                    <ArrowUpRight className="h-4 w-4" />
-                  </Button>
-                ) : null}
-              </div>
-            </div>
-
-            {keyDirty ? (
-              <div className="flex flex-wrap justify-end gap-2">
+              {keyDirty ? (
                 <Button
                   type="button"
                   variant="ghost"
-                  size="sm"
+                  size="icon-sm"
+                  aria-label="Restore saved key"
+                  tooltip="Restore saved key"
                   disabled={saving || loading}
                   onClick={() => {
                     editRevisionRef.current += 1;
@@ -676,25 +718,42 @@ export const SettingsCredentialForm = ({
                     setDraftKey(savedKey);
                     setKeyVisible(false);
                   }}
-                  className="text-slate-400 hover:bg-slate-900 hover:text-slate-100"
+                  className="absolute inset-y-1 right-1 text-slate-400 hover:bg-slate-900 hover:text-slate-100"
                 >
-                  Restore saved key
+                  <Undo2 className="h-4 w-4" />
                 </Button>
-                <Button
-                  type="button"
-                  size="sm"
-                  disabled={
-                    saving || loading || normalizedDraftKey.length === 0
-                  }
-                  onClick={() => {
-                    void persistDraftKey();
-                  }}
-                  {...SUBMIT_SHORTCUT_ACTION_PROPS}
-                  className="bg-sky-600 text-white hover:bg-sky-700"
-                >
-                  Save key
-                </Button>
-              </div>
+              ) : null}
+            </div>
+            <Button
+              type="button"
+              variant="outline"
+              size="icon"
+              aria-label={`${keyVisible ? "Hide" : "Show"} ${providerLabel} API key`}
+              tooltip={`${keyVisible ? "Hide" : "Show"} ${providerLabel} API key`}
+              onClick={() => setKeyVisible((visible) => !visible)}
+              disabled={draftKey.trim().length === 0}
+              className="h-10 w-10 rounded-lg border-slate-800 bg-slate-950 text-slate-300 hover:bg-slate-900 hover:text-slate-100 disabled:opacity-40"
+            >
+              {keyVisible ? (
+                <EyeOff className="h-4 w-4" />
+              ) : (
+                <Eye className="h-4 w-4" />
+              )}
+            </Button>
+            {portalAction ? (
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                aria-label={portalAction.label}
+                tooltip={portalAction.title ?? portalAction.label}
+                onClick={() => {
+                  void portalAction.onClick();
+                }}
+                className="h-10 w-10 rounded-lg border border-slate-800 bg-slate-950 text-slate-400 hover:bg-slate-900 hover:text-slate-100"
+              >
+                <ArrowUpRight className="h-4 w-4" />
+              </Button>
             ) : null}
           </div>
         </SubmitShortcut>
@@ -702,18 +761,15 @@ export const SettingsCredentialForm = ({
 
       <SettingsAutoSaveStatus
         dirty={keyDirty}
-        dirtyText={
-          validationMessage ? "Fix the API key before saving" : dirtyText
-        }
+        dirtyText={dirtyText}
         cleanText={savedKey ? cleanText : ""}
         saving={saving || loading}
         savingText={loading ? "Loading saved key…" : undefined}
-      />
-
-      <SettingsStatus
         message={
           validationMessage ?? (message?.tone === "success" ? null : message)
         }
+        saveLabel="Save key"
+        onSaveNow={normalizedDraftKey.length > 0 ? persistDraftKey : undefined}
       />
     </>
   );

@@ -8,6 +8,7 @@ import {
 } from "react";
 import { Input } from "@machdoch/media-studio/tauri/ui/components/ui/input.js";
 import { useSettingsNavigationGuard } from "./navigation-guard";
+import { SettingFieldMessage } from "./shared";
 
 interface SettingsNumberInputProps extends Omit<
   ComponentProps<typeof Input>,
@@ -73,7 +74,7 @@ export const SettingsNumberInput = ({
   };
 
   return (
-    <div className="grid min-w-0 gap-2">
+    <div className="relative min-w-0">
       <Input
         {...props}
         type="number"
@@ -104,11 +105,9 @@ export const SettingsNumberInput = ({
         }}
       />
       {error ? (
-        <p id={errorId} role="alert" className="text-xs text-rose-300">
-          Enter {increment === 1 ? "a whole number" : "a number"} from{" "}
-          {min.toLocaleString()} to {max.toLocaleString()}
-          {increment < 1 ? ` in steps of ${increment}` : ""}.
-        </p>
+        <SettingFieldMessage id={errorId}>
+          {`Enter ${increment === 1 ? "a whole number" : "a number"} from ${min.toLocaleString()} to ${max.toLocaleString()}${increment < 1 ? ` in steps of ${increment}` : ""}.`}
+        </SettingFieldMessage>
       ) : null}
     </div>
   );

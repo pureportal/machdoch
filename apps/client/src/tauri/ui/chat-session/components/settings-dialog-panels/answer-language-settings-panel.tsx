@@ -11,7 +11,6 @@ import {
   SettingPanel,
   SettingsAutoSaveStatus,
   SettingsCard,
-  SettingsStatus,
   useDebouncedAutoSave,
 } from "./shared";
 import type { SettingsStatusMessage } from "./types";
@@ -109,9 +108,9 @@ export const AnswerLanguageSettingsPanel = (): JSX.Element => {
         saving={saving}
         dirtyText="Unsaved changes"
         cleanText=""
+        message={message}
         onSaveNow={save}
       />
-      <SettingsStatus message={message} />
     </SettingsCard>
   );
 };
