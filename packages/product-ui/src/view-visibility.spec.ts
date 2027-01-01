@@ -50,6 +50,16 @@ it("pauses while the tab or the embedding view is hidden and refreshes when show
   frame.remove();
 });
 
+it("keeps running in the background when asked to", async () => {
+  vi.useFakeTimers();
+  vi.spyOn(document, "hidden", "get").mockReturnValue(true);
+  const task = vi.fn().mockResolvedValue(undefined);
+  const stop = pollWhileVisible(task, 1_000, { whileHidden: true });
+  await vi.advanceTimersByTimeAsync(2_000);
+  expect(task).toHaveBeenCalledTimes(3);
+  stop();
+});
+
 it("reads the next interval after each run", async () => {
   vi.useFakeTimers();
   let delay = 1_000;

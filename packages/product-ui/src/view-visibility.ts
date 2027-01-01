@@ -39,7 +39,10 @@ export function onViewVisibilityChange(listener: () => void): () => void {
 export function pollWhileVisible(
   task: () => Promise<unknown>,
   intervalMs: number | (() => number),
-  { immediate = true }: { immediate?: boolean } = {},
+  {
+    immediate = true,
+    whileHidden = false,
+  }: { immediate?: boolean; whileHidden?: boolean } = {},
 ): () => void {
   let stopped = false;
   let running = false;
@@ -48,7 +51,7 @@ export function pollWhileVisible(
     typeof intervalMs === "number" ? intervalMs : intervalMs();
   const run = async (): Promise<void> => {
     clearTimeout(timer);
-    if (stopped || running || !isViewVisible()) return;
+    if (stopped || running || !(whileHidden || isViewVisible())) return;
     running = true;
     try {
       await task();
