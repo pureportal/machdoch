@@ -5,8 +5,16 @@ import {
 import { trackOperation } from "@machdoch/analytics/events";
 import { invocationOperation } from "@machdoch/analytics/catalog";
 
+export interface FleetInvokeOptions {
+  waitForReconnect?: boolean;
+}
+
 export interface FleetOperationTransport {
-  invoke<T>(command: string, args?: Record<string, unknown>): Promise<T>;
+  invoke<T>(
+    command: string,
+    args?: Record<string, unknown>,
+    options?: FleetInvokeOptions,
+  ): Promise<T>;
   listen<T>(
     name: string,
     handler: (event: { payload: T }) => void,
@@ -24,6 +32,10 @@ type FleetOperationRequest = {
 
 const transientStatuses = new Set([408, 429, 502, 503, 504]);
 const retryDelaysMs = [400, 1_000, 2_500];
+const reconnectRetryDelaysMs = [
+  ...retryDelaysMs,
+  ...Array.from({ length: 24 }, () => 5_000),
+];
 const eventPollMs = 750;
 const maximumEventPollMs = 15_000;
 
@@ -64,12 +76,13 @@ export function createFleetOperationTransport(
   let eventFailures = 0;
   const exchange = async (
     request: FleetOperationRequest,
+    delaysMs: readonly number[] = retryDelaysMs,
   ): Promise<OperationResponse> => {
     for (let attempt = 0; ; attempt++) {
       try {
         return operationResponseSchema.parse(await send(request));
       } catch (error) {
-        const delay = retryDelaysMs[attempt];
+        const delay = delaysMs[attempt];
         if (delay === undefined || !isTransient(error)) throw error;
         await wait(delay);
       }
@@ -104,15 +117,19 @@ export function createFleetOperationTransport(
     async invoke<T>(
       command: string,
       args: Record<string, unknown> = {},
+      { waitForReconnect = false }: FleetInvokeOptions = {},
     ): Promise<T> {
       return trackOperation(invocationOperation(command, args), async () => {
         const id = crypto.randomUUID();
-        const started = await exchange({
-          kind: "invoke",
-          id,
-          command,
-          args: JSON.parse(JSON.stringify(args)),
-        });
+        const started = await exchange(
+          {
+            kind: "invoke",
+            id,
+            command,
+            args: JSON.parse(JSON.stringify(args)),
+          },
+          waitForReconnect ? reconnectRetryDelaysMs : retryDelaysMs,
+        );
         if (started.state === "failed")
           throw typeof started.error === "string"
             ? new Error(started.error)
@@ -121,11 +138,10 @@ export function createFleetOperationTransport(
         let pendingReads = 0;
         try {
           for (;;) {
-            const response = await exchange({
-              kind: "read",
-              id,
-              offset: content.length,
-            });
+            const response = await exchange(
+              { kind: "read", id, offset: content.length },
+              reconnectRetryDelaysMs,
+            );
             if (response.state === "failed")
               throw typeof response.error === "string"
                 ? new Error(response.error)

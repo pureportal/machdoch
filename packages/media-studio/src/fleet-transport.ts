@@ -1,4 +1,7 @@
-import { createFleetOperationTransport } from "@machdoch/product-ui";
+import {
+  createFleetOperationTransport,
+  type FleetInvokeOptions,
+} from "@machdoch/product-ui";
 import {
   mediaRequestSchema,
   type MediaRequest,
@@ -45,8 +48,9 @@ export function createFleetMediaTransport(
   const call = async <T>(
     command: string,
     args: Record<string, unknown> = {},
+    options?: FleetInvokeOptions,
   ): Promise<T> => {
-    const value = await transport.invoke<unknown>(command, args);
+    const value = await transport.invoke<unknown>(command, args, options);
     if (
       command === "media_read_asset_preview" &&
       value &&
@@ -61,8 +65,12 @@ export function createFleetMediaTransport(
   const removeTransfer = async (path: string): Promise<void> => {
     const transfer = transfers.get(path);
     if (!transfer) return;
-    await call("media_remove_transfer", { id: transfer.id });
     transfers.delete(path);
+    try {
+      await call("media_remove_transfer", { id: transfer.id });
+    } catch (error) {
+      console.error("Could not remove a transferred file", error);
+    }
   };
 
   const upload = async (blob: Blob, name: string): Promise<string> => {
@@ -80,11 +88,11 @@ export function createFleetMediaTransport(
         const bytes = new Uint8Array(
           await blob.slice(offset, offset + 393_216).arrayBuffer(),
         );
-        const result = await call<{ offset: number }>("media_write_transfer", {
-          id,
-          offset,
-          data: encode(bytes),
-        });
+        const result = await call<{ offset: number }>(
+          "media_write_transfer",
+          { id, offset, data: encode(bytes) },
+          { waitForReconnect: true },
+        );
         if (result.offset !== offset + bytes.length)
           throw new Error(
             "File upload was interrupted. Select the file again.",
@@ -108,6 +116,7 @@ export function createFleetMediaTransport(
         const chunk = await call<{ data: string; total: number }>(
           "media_read_transfer",
           { id: transfer.id, offset },
+          { waitForReconnect: true },
         );
         const bytes = decode(chunk.data);
         parts.push(bytes);
@@ -149,7 +158,7 @@ export function createFleetMediaTransport(
           await new Promise<void>((resolve) => previewWaiters.push(resolve));
         else activePreviews++;
         try {
-          return await call<T>(command, args);
+          return await call<T>(command, args, { waitForReconnect: true });
         } finally {
           const next = previewWaiters.shift();
           if (next) next();
@@ -165,16 +174,8 @@ export function createFleetMediaTransport(
           command === "media_refmod_operation" &&
           ["save", "create"].includes(String(request?.operation)) &&
           typeof request?.outputPath === "string"
-        ) {
-          try {
-            await removeTransfer(request.outputPath);
-          } catch (cleanupFailure) {
-            console.error(
-              "Could not release the failed RefMod download",
-              cleanupFailure,
-            );
-          }
-        }
+        )
+          await removeTransfer(request.outputPath);
         throw failure;
       }
       if (

@@ -137,6 +137,7 @@ export type { ProductCommandHandler } from "./product-runtime";
 export type { ProductRuntime } from "./product-runtime";
 export {
   createFleetOperationTransport,
+  type FleetInvokeOptions,
   type FleetOperationTransport,
 } from "./fleet-operation-transport";
 export type { SessionDataSource } from "./session-data";

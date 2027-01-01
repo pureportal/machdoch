@@ -92,7 +92,7 @@ it("preserves the actionable creation error and reports a cleanup failure", asyn
     }),
   ).rejects.toEqual(failure);
   expect(log).toHaveBeenCalledWith(
-    "Could not release the failed RefMod download",
+    "Could not remove a transferred file",
     expect.any(Error),
   );
 });

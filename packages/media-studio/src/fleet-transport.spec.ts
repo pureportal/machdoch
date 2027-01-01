@@ -127,6 +127,56 @@ describe("Fleet media transport", () => {
     expect(invoked.at(-1)).toBe("media_remove_transfer");
   });
 
+  it("finishes an upload across a disconnect and ignores a failed cleanup", async () => {
+    vi.useFakeTimers();
+    const report = vi.spyOn(console, "error").mockImplementation(() => {});
+    const commands = new Map<string, string>();
+    let online = true;
+    let received = 0;
+    const transport = createFleetMediaTransport("host", async (request) => {
+      if (!online)
+        throw Object.assign(new Error("Instance is offline."), { status: 503 });
+      if (request.kind === "invoke") {
+        commands.set(request.id, request.command);
+        if (request.command === "media_write_transfer")
+          received += atob(String(request.args.data)).length;
+        return { state: "pending" };
+      }
+      if (request.kind !== "read") return { state: "pending" };
+      const command = commands.get(request.id);
+      if (command === "media_remove_transfer")
+        return { state: "failed", error: "The file is in use." };
+      if (command === "media_write_transfer" && received === 393_216) {
+        online = false;
+        setTimeout(() => {
+          online = true;
+        }, 45_000);
+      }
+      const chunk = encodeJson(
+        command === "media_create_transfer"
+          ? { path: "C:/transfers/upload.png" }
+          : command === "media_write_transfer"
+            ? { offset: received }
+            : { id: "asset-1" },
+      );
+      return { state: "complete", chunk, offset: 0, total: chunk.length };
+    });
+    const uploaded = transport.upload(
+      new Blob([new Uint8Array(393_217)]),
+      "upload.png",
+    );
+    await vi.advanceTimersByTimeAsync(60_000);
+    const path = await uploaded;
+    expect(received).toBe(393_217);
+    await expect(
+      transport.invoke("media_import_asset", { request: { sourcePath: path } }),
+    ).resolves.toEqual({ id: "asset-1" });
+    expect(report).toHaveBeenCalledWith(
+      "Could not remove a transferred file",
+      expect.any(Error),
+    );
+  });
+
   it("routes Advanced flow assistant requests through the connected host", async () => {
     const requests: MediaRequest[] = [];
     const value = { message: "Flow updated", flow: null };
