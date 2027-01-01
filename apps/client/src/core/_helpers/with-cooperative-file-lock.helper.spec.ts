@@ -2,7 +2,9 @@ import { execFile } from "node:child_process";
 import {
   mkdir,
   mkdtemp,
+  open,
   readdir,
+  rename,
   rm,
   stat,
   utimes,
@@ -185,12 +187,67 @@ describe("withCooperativeFileLock", () => {
     },
   );
 
+  it("releases its lock when the owner metadata cannot be read", async () => {
+    const directory = await mkdtemp(
+      join(tmpdir(), "machdoch-file-lock-unreadable-"),
+    );
+    const destination = join(directory, "config.json");
+    const lockPath = `${destination}.machdoch.lock`;
+
+    try {
+      await withCooperativeFileLock(destination, async () => {
+        const [ownerDirectory] = await readdir(lockPath);
+        if (!ownerDirectory) {
+          throw new Error("Expected the lock owner directory to exist.");
+        }
+        await rm(join(lockPath, ownerDirectory, "owner.json"));
+      });
+
+      expect(await readdir(directory)).toEqual([]);
+    } finally {
+      await rm(directory, { recursive: true, force: true });
+    }
+  });
+
+  it.runIf(process.platform === "win32")(
+    "finishes releasing its lock when the owner stays in use",
+    async () => {
+      const directory = await mkdtemp(
+        join(tmpdir(), "machdoch-file-lock-in-use-"),
+      );
+      const destination = join(directory, "config.json");
+      const lockPath = `${destination}.machdoch.lock`;
+
+      try {
+        const result = await withCooperativeFileLock(destination, async () => {
+          const [ownerDirectory] = await readdir(lockPath);
+          if (!ownerDirectory) {
+            throw new Error("Expected the lock owner directory to exist.");
+          }
+          const handle = await open(
+            join(lockPath, ownerDirectory, "owner.json"),
+          );
+          setTimeout(() => void handle.close(), 2_500);
+          return "saved";
+        });
+
+        expect(result).toBe("saved");
+        await expect(
+          withCooperativeFileLock(destination, async () => "next"),
+        ).resolves.toBe("next");
+      } finally {
+        await rm(directory, { recursive: true, force: true });
+      }
+    },
+  );
+
   it("does not release a lock after its owner token changes", async () => {
     const directory = await mkdtemp(
       join(tmpdir(), "machdoch-file-lock-owner-"),
     );
     const destination = join(directory, "config.json");
     const lockPath = `${destination}.machdoch.lock`;
+    const replacementDirectory = join(lockPath, "owner.replacement");
 
     try {
       await withCooperativeFileLock(destination, async () => {
@@ -200,14 +257,15 @@ describe("withCooperativeFileLock", () => {
         if (!ownerDirectory) {
           throw new Error("Expected the lock owner directory to exist.");
         }
+        await rename(join(lockPath, ownerDirectory), replacementDirectory);
         await writeFile(
-          join(lockPath, ownerDirectory, "owner.json"),
+          join(replacementDirectory, "owner.json"),
           JSON.stringify({ token: "replacement", pid: process.pid }),
           "utf8",
         );
       });
 
-      await expect(stat(lockPath)).resolves.toBeDefined();
+      await expect(stat(replacementDirectory)).resolves.toBeDefined();
     } finally {
       await rm(directory, { recursive: true, force: true });
     }

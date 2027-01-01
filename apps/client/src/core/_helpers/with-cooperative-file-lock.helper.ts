@@ -20,6 +20,7 @@ const LOCK_TIMEOUT_MS = 10_000;
 const STALE_LOCK_AGE_MS = 120_000;
 const TRANSIENT_WINDOWS_ERROR_CODES = new Set(["EACCES", "EPERM", "EBUSY"]);
 const LOCK_CLEANUP_RETRY_TIMEOUT_MS = 2_000;
+const DEFERRED_RELEASE_RETRY_DELAY_MS = 1_000;
 const PROCESS_START_TOLERANCE_MS = 5_000;
 
 interface FileLockOwner {
@@ -529,35 +530,27 @@ export class CooperativeFileLockTimeoutError extends Error {
   }
 }
 
+/**
+ * The token-named owner directory alone identifies the lock to release. Its
+ * metadata may be temporarily unreadable while another program scans it.
+ */
 const releaseOwnedLock = async (
   lockPath: string,
   token: string,
 ): Promise<void> => {
-  const owner = await loadObservedOwner(lockPath);
-  if (owner?.token !== token || owner.pid !== process.pid) {
-    return;
-  }
-
+  const ownerPath = join(lockPath, `${OWNER_DIRECTORY_PREFIX}${token}`);
   const quarantinePath = createQuarantinePath(lockPath, token);
   const startedAt = Date.now();
 
   while (true) {
     try {
-      await rename(owner.ownerPath, quarantinePath);
+      await rename(ownerPath, quarantinePath);
       break;
     } catch (error) {
       const code = getErrorCode(error);
 
       if (code === "ENOENT") {
-        return;
-      }
-
-      const currentOwner = await loadObservedOwner(lockPath);
-      if (
-        currentOwner?.token !== owner.token ||
-        currentOwner.pid !== owner.pid
-      ) {
-        return;
+        break;
       }
 
       if (
@@ -572,6 +565,21 @@ const releaseOwnedLock = async (
   }
   await removeCanonicalIfEmpty(lockPath);
   await removeQuarantinedOwner(quarantinePath);
+};
+
+/**
+ * A lock left behind by a live process is never reclaimed by its contenders,
+ * so a release blocked by an antivirus or indexing scan has to be finished.
+ */
+const releaseOwnedLockInBackground = (
+  lockPath: string,
+  token: string,
+): void => {
+  setTimeout(() => {
+    releaseOwnedLock(lockPath, token).catch(() =>
+      releaseOwnedLockInBackground(lockPath, token),
+    );
+  }, DEFERRED_RELEASE_RETRY_DELAY_MS).unref();
 };
 
 /**
@@ -648,6 +656,8 @@ export const withCooperativeFileLock = async <T>(
     options.signal?.throwIfAborted();
     return await operation();
   } finally {
-    await releaseOwnedLock(lockPath, token);
+    await releaseOwnedLock(lockPath, token).catch(() =>
+      releaseOwnedLockInBackground(lockPath, token),
+    );
   }
 };

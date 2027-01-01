@@ -9,6 +9,8 @@ use std::{
 use chrono::{DateTime, SecondsFormat, Utc};
 use serde::{Deserialize, Serialize};
 use sysinfo::{Pid, ProcessRefreshKind, ProcessesToUpdate, System};
+#[cfg(windows)]
+use windows::Win32::Foundation::ERROR_SHARING_VIOLATION;
 
 const LOCK_SUFFIX: &str = ".machdoch.lock";
 const OWNER_DIRECTORY_PREFIX: &str = "owner.";
@@ -16,6 +18,7 @@ const OWNER_FILE_NAME: &str = "owner.json";
 const LOCK_RETRY_DELAY: Duration = Duration::from_millis(20);
 const LOCK_TIMEOUT: Duration = Duration::from_secs(10);
 const LOCK_CLEANUP_RETRY_TIMEOUT: Duration = Duration::from_secs(2);
+const DEFERRED_RELEASE_RETRY_DELAY: Duration = Duration::from_secs(1);
 const STALE_LOCK_AGE: Duration = Duration::from_secs(120);
 const PROCESS_START_TOLERANCE: Duration = Duration::from_secs(5);
 static TOKEN_SEQUENCE: AtomicU64 = AtomicU64::new(0);
@@ -89,7 +92,9 @@ pub(crate) struct CooperativeFileLock {
 
 impl Drop for CooperativeFileLock {
     fn drop(&mut self) {
-        let _ = release_owned_lock(&self.path, &self.token);
+        if release_owned_lock(&self.path, &self.token).is_err() {
+            release_owned_lock_in_background(self.path.clone(), self.token.clone());
+        }
     }
 }
 
@@ -99,6 +104,21 @@ fn lock_path(destination: &Path) -> PathBuf {
 
 fn owner_path(path: &Path) -> PathBuf {
     path.join(OWNER_FILE_NAME)
+}
+
+fn owner_directory_path(path: &Path, token: &str) -> PathBuf {
+    path.join(format!("{OWNER_DIRECTORY_PREFIX}{token}"))
+}
+
+fn is_transient_file_error(error: &io::Error) -> bool {
+    #[cfg(windows)]
+    if error.raw_os_error() == Some(ERROR_SHARING_VIOLATION.0 as i32) {
+        return true;
+    }
+    matches!(
+        error.kind(),
+        io::ErrorKind::PermissionDenied | io::ErrorKind::ResourceBusy
+    )
 }
 
 fn create_token() -> String {
@@ -232,12 +252,9 @@ fn remove_directory_tree(path: &Path, runtime: &impl LockRuntime) -> io::Result<
             Ok(()) => return Ok(()),
             Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(()),
             Err(error)
-                if matches!(
-                    error.kind(),
-                    io::ErrorKind::DirectoryNotEmpty
-                        | io::ErrorKind::PermissionDenied
-                        | io::ErrorKind::ResourceBusy
-                ) && runtime.elapsed(started) < LOCK_CLEANUP_RETRY_TIMEOUT =>
+                if (error.kind() == io::ErrorKind::DirectoryNotEmpty
+                    || is_transient_file_error(&error))
+                    && runtime.elapsed(started) < LOCK_CLEANUP_RETRY_TIMEOUT =>
             {
                 runtime.sleep(LOCK_RETRY_DELAY);
             }
@@ -274,10 +291,8 @@ fn remove_empty_lock_directory_with_runtime(
             Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(()),
             Err(error) if error.kind() == io::ErrorKind::DirectoryNotEmpty => return Ok(()),
             Err(error)
-                if matches!(
-                    error.kind(),
-                    io::ErrorKind::PermissionDenied | io::ErrorKind::ResourceBusy
-                ) && runtime.elapsed(started) < LOCK_CLEANUP_RETRY_TIMEOUT =>
+                if is_transient_file_error(&error)
+                    && runtime.elapsed(started) < LOCK_CLEANUP_RETRY_TIMEOUT =>
             {
                 runtime.sleep(LOCK_RETRY_DELAY);
             }
@@ -307,7 +322,7 @@ fn create_owned_directory_candidate(target: &Path, token: &str) -> Result<PathBu
     };
     let raw = serde_json::to_vec(&owner)
         .map_err(|error| format!("Failed to serialize configuration lock owner: {error}"))?;
-    let owner_directory = candidate.join(format!("{OWNER_DIRECTORY_PREFIX}{token}"));
+    let owner_directory = owner_directory_path(&candidate, token);
     if let Err(error) =
         fs::create_dir(&owner_directory).and_then(|()| fs::write(owner_path(&owner_directory), raw))
     {
@@ -413,11 +428,7 @@ fn quarantine_abandoned_lock(path: &Path, runtime: &impl LockRuntime) -> Result<
                         )?;
                     }
                     Err(error) if error.kind() == io::ErrorKind::NotFound => {}
-                    Err(error)
-                        if matches!(
-                            error.kind(),
-                            io::ErrorKind::PermissionDenied | io::ErrorKind::ResourceBusy
-                        ) => {}
+                    Err(error) if is_transient_file_error(&error) => {}
                     Err(error) => {
                         return Err(format!(
                             "Failed to quarantine malformed stale configuration lock {}: {error}",
@@ -458,10 +469,7 @@ fn quarantine_abandoned_lock(path: &Path, runtime: &impl LockRuntime) -> Result<
             if !still_same_owner {
                 return Ok(());
             }
-            if matches!(
-                error.kind(),
-                io::ErrorKind::PermissionDenied | io::ErrorKind::ResourceBusy
-            ) {
+            if is_transient_file_error(&error) {
                 // Windows can report access denied while the winning rename is
                 // still being finalized. Defer to the acquisition retry loop.
                 return Ok(());
@@ -482,24 +490,32 @@ fn release_owned_lock(path: &Path, token: &str) -> Result<(), String> {
     })
 }
 
+/// A lock left behind by a live process is never reclaimed by its contenders,
+/// so a release blocked by an antivirus or indexing scan has to be finished.
+fn release_owned_lock_in_background(path: PathBuf, token: String) {
+    let _ = thread::Builder::new()
+        .name("file-lock-release".to_string())
+        .spawn(move || {
+            while release_owned_lock(&path, &token).is_err() {
+                thread::sleep(DEFERRED_RELEASE_RETRY_DELAY);
+            }
+        });
+}
+
+/// The token-named owner directory alone identifies the lock to release. Its
+/// metadata may be temporarily unreadable while another program scans it.
 fn release_owned_lock_with_runtime(
     path: &Path,
     token: &str,
     runtime: &impl LockRuntime,
     mut rename_owner: impl FnMut(&Path, &Path) -> io::Result<()>,
 ) -> Result<(), String> {
-    let Some(observed) = load_observed_owner(path) else {
-        return Ok(());
-    };
-    if observed.owner.token != token || observed.owner.pid != std::process::id() {
-        return Ok(());
-    }
-
+    let owner_directory = owner_directory_path(path, token);
     let quarantine_path = create_quarantine_path(path, token);
     let started = std::time::Instant::now();
 
     loop {
-        match rename_owner(&observed.path, &quarantine_path) {
+        match rename_owner(&owner_directory, &quarantine_path) {
             Ok(()) => {
                 return cleanup_quarantined_owner(path, &quarantine_path, runtime).map_err(
                     |error| {
@@ -510,23 +526,21 @@ fn release_owned_lock_with_runtime(
                     },
                 );
             }
-            Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(()),
-            Err(error) => {
-                let still_same_owner = load_observed_owner(path).is_some_and(|current| {
-                    current.owner.token == observed.owner.token
-                        && current.owner.pid == observed.owner.pid
+            Err(error) if error.kind() == io::ErrorKind::NotFound => {
+                return remove_empty_lock_directory_with_runtime(path, runtime, |path| {
+                    fs::remove_dir(path)
+                })
+                .map_err(|error| {
+                    format!(
+                        "Failed to remove released configuration lock {}: {error}",
+                        path.display()
+                    )
                 });
-                if !still_same_owner {
-                    return Ok(());
-                }
-                if matches!(
-                    error.kind(),
-                    io::ErrorKind::PermissionDenied | io::ErrorKind::ResourceBusy
-                ) && runtime.elapsed(started) < LOCK_CLEANUP_RETRY_TIMEOUT
-                {
-                    runtime.sleep(LOCK_RETRY_DELAY);
-                    continue;
-                }
+            }
+            Err(_) if runtime.elapsed(started) < LOCK_CLEANUP_RETRY_TIMEOUT => {
+                runtime.sleep(LOCK_RETRY_DELAY);
+            }
+            Err(error) => {
                 return Err(format!(
                     "Failed to release configuration lock {}: {error}",
                     path.display()
@@ -820,13 +834,66 @@ mod tests {
             .expect("test directory should be removable");
     }
 
+    #[cfg(windows)]
+    fn release_while_another_program_holds(
+        select_path: impl FnOnce(&Path) -> PathBuf,
+        duration: Duration,
+    ) {
+        use std::os::windows::fs::OpenOptionsExt;
+        use windows::Win32::Storage::FileSystem::FILE_FLAG_BACKUP_SEMANTICS;
+
+        let (destination, directory) = test_destination();
+        let lock = acquire_cooperative_file_lock(&destination).expect("lock should be acquired");
+        let handle = OpenOptions::new()
+            .read(true)
+            .share_mode(0)
+            .custom_flags(FILE_FLAG_BACKUP_SEMANTICS.0)
+            .open(select_path(&owner_directory_path(&lock.path, &lock.token)))
+            .expect("lock owner should open exclusively");
+        let holder = thread::spawn(move || {
+            thread::sleep(duration);
+            drop(handle);
+        });
+
+        drop(lock);
+        holder.join().expect("exclusive handle should close");
+
+        acquire_cooperative_file_lock(&destination)
+            .expect("released lock should be acquired again");
+        remove_directory_tree(&directory, &SystemLockRuntime)
+            .expect("test directory should be removable");
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn release_succeeds_after_the_owner_file_was_unreadable() {
+        release_while_another_program_holds(owner_path, Duration::from_millis(200));
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn release_succeeds_after_the_owner_directory_was_in_use() {
+        release_while_another_program_holds(Path::to_path_buf, Duration::from_millis(200));
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn release_finishes_in_the_background_when_the_owner_stays_in_use() {
+        release_while_another_program_holds(
+            owner_path,
+            LOCK_CLEANUP_RETRY_TIMEOUT + Duration::from_millis(500),
+        );
+    }
+
     #[test]
     fn release_does_not_remove_a_lock_owned_by_another_token() {
         let (destination, directory) = test_destination();
         let lock = acquire_cooperative_file_lock(&destination).expect("lock should be acquired");
-        let observed = load_observed_owner(&lock.path).expect("owner should be observable");
+        let replacement = owner_directory_path(&lock.path, "replacement");
+        fs::rename(owner_directory_path(&lock.path, &lock.token), &replacement)
+            .expect("owner should be replaced");
         fs::write(
-            owner_path(&observed.path),
+            owner_path(&replacement),
             serde_json::to_vec(&FileLockOwner {
                 token: "replacement".to_string(),
                 pid: std::process::id(),
@@ -837,7 +904,7 @@ mod tests {
         .expect("replacement owner should write");
 
         drop(lock);
-        assert!(lock_path(&destination).exists());
+        assert!(owner_path(&replacement).exists());
 
         remove_directory_tree(&directory, &SystemLockRuntime)
             .expect("test directory should be removable");
