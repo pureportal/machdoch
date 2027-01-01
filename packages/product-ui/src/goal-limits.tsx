@@ -64,15 +64,24 @@ export function GoalLimitFields({
   limits,
   costLimit,
   open,
+  available,
   disabled,
+  onOpenChange,
 }: {
   limits: GoalLimits;
   costLimit: boolean;
   open: boolean;
+  available: boolean;
   disabled: boolean;
+  onOpenChange: (open: boolean) => void;
 }): ReactElement {
   return (
-    <details className="m-goal-limits" open={open}>
+    <details
+      className="m-goal-limits"
+      open={open}
+      style={{ visibility: available ? "visible" : "hidden" }}
+      onToggle={(event) => onOpenChange(event.currentTarget.open)}
+    >
       <summary>Limits</summary>
       <div>
         {LIMIT_FIELDS.filter(({ name }) => costLimit || name !== "cost").map(

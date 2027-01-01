@@ -10,6 +10,7 @@
     "./loading-state": "./src/loading-state.tsx",
     "./message-row": "./src/message-row.tsx",
     "./stable-label": "./src/stable-label.tsx",
+    "./top-layer": "./src/top-layer.tsx",
     "./responsive-layout": "./src/responsive-layout.ts",
     "./use-browser-appearance": "./src/use-browser-appearance.ts",
     "./skills-management": "./src/skills-management.tsx",

@@ -73,6 +73,7 @@
 }
 
 .m-goal-control {
+  container-type: inline-size;
   min-width: 0;
   margin: 0;
   color: var(--app-text);
@@ -122,8 +123,7 @@
 }
 
 .m-goal-status,
-.m-goal-progress,
-.m-goal-reason {
+.m-goal-messages {
   color: var(--app-text-muted);
   font-size: 0.6875rem;
 }
@@ -193,19 +193,35 @@
   outline: none;
 }
 
-.m-goal-reason {
-  margin: 0;
+.m-goal-messages {
+  flex: 1;
+  min-width: 0;
+  height: 2lh;
+  overflow-y: auto;
+  line-height: 1rem;
   overflow-wrap: anywhere;
+  scrollbar-width: thin;
 }
 
-.m-goal-footer {
-  flex-wrap: wrap;
-  justify-content: space-between;
+.m-goal-messages p {
+  margin: 0;
 }
 
-.m-goal-actions {
-  flex-wrap: wrap;
-  margin-left: auto;
+.m-goal-use-message,
+.m-goal-actions button {
+  white-space: nowrap;
+}
+
+@container (max-width: 34rem) {
+  .m-goal-footer {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .m-goal-actions {
+    min-height: 1.5rem;
+    justify-self: end;
+  }
 }
 
 .m-goal-control button {

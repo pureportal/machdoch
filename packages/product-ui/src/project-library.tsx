@@ -13,7 +13,9 @@ import {
   type ProductShell,
   type WorkspaceCommand,
 } from "@machdoch/fleet-protocol";
+import { MessageRow } from "./message-row";
 import type { ProductCommandHandler } from "./product-runtime";
+import { BusyLabel } from "./stable-label";
 
 export function ProjectLibrary({
   library,
@@ -211,24 +213,20 @@ export function ProjectLibrary({
                   {project.shallow ? " · Shallow clone" : ""}
                 </small>
               ) : null}
-              {project.progress ? (
-                <p className="m-project-progress" role="status">
-                  {project.progress}
-                </p>
-              ) : null}
-              {project.error ? (
-                <p className="m-project-error" role="status">
-                  {project.error}
-                </p>
-              ) : null}
               <div className="m-project-card-footer">
-                <small>
-                  {projectSessions.length} saved task
-                  {projectSessions.length === 1 ? "" : "s"}
-                  {projectSessions.some((session) => session.runningTaskId)
-                    ? " · Agent working"
-                    : ""}
-                </small>
+                <MessageRow
+                  fill
+                  lines={2}
+                  tone={project.error ? "error" : "hint"}
+                >
+                  {project.error ??
+                    project.progress ??
+                    `${projectSessions.length} saved task${projectSessions.length === 1 ? "" : "s"}${
+                      projectSessions.some((session) => session.runningTaskId)
+                        ? " · Agent working"
+                        : ""
+                    }`}
+                </MessageRow>
                 <div className="m-project-actions">
                   {onOpenServices && project.status === "ready" ? (
                     <button
@@ -459,24 +457,24 @@ export function ProjectLibrary({
                 Initialize Git with a main branch
               </label>
             ) : null}
-            {formError ? (
-              <p className="m-project-error" role="alert">
-                {error ?? formError}
-              </p>
-            ) : null}
-            <button
-              className="m-product-primary-button"
-              type="submit"
-              disabled={submitting || pending}
-            >
-              {submitting
-                ? "Preparing…"
-                : mode === "clone"
-                  ? "Clone project"
-                  : mode === "empty"
-                    ? "Create project"
-                    : "Import project"}
-            </button>
+            <div className="m-project-actions">
+              <button
+                className="m-product-primary-button"
+                type="submit"
+                disabled={submitting || pending}
+              >
+                <BusyLabel busy={submitting} busyLabel="Preparing…">
+                  {mode === "clone"
+                    ? "Clone project"
+                    : mode === "empty"
+                      ? "Create project"
+                      : "Import project"}
+                </BusyLabel>
+              </button>
+              <MessageRow fill lines={2}>
+                {formError ? (error ?? formError) : null}
+              </MessageRow>
+            </div>
           </form>
         </Dialog.Content>
       </Dialog.Root>

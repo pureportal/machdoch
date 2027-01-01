@@ -181,10 +181,10 @@
   height: 100%;
   max-height: none;
   margin: 0;
-  place-items: center;
+  place-items: start center;
   border: 0;
   background: color-mix(in srgb, var(--app-slate-950) 72%, transparent);
-  padding: 20px;
+  padding: max(20px, calc(50dvh - 340px)) 20px 20px;
   backdrop-filter: blur(5px);
 }
 
@@ -304,6 +304,11 @@
     border-left: 0;
     border-radius: 18px 18px 0 0;
   }
+
+  .m-memory-dialog:has(.m-memory-table, .m-memory-empty) {
+    height: 88dvh;
+    align-content: start;
+  }
 }
 
 .m-markdown-code-block {
@@ -343,6 +348,20 @@
   background: color-mix(in srgb, var(--app-slate-900) 90%, transparent);
   color: var(--app-slate-300);
   cursor: pointer;
+}
+
+.m-markdown-copy-error {
+  position: absolute;
+  top: 8px;
+  right: 44px;
+  max-width: calc(100% - 52px);
+  margin: 0;
+  border-radius: 9px;
+  background: var(--app-surface-raised);
+  padding: 5px 8px;
+  color: var(--app-error);
+  font-size: 12px;
+  line-height: 18px;
 }
 
 .m-markdown-copy svg {
@@ -605,7 +624,8 @@
 
 .m-composer-model-list {
   display: grid;
-  max-height: 18rem;
+  height: 18rem;
+  align-content: start;
   gap: 0.375rem;
   overflow-y: auto;
   overflow-x: hidden;

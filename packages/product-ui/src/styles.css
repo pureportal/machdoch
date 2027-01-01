@@ -343,6 +343,7 @@
 }
 
 .m-product-sidebar-count {
+  min-height: 16px;
   margin: 0;
   overflow: hidden;
   color: var(--m-text-muted);
@@ -1094,6 +1095,7 @@
 
 .m-product-pose-scene {
   display: flex;
+  min-height: 205px;
   flex: 0 0 auto;
   justify-content: center;
   padding: 12px;
@@ -1102,7 +1104,8 @@
 
 .m-product-pose-scene img {
   display: block;
-  max-height: 180px;
+  height: 180px;
+  object-fit: contain;
   max-width: 100%;
   background: #000;
 }
@@ -1364,12 +1367,6 @@
   padding: 8px;
   color: var(--m-text-faint);
   font-size: 11px;
-}
-
-.m-product-inline-error {
-  margin: 6px 2px 0;
-  color: var(--m-danger);
-  font-size: 12px;
 }
 
 .m-product-inspector {
@@ -1647,15 +1644,6 @@
   flex: 1;
   flex-direction: column;
   overflow: hidden;
-}
-
-.m-media-error {
-  border-bottom: 1px solid
-    color-mix(in srgb, var(--app-rose-400) 25%, transparent);
-  background: color-mix(in srgb, var(--app-rose-500) 12%, transparent);
-  padding: 10px 18px;
-  color: var(--app-rose-100);
-  font-size: 12px;
 }
 
 .m-media-create,
@@ -2088,11 +2076,6 @@
   color: var(--m-text);
 }
 
-.m-product-workspace-form [role="alert"] {
-  margin: 0;
-  color: var(--m-danger);
-}
-
 .m-media-modal-close svg {
   width: 16px;
 }
@@ -2122,6 +2105,7 @@
 
 .m-product-share-preview {
   display: -webkit-box;
+  height: calc(4lh + 18px);
   overflow: hidden;
   margin: 0;
   border: 1px solid var(--m-control-border);
@@ -2134,11 +2118,6 @@
   white-space: pre-wrap;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 4;
-}
-
-.m-product-share-form [role="alert"] {
-  margin: 0;
-  color: var(--m-danger);
 }
 
 .m-media-asset-dialog {
@@ -2272,8 +2251,13 @@
   color: var(--m-danger);
 }
 
+.m-ralph-run footer {
+  min-height: 28px;
+}
+
 .m-ralph-card p,
 .m-ralph-run p {
+  min-height: 1lh;
   overflow: hidden;
   margin: 0;
   color: var(--m-text-muted);
@@ -2361,11 +2345,6 @@
 
 .m-ralph-parameters [aria-invalid="true"] {
   border-color: var(--m-danger);
-}
-
-.m-ralph-validation {
-  color: var(--m-danger);
-  font-size: 11px;
 }
 
 @media (max-width: 900px) {
@@ -2881,12 +2860,8 @@
 .m-project-card-footer {
   margin-top: 20px;
 }
-.m-project-error {
-  color: var(--destructive) !important;
-  overflow-wrap: anywhere;
-}
-.m-project-progress {
-  font-size: 12px;
+.m-project-card-footer > .m-message-row {
+  flex-basis: 100%;
 }
 .m-project-empty {
   padding: 48px 8px;

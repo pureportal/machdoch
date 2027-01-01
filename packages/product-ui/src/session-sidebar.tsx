@@ -283,13 +283,13 @@ export function SessionSidebar({
       <div className="m-product-sidebar-header">
         <div className="m-product-sidebar-heading">
           <p className="m-product-sidebar-title">Sessions</p>
-          {dataSource && !remote.page ? null : (
-            <p className="m-product-sidebar-count">
-              {filteredTotal === totalSessions
+          <p className="m-product-sidebar-count">
+            {dataSource && !remote.page
+              ? null
+              : filteredTotal === totalSessions
                 ? `${totalSessions} saved session${totalSessions === 1 ? "" : "s"}`
                 : `${filteredTotal} of ${totalSessions} saved sessions`}
-            </p>
-          )}
+          </p>
         </div>
         <div className="m-product-sidebar-actions">
           {onClose ? (
@@ -330,6 +330,13 @@ export function SessionSidebar({
               onChange={(event) => setQuery(event.target.value)}
             />
           </label>
+          <SessionFilterMenus
+            scope={scope}
+            statuses={selectedStatuses}
+            availableStatuses={sessionStatusFilters}
+            onScopeChange={setScope}
+            onStatusToggle={toggleStatus}
+          />
           {projects.length > 1 || projectFilter.projectIds.length > 0 ? (
             <SessionProjectFilterMenu
               filter={projectFilter}
@@ -344,13 +351,6 @@ export function SessionSidebar({
               onToggle={toggleTag}
             />
           ) : null}
-          <SessionFilterMenus
-            scope={scope}
-            statuses={selectedStatuses}
-            availableStatuses={sessionStatusFilters}
-            onScopeChange={setScope}
-            onStatusToggle={toggleStatus}
-          />
         </div>
         <div className="m-product-session-list">
           {filteredSessions.map((session, index) => (

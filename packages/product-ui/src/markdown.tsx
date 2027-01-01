@@ -146,7 +146,7 @@ function CopyableCodeBlock({
         )}
       </button>
       {copyFailed ? (
-        <p role="alert" className="m-product-inline-error">
+        <p role="alert" className="m-markdown-copy-error">
           Could not copy. Try again or select the code to copy it.
         </p>
       ) : null}

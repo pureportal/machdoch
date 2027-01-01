@@ -1,7 +1,9 @@
 import type { ProductShell } from "@machdoch/fleet-protocol";
 import { useState } from "react";
+import { MessageRow } from "./message-row";
 import { ProductModal } from "./product-modal";
 import type { ProductCommandHandler } from "./product-runtime";
+import { BusyLabel } from "./stable-label";
 
 export function InspectorContextPacks({
   shell,
@@ -51,7 +53,9 @@ export function InspectorContextPacks({
                   })
                 }
               >
-                {pack.matched ? "Applied" : "Apply"}
+                <BusyLabel busy={pack.matched} busyLabel="Applied">
+                  Apply
+                </BusyLabel>
               </button>
             ) : null}
             <button
@@ -73,12 +77,10 @@ export function InspectorContextPacks({
           dismissible={!deleting}
           onClose={() => setTarget(null)}
         >
-          {error ? (
-            <p role="alert" className="m-product-inline-error">
-              {error}
-            </p>
-          ) : null}
           <div>
+            <MessageRow fill lines={2}>
+              {error}
+            </MessageRow>
             <button
               type="button"
               className="m-product-secondary-button"

@@ -1,0 +1,21 @@
+.m-top-layer {
+  position: fixed;
+  z-index: 200;
+  inset: calc(56px + env(safe-area-inset-top)) 12px auto;
+  box-sizing: border-box;
+  width: fit-content;
+  max-width: min(36rem, calc(100% - 24px));
+  height: auto;
+  margin: 0 auto;
+  overflow: visible;
+  border: 0;
+  background: transparent;
+  padding: 0;
+  color: inherit;
+}
+
+@media (max-width: 900px), (max-height: 500px) {
+  .m-top-layer {
+    top: calc(96px + env(safe-area-inset-top));
+  }
+}

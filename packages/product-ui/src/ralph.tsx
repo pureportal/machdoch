@@ -2,9 +2,12 @@ import type { ProductRalph, ProductShell } from "@machdoch/fleet-protocol";
 import { CirclePlay, RotateCcw, Square, Workflow, X } from "lucide-react";
 import { useCallback, useEffect, useId, useMemo, useState } from "react";
 import { ComposerModelPicker } from "./composer-model-picker";
+import { MessageRow } from "./message-row";
 import { ProductModal } from "./product-modal";
+import { ProductNotice } from "./product-notices";
 import { formatTimestamp } from "./format";
 import type { ProductCommandHandler } from "./product-runtime";
+import { TopLayer } from "./top-layer";
 import {
   createDefaultRalphVariableValues,
   getRalphVariableValue,
@@ -53,6 +56,9 @@ export function Ralph({
     Record<string, string>
   >({});
   const [actionError, setActionError] = useState<string | null>(null);
+  const [dismissedError, setDismissedError] = useState<string | null>(null);
+  const notice =
+    ralph.error && ralph.error !== dismissedError ? ralph.error : actionError;
   const [submitting, setSubmitting] = useState(false);
   const [isolatedRun, setIsolatedRun] = useState(false);
   const parameterErrorPrefix = useId();
@@ -282,10 +288,19 @@ export function Ralph({
           </div>
         </div>
       </header>
-      {ralph.error || (actionError && !selectedFlow) ? (
-        <div className="m-media-error" role="alert">
-          {ralph.error ?? actionError}
-        </div>
+      {notice && !selectedFlow ? (
+        <TopLayer>
+          <ProductNotice
+            message={notice}
+            action={{
+              label: "Dismiss",
+              onSelect: () => {
+                setActionError(null);
+                setDismissedError(ralph.error ?? null);
+              },
+            }}
+          />
+        </TopLayer>
       ) : null}
       <div className="m-ralph-body">
         {view === "flows" ? (
@@ -338,7 +353,7 @@ export function Ralph({
                   <strong>{run.flowName}</strong>
                   <span data-state={run.status}>{run.status}</span>
                 </header>
-                {run.summary ? <p>{run.summary}</p> : null}
+                <p>{run.summary}</p>
                 {run.worktreePath ? <p>{run.worktreePath}</p> : null}
                 <footer>
                   <span>
@@ -385,11 +400,6 @@ export function Ralph({
           dismissible={!submitting}
           onClose={closeRunDialog}
         >
-          {actionError ? (
-            <p className="m-product-inline-error" role="alert">
-              {actionError}
-            </p>
-          ) : null}
           <button
             type="button"
             className="m-media-modal-close"
@@ -404,9 +414,7 @@ export function Ralph({
               const error = Object.hasOwn(validationErrors, variable.name)
                 ? validationErrors[variable.name]
                 : undefined;
-              const errorId = error
-                ? `${parameterErrorPrefix}-${index}`
-                : undefined;
+              const errorId = `${parameterErrorPrefix}-${index}`;
               const controlProps = {
                 value: getRalphVariableValue(variable, parameters),
                 required: variable.required,
@@ -437,20 +445,15 @@ export function Ralph({
                       type={getInputType(variable.type)}
                     />
                   )}
-                  {error ? (
-                    <span
-                      id={errorId}
-                      className="m-ralph-validation"
-                      role="alert"
-                    >
-                      {error}
-                    </span>
-                  ) : null}
+                  <MessageRow id={errorId}>{error}</MessageRow>
                 </label>
               );
             })}
           </div>
           <div>
+            <MessageRow fill lines={2}>
+              {actionError}
+            </MessageRow>
             <button
               type="button"
               className="m-product-secondary-button"

@@ -9,7 +9,10 @@ import {
   useGoalLimits,
 } from "./goal-limits";
 import { HighlightedTextarea } from "./highlighted-textarea";
-import { useEffect, useId, useRef, type ReactElement } from "react";
+import { StableLabel } from "./stable-label";
+import { useEffect, useId, useRef, useState, type ReactElement } from "react";
+
+const SUBMIT_LABELS = ["Start goal", "Resume goal", "Pause goal"] as const;
 
 export function GoalTrigger({
   open,
@@ -96,6 +99,8 @@ export function GoalControl({
     goal.status !== "complete" &&
     (!limitReached || limits.resumeOptions !== "");
   const editedLimits = canResume ? limits.resumeOptions : limits.startOptions;
+  const canUseWithMessage =
+    !running && !editedLimits && Boolean(!goal || changed || canResume);
   const status = active
     ? "Active"
     : goal && !changed
@@ -112,13 +117,18 @@ export function GoalControl({
   const summaryStatus = useWithMessage && !running ? "Next message" : status;
   const disabledReason =
     running && !active ? "Finish or stop the current task first." : null;
+  const limitsNeedAttention = useRef(false);
+  limitsNeedAttention.current = limitReached && !changed;
+  const [limitsOpen, setLimitsOpen] = useState(false);
   const close = (): void => {
     onClose();
     document.getElementById(`${id}-trigger`)?.focus();
   };
 
   useEffect(() => {
-    if (open) textareaRef.current?.focus();
+    if (!open) return;
+    textareaRef.current?.focus();
+    setLimitsOpen(limitsNeedAttention.current);
   }, [open]);
 
   return (
@@ -175,11 +185,6 @@ export function GoalControl({
               <GoalIcon aria-hidden="true" />
               Goal
             </label>
-            {status ? (
-              <span className="m-goal-status" role="status">
-                {status}
-              </span>
-            ) : null}
             <Select.Root
               value={mode}
               disabled={disabled || running}
@@ -234,6 +239,9 @@ export function GoalControl({
                 </Select.Content>
               </Select.Portal>
             </Select.Root>
+            <span className="m-goal-status" role="status">
+              {status}
+            </span>
             <button
               type="button"
               className="m-goal-close"
@@ -255,33 +263,30 @@ export function GoalControl({
             disabled={disabled}
             onChange={(event) => onObjectiveChange(event.target.value)}
           />
-          {error ? (
-            <p className="m-goal-reason" role="alert">
-              {error}
-            </p>
-          ) : null}
-          {goal?.reason && !changed ? (
-            <p className="m-goal-reason">{goal.reason}</p>
-          ) : null}
-          {running || useWithMessage ? null : (
-            <GoalLimitFields
-              limits={limits}
-              costLimit={costLimit}
-              open={limitReached && !changed}
-              disabled={disabled}
-            />
-          )}
+          <GoalLimitFields
+            limits={limits}
+            costLimit={costLimit}
+            open={limitsOpen}
+            available={!running && !useWithMessage}
+            disabled={disabled}
+            onOpenChange={setLimitsOpen}
+          />
           <div className="m-goal-footer">
-            {goal && !changed ? (
-              <span className="m-goal-progress">
-                {describeGoalProgress(goal)}
-              </span>
-            ) : null}
-            {onUseWithMessageChange &&
-            !running &&
-            !editedLimits &&
-            (!goal || changed || canResume) ? (
-              <label className="m-goal-use-message">
+            <div className="m-goal-messages">
+              <div role="alert">{error}</div>
+              {disabledReason ? (
+                <p id={disabledReasonId}>{disabledReason}</p>
+              ) : null}
+              {goal && !changed ? <p>{describeGoalProgress(goal)}</p> : null}
+              {goal?.reason && !changed ? <p>{goal.reason}</p> : null}
+            </div>
+            {onUseWithMessageChange ? (
+              <label
+                className="m-goal-use-message"
+                style={{
+                  visibility: canUseWithMessage ? "visible" : "hidden",
+                }}
+              >
                 <input
                   type="checkbox"
                   checked={useWithMessage}
@@ -312,7 +317,7 @@ export function GoalControl({
                     onPause();
                   }}
                 >
-                  Pause goal
+                  <StableLabel options={SUBMIT_LABELS}>Pause goal</StableLabel>
                 </button>
               ) : (
                 <button
@@ -324,16 +329,13 @@ export function GoalControl({
                     disabledReason ? disabledReasonId : undefined
                   }
                 >
-                  {canResume ? "Resume goal" : "Start goal"}
+                  <StableLabel options={SUBMIT_LABELS}>
+                    {canResume ? "Resume goal" : "Start goal"}
+                  </StableLabel>
                 </button>
               )}
             </div>
           </div>
-          {disabledReason ? (
-            <p id={disabledReasonId} className="m-goal-reason">
-              {disabledReason}
-            </p>
-          ) : null}
         </div>
       </form>
     </>

@@ -224,8 +224,7 @@ it("requires deletion confirmation, preserves failures, and deletes with the fin
   fireEvent.click(screen.getByRole("button", { name: "Delete" }));
   dialog = screen.getByRole("dialog");
   fireEvent.click(within(dialog).getByRole("button", { name: "Delete" }));
-  await screen.findByRole("alert");
-  expect(screen.getByRole("alert").textContent).toBe("The skill changed. Reload it before deleting.");
+  await screen.findByText("The skill changed. Reload it before deleting.");
   expect(screen.getByRole("button", { name: review.name })).toBeTruthy();
   expect(deleteSkill).toHaveBeenLastCalledWith(review.name, review.fingerprint);
 
@@ -234,8 +233,10 @@ it("requires deletion confirmation, preserves failures, and deletes with the fin
   expect((screen.getByRole("button", { name: "Deleting…" }) as HTMLButtonElement).disabled).toBe(true);
   await act(async () => deletion.resolve(undefined));
   expect(screen.queryByRole("button", { name: review.name })).toBeNull();
-  expect((screen.getByLabelText("Name") as HTMLInputElement).value).toBe(docs.name);
-  expect(screen.queryByRole("alert")).toBeNull();
+  expect((screen.getByLabelText("Name") as HTMLInputElement).value).toBe(
+    docs.name,
+  );
+  expect(screen.getByRole("alert").textContent).toBe("");
 });
 
 it("retries a failed load and preserves the draft and fingerprint after a failed save", async () => {
@@ -253,11 +254,13 @@ it("retries a failed load and preserves the draft and fingerprint after a failed
   await screen.findByRole("button", { name: review.name });
   change("Content", "Unsaved.");
   fireEvent.click(screen.getByRole("button", { name: "Save" }));
-  expect((await screen.findByRole("alert")).textContent).toBe("The skill changed. Reload it before saving.");
-  expect((screen.getByLabelText("Content") as HTMLTextAreaElement).value).toBe("Unsaved.");
+  await screen.findByText("The skill changed. Reload it before saving.");
+  expect((screen.getByLabelText("Content") as HTMLTextAreaElement).value).toBe(
+    "Unsaved.",
+  );
 
   fireEvent.click(screen.getByRole("button", { name: "Save" }));
-  await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
+  await waitFor(() => expect(screen.getByRole("alert").textContent).toBe(""));
   expect(saveSkill).toHaveBeenCalledTimes(2);
   expect(saveSkill).toHaveBeenLastCalledWith({
     name: review.name,

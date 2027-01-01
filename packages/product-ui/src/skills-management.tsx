@@ -1,6 +1,8 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { Plus, RefreshCw } from "lucide-react";
 import { LoadingState } from "./loading-state";
+import { MessageRow } from "./message-row";
+import { BusyLabel } from "./stable-label";
 import "./skills-management.css";
 
 export interface ManagedSkill {
@@ -324,14 +326,18 @@ export function SkillsManagement({
             New
           </button>
         </div>
-        {loadError ? <p role="alert">{loadError}</p> : null}
-        {loading ? <LoadingState label="Loading skills…" compact /> : null}
-        {!loading && !loadError && filteredSkills.length === 0 ? (
+        {loadError ? (
+          <p role="alert" className="m-skills-load-error">
+            {loadError}
+          </p>
+        ) : loading && skills.length === 0 ? (
+          <LoadingState label="Loading skills…" compact />
+        ) : filteredSkills.length === 0 ? (
           <p className="m-memory-empty">
             {skills.length === 0 ? "No skills." : "No matching skills."}
           </p>
         ) : null}
-        <ul className="m-skills-list">
+        <ul className="m-skills-list" hidden={loadError !== null}>
           {filteredSkills.map((skill) => {
             const selected = editor?.original?.name === skill.name;
             return (
@@ -384,7 +390,9 @@ export function SkillsManagement({
               className="m-skills-button m-skills-button-primary"
               disabled={disabled || !dirty}
             >
-              {pending === "save" ? "Saving…" : "Save"}
+              <BusyLabel busy={pending === "save"} busyLabel="Saving…">
+                Save
+              </BusyLabel>
             </button>
             {editor.original ? (
               <button
@@ -397,15 +405,13 @@ export function SkillsManagement({
                   }
                 }}
               >
-                {pending === "delete" ? "Deleting…" : "Delete"}
+                <BusyLabel busy={pending === "delete"} busyLabel="Deleting…">
+                  Delete
+                </BusyLabel>
               </button>
             ) : null}
           </header>
-          {error ? (
-            <p role="alert" className="m-skills-error">
-              {error}
-            </p>
-          ) : null}
+          <MessageRow className="m-skills-error">{error}</MessageRow>
           <div className="m-skills-editor-body">
             <div className="m-skills-editor-meta">
               <label>
@@ -463,13 +469,7 @@ export function SkillsManagement({
           </div>
         </form>
       ) : (
-        <div className="m-skills-editor">
-          {error ? (
-            <p role="alert" className="m-skills-error">
-              {error}
-            </p>
-          ) : null}
-        </div>
+        <div className="m-skills-editor" />
       )}
       {confirmation ? (
         <SkillConfirmation

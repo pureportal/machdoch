@@ -4,7 +4,9 @@ import { useState } from "react";
 import { Tabs } from "radix-ui";
 import { InspectorContextPacks } from "./inspector-context-packs";
 import { InspectorTasks } from "./inspector-tasks";
+import { ProductNotice } from "./product-notices";
 import type { ProductCommandHandler } from "./product-runtime";
+import { TopLayer } from "./top-layer";
 
 type InspectorTab = "tasks" | "context" | "workspaces";
 
@@ -47,9 +49,15 @@ export function Inspector({
         </Tabs.List>
         <Tabs.Content value={tab} className="m-product-inspector-content">
           {navigationError ? (
-            <p role="alert" className="m-product-inline-error">
-              {navigationError}
-            </p>
+            <TopLayer>
+              <ProductNotice
+                message={navigationError}
+                action={{
+                  label: "Dismiss",
+                  onSelect: () => setNavigationError(null),
+                }}
+              />
+            </TopLayer>
           ) : null}
           {tab === "tasks" ? (
             <InspectorTasks

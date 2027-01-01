@@ -16,6 +16,7 @@ import {
   type ReactElement,
   type ReactNode,
 } from "react";
+import { MessageRow } from "./message-row";
 import type { ProductCommandHandler } from "./product-runtime";
 import { ProductModal } from "./product-modal";
 
@@ -347,7 +348,6 @@ export function WorkspaceMenu({
                 onChange={(event) => setPath(event.target.value)}
               />
             </label>
-            {pathError ? <p role="alert">{pathError}</p> : null}
             <div className="m-product-card-actions">
               <button
                 type="button"
@@ -359,6 +359,9 @@ export function WorkspaceMenu({
               <button type="submit" disabled={pathPending || !path.trim()}>
                 Use folder
               </button>
+              <MessageRow fill lines={2}>
+                {pathError}
+              </MessageRow>
             </div>
           </form>
         </ProductModal>

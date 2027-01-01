@@ -474,11 +474,13 @@ export function ProductShell({
             <LoaderCircle className="m-product-spin" aria-hidden="true" />
           )}
           <span>{error ?? "Connecting"}</span>
-          {error ? (
-            <button type="button" onClick={() => void onRefresh()}>
-              Retry
-            </button>
-          ) : null}
+          <button
+            type="button"
+            style={{ visibility: error ? "visible" : "hidden" }}
+            onClick={() => void onRefresh()}
+          >
+            Retry
+          </button>
         </main>
       ) : shell ? (
         <div
@@ -513,13 +515,14 @@ export function ProductShell({
                         compact ? () => setSessionsOpen(true) : undefined
                       }
                     />
-                    {activeSession.specialKind === "pose" &&
-                    shell.poseSceneSvg ? (
+                    {activeSession.specialKind === "pose" ? (
                       <div className="m-product-pose-scene">
-                        <img
-                          alt="Current pose scene"
-                          src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(shell.poseSceneSvg)}`}
-                        />
+                        {shell.poseSceneSvg ? (
+                          <img
+                            alt="Current pose scene"
+                            src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(shell.poseSceneSvg)}`}
+                          />
+                        ) : null}
                       </div>
                     ) : null}
                     <Conversation

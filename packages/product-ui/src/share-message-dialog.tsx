@@ -1,6 +1,7 @@
 import type { ProductSession } from "@machdoch/fleet-protocol";
 import type { SessionMessagePage } from "@machdoch/fleet-protocol/session-data";
 import { useEffect, useMemo, useState } from "react";
+import { MessageRow } from "./message-row";
 import { ProductModal } from "./product-modal";
 import type { ProductCommandHandler } from "./product-runtime";
 import type { SessionDataSource } from "./session-data";
@@ -138,11 +139,9 @@ export function ShareMessageDialog({
             ))}
           </select>
         </label>
-        {selectedMessage ? (
-          <p className="m-product-share-preview">
-            {selectedMessage.content.trim()}
-          </p>
-        ) : null}
+        <p className="m-product-share-preview">
+          {selectedMessage?.content.trim()}
+        </p>
         <label>
           Chat
           <select
@@ -160,7 +159,6 @@ export function ShareMessageDialog({
             ))}
           </select>
         </label>
-        {error ? <p role="alert">{error}</p> : null}
         <div className="m-product-card-actions">
           <button type="button" disabled={sending} onClick={onClose}>
             Cancel
@@ -168,6 +166,9 @@ export function ShareMessageDialog({
           <button type="submit" disabled={!canSend}>
             Send
           </button>
+          <MessageRow fill lines={2}>
+            {error}
+          </MessageRow>
         </div>
       </form>
     </ProductModal>
