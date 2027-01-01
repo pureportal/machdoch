@@ -57,6 +57,8 @@ for line in sys.stdin:
         (root / 'active.pending').write_text(str(os.getpid()))
         (root / 'active.pending').replace(root / 'active')
         time.sleep(request['delay'])
+    if request.get('output'):
+        print(request['output'], flush=True)
     if request.get('fail'):
         print(json.dumps({'error': 'CUDA out of memory'}), flush=True)
         sys.exit(2)
@@ -278,6 +280,26 @@ fn failure_crash_and_deadline_release_worker_resources() {
         assert_reaped(pid(&initial));
         release(&mut resident).unwrap();
     }
+}
+
+#[test]
+fn unexpected_worker_output_is_diagnostics_instead_of_a_result() {
+    let fixture = Fixture::new();
+    let stopping = AtomicBool::new(false);
+    let mut resident = None;
+    let output = "*** native stack trace ***";
+    let (noisy, _) = fixture.work("generate", serde_json::json!({"output":output}));
+    let noisy = execute(&mut resident, &noisy, &stopping).unwrap();
+    assert!(String::from_utf8_lossy(&noisy.stderr).contains(output));
+    let (crash, _) = fixture.work(
+        "generate",
+        serde_json::json!({"output":output,"crash":true}),
+    );
+    let failure = execute(&mut resident, &crash, &stopping).unwrap_err();
+    assert!(!failure.contains("invalid JSON"));
+    assert!(failure.contains(output));
+    assert_reaped(pid(&noisy));
+    release(&mut resident).unwrap();
 }
 
 #[test]

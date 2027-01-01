@@ -30,6 +30,15 @@ pub(super) struct ResidentWorker {
     pub(super) expires_at: Instant,
 }
 
+fn retain_diagnostics(diagnostics: &Mutex<Vec<u8>>, bytes: &[u8]) {
+    let mut tail = diagnostics
+        .lock()
+        .unwrap_or_else(|error| error.into_inner());
+    tail.extend_from_slice(bytes);
+    let excess = tail.len().saturating_sub(DIAGNOSTIC_LIMIT);
+    tail.drain(..excess);
+}
+
 impl ResidentWorker {
     pub(super) fn spawn(mut command: Command, identity: String, model: serde_json::Value) -> MediaResult<Self> {
         command
@@ -52,6 +61,7 @@ impl ResidentWorker {
         let (progress_sender, progress) = mpsc::sync_channel(64);
         let diagnostics = Arc::new(Mutex::new(Vec::new()));
         let retained = diagnostics.clone();
+        let stray_output = diagnostics.clone();
         let readers = vec![
             thread::spawn(move || {
                 let mut stream = BufReader::new(stdout);
@@ -62,6 +72,10 @@ impl ResidentWorker {
                         .read_until(b'\n', &mut line);
                     let response = match result {
                         Ok(0) => break,
+                        Ok(_) if line.first() != Some(&b'{') => {
+                            retain_diagnostics(&stray_output, &line);
+                            continue;
+                        }
                         Ok(_) if line.len() > RESPONSE_LIMIT => {
                             Err("Model worker response is too large".into())
                         }
@@ -83,20 +97,14 @@ impl ResidentWorker {
                         Ok(0) => break,
                         Ok(count) => count,
                         Err(error) => {
-                            retained
-                                .lock()
-                                .unwrap_or_else(|error| error.into_inner())
-                                .extend_from_slice(
-                                    format!("\nDiagnostic reader failed: {error}").as_bytes(),
-                                );
+                            retain_diagnostics(
+                                &retained,
+                                format!("\nDiagnostic reader failed: {error}").as_bytes(),
+                            );
                             break;
                         }
                     };
-                    let mut tail = retained.lock().unwrap_or_else(|error| error.into_inner());
-                    tail.extend_from_slice(&buffer[..count]);
-                    let excess = tail.len().saturating_sub(DIAGNOSTIC_LIMIT);
-                    tail.drain(..excess);
-                    drop(tail);
+                    retain_diagnostics(&retained, &buffer[..count]);
                     for byte in &buffer[..count] {
                         if *byte == b'\n' {
                             if let Some(payload) = line.strip_prefix(b"MACHDOCH_PROGRESS ") {
