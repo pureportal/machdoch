@@ -67,6 +67,7 @@ const renderList = (
     busySlug: pairingOrigin ? "hearth" : null,
     pairingOrigin,
     error: null,
+    dismissError: vi.fn(),
     connectLocal: vi.fn(async () => undefined),
     pair: vi.fn(async () => undefined),
     cancelPairing: vi.fn(async () => undefined),

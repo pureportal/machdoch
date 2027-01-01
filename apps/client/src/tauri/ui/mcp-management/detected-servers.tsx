@@ -9,6 +9,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@machdoch/media-studio/tauri/ui/components/ui/dialog.js";
+import { FloatingNotification } from "@machdoch/media-studio/tauri/ui/components/ui/notification.js";
 import type { DetectedServer } from "../../../core/mcp/integrations/detected.js";
 import {
   integrationMcpUrl,
@@ -216,9 +217,15 @@ export const DetectedServerList = ({
 }): JSX.Element | null => {
   const requested = requestedServer(request, state.servers);
   const servers = requested ? [requested, ...state.servers] : state.servers;
-  if (servers.length === 0 && !state.error) return null;
+  const message = state.error ? (
+    <FloatingNotification tone="error" onDismiss={state.dismissError}>
+      {state.error}
+    </FloatingNotification>
+  ) : null;
+  if (servers.length === 0) return message;
   return (
     <section aria-labelledby="detected-servers" className="grid gap-1">
+      {message}
       <h2
         id="detected-servers"
         className="px-3 text-xs font-semibold tracking-wide text-slate-400 uppercase"
@@ -249,11 +256,6 @@ export const DetectedServerList = ({
           />
         ))}
       </ul>
-      {state.error ? (
-        <p role="alert" className="px-3 text-xs text-rose-300">
-          {state.error}
-        </p>
-      ) : null}
     </section>
   );
 };

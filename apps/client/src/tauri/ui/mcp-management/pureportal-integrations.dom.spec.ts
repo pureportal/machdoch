@@ -41,13 +41,15 @@ const renderList = (
   const state: PurePortalIntegrations = {
     integrations: [integration],
     recipes,
+    loaded: true,
     busyId: null,
     loadError: null,
-    feedback: {},
+    feedback: null,
     connect: vi.fn(async () => undefined),
     disconnect: vi.fn(async () => undefined),
     enableRecipe: vi.fn(async () => undefined),
     disableRecipe: vi.fn(async () => undefined),
+    dismissMessages: vi.fn(),
     refresh: vi.fn(async () => undefined),
   };
   render(createElement(PurePortalIntegrationList, { state, request }));

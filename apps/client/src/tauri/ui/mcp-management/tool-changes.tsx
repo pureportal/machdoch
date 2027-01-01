@@ -1,5 +1,6 @@
 import type { JSX } from "react";
 import { Button } from "@machdoch/media-studio/tauri/ui/components/ui/button.js";
+import { FloatingNotification } from "@machdoch/media-studio/tauri/ui/components/ui/notification.js";
 import type {
   McpToolChange,
   McpToolChangeField,
@@ -125,9 +126,15 @@ export const ToolChangeList = ({
 }: {
   state: ToolChangesState;
 }): JSX.Element | null => {
-  if (state.servers.length === 0 && !state.error) return null;
+  const message = state.error ? (
+    <FloatingNotification tone="error" onDismiss={state.dismissError}>
+      {state.error}
+    </FloatingNotification>
+  ) : null;
+  if (state.servers.length === 0) return message;
   return (
     <section aria-labelledby="tool-changes" className="grid gap-1">
+      {message}
       <h2
         id="tool-changes"
         className="px-3 text-xs font-semibold tracking-wide text-slate-400 uppercase"
@@ -153,11 +160,6 @@ export const ToolChangeList = ({
           )),
         )}
       </ul>
-      {state.error ? (
-        <p role="alert" className="px-3 text-xs text-rose-300">
-          {state.error}
-        </p>
-      ) : null}
     </section>
   );
 };

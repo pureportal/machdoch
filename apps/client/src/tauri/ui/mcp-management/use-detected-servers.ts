@@ -24,6 +24,7 @@ export interface DetectedServersState {
   busySlug: string | null;
   pairingOrigin: string | null;
   error: string | null;
+  dismissError: () => void;
   connectLocal: (slug: string, fingerprint: string) => Promise<void>;
   pair: (server: LanDetectedServer) => Promise<void>;
   cancelPairing: () => Promise<void>;
@@ -137,6 +138,7 @@ export const useDetectedServers = (
     busySlug,
     pairingOrigin,
     error,
+    dismissError: () => setError(null),
     connectLocal,
     pair,
     cancelPairing,

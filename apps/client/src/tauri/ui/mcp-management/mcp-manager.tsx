@@ -45,29 +45,31 @@ export const McpManager = ({
         layout="page"
         showProviderSync
         integrations={
-          <>
-            <ToolChangeList state={toolChanges} />
-            <PurePortalIntegrationList
-              state={integrations}
-              request={integrationRequest}
-            />
-            <DetectedServerList
-              state={detected}
-              request={
-                integrations.integrations.some(
-                  (integration) =>
-                    integration.slug === integrationRequest?.slug &&
-                    integration.connected,
-                )
-                  ? null
-                  : integrationRequest
-              }
-              disabled={integrations.busyId !== null}
-              onConnectIntegration={(slug, origin) =>
-                void integrations.connect(slug, origin)
-              }
-            />
-          </>
+          toolChanges.loaded && integrations.loaded ? (
+            <>
+              <ToolChangeList state={toolChanges} />
+              <PurePortalIntegrationList
+                state={integrations}
+                request={integrationRequest}
+              />
+              <DetectedServerList
+                state={detected}
+                request={
+                  integrations.integrations.some(
+                    (integration) =>
+                      integration.slug === integrationRequest?.slug &&
+                      integration.connected,
+                  )
+                    ? null
+                    : integrationRequest
+                }
+                disabled={integrations.busyId !== null}
+                onConnectIntegration={(slug, origin) =>
+                  void integrations.connect(slug, origin)
+                }
+              />
+            </>
+          ) : null
         }
       />
     </main>

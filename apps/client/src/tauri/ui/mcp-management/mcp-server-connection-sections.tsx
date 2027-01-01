@@ -35,7 +35,6 @@ import {
 } from "./mcp-config-model";
 import {
   Field,
-  IssueList,
   MCP_INPUT_CLASS,
   MCP_PROSE_TEXTAREA_CLASS,
   MCP_SECONDARY_BUTTON_CLASS,
@@ -176,7 +175,6 @@ export const McpSetupSection = ({
 
   return (
     <div className="grid gap-4">
-      <IssueList issues={editor.selectedIssues} />
       <McpSection title="Connection">
         <div className="grid gap-4 md:grid-cols-[15rem_minmax(0,1fr)]">
           <Field label="Transport">

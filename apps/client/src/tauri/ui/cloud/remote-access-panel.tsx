@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState, type JSX } from "react";
+import { MessageRow } from "@machdoch/product-ui/message-row";
 import { Button } from "@machdoch/media-studio/tauri/ui/components/ui/button.js";
+import { cn } from "@machdoch/media-studio/tauri/ui/lib/utils.js";
 import {
   getFleetConnectionStatus,
   reconnectCloudServer,
@@ -104,11 +106,7 @@ export const RemoteAccessPanel = (): JSX.Element => {
         (message): message is string => Boolean(message),
       ),
     ),
-  ].map((message) => (
-    <p key={message} role="alert" className="break-words text-xs text-rose-300">
-      {message}
-    </p>
-  ));
+  ].map((message) => <p key={message}>{message}</p>);
 
   if (status?.enabled) {
     return (
@@ -136,19 +134,7 @@ export const RemoteAccessPanel = (): JSX.Element => {
               {status.phase}
             </span>
           </div>
-          {errors}
-          <div className="flex flex-wrap gap-2">
-            {status.phase === "error" ? (
-              <Button
-                type="button"
-                variant="outline"
-                disabled={loading}
-                onClick={() => void runAction(reconnectCloudServer)}
-                className="h-9 rounded-lg border-slate-700 bg-slate-950 px-3 text-xs text-slate-200"
-              >
-                Reconnect
-              </Button>
-            ) : null}
+          <div className="flex flex-wrap items-center gap-2">
             <Button
               type="button"
               variant="outline"
@@ -166,6 +152,21 @@ export const RemoteAccessPanel = (): JSX.Element => {
             >
               Sign out
             </Button>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={loading}
+              onClick={() => void runAction(reconnectCloudServer)}
+              className={cn(
+                "h-9 rounded-lg border-slate-700 bg-slate-950 px-3 text-xs text-slate-200",
+                status.phase !== "error" && "invisible",
+              )}
+            >
+              Reconnect
+            </Button>
+            <MessageRow lines={2} fill>
+              {errors}
+            </MessageRow>
           </div>
         </section>
         <ManagedSettingsSection
@@ -183,13 +184,12 @@ export const RemoteAccessPanel = (): JSX.Element => {
   return (
     <div className="grid gap-4 px-5 py-5">
       {status ? (
-        <CloudSignInForm busy={loading} onAction={runAction} />
-      ) : refreshError ? null : (
-        <p role="status" className="text-xs text-slate-500">
-          Checking the machdoch.cloud connection…
-        </p>
+        <CloudSignInForm busy={loading} errors={errors} onAction={runAction} />
+      ) : (
+        <MessageRow tone={refreshError ? "error" : "hint"} lines={2}>
+          {refreshError ?? "Checking the machdoch.cloud connection…"}
+        </MessageRow>
       )}
-      {errors}
     </div>
   );
 };

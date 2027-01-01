@@ -2,12 +2,15 @@ import { useEffect, useRef, useState, type JSX } from "react";
 import { isTauri } from "@tauri-apps/api/core";
 import { RefreshCw } from "lucide-react";
 import { LoadingState } from "@machdoch/product-ui";
+import { MessageRow } from "@machdoch/product-ui/message-row";
+import { BusyLabel, StableLabel } from "@machdoch/product-ui/stable-label";
 import type { CloudWorkspaceView } from "@machdoch/fleet-protocol/cloud-workspaces";
 import { Button } from "@machdoch/media-studio/tauri/ui/components/ui/button.js";
 import { Input } from "@machdoch/media-studio/tauri/ui/components/ui/input.js";
 import {
   Dialog,
   DialogContent,
+  DialogFooter,
   DialogHeader,
   DialogTitle,
 } from "@machdoch/media-studio/tauri/ui/components/ui/dialog.js";
@@ -267,6 +270,9 @@ export function CloudWorkspacesPanel({
         >
           Link workspace
         </Button>
+        <MessageRow lines={2} fill>
+          {editing === null && disconnecting === null ? error : null}
+        </MessageRow>
         <Button
           variant="ghost"
           size="sm"
@@ -285,6 +291,7 @@ export function CloudWorkspacesPanel({
           existing={editing !== "new"}
           needsToken={needsToken}
           busy={busy}
+          error={error}
           onChange={setDraft}
           onSubmit={() => void connect()}
           onCancel={() => {
@@ -309,8 +316,8 @@ export function CloudWorkspacesPanel({
               key={connection.id}
               className="grid min-w-0 gap-3 rounded-lg border border-slate-800 bg-slate-900/40 p-4"
             >
-              <div className="flex min-w-0 flex-wrap items-start justify-between gap-2">
-                <div className="grid min-w-0 gap-1">
+              <div className="flex min-w-0 items-start justify-between gap-2">
+                <div className="grid min-w-0 flex-1 gap-1">
                   <h3 className="break-words text-sm font-medium text-slate-100">
                     {connection.projectName}
                   </h3>
@@ -321,31 +328,16 @@ export function CloudWorkspacesPanel({
                     {connection.origin}
                   </span>
                 </div>
-                <span className="text-xs text-slate-400">
-                  {running ? "Running tasks" : connectionStatus(connection)}
-                </span>
+                <div className="grid w-32 shrink-0 gap-1 text-right text-xs text-slate-400">
+                  <span>
+                    {running ? "Running tasks" : connectionStatus(connection)}
+                  </span>
+                  {runner?.lastTask && (
+                    <span>Last task {runner.lastTask.replace("_", " ")}</span>
+                  )}
+                </div>
               </div>
-              {runner?.phase === "failed" && runner.message && (
-                <p role="alert" className="break-words text-xs text-rose-300">
-                  {runner.message}
-                </p>
-              )}
-              {runner?.lastTask && (
-                <p className="text-xs text-slate-400">
-                  Last task {runner.lastTask.replace("_", " ")}
-                </p>
-              )}
-              <div className="flex flex-wrap gap-2">
-                {connection.status === "linked" && (
-                  <Button
-                    size="sm"
-                    variant={running ? "outline" : "default"}
-                    disabled={runnerBusy === connection.id}
-                    onClick={() => void toggleRunner(connection, !running)}
-                  >
-                    {running ? "Stop tasks" : "Run tasks"}
-                  </Button>
-                )}
+              <div className="flex flex-wrap items-center gap-2">
                 <Button
                   variant="outline"
                   size="sm"
@@ -356,11 +348,15 @@ export function CloudWorkspacesPanel({
                   }
                   onClick={(event) => edit(connection, event.currentTarget)}
                 >
-                  {connection.status === "disconnected"
-                    ? "Reconnect"
-                    : connection.status === "linking"
-                      ? "Retry link"
-                      : "Update token"}
+                  <StableLabel
+                    options={["Reconnect", "Retry link", "Update token"]}
+                  >
+                    {connection.status === "disconnected"
+                      ? "Reconnect"
+                      : connection.status === "linking"
+                        ? "Retry link"
+                        : "Update token"}
+                  </StableLabel>
                 </Button>
                 {connection.status !== "disconnected" && (
                   <Button
@@ -373,21 +369,34 @@ export function CloudWorkspacesPanel({
                       setDisconnecting(connection);
                     }}
                   >
-                    {connection.status === "disconnecting"
-                      ? "Retry disconnect"
-                      : "Disconnect"}
+                    <StableLabel options={["Retry disconnect", "Disconnect"]}>
+                      {connection.status === "disconnecting"
+                        ? "Retry disconnect"
+                        : "Disconnect"}
+                    </StableLabel>
                   </Button>
                 )}
+                {connection.status === "linked" && (
+                  <Button
+                    size="sm"
+                    variant={running ? "outline" : "default"}
+                    disabled={runnerBusy === connection.id}
+                    onClick={() => void toggleRunner(connection, !running)}
+                    className="border"
+                  >
+                    <StableLabel options={["Stop tasks", "Run tasks"]}>
+                      {running ? "Stop tasks" : "Run tasks"}
+                    </StableLabel>
+                  </Button>
+                )}
+                <MessageRow lines={2} fill>
+                  {runner?.phase === "failed" ? runner.message : null}
+                </MessageRow>
               </div>
             </li>
           );
         })}
       </ul>
-      {error && !disconnecting && (
-        <p role="alert" className="text-sm text-rose-300">
-          {error}
-        </p>
-      )}
       <Dialog
         open={disconnecting !== null}
         onOpenChange={(next) => {
@@ -427,12 +436,7 @@ export function CloudWorkspacesPanel({
               />
             </label>
           )}
-          {error && (
-            <p role="alert" className="text-sm text-rose-300">
-              {error}
-            </p>
-          )}
-          <div className="flex justify-end gap-2">
+          <DialogFooter message={error}>
             <Button
               variant="ghost"
               disabled={busy}
@@ -452,9 +456,11 @@ export function CloudWorkspacesPanel({
               }
               onClick={() => void disconnect()}
             >
-              {busy ? "Disconnecting…" : "Disconnect"}
+              <BusyLabel busy={busy} busyLabel="Disconnecting…">
+                Disconnect
+              </BusyLabel>
             </Button>
-          </div>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
     </div>

@@ -1,7 +1,5 @@
-import { AlertTriangle } from "lucide-react";
 import { useId, type JSX, type ReactNode } from "react";
 import { cn } from "@machdoch/media-studio/tauri/ui/lib/utils.js";
-import type { ValidationIssue } from "./mcp-config-model";
 
 export const MCP_INPUT_CLASS =
   "h-9 rounded-lg border-slate-800 bg-slate-950 font-mono text-sm text-slate-100 placeholder:text-slate-600";
@@ -106,29 +104,5 @@ export const McpSection = ({
       </div>
       {children}
     </section>
-  );
-};
-
-export const IssueList = ({
-  issues,
-}: {
-  issues: readonly ValidationIssue[];
-}): JSX.Element | null => {
-  if (issues.length === 0) {
-    return null;
-  }
-
-  return (
-    <ul className="grid gap-1.5 rounded-xl border border-amber-500/20 bg-amber-500/10 px-4 py-3 text-sm text-amber-100">
-      {issues.map((issue) => (
-        <li key={`${issue.serverKey}-${issue.text}`} className="flex gap-2">
-          <AlertTriangle
-            aria-hidden="true"
-            className="mt-0.5 size-4 shrink-0 text-amber-300"
-          />
-          <span>{issue.text}</span>
-        </li>
-      ))}
-    </ul>
   );
 };

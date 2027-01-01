@@ -7,8 +7,11 @@ import {
 } from "react";
 import { open } from "@tauri-apps/plugin-dialog";
 import { FolderOpen } from "lucide-react";
+import { MessageRow } from "@machdoch/product-ui/message-row";
+import { BusyLabel } from "@machdoch/product-ui/stable-label";
 import { Button } from "@machdoch/media-studio/tauri/ui/components/ui/button.js";
 import { Input } from "@machdoch/media-studio/tauri/ui/components/ui/input.js";
+import { cn } from "@machdoch/media-studio/tauri/ui/lib/utils.js";
 import { openExternalUrl } from "../runtime";
 
 export interface CloudConnectionDraft {
@@ -22,6 +25,7 @@ export function CloudConnectionForm({
   existing,
   needsToken,
   busy,
+  error,
   onChange,
   onSubmit,
   onCancel,
@@ -31,6 +35,7 @@ export function CloudConnectionForm({
   existing: boolean;
   needsToken: boolean;
   busy: boolean;
+  error: string;
   onChange: Dispatch<SetStateAction<CloudConnectionDraft>>;
   onSubmit: () => void;
   onCancel: () => void;
@@ -162,7 +167,9 @@ export function CloudConnectionForm({
             (needsToken && !value.token.trim())
           }
         >
-          {busy ? "Linking…" : existing ? "Reconnect" : "Link workspace"}
+          <BusyLabel busy={busy} busyLabel="Linking…">
+            {existing ? "Reconnect" : "Link workspace"}
+          </BusyLabel>
         </Button>
         <Button
           type="button"
@@ -172,22 +179,24 @@ export function CloudConnectionForm({
         >
           Cancel
         </Button>
-        {tokenUrl && (
-          <Button
-            type="button"
-            variant="link"
-            size="sm"
-            onClick={() =>
-              void openExternalUrl(tokenUrl!).catch(() =>
-                onError(
-                  "The cloud page could not open. Open the cloud address in your browser.",
-                ),
-              )
-            }
-          >
-            Get runner token
-          </Button>
-        )}
+        <Button
+          type="button"
+          variant="link"
+          size="sm"
+          className={cn(!tokenUrl && "invisible")}
+          onClick={() =>
+            void openExternalUrl(tokenUrl!).catch(() =>
+              onError(
+                "The cloud page could not open. Open the cloud address in your browser.",
+              ),
+            )
+          }
+        >
+          Get runner token
+        </Button>
+        <MessageRow lines={2} fill>
+          {error}
+        </MessageRow>
       </div>
     </form>
   );

@@ -5,6 +5,7 @@ import {
   Dialog,
   DialogClose,
   DialogContent,
+  DialogFooter,
   DialogHeader,
   DialogTitle,
   DialogTrigger,
@@ -51,7 +52,7 @@ export const CustomServerDialog = ({
 }): JSX.Element => {
   const [open, setOpen] = useState(false);
   const [transportTouched, setTransportTouched] = useState(false);
-  const transportErrorId = useId();
+  const errorId = useId();
   const [draft, setDraft] = useState<CustomServerDraft>({
     id: "mcp-server",
     title: "MCP Server",
@@ -106,7 +107,7 @@ export const CustomServerDialog = ({
   const transportFieldProps = {
     required: true,
     "aria-invalid": showTransportError,
-    "aria-describedby": showTransportError ? transportErrorId : undefined,
+    "aria-describedby": showTransportError ? errorId : undefined,
     onBlur: () => setTransportTouched(true),
     className: MCP_INPUT_CLASS,
   };
@@ -138,6 +139,7 @@ export const CustomServerDialog = ({
               <Input
                 value={draft.id}
                 aria-invalid={idAlreadyExists}
+                aria-describedby={idAlreadyExists ? errorId : undefined}
                 onChange={(event) =>
                   setDraft((current) => ({
                     ...current,
@@ -209,23 +211,19 @@ export const CustomServerDialog = ({
               </Field>
             )}
           </div>
-          {idAlreadyExists ? (
-            <p className="rounded-lg border border-rose-500/20 bg-rose-500/10 px-3 py-2 text-sm text-rose-200">
-              A server with this ID already exists.
-            </p>
-          ) : null}
-          {showTransportError ? (
-            <p
-              id={transportErrorId}
-              role="alert"
-              className="rounded-lg border border-rose-500/20 bg-rose-500/10 px-3 py-2 text-sm text-rose-200"
-            >
-              {draft.transportType === "stdio"
-                ? "Enter a command before adding the server."
-                : "Enter a valid HTTP or HTTPS URL before adding the server."}
-            </p>
-          ) : null}
-          <div className="flex justify-end gap-2">
+          <DialogFooter
+            message={
+              <span id={errorId}>
+                {idAlreadyExists
+                  ? "A server with this ID already exists."
+                  : showTransportError
+                    ? draft.transportType === "stdio"
+                      ? "Enter a command before adding the server."
+                      : "Enter a valid HTTP or HTTPS URL before adding the server."
+                    : null}
+              </span>
+            }
+          >
             <DialogClose asChild>
               <Button
                 type="button"
@@ -244,7 +242,7 @@ export const CustomServerDialog = ({
             >
               Add server
             </Button>
-          </div>
+          </DialogFooter>
         </DialogContent>
       </SubmitShortcut>
     </Dialog>

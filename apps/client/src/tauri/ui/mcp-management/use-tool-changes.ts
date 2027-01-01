@@ -5,8 +5,10 @@ import { assertMcpDesktopAvailable, runMcpCommand } from "../runtime";
 
 export interface ToolChangesState {
   servers: readonly McpServerToolChanges[];
+  loaded: boolean;
   busy: boolean;
   error: string | null;
+  dismissError: () => void;
   approve: (serverId: string, change: McpToolChange) => Promise<void>;
   keepDisabled: (serverId: string, change: McpToolChange) => Promise<void>;
 }
@@ -25,6 +27,7 @@ export const useToolChanges = (
   discoveryOutput: string | null,
 ): ToolChangesState => {
   const [servers, setServers] = useState<McpServerToolChanges[]>([]);
+  const [loaded, setLoaded] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -42,6 +45,8 @@ export const useToolChanges = (
       setError(null);
     } catch (cause) {
       setError(errorText(cause));
+    } finally {
+      setLoaded(true);
     }
   }, [workspaceRoot]);
 
@@ -74,8 +79,10 @@ export const useToolChanges = (
 
   return {
     servers,
+    loaded,
     busy,
     error,
+    dismissError: () => setError(null),
     approve: (serverId, change) =>
       decide("tool-change-approve", serverId, change),
     keepDisabled: (serverId, change) =>

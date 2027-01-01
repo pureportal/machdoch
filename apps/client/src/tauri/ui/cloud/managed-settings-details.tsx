@@ -1,8 +1,11 @@
 import { useEffect, useId, useRef, useState, type JSX } from "react";
 import { AlertTriangle } from "lucide-react";
+import { MessageRow } from "@machdoch/product-ui/message-row";
+import { BusyLabel, StableLabel } from "@machdoch/product-ui/stable-label";
 import type { FleetManagedSettingsDocument } from "@machdoch/fleet-protocol";
 import { Button } from "@machdoch/media-studio/tauri/ui/components/ui/button.js";
 import { Textarea } from "@machdoch/media-studio/tauri/ui/components/ui/textarea.js";
+import { cn } from "@machdoch/media-studio/tauri/ui/lib/utils.js";
 import {
   proposeFleetSetting,
   type FleetConnectionStatus,
@@ -26,19 +29,9 @@ const errorText = (error: unknown): string =>
   error instanceof Error ? error.message : String(error);
 
 interface Message {
-  kind: "status" | "alert";
+  tone: "hint" | "error";
   text: string;
 }
-
-const MessageLine = ({ message }: { message: Message | null }) =>
-  message ? (
-    <p
-      role={message.kind}
-      className={`break-words text-xs ${message.kind === "alert" ? "text-rose-300" : "text-slate-400"}`}
-    >
-      {message.text}
-    </p>
-  ) : null;
 
 function syncLabel(sync: FleetConnectionStatus["settingsSync"]): string {
   if (!sync) return "Checking";
@@ -64,11 +57,17 @@ export function ManagedSettingsSection({
   const sync = status.settingsSync;
   const layers = sync?.layers ?? [];
   const warnings = sync?.warnings ?? [];
-  const [showAllWarnings, setShowAllWarnings] = useState(false);
+  const [shownWarnings, setShownWarnings] = useState<"none" | "some" | "all">(
+    warnings.length > 0 ? "some" : "none",
+  );
+  if (warnings.length === 0 && shownWarnings !== "none") {
+    setShownWarnings("none");
+  }
   const [uploading, setUploading] = useState(false);
   const [uploadedAt, setUploadedAt] = useState<number | null>(null);
   const [message, setMessage] = useState<Message | null>(null);
   const capturedAt = uploadedAt ?? sync?.snapshotCapturedAt ?? null;
+  const showAllWarnings = shownWarnings === "all";
   const visibleWarnings = showAllWarnings
     ? warnings
     : warnings.slice(0, VISIBLE_WARNINGS);
@@ -89,13 +88,13 @@ export function ManagedSettingsSection({
       const current = await uploadFleetDeviceSettings();
       setUploadedAt(Math.floor(Date.now() / 1000));
       setMessage({
-        kind: "status",
+        tone: "hint",
         text: current
           ? "Device settings uploaded."
           : "Device settings uploaded. Update machdoch.cloud to upload them again later.",
       });
     } catch (error) {
-      setMessage({ kind: "alert", text: errorText(error) });
+      setMessage({ tone: "error", text: errorText(error) });
     } finally {
       setUploading(false);
     }
@@ -107,9 +106,21 @@ export function ManagedSettingsSection({
         <h3 id={`${id}-heading`} className="text-sm font-medium text-slate-100">
           Settings profiles
         </h3>
-        <span className="shrink-0 text-xs text-slate-300">
-          {syncLabel(sync)}
-        </span>
+        <div className="flex shrink-0 items-center gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            onClick={onRetry}
+            className={cn(
+              buttonClass,
+              "-my-1.5",
+              sync?.phase !== "error" && "invisible",
+            )}
+          >
+            Retry sync
+          </Button>
+          <span className="text-xs text-slate-300">{syncLabel(sync)}</span>
+        </div>
       </div>
       {layers.length > 1 ? (
         <div className="grid gap-1.5">
@@ -128,32 +139,41 @@ export function ManagedSettingsSection({
             ))}
           </ol>
         </div>
-      ) : profile ? (
-        <p className="break-words text-xs text-slate-300">{profile}</p>
-      ) : sync?.phase === "applied" ? (
-        <p className="text-xs text-slate-400">
-          No profile is assigned to this device. Your own settings apply.
+      ) : (
+        <p
+          className={cn(
+            "min-h-4 break-words text-xs",
+            profile ? "text-slate-300" : "text-slate-400",
+          )}
+        >
+          {profile ??
+            (sync?.phase === "applied"
+              ? "No profile is assigned to this device. Your own settings apply."
+              : null)}
         </p>
-      ) : null}
-      {time ? <p className="text-xs text-slate-500">{time}</p> : null}
-      {sync?.phase === "error" ? (
-        <div className="grid justify-items-start gap-2">
-          {sync.lastError ? (
-            <p role="alert" className="break-words text-xs text-rose-300">
+      )}
+      <div className="flex items-start gap-3 text-xs">
+        <div className="h-8 min-w-0 flex-1 overflow-y-auto">
+          {sync?.phase === "error" && sync.lastError ? (
+            <p role="alert" className="break-words text-rose-300">
               {sync.lastError}
             </p>
           ) : null}
-          <Button
-            type="button"
-            variant="outline"
-            onClick={onRetry}
-            className={buttonClass}
-          >
-            Retry sync
-          </Button>
+          {time ? <p className="text-slate-500">{time}</p> : null}
         </div>
-      ) : null}
-      {warnings.length ? (
+        {warnings.length > 0 && shownWarnings === "none" ? (
+          <button
+            type="button"
+            onClick={() => setShownWarnings("some")}
+            className="shrink-0 rounded text-amber-200 underline-offset-2 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-sky-500"
+          >
+            {warnings.length === 1
+              ? "Show 1 warning"
+              : `Show ${warnings.length} warnings`}
+          </button>
+        ) : null}
+      </div>
+      {shownWarnings !== "none" ? (
         <div className="grid justify-items-start gap-1.5">
           <ul
             id={`${id}-warnings`}
@@ -178,7 +198,7 @@ export function ManagedSettingsSection({
               type="button"
               aria-expanded={showAllWarnings}
               aria-controls={`${id}-warnings`}
-              onClick={() => setShowAllWarnings((current) => !current)}
+              onClick={() => setShownWarnings(showAllWarnings ? "some" : "all")}
               className="rounded text-xs text-sky-300 underline-offset-2 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-sky-500"
             >
               {showAllWarnings
@@ -205,18 +225,25 @@ export function ManagedSettingsSection({
             onClick={() => void upload()}
             className={buttonClass}
           >
-            {uploading
-              ? "Uploading…"
-              : capturedAt
-                ? "Re-upload device settings"
-                : "Upload device settings"}
+            <StableLabel
+              options={[
+                "Uploading…",
+                "Re-upload device settings",
+                "Upload device settings",
+              ]}
+            >
+              {uploading
+                ? "Uploading…"
+                : capturedAt
+                  ? "Re-upload device settings"
+                  : "Upload device settings"}
+            </StableLabel>
           </Button>
         </div>
-        <p className="text-xs text-slate-500">
-          Administrators can create profiles from this device&apos;s own
-          settings. Settings from machdoch.cloud and secret values are left out.
-        </p>
-        <MessageLine message={message} />
+        <MessageRow tone={message?.tone ?? "hint"} lines={3}>
+          {message?.text ??
+            "Administrators can create profiles from this device's own settings. Settings from machdoch.cloud and secret values are left out."}
+        </MessageRow>
       </div>
     </section>
   );
@@ -347,7 +374,7 @@ export function ProposeToOrganization({
       focusAfterRender.current = "form";
       setCandidates(next);
     } catch (error) {
-      setMessage({ kind: "alert", text: errorText(error) });
+      setMessage({ tone: "error", text: errorText(error) });
     } finally {
       setBusy(false);
     }
@@ -364,7 +391,7 @@ export function ProposeToOrganization({
     if (!choice) return;
     if (!status.managerId || !status.instanceId) {
       setMessage({
-        kind: "alert",
+        tone: "error",
         text: "Connect this device to machdoch.cloud first.",
       });
       return;
@@ -379,15 +406,21 @@ export function ProposeToOrganization({
       } as FleetSettingsProposal);
       setNote("");
       setMessage({
-        kind: "status",
+        tone: "hint",
         text: `Sent "${choice.label}" to machdoch.cloud for review.`,
       });
     } catch (error) {
-      setMessage({ kind: "alert", text: errorText(error) });
+      setMessage({ tone: "error", text: errorText(error) });
     } finally {
       setBusy(false);
     }
   };
+
+  const messageRow = (
+    <MessageRow tone={message?.tone ?? "hint"} lines={2} fill>
+      {message?.text}
+    </MessageRow>
+  );
 
   return (
     <section aria-labelledby={`${id}-heading`} className={cardClass}>
@@ -402,7 +435,7 @@ export function ProposeToOrganization({
         </p>
       </div>
       {candidates === null ? (
-        <div>
+        <div className="flex flex-wrap items-center gap-2">
           <Button
             ref={openButton}
             type="button"
@@ -411,8 +444,11 @@ export function ProposeToOrganization({
             onClick={() => void load()}
             className={buttonClass}
           >
-            {busy ? "Loading…" : "Choose a setting to propose"}
+            <BusyLabel busy={busy} busyLabel="Loading…">
+              Choose a setting to propose
+            </BusyLabel>
           </Button>
+          {messageRow}
         </div>
       ) : kinds.length === 0 ? (
         <div className="grid justify-items-start gap-2">
@@ -519,13 +555,15 @@ export function ProposeToOrganization({
               className="min-h-20 resize-y border-slate-700 bg-slate-950 text-sm text-slate-100 placeholder:text-slate-500"
             />
           </div>
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <Button
               type="submit"
               disabled={busy || !choice}
               className="h-9 rounded-lg bg-sky-600 px-3 text-xs text-white hover:bg-sky-700"
             >
-              {busy ? "Sending…" : "Send proposal"}
+              <BusyLabel busy={busy} busyLabel="Sending…">
+                Send proposal
+              </BusyLabel>
             </Button>
             <Button
               type="button"
@@ -536,10 +574,10 @@ export function ProposeToOrganization({
             >
               Done
             </Button>
+            {messageRow}
           </div>
         </form>
       )}
-      <MessageLine message={message} />
     </section>
   );
 }

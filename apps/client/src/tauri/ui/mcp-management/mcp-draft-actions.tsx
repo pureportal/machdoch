@@ -1,5 +1,6 @@
 import { LoaderCircle, Save } from "lucide-react";
 import type { JSX } from "react";
+import { BusyLabel } from "@machdoch/product-ui/stable-label";
 import { Button } from "@machdoch/media-studio/tauri/ui/components/ui/button.js";
 import { SUBMIT_SHORTCUT_ACTION_PROPS } from "@machdoch/media-studio/tauri/ui/components/ui/submit-shortcut.js";
 import { CustomServerDialog, PresetDialog } from "./mcp-add-server-dialogs";
@@ -17,16 +18,15 @@ export const McpDraftActions = ({
       <PresetDialog editor={editor} />
       <CustomServerDialog editor={editor} />
       <span aria-hidden="true" className="mx-1 h-5 w-px bg-slate-800" />
-      {dirty && !setup.saving ? (
-        <Button
-          type="button"
-          variant="ghost"
-          onClick={editor.discardChanges}
-          className="h-9 rounded-lg px-3 text-sm text-slate-300 hover:bg-slate-900 hover:text-slate-100"
-        >
-          Discard changes
-        </Button>
-      ) : null}
+      <Button
+        type="button"
+        variant="ghost"
+        disabled={!dirty || setup.saving}
+        onClick={editor.discardChanges}
+        className="h-9 rounded-lg px-3 text-sm text-slate-300 hover:bg-slate-900 hover:text-slate-100"
+      >
+        Discard changes
+      </Button>
       <Button
         type="button"
         disabled={editor.saveDisabled}
@@ -42,7 +42,9 @@ export const McpDraftActions = ({
         ) : (
           <Save className="size-4" />
         )}
-        {setup.saving ? "Saving" : "Save changes"}
+        <BusyLabel busy={setup.saving} busyLabel="Saving">
+          Save changes
+        </BusyLabel>
       </Button>
     </div>
   );

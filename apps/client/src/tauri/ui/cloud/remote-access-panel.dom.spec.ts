@@ -223,7 +223,9 @@ describe("machdoch.cloud dialog", () => {
       screen.getByText("Managed prompt could not be written."),
     ).toBeTruthy();
     expect(screen.getByText(/Engineering.*Revision 4/u)).toBeTruthy();
-    expect(screen.getAllByRole("alert")).toHaveLength(1);
+    expect(
+      screen.getAllByRole("alert").filter((row) => row.textContent),
+    ).toHaveLength(1);
 
     fireEvent.click(screen.getByRole("button", { name: "Retry sync" }));
 

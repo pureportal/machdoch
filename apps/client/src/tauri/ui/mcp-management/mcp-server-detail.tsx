@@ -1,5 +1,6 @@
 import { Copy, LoaderCircle, MoreHorizontal, Plug, Trash2 } from "lucide-react";
 import type { JSX } from "react";
+import { MessageRow } from "@machdoch/product-ui/message-row";
 import { Tabs as TabsPrimitive } from "radix-ui";
 import {
   DropdownMenu,
@@ -148,20 +149,27 @@ export const McpServerDetail = ({
             </DropdownMenu>
           </div>
         </div>
-        <TabsPrimitive.List
-          aria-label="MCP server sections"
-          className="flex flex-wrap gap-1 border-b border-slate-800"
-        >
-          {SERVER_TABS.map((tab) => (
-            <TabsPrimitive.Trigger
-              key={tab.value}
-              value={tab.value}
-              className="-mb-px h-9 shrink-0 border-b-2 border-transparent px-3 text-sm font-medium text-slate-400 outline-none transition-colors hover:text-slate-100 focus-visible:ring-2 focus-visible:ring-sky-500/60 data-[state=active]:border-sky-400 data-[state=active]:text-slate-100"
-            >
-              {tab.label}
-            </TabsPrimitive.Trigger>
-          ))}
-        </TabsPrimitive.List>
+        <div className="flex flex-wrap items-end gap-x-4 border-b border-slate-800">
+          <TabsPrimitive.List
+            aria-label="MCP server sections"
+            className="flex flex-wrap gap-1"
+          >
+            {SERVER_TABS.map((tab) => (
+              <TabsPrimitive.Trigger
+                key={tab.value}
+                value={tab.value}
+                className="-mb-px h-9 shrink-0 border-b-2 border-transparent px-3 text-sm font-medium text-slate-400 outline-none transition-colors hover:text-slate-100 focus-visible:ring-2 focus-visible:ring-sky-500/60 data-[state=active]:border-sky-400 data-[state=active]:text-slate-100"
+              >
+                {tab.label}
+              </TabsPrimitive.Trigger>
+            ))}
+          </TabsPrimitive.List>
+          <MessageRow tone="warning" lines={2} fill>
+            {editor.selectedIssues.map((issue) => (
+              <p key={issue.text}>{issue.text}</p>
+            ))}
+          </MessageRow>
+        </div>
       </div>
       <TabsPrimitive.Content
         value={editor.selectedTab}

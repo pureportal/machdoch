@@ -11,20 +11,23 @@ import {
 } from "./integration-runtime";
 
 export interface IntegrationFeedback {
-  tone: "error" | "notice";
+  tone: "error" | "warning";
+  title: string;
   text: string;
 }
 
 export interface PurePortalIntegrations {
   integrations: readonly IntegrationState[];
   recipes: readonly RecipeState[];
+  loaded: boolean;
   busyId: string | null;
   loadError: string | null;
-  feedback: Readonly<Record<string, IntegrationFeedback>>;
+  feedback: IntegrationFeedback | null;
   connect: (slug: string, origin?: string) => Promise<void>;
   disconnect: (slug: string) => Promise<void>;
   enableRecipe: (id: string) => Promise<void>;
   disableRecipe: (id: string) => Promise<void>;
+  dismissMessages: () => void;
   refresh: () => Promise<void>;
 }
 
@@ -37,21 +40,24 @@ export const usePurePortalIntegrations = (
 ): PurePortalIntegrations => {
   const [integrations, setIntegrations] = useState<IntegrationState[]>([]);
   const [recipes, setRecipes] = useState<RecipeState[]>([]);
+  const [loaded, setLoaded] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
-  const [feedback, setFeedback] = useState<Record<string, IntegrationFeedback>>(
-    {},
-  );
+  const [feedback, setFeedback] = useState<IntegrationFeedback | null>(null);
   const onChangedRef = useRef(onChanged);
   onChangedRef.current = onChanged;
 
   const refresh = useCallback(async (): Promise<void> => {
     try {
-      setIntegrations(await listIntegrations(workspaceRoot));
-      setRecipes(await listRecipes(workspaceRoot));
+      const nextIntegrations = await listIntegrations(workspaceRoot);
+      const nextRecipes = await listRecipes(workspaceRoot);
+      setIntegrations(nextIntegrations);
+      setRecipes(nextRecipes);
       setLoadError(null);
     } catch (error) {
       setLoadError(errorText(error));
+    } finally {
+      setLoaded(true);
     }
   }, [workspaceRoot]);
 
@@ -60,27 +66,26 @@ export const usePurePortalIntegrations = (
   }, [refresh]);
 
   const run = useCallback(
-    async (
-      id: string,
-      action: () => Promise<IntegrationFeedback | null>,
-    ): Promise<void> => {
+    async (id: string, action: () => Promise<string | null>): Promise<void> => {
+      const title =
+        [
+          ...integrations.map(({ slug, name }) => ({ id: slug, name })),
+          ...recipes,
+        ].find((entry) => entry.id === id)?.name ?? id;
       setBusyId(id);
-      setFeedback(({ [id]: _cleared, ...rest }) => rest);
+      setFeedback(null);
       try {
-        const result = await action();
-        if (result) setFeedback((current) => ({ ...current, [id]: result }));
+        const notice = await action();
+        if (notice) setFeedback({ tone: "warning", title, text: notice });
         await refresh();
         onChangedRef.current();
       } catch (error) {
-        setFeedback((current) => ({
-          ...current,
-          [id]: { tone: "error", text: errorText(error) },
-        }));
+        setFeedback({ tone: "error", title, text: errorText(error) });
       } finally {
         setBusyId(null);
       }
     },
-    [refresh],
+    [integrations, recipes, refresh],
   );
 
   const connect = useCallback(
@@ -100,12 +105,9 @@ export const usePurePortalIntegrations = (
         );
         const result = await disconnectIntegration(workspaceRoot, slug);
         if (result.revoked) return null;
-        return {
-          tone: "notice",
-          text: integration?.pairing
-            ? `Disconnected here. The token stays valid in ${integration.name} until you revoke it there.`
-            : "Disconnected here, but the server could not revoke access. Revoke Machdoch under Connected apps in the app.",
-        };
+        return integration?.pairing
+          ? `Disconnected here. The token stays valid in ${integration.name} until you revoke it there.`
+          : "Disconnected here, but the server could not revoke access. Revoke Machdoch under Connected apps in the app.";
       }),
     [integrations, run, workspaceRoot],
   );
@@ -128,9 +130,15 @@ export const usePurePortalIntegrations = (
     [run, workspaceRoot],
   );
 
+  const dismissMessages = useCallback(() => {
+    setFeedback(null);
+    setLoadError(null);
+  }, []);
+
   return {
     integrations,
     recipes,
+    loaded,
     busyId,
     loadError,
     feedback,
@@ -138,6 +146,7 @@ export const usePurePortalIntegrations = (
     disconnect,
     enableRecipe,
     disableRecipe,
+    dismissMessages,
     refresh,
   };
 };

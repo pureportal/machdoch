@@ -51,8 +51,10 @@ const removed: McpToolChange = {
 const renderList = (changes: McpToolChange[]) => {
   const state: ToolChangesState = {
     servers: [{ serverId: "github", serverTitle: "GitHub", changes }],
+    loaded: true,
     busy: false,
     error: null,
+    dismissError: vi.fn(),
     approve: vi.fn(async () => undefined),
     keepDisabled: vi.fn(async () => undefined),
   };
@@ -113,8 +115,10 @@ describe("Tool changes", () => {
       createElement(ToolChangeList, {
         state: {
           servers: [],
+          loaded: true,
           busy: false,
           error: null,
+          dismissError: vi.fn(),
           approve: vi.fn(async () => undefined),
           keepDisabled: vi.fn(async () => undefined),
         },
