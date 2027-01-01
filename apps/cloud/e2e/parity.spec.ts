@@ -83,7 +83,10 @@ test("the signed-in UI uses only agent-reachable operations", async ({
     .fill("https://hooks.example.com/machdoch-cloud");
   await page.getByRole("checkbox", { name: "An issue was created." }).check();
   await page.getByRole("button", { name: "Create webhook" }).click();
-  await expect(page.getByLabel("Signing secret")).toBeVisible();
+  await expect(
+    page.getByLabel("Signing secret", { exact: true }),
+  ).toBeVisible();
+  await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "Deliveries" }).click();
   await expect(page.getByText("No deliveries yet.")).toBeVisible();
 
