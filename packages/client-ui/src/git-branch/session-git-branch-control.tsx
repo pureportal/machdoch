@@ -228,6 +228,26 @@ export const SessionGitBranchControl = ({
       }}
     >
       <div className="flex shrink-0 items-center">
+        {primaryPlan && primaryLabel ? (
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            aria-label={primaryLabel}
+            tooltip={blockedReason ?? primaryLabel}
+            disabled={actionsDisabled || blockedReason !== null}
+            onClick={() => void runPlan(primaryPlan, true)}
+            className="h-7 w-7 rounded-lg text-slate-300 hover:bg-slate-900 hover:text-white"
+          >
+            {switching ? (
+              <LoaderCircle className="h-4 w-4 animate-spin" />
+            ) : primaryPlan.kind === "create" ? (
+              <GitBranchPlus className="h-4 w-4" />
+            ) : (
+              <ArrowLeftRight className="h-4 w-4" />
+            )}
+          </Button>
+        ) : null}
         <PopoverTrigger asChild>
           {branch ? (
             <button
@@ -256,26 +276,6 @@ export const SessionGitBranchControl = ({
             </Button>
           )}
         </PopoverTrigger>
-        {primaryPlan && primaryLabel && !open ? (
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            aria-label={primaryLabel}
-            tooltip={blockedReason ?? primaryLabel}
-            disabled={actionsDisabled || blockedReason !== null}
-            onClick={() => void runPlan(primaryPlan, true)}
-            className="h-7 w-7 rounded-lg text-slate-300 hover:bg-slate-900 hover:text-white"
-          >
-            {switching ? (
-              <LoaderCircle className="h-4 w-4 animate-spin" />
-            ) : primaryPlan.kind === "create" ? (
-              <GitBranchPlus className="h-4 w-4" />
-            ) : (
-              <ArrowLeftRight className="h-4 w-4" />
-            )}
-          </Button>
-        ) : null}
       </div>
       <PopoverContent
         align="end"

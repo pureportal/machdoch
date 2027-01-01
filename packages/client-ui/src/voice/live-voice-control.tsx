@@ -11,6 +11,8 @@ import type {
 } from "@machdoch/fleet-protocol/live-voice";
 import { connectLiveTranscription } from "./live-connection";
 import { startLiveVoiceCapture, supportsLiveVoice } from "./live-capture";
+import { MessageRow } from "@machdoch/product-ui/message-row";
+import { StableLabel } from "@machdoch/product-ui/stable-label";
 import "./live-voice-control.css";
 
 export interface LiveVoiceControlProps {
@@ -239,39 +241,16 @@ function LiveVoiceSessionControl(props: LiveVoiceControlProps): JSX.Element {
         ) : (
           <Square size={16} aria-hidden="true" />
         )}
-        <span>
+        <StableLabel options={["Live", "Cancel", "Stop"]}>
           {state === "idle"
             ? "Live"
             : state === "connecting"
               ? "Cancel"
               : "Stop"}
-        </span>
+        </StableLabel>
       </button>
       {showReplyPlayback || partial || error || unsent ? (
         <div className="m-live-voice-panel">
-          {showReplyPlayback ? (
-            <label className="flex items-center gap-2">
-              <input
-                type="checkbox"
-                checked={props.replyPlayback?.enabled ?? speakReplies}
-                onChange={(event) => {
-                  if (props.replyPlayback)
-                    props.replyPlayback.onChange(event.target.checked);
-                  else setSpeakReplies(event.target.checked);
-                  if (!event.target.checked) {
-                    speechPlayback.stop(owner);
-                    props.onSpeechStart();
-                  }
-                }}
-              />
-              Speak replies
-            </label>
-          ) : null}
-          {partial ? (
-            <p role="status" className="max-h-24 overflow-auto">
-              {partial}
-            </p>
-          ) : null}
           {error ? (
             <div className="flex items-start gap-2">
               <p role="alert" className="min-w-0 flex-1 text-red-500">
@@ -297,7 +276,6 @@ function LiveVoiceSessionControl(props: LiveVoiceControlProps): JSX.Element {
                 rows={3}
                 className="rounded-md border border-current/20 bg-transparent p-2"
               />
-              {delivering && <p role="status">Sending voice message…</p>}
               <div className="flex gap-3">
                 <button
                   type="button"
@@ -328,8 +306,34 @@ function LiveVoiceSessionControl(props: LiveVoiceControlProps): JSX.Element {
                 >
                   Discard
                 </button>
+                <MessageRow fill tone="hint">
+                  {delivering ? "Sending voice message…" : null}
+                </MessageRow>
               </div>
             </div>
+          ) : null}
+          {partial ? (
+            <p role="status" className="max-h-24 overflow-auto">
+              {partial}
+            </p>
+          ) : null}
+          {showReplyPlayback ? (
+            <label className="flex items-center gap-2">
+              <input
+                type="checkbox"
+                checked={props.replyPlayback?.enabled ?? speakReplies}
+                onChange={(event) => {
+                  if (props.replyPlayback)
+                    props.replyPlayback.onChange(event.target.checked);
+                  else setSpeakReplies(event.target.checked);
+                  if (!event.target.checked) {
+                    speechPlayback.stop(owner);
+                    props.onSpeechStart();
+                  }
+                }}
+              />
+              Speak replies
+            </label>
           ) : null}
         </div>
       ) : null}

@@ -7,6 +7,7 @@ import type { InstructionTagRule } from "@machdoch/fleet-protocol/instruction-co
 import { Input } from "@machdoch/media-studio/tauri/ui/components/ui/input.js";
 import { Textarea } from "@machdoch/media-studio/tauri/ui/components/ui/textarea.js";
 import { cn } from "@machdoch/media-studio/tauri/ui/lib/utils.js";
+import { MessageRow } from "@machdoch/product-ui/message-row";
 import { SegmentedControl } from "./instruction-controls";
 import { ACTIVATION_ICONS } from "./instruction-file-list";
 import type {
@@ -182,11 +183,9 @@ export const InstructionDetailsPanel = ({
         onChange={onTagsChange}
         onPendingChange={onTagDraftPendingChange}
       />
-      {tagDraftPending ? (
-        <p id={pendingTagMessageId} className="text-xs text-slate-500">
-          Add or clear the pending tag before saving.
-        </p>
-      ) : null}
+      <MessageRow id={pendingTagMessageId} tone="hint">
+        {tagDraftPending ? "Add or clear the pending tag before saving." : null}
+      </MessageRow>
     </DetailSection>
   </div>
 );

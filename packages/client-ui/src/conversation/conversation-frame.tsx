@@ -79,7 +79,7 @@ export const ConversationFrame = <T extends ConversationNavigationMessage>({
         </div>
       ) : null}
       {children}
-      <div ref={bottomRef} className="h-2 shrink-0" />
+      <div ref={bottomRef} className="h-5 shrink-0" />
     </div>
   );
 };

@@ -24,6 +24,7 @@ import { SubmitShortcut } from "@machdoch/media-studio/tauri/ui/components/ui/su
 import { Textarea } from "@machdoch/media-studio/tauri/ui/components/ui/textarea.js";
 import { ControlTooltip } from "@machdoch/media-studio/tauri/ui/components/ui/tooltip.js";
 import { cn } from "@machdoch/media-studio/tauri/ui/lib/utils.js";
+import { MessageRow } from "@machdoch/product-ui/message-row";
 import { getClipboardImageFiles } from "./clipboard-image-files";
 import type { AttachmentSelectionKind } from "./model";
 import { formatRequestIterationLabel } from "./model";
@@ -513,7 +514,7 @@ export const QueuedMessagesPanel = ({
                   </div>
                 </div>
 
-                <div className="grid min-w-0 gap-2 px-2 pb-2">
+                <div className="grid min-w-0 gap-1 px-2 pb-0.5">
                   <Textarea
                     aria-label={`Queued message ${index + 1}`}
                     value={message.content}
@@ -524,12 +525,6 @@ export const QueuedMessagesPanel = ({
                     onPaste={(event) => handleMessagePaste(event, message.id)}
                     className="max-h-56 min-h-8 resize-none overflow-y-auto rounded-lg border-transparent bg-slate-900/50 px-2.5 py-1.5 text-[13px] leading-5 text-slate-100 shadow-none placeholder:text-slate-500 focus-visible:border-slate-700 focus-visible:ring-1 focus-visible:ring-sky-500 md:text-[13px]"
                   />
-
-                  {message.status === "failed" && message.failureMessage ? (
-                    <p className="m-0 text-xs leading-4 text-rose-200">
-                      {message.failureMessage}
-                    </p>
-                  ) : null}
 
                   {message.attachments.length > 0 ? (
                     <ContextAttachmentsList
@@ -546,6 +541,12 @@ export const QueuedMessagesPanel = ({
                       disabled={isInProgress}
                     />
                   ) : null}
+
+                  <MessageRow className="px-0.5">
+                    {message.status === "failed"
+                      ? message.failureMessage
+                      : null}
+                  </MessageRow>
                 </div>
               </li>
             </SubmitShortcut>

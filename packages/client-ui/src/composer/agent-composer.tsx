@@ -61,6 +61,7 @@ import {
   QueuedMessagesPanel,
   type QueuedMessagePanelMessage,
 } from "./queued-messages-panel";
+import { StableLabel } from "@machdoch/product-ui/stable-label";
 import { QueueStatusButton } from "./queue-status-button";
 import { ToolToggleButton } from "./tool-toggle-button";
 import { CompactDialog } from "../common/compact-dialog";
@@ -703,6 +704,12 @@ export const AgentComposer = ({
         ) : null}
         <div className="m-composer-status-details">
           {isExecuting ? runStatus : null}
+          {queuePanelVisible ? (
+            <QueueStatusButton
+              messages={queuedMessages}
+              onClick={() => setQueueOpen(true)}
+            />
+          ) : null}
           {queuePauseVisible ? (
             <button
               type="button"
@@ -713,14 +720,10 @@ export const AgentComposer = ({
               className="m-composer-queue-pause"
             >
               {queuePaused ? <Play /> : <Pause />}
-              <span>{queuePaused ? "Continue" : "Pause"}</span>
+              <StableLabel options={["Pause", "Continue"]}>
+                {queuePaused ? "Continue" : "Pause"}
+              </StableLabel>
             </button>
-          ) : null}
-          {queuePanelVisible ? (
-            <QueueStatusButton
-              messages={queuedMessages}
-              onClick={() => setQueueOpen(true)}
-            />
           ) : null}
         </div>
       </div>

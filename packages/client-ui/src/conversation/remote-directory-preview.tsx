@@ -7,9 +7,11 @@ import { Button } from "@machdoch/media-studio/tauri/ui/components/ui/button.js"
 import {
   Dialog,
   DialogContent,
+  DialogFooter,
   DialogHeader,
   DialogTitle,
 } from "@machdoch/media-studio/tauri/ui/components/ui/dialog.js";
+import { cn } from "@machdoch/media-studio/tauri/ui/lib/utils.js";
 
 const parentFolder = (path: string): string | null => {
   const separator = path.lastIndexOf("/");
@@ -83,7 +85,7 @@ export function RemoteDirectoryPreview({
         </DialogHeader>
         <div
           aria-busy={loading}
-          className="max-h-[60dvh] overflow-auto space-y-1"
+          className="h-[min(60dvh,28rem)] space-y-1 overflow-auto [scrollbar-gutter:stable]"
         >
           <Button
             variant="outline"
@@ -139,23 +141,21 @@ export function RemoteDirectoryPreview({
               More files
             </Button>
           ) : null}
-          {error ? (
-            <p role="alert" className="m-product-inline-error">
-              {error}
-              <Button
-                variant="outline"
-                onClick={() =>
-                  setRequest((current) => ({
-                    ...current,
-                    revision: current.revision + 1,
-                  }))
-                }
-              >
-                Retry
-              </Button>
-            </p>
-          ) : null}
         </div>
+        <DialogFooter message={error}>
+          <Button
+            variant="outline"
+            className={cn(!error && "invisible")}
+            onClick={() =>
+              setRequest((current) => ({
+                ...current,
+                revision: current.revision + 1,
+              }))
+            }
+          >
+            Retry
+          </Button>
+        </DialogFooter>
       </DialogContent>
     </Dialog>
   );

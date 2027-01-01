@@ -5,6 +5,7 @@ import type {
   AgentLiveTask,
 } from "@machdoch/fleet-protocol/task-thinking";
 import { cn } from "@machdoch/media-studio/tauri/ui/lib/utils.js";
+import { MessageRow } from "@machdoch/product-ui/message-row";
 import { CompactDialog } from "../common/compact-dialog";
 import {
   AgentTaskIcon,
@@ -94,7 +95,7 @@ const groupFinishedTasks = (
 const SECTION_HEADING_CLASS_NAME =
   "mb-1 text-[11px] font-medium text-slate-500";
 
-export const AgentSteeringList = ({
+const AgentSteeringList = ({
   steering,
   onResend,
 }: {
@@ -283,8 +284,15 @@ export const AgentLiveDetails = ({
 
       {taskGroups.length > 0 ? (
         <div>
-          <div className={SECTION_HEADING_CLASS_NAME}>
-            {tasks.some((task) => task.background) ? "Background work" : "Commands & agents"}
+          <div className="flex items-baseline gap-3">
+            <div className={cn(SECTION_HEADING_CLASS_NAME, "shrink-0")}>
+              {tasks.some((task) => task.background)
+                ? "Background work"
+                : "Commands & agents"}
+            </div>
+            <MessageRow fill className="text-right">
+              {stopError}
+            </MessageRow>
           </div>
           <ul className="m-0 grid list-none gap-px p-0">
             {taskGroups.map(({ task, count }) => (
@@ -336,7 +344,6 @@ export const AgentLiveDetails = ({
               </li>
             ))}
           </ul>
-          {stopError ? <p className="mt-1 text-[11px] text-rose-300">{stopError}</p> : null}
         </div>
       ) : null}
 
@@ -402,6 +409,7 @@ export const AgentLiveDetailsDialog = ({
     onOpenChange={onOpenChange}
     title="Run details"
     description="The agent's plan, background work, changed files, and usage for this run."
+    className="h-[min(85dvh,36rem)]"
   >
     <AgentLiveDetails {...details} />
   </CompactDialog>

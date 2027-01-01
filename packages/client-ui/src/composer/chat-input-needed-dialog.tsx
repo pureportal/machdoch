@@ -11,6 +11,8 @@ import {
   DialogTitle,
 } from "@machdoch/media-studio/tauri/ui/components/ui/dialog.js";
 import { Textarea } from "@machdoch/media-studio/tauri/ui/components/ui/textarea.js";
+import { cn } from "@machdoch/media-studio/tauri/ui/lib/utils.js";
+import { StableLabel } from "@machdoch/product-ui/stable-label";
 import {
   SUBMIT_SHORTCUT_ACTION_PROPS,
   SubmitShortcut,
@@ -131,8 +133,13 @@ export const ChatInputNeededDialog = ({
             }}
             className="grid gap-4 p-5"
           >
-            <div className="grid gap-2">
-              <div className="flex min-w-0 items-center justify-between gap-3">
+            <div
+              className={cn(
+                "grid content-start gap-2",
+                placeholders.some(({ options }) => !options) && "min-h-36",
+              )}
+            >
+              <div className="flex min-h-5 min-w-0 items-center justify-between gap-3">
                 <label
                   htmlFor={inputId}
                   className="min-w-0 truncate text-sm font-semibold text-slate-50"
@@ -195,14 +202,17 @@ export const ChatInputNeededDialog = ({
               >
                 Cancel
               </Button>
-              {isLastRequest && onCompleteAndRemember ? (
+              {onCompleteAndRemember ? (
                 <Button
                   type="button"
                   variant="outline"
                   size="sm"
                   disabled={!canSubmit}
                   onClick={() => submitValue(true)}
-                  className="border-slate-700 bg-transparent text-slate-200 hover:bg-slate-900 hover:text-white"
+                  className={cn(
+                    "border-slate-700 bg-transparent text-slate-200 hover:bg-slate-900 hover:text-white",
+                    !isLastRequest && "invisible",
+                  )}
                 >
                   <Bookmark className="h-3.5 w-3.5" />
                   Send & Remember
@@ -220,7 +230,9 @@ export const ChatInputNeededDialog = ({
                 ) : (
                   <CornerDownRight className="h-3.5 w-3.5" />
                 )}
-                {isLastRequest ? "Send" : "Next"}
+                <StableLabel options={["Send", "Next"]}>
+                  {isLastRequest ? "Send" : "Next"}
+                </StableLabel>
               </Button>
             </DialogFooter>
           </form>

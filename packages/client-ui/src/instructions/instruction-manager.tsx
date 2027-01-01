@@ -15,7 +15,7 @@ import type {
 } from "@machdoch/fleet-protocol/instruction-contract";
 import { Button } from "@machdoch/media-studio/tauri/ui/components/ui/button.js";
 import { EmptyState } from "@machdoch/media-studio/tauri/ui/components/ui/empty-state.js";
-import { cn } from "@machdoch/media-studio/tauri/ui/lib/utils.js";
+import { FloatingNotification } from "@machdoch/media-studio/tauri/ui/components/ui/notification.js";
 import { InstructionEditor } from "./instruction-editor";
 import { InstructionFileList } from "./instruction-file-list";
 import {
@@ -79,6 +79,9 @@ export const InstructionManager = ({
   const [aiBusy, setAiBusy] = useState(false);
   const [aiCancelling, setAiCancelling] = useState(false);
   const [aiError, setAiError] = useState<string | null>(null);
+  const [dismissedMessage, setDismissedMessage] =
+    useState<InstructionManagementControls["message"]>(null);
+  const [dismissedProblem, setDismissedProblem] = useState<string | null>(null);
   const aiTaskIdRef = useRef<string | null>(null);
   const previousSelectionRef = useRef<string | null>(null);
   const validationErrorId = useId();
@@ -538,90 +541,77 @@ export const InstructionManager = ({
     cancelAiAssist,
   });
 
+  const retryLibrary = (
+    <Button
+      type="button"
+      size="sm"
+      variant="outline"
+      disabled={setup.loading || busy}
+      onClick={refresh}
+    >
+      Retry
+    </Button>
+  );
+  const libraryProblem =
+    recovery && !recovery.primaryValid
+      ? {
+          message: recovery.errorMessage ?? "Instruction library unavailable.",
+          actions: (
+            <>
+              {recovery.backupValid && recovery.backupDigest ? (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  disabled={busy}
+                  onClick={restoreRecovery}
+                >
+                  Restore
+                </Button>
+              ) : null}
+              {recovery.resetDigest ? (
+                <Button
+                  size="sm"
+                  variant="destructive"
+                  disabled={busy}
+                  onClick={resetRecovery}
+                >
+                  Reset
+                </Button>
+              ) : null}
+            </>
+          ),
+        }
+      : registry?.libraryError
+        ? { message: registry.libraryError, actions: retryLibrary }
+        : recovery?.errorCode ===
+            "INSTRUCTION_LIBRARY_RECOVERY_STATUS_UNAVAILABLE"
+          ? {
+              message:
+                recovery.errorMessage ?? "Recovery status could not be loaded.",
+              actions: retryLibrary,
+            }
+          : null;
+
   return (
     <main className="app-management-view flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-slate-950">
-      {setup.message ? (
-        <div
-          role={setup.message.tone === "error" ? "alert" : "status"}
-          className={cn(
-            "shrink-0 border-b px-5 py-2 text-sm",
-            setup.message.tone === "error"
-              ? "border-red-950 bg-red-950/30 text-red-200"
-              : "border-slate-900 bg-slate-900/35 text-slate-300",
-          )}
+      {setup.message && setup.message !== dismissedMessage ? (
+        <FloatingNotification
+          tone={setup.message.tone}
+          onDismiss={() => setDismissedMessage(setup.message)}
         >
           {setup.message.text}
-        </div>
+        </FloatingNotification>
       ) : null}
-
-      {recovery?.errorCode ===
-      "INSTRUCTION_LIBRARY_RECOVERY_STATUS_UNAVAILABLE" ? (
-        <div
-          role="alert"
-          className="flex shrink-0 flex-wrap items-center gap-3 border-b border-amber-900/60 bg-amber-950/20 px-5 py-3 text-sm text-amber-200"
+      {libraryProblem &&
+      (editing || !libraryUnavailable) &&
+      libraryProblem.message !== dismissedProblem ? (
+        <FloatingNotification
+          tone="error"
+          onDismiss={() => setDismissedProblem(libraryProblem.message)}
         >
-          <span className="min-w-0 flex-1">
-            {recovery.errorMessage ?? "Recovery status could not be loaded."}
-          </span>
-          <Button
-            type="button"
-            size="sm"
-            variant="outline"
-            disabled={setup.loading || busy}
-            onClick={refresh}
-          >
-            Retry
-          </Button>
-        </div>
-      ) : null}
-
-      {registry?.libraryError && recovery?.primaryValid !== false ? (
-        <div
-          role="alert"
-          className="flex shrink-0 flex-wrap items-center gap-3 border-b border-red-900/60 bg-red-950/25 px-5 py-3 text-sm text-red-200"
-        >
-          <span className="min-w-0 flex-1">{registry.libraryError}</span>
-          <Button
-            type="button"
-            size="sm"
-            variant="outline"
-            disabled={setup.loading || busy}
-            onClick={refresh}
-          >
-            Retry
-          </Button>
-        </div>
-      ) : null}
-
-      {recovery && !recovery.primaryValid ? (
-        <div
-          role="alert"
-          className="flex shrink-0 flex-wrap items-center gap-3 border-b border-red-900/60 bg-red-950/25 px-5 py-3 text-sm text-red-200"
-        >
-          <span className="min-w-0 flex-1">
-            {recovery.errorMessage ?? "Instruction library unavailable."}
-          </span>
-          {recovery.backupValid && recovery.backupDigest ? (
-            <Button
-              size="sm"
-              variant="outline"
-              disabled={busy}
-              onClick={restoreRecovery}
-            >
-              Restore
-            </Button>
-          ) : null}
-          {recovery.resetDigest ? (
-            <Button
-              size="sm"
-              variant="destructive"
-              disabled={busy}
-              onClick={resetRecovery}
-            >
-              Reset
-            </Button>
-          ) : null}
-        </div>
+          {libraryProblem.message}
+          <span className="mt-2 flex gap-2">{libraryProblem.actions}</span>
+        </FloatingNotification>
       ) : null}
 
       <div className="app-management-panes grid min-h-0 min-w-0 flex-1 grid-rows-[minmax(12rem,32vh)_minmax(0,1fr)] lg:grid-cols-[20rem_minmax(0,1fr)] lg:grid-rows-1">
@@ -716,6 +706,7 @@ export const InstructionManager = ({
               onAiRequestChange={setAiRequest}
               onAiRun={() => void runAiAssist()}
               onAiCancel={() => void cancelAiAssist()}
+              onAiErrorDismiss={() => setAiError(null)}
             />
           ) : (
             <div className="grid flex-1 place-items-center p-6">
@@ -724,13 +715,23 @@ export const InstructionManager = ({
               ) : (
                 <EmptyState
                   icon={FileText}
+                  role={libraryUnavailable ? "alert" : undefined}
+                  description={
+                    libraryUnavailable ? libraryProblem?.message : undefined
+                  }
                   title={
                     libraryUnavailable
                       ? "Instruction library unavailable"
                       : "No instruction files"
                   }
                   action={
-                    libraryUnavailable ? undefined : (
+                    libraryUnavailable ? (
+                      libraryProblem ? (
+                        <div className="flex gap-2">
+                          {libraryProblem.actions}
+                        </div>
+                      ) : undefined
+                    ) : (
                       <Button
                         type="button"
                         size="sm"

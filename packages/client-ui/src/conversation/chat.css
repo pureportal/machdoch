@@ -77,6 +77,10 @@
 
 :root[data-density="compact"] .app-message-navigation {
   top: 0.5rem !important;
+  margin-bottom: -0.875rem !important;
+}
+
+:root[data-density="compact"] .app-message-navigation > div {
   gap: 0.125rem !important;
   padding: 0.1875rem !important;
 }

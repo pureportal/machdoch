@@ -8,6 +8,7 @@ import {
   Upload,
 } from "lucide-react";
 import type { WorkspaceDirectoryPage } from "@machdoch/fleet-protocol/workspace-contract";
+import { MessageRow } from "@machdoch/product-ui/message-row";
 import { Button } from "@machdoch/media-studio/tauri/ui/components/ui/button.js";
 import {
   Dialog,
@@ -54,6 +55,14 @@ export function RemoteAttachmentDialog({
 }: RemoteAttachmentDialogProps): React.ReactElement {
   const uploadInput = useRef<HTMLInputElement>(null);
   const busy = activity !== null;
+  const activityLabel =
+    activity === null
+      ? null
+      : activity === "upload"
+        ? "Uploading…"
+        : activity === "browse"
+          ? "Loading files…"
+          : "Attaching…";
   const entries = directory?.entries.filter(
     (entry) =>
       entry.kind === "directory" ||
@@ -129,7 +138,7 @@ export function RemoteAttachmentDialog({
             ) : null}
           </div>
         ) : null}
-        {browsing && directory ? (
+        {browsing ? (
           <>
             <div className="m-attachment-path">
               <Button
@@ -137,17 +146,17 @@ export function RemoteAttachmentDialog({
                 size="icon"
                 aria-label="Up"
                 tooltip={null}
-                disabled={busy || !directory.path || directory.path === "."}
+                disabled={busy || !directory?.path || directory.path === "."}
                 onClick={() =>
                   onBrowse(
-                    directory.path.split(/[\\/]/u).slice(0, -1).join("/"),
+                    directory?.path.split(/[\\/]/u).slice(0, -1).join("/"),
                   )
                 }
               >
                 <ArrowUp aria-hidden="true" />
               </Button>
-              <span>
-                {directory.path && directory.path !== "."
+              <span title={directory?.path}>
+                {directory?.path && directory.path !== "."
                   ? directory.path
                   : workspace}
               </span>
@@ -156,7 +165,17 @@ export function RemoteAttachmentDialog({
               className="m-attachment-directory"
               aria-busy={activity === "browse"}
             >
+              {error && !directory && workspace ? (
+                <Button
+                  variant="outline"
+                  disabled={busy}
+                  onClick={() => onBrowse()}
+                >
+                  Try again
+                </Button>
+              ) : null}
               {kind === "folders" &&
+              directory &&
               (!directory.path || directory.path === ".") ? (
                 <label className="m-attachment-file">
                   <input
@@ -214,10 +233,10 @@ export function RemoteAttachmentDialog({
                   )}
                 </div>
               ))}
-              {!entries?.length && directory.nextOffset === null && !busy ? (
+              {!entries?.length && directory?.nextOffset === null && !busy ? (
                 <p className="m-attachment-empty">No {kind} in this folder.</p>
               ) : null}
-              {directory.nextOffset !== null ? (
+              {directory && directory.nextOffset !== null ? (
                 <Button
                   variant="outline"
                   disabled={busy}
@@ -231,32 +250,10 @@ export function RemoteAttachmentDialog({
             </div>
           </>
         ) : null}
-        {activity ? (
-          <p role="status" className="m-attachment-status">
-            {activity === "upload"
-              ? "Uploading…"
-              : activity === "browse"
-                ? "Loading files…"
-                : "Attaching…"}
-          </p>
-        ) : null}
-        {error ? (
-          <div className="m-attachment-error">
-            <p role="alert" className="m-product-inline-error">
-              {error}
-            </p>
-            {browsing && !directory && workspace ? (
-              <Button
-                variant="outline"
-                disabled={busy}
-                onClick={() => onBrowse()}
-              >
-                Try again
-              </Button>
-            ) : null}
-          </div>
-        ) : null}
-        {browsing && directory ? (
+        <MessageRow tone={error ? "error" : "hint"} lines={2}>
+          {error ?? activityLabel}
+        </MessageRow>
+        {browsing ? (
           <DialogFooter className="m-attachment-dialog-footer">
             <Button variant="outline" disabled={busy} onClick={onClose}>
               Cancel
@@ -266,7 +263,9 @@ export function RemoteAttachmentDialog({
               disabled={busy || !selected.length}
               onClick={onAttach}
             >
-              {selected.length ? `Attach (${selected.length})` : "Attach"}
+              <span className="tabular-nums">
+                {selected.length ? `Attach (${selected.length})` : "Attach"}
+              </span>
             </Button>
           </DialogFooter>
         ) : null}

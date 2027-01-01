@@ -131,7 +131,7 @@ describe("remote attachments", () => {
         nextOffset: null,
       }),
     );
-    expect(screen.queryByRole("status")).toBeNull();
+    expect(screen.getByRole("status").textContent).toBe("");
     expect(
       (
         screen.getByRole("button", {

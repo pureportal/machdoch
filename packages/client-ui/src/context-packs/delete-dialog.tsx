@@ -8,6 +8,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@machdoch/media-studio/tauri/ui/components/ui/dialog.js";
+import { BusyLabel } from "@machdoch/product-ui/stable-label";
 import type { SmartContextPack } from "./model";
 
 export interface ContextPackDeletion {
@@ -36,24 +37,16 @@ export function ContextPackDeleteDialog({
         if (!open && !deleting) onCancel();
       }}
     >
-      <DialogContent
-        showCloseButton={false}
-        {...(usingFlowNames.length > 0 ? {} : { "aria-describedby": undefined })}
-      >
+      <DialogContent showCloseButton={false}>
         <DialogHeader>
           <DialogTitle>Delete {pack.name}?</DialogTitle>
-          {usingFlowNames.length > 0 ? (
-            <DialogDescription>
-              Used by {usingFlowNames.join(", ")}.
-            </DialogDescription>
-          ) : null}
+          <DialogDescription className="h-10 overflow-y-auto">
+            {usingFlowNames.length > 0
+              ? `Used by ${usingFlowNames.join(", ")}.`
+              : null}
+          </DialogDescription>
         </DialogHeader>
-        {error ? (
-          <p role="alert" className="text-sm text-(--destructive)">
-            {error}
-          </p>
-        ) : null}
-        <DialogFooter>
+        <DialogFooter message={error}>
           <Button variant="outline" disabled={deleting} onClick={onCancel}>
             Cancel
           </Button>
@@ -62,7 +55,9 @@ export function ContextPackDeleteDialog({
             disabled={deleting || ralphFlowNames === null}
             onClick={onConfirm}
           >
-            {deleting ? "Deleting..." : "Delete pack"}
+            <BusyLabel busy={deleting} busyLabel="Deleting...">
+              Delete pack
+            </BusyLabel>
           </Button>
         </DialogFooter>
       </DialogContent>

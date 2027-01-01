@@ -177,7 +177,7 @@ export const SessionPromptEnhancementPicker = ({
                   aria-pressed={selected}
                   onClick={() => onModeChange(option.mode)}
                   className={cn(
-                    "flex w-full items-start gap-3 rounded-2xl border px-3 py-3 text-left transition-all",
+                    "flex w-full items-start gap-3 rounded-2xl border px-3 py-3 text-left transition-colors",
                     selected
                       ? "border-sky-500/30 bg-sky-500/10 text-sky-100"
                       : "border-slate-800 bg-slate-900/70 text-slate-300 hover:border-slate-700 hover:bg-slate-900 hover:text-slate-100",

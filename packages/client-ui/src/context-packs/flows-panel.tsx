@@ -16,6 +16,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@machdoch/media-studio/tauri/ui/components/ui/dialog.js";
+import { BusyLabel } from "@machdoch/product-ui/stable-label";
 import { EmptyState } from "@machdoch/media-studio/tauri/ui/components/ui/empty-state.js";
 import { ControlTooltip } from "@machdoch/media-studio/tauri/ui/components/ui/tooltip.js";
 import { getContextPackFlowIssue, resolveContextPackFlowSteps } from "./flows";
@@ -165,7 +166,7 @@ export function ContextPackFlowList({
   onDelete: (flow: ContextPackFlow) => void;
 }): JSX.Element {
   return (
-    <div className="grid max-h-[26rem] gap-1.5 overflow-y-auto p-3">
+    <div className="grid h-[min(22rem,45dvh)] content-start gap-1.5 overflow-y-auto p-3">
       {!hasFlowsInScope ? (
         <button
           type="button"
@@ -224,17 +225,14 @@ export function ContextPackFlowDeleteDialog({
         <DialogHeader>
           <DialogTitle>Delete {flow.name}?</DialogTitle>
         </DialogHeader>
-        {error ? (
-          <p role="alert" className="text-sm text-(--destructive)">
-            {error}
-          </p>
-        ) : null}
-        <DialogFooter>
+        <DialogFooter message={error}>
           <Button variant="outline" disabled={deleting} onClick={onCancel}>
             Cancel
           </Button>
           <Button variant="destructive" disabled={deleting} onClick={onConfirm}>
-            {deleting ? "Deleting..." : "Delete flow"}
+            <BusyLabel busy={deleting} busyLabel="Deleting...">
+              Delete flow
+            </BusyLabel>
           </Button>
         </DialogFooter>
       </DialogContent>

@@ -75,12 +75,7 @@ export function RemoteSessionRemovalDialog({
           </DialogTitle>
           <DialogDescription>{description}</DialogDescription>
         </DialogHeader>
-        {failed ? (
-          <p role="alert" className="text-sm text-(--destructive)">
-            {failure}
-          </p>
-        ) : null}
-        <DialogFooter>
+        <DialogFooter message={failed ? failure : null}>
           <Button variant="outline" disabled={removing} onClick={onClose}>
             Cancel
           </Button>

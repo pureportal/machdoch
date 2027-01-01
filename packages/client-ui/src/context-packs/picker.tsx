@@ -15,6 +15,7 @@ import {
 } from "./flows-panel";
 import { matchesContextPackFlowSearch } from "./flows";
 import { ContextPacksIcon } from "@machdoch/product-ui";
+import { MessageRow } from "@machdoch/product-ui/message-row";
 import {
   Download,
   Folder,
@@ -84,6 +85,7 @@ import {
 
 export interface SmartContextPackPickerProps {
   disabled?: boolean;
+  loadError?: { message: string; retry: () => void } | null;
   loadRalphPackUsage: (
     workspaceRoot: string,
   ) => Promise<Record<string, string[]>>;
@@ -371,6 +373,7 @@ const SmartContextPackCard = ({
 
 export const SmartContextPackPicker = ({
   disabled = false,
+  loadError = null,
   loadRalphPackUsage: loadUsage,
   contextPacks,
   modelOptions,
@@ -508,6 +511,11 @@ export const SmartContextPackPicker = ({
     : [];
 
   const handlePopoverOpenChange = (nextOpen: boolean): void => {
+    if (nextOpen && loadError) {
+      loadError.retry();
+      return;
+    }
+
     setOpen(nextOpen);
 
     if (nextOpen) {
@@ -1153,7 +1161,7 @@ export const SmartContextPackPicker = ({
         onChange={handleImportFileChange}
       />
       <Popover open={open} onOpenChange={handlePopoverOpenChange}>
-        <ControlTooltip content={triggerLabel}>
+        <ControlTooltip content={loadError?.message ?? triggerLabel}>
           <PopoverTrigger asChild>
             <Button
               type="button"
@@ -1342,7 +1350,7 @@ export const SmartContextPackPicker = ({
               onDelete={requestDeleteFlow}
             />
           ) : view === "apply" ? (
-            <div className="grid max-h-[26rem] gap-1.5 overflow-y-auto p-3">
+            <div className="grid h-[min(22rem,45dvh)] content-start gap-1.5 overflow-y-auto p-3">
               {scopedPackItems.length === 0 ? (
                 <button
                   type="button"
@@ -1392,11 +1400,6 @@ export const SmartContextPackPicker = ({
                   <p className="text-xs leading-5 text-slate-500">
                     Fill variables before applying this pack.
                   </p>
-                  {applyError ? (
-                    <p className="text-xs leading-5 text-amber-100">
-                      {applyError}
-                    </p>
-                  ) : null}
                 </div>
 
                 <div className="grid max-h-64 gap-2 overflow-y-auto pr-1">
@@ -1435,6 +1438,9 @@ export const SmartContextPackPicker = ({
                   >
                     Back
                   </Button>
+                  <MessageRow fill lines={2} tone="warning">
+                    {applyError}
+                  </MessageRow>
                   <Button
                     type="submit"
                     variant="outline"

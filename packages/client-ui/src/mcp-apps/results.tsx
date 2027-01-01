@@ -5,6 +5,9 @@ import type { TaskThinkingTrace } from "@machdoch/fleet-protocol/task-thinking";
 import { connectMcpApp, type McpAppInvoke } from "./host";
 import { sandboxProxyUrl } from "./sandbox";
 
+const reportedHeights = new Map<string, number>();
+let appsDisabled = false;
+
 function McpAppResult({
   id,
   workspaceRoot,
@@ -16,8 +19,8 @@ function McpAppResult({
 }): JSX.Element | null {
   const [view, setView] = useState<McpAppView | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [disabled, setDisabled] = useState(false);
-  const [height, setHeight] = useState(360);
+  const [disabled, setDisabled] = useState(appsDisabled);
+  const [height, setHeight] = useState(reportedHeights.get(id) ?? 360);
   const [attempt, setAttempt] = useState(0);
   const [initialized, setInitialized] = useState(false);
   const frame = useRef<HTMLIFrameElement>(null);
@@ -36,7 +39,8 @@ function McpAppResult({
           { action: "settings" },
         );
         if (!active || request !== version) return;
-        setDisabled(!settings.enabled);
+        appsDisabled = !settings.enabled;
+        setDisabled(appsDisabled);
         if (!settings.enabled) {
           loaded = false;
           setView(null);
@@ -95,7 +99,10 @@ function McpAppResult({
       send: (message) => target.postMessage(message, "*"),
       confirmTool: async (name, args) =>
         window.confirm(`Run ${name}?\n\n${JSON.stringify(args, null, 2)}`),
-      onHeight: setHeight,
+      onHeight: (reported) => {
+        reportedHeights.set(id, reported);
+        setHeight(reported);
+      },
       onInitialized: () => {
         window.clearTimeout(timeout);
         setInitialized(true);
@@ -112,44 +119,44 @@ function McpAppResult({
       host.close();
       window.removeEventListener("message", receive);
     };
-  }, [view, workspaceRoot, disabled]);
+  }, [view, id, workspaceRoot, disabled]);
   if (disabled) return null;
   return (
     <section
       className="w-full overflow-hidden rounded-lg border border-slate-700"
       aria-label={view?.title ?? "Interactive result"}
     >
-      {error ? (
-        <div className="space-y-2 p-3 text-sm">
-          <p role="alert" className="text-rose-300">
-            {error}
-          </p>
-          <button
-            type="button"
-            className="rounded px-2 py-1 hover:bg-slate-500/15"
-            onClick={() => setAttempt((value) => value + 1)}
-          >
-            Retry
-          </button>
-        </div>
-      ) : view ? (
-        <>
-          {!initialized && (
-            <LoadingState label="Loading interactive result…" compact />
-          )}
+      <div className="relative" style={{ height }}>
+        {error ? (
+          <div className="h-full space-y-2 overflow-y-auto p-3 text-sm">
+            <p role="alert" className="text-rose-300">
+              {error}
+            </p>
+            <button
+              type="button"
+              className="rounded px-2 py-1 hover:bg-slate-500/15"
+              onClick={() => setAttempt((value) => value + 1)}
+            >
+              Retry
+            </button>
+          </div>
+        ) : null}
+        {view ? (
           <iframe
             ref={frame}
             title={view.title}
             sandbox="allow-scripts allow-same-origin"
             allow="camera 'none'; microphone 'none'; geolocation 'none'; clipboard-write 'none'"
             referrerPolicy="no-referrer"
-            className="w-full border-0"
-            style={{ height }}
+            className="block h-full w-full border-0"
           />
-        </>
-      ) : (
-        <LoadingState label="Loading interactive result…" compact />
-      )}
+        ) : null}
+        {!error && !(view && initialized) ? (
+          <div className="absolute inset-0 grid place-content-center">
+            <LoadingState label="Loading interactive result…" compact />
+          </div>
+        ) : null}
+      </div>
     </section>
   );
 }

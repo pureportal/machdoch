@@ -1,7 +1,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import type { AgentLiveQuestion, AgentLiveState } from "@machdoch/fleet-protocol/task-thinking";
 import { afterEach, expect, it, vi } from "vitest";
-import { AgentLiveAlerts, AgentLiveSummary, AgentRunStatusButton } from "./agent-live-panel";
+import { AgentLiveSummary, AgentRunStatusButton } from "./agent-live-panel";
 import { AgentLiveDetails } from "./agent-live-details";
 import { AgentQuestionCard } from "./agent-question-card";
 import { FollowUpSuggestions } from "./follow-up-suggestions";
@@ -96,8 +96,20 @@ it("collapses repeated finished work but keeps running work individually stoppab
 
 it("keeps warnings visible without opening the details", () => {
   render(
-    <AgentLiveAlerts
-      live={{ ...live, notices: [{ id: "n", tone: "warning", text: "Context is almost full.", timestamp: NOW }] }}
+    <AgentLiveSummary
+      live={{
+        ...live,
+        notices: [
+          {
+            id: "n",
+            tone: "warning",
+            text: "Context is almost full.",
+            timestamp: NOW,
+          },
+        ],
+      }}
+      running
+      now={NOW}
     />,
   );
   expect(screen.getByText("Context is almost full.")).toBeTruthy();
@@ -202,8 +214,20 @@ it("starts each new question with a clean selection", () => {
 it("offers to send unread steering again", () => {
   const onSendMessage = vi.fn();
   render(
-    <AgentLiveAlerts
-      live={{ ...live, steering: [{ id: "s", text: "Use tabs.", status: "failed", error: "The turn ended first." }] }}
+    <AgentLiveSummary
+      live={{
+        ...live,
+        steering: [
+          {
+            id: "s",
+            text: "Use tabs.",
+            status: "failed",
+            error: "The turn ended first.",
+          },
+        ],
+      }}
+      running
+      now={NOW}
       onResendSteer={onSendMessage}
     />,
   );

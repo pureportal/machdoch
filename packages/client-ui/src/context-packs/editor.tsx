@@ -14,6 +14,8 @@ import {
   type ReasoningMode,
 } from "@machdoch/fleet-protocol/runtime-options";
 import { contextPackDefinitionSchema } from "@machdoch/fleet-protocol/context-pack-contract";
+import { MessageRow } from "@machdoch/product-ui/message-row";
+import { BusyLabel } from "@machdoch/product-ui/stable-label";
 import { Button } from "@machdoch/media-studio/tauri/ui/components/ui/button.js";
 import {
   Dialog,
@@ -373,15 +375,12 @@ export function SmartContextPackEditorDialog({
               />
             </div>
             <DialogFooter className="app-pack-footer">
-              {saveError ? (
-                <p role="alert" className="app-pack-error">
-                  {saveError}
-                </p>
-              ) : !hasContent ? (
-                <p className="app-pack-hint">
-                  Add a prompt, instructions, attachment or setting.
-                </p>
-              ) : null}
+              <MessageRow fill lines={2} tone={saveError ? "error" : "hint"}>
+                {saveError ??
+                  (hasContent
+                    ? null
+                    : "Add a prompt, instructions, attachment or setting.")}
+              </MessageRow>
               <Button
                 type="button"
                 variant="ghost"
@@ -398,7 +397,9 @@ export function SmartContextPackEditorDialog({
                 {...SUBMIT_SHORTCUT_ACTION_PROPS}
               >
                 <Save className="h-4 w-4" />
-                {saving ? "Saving..." : "Save pack"}
+                <BusyLabel busy={saving} busyLabel="Saving...">
+                  Save pack
+                </BusyLabel>
               </Button>
             </DialogFooter>
           </form>

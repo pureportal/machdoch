@@ -296,7 +296,7 @@ describe("LiveVoiceControl", () => {
     expect(transcription.signal.aborted).toBe(true);
     expect(capture.signal.aborted).toBe(true);
     expect(onActiveChange).toHaveBeenLastCalledWith(false);
-    expect(screen.queryByRole("status")).toBeNull();
+    expect(screen.getByRole("status").textContent).toBe("");
     expect(
       (
         screen.getByRole("textbox", {

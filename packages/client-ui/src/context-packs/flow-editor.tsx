@@ -18,6 +18,8 @@ import {
   Save,
   X,
 } from "lucide-react";
+import { MessageRow } from "@machdoch/product-ui/message-row";
+import { BusyLabel } from "@machdoch/product-ui/stable-label";
 import { Button } from "@machdoch/media-studio/tauri/ui/components/ui/button.js";
 import {
   Dialog,
@@ -510,13 +512,9 @@ export function ContextPackFlowEditorDialog({
               </section>
             </div>
             <DialogFooter className="app-pack-footer">
-              {saveError ? (
-                <p role="alert" className="app-pack-error">
-                  {saveError}
-                </p>
-              ) : hint ? (
-                <p className="app-pack-hint">{hint}</p>
-              ) : null}
+              <MessageRow fill lines={2} tone={saveError ? "error" : "hint"}>
+                {saveError ?? hint}
+              </MessageRow>
               <Button
                 type="button"
                 variant="ghost"
@@ -533,7 +531,9 @@ export function ContextPackFlowEditorDialog({
                 {...SUBMIT_SHORTCUT_ACTION_PROPS}
               >
                 <Save className="h-4 w-4" />
-                {saving ? "Saving..." : "Save flow"}
+                <BusyLabel busy={saving} busyLabel="Saving...">
+                  Save flow
+                </BusyLabel>
               </Button>
             </DialogFooter>
           </form>

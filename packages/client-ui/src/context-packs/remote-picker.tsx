@@ -10,6 +10,9 @@ import type {
   RemoteComposerProps,
 } from "@machdoch/product-ui";
 import type { FleetMediaTransport } from "@machdoch/media-studio/fleet-transport.js";
+import { ContextPacksIcon } from "@machdoch/product-ui";
+import { Button } from "@machdoch/media-studio/tauri/ui/components/ui/button.js";
+import { FloatingNotification } from "@machdoch/media-studio/tauri/ui/components/ui/notification.js";
 import { SmartContextPackPicker } from "./picker";
 import {
   createSmartContextPackExportPayload,
@@ -41,6 +44,7 @@ export function RemoteContextPackPicker({
   const [packs, setPacks] = useState<SmartContextPack[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [errorDismissed, setErrorDismissed] = useState(false);
   const [reload, setReload] = useState(0);
   const revision = JSON.stringify(contextPacks);
   const provider = modelProviderSchema.safeParse(composer.provider);
@@ -49,6 +53,7 @@ export function RemoteContextPackPicker({
     let current = true;
     setLoading(true);
     setError(null);
+    setErrorDismissed(false);
     void workspaceTransport
       .invoke<unknown>("get_context_pack_documents", { sessionId: session.id })
       .then((result) => {
@@ -129,15 +134,29 @@ export function RemoteContextPackPicker({
 
   if (!provider.success)
     return (
-      <span role="alert" className="m-product-inline-error">
-        Choose a configured model to use context packs.
-      </span>
+      <Button
+        type="button"
+        variant="outline"
+        size="icon-sm"
+        aria-label="Context packs"
+        tooltip="Choose a configured model to use context packs."
+        disabled
+        className="app-context-pack-trigger app-composer-toolbar-icon-button app-composer-toolbar-control h-8 w-8 rounded-full p-0 shadow-none"
+      >
+        <ContextPacksIcon className="h-3.5 w-3.5" />
+        <span className="m-composer-control-label">Context packs</span>
+      </Button>
     );
 
   return (
     <>
       <SmartContextPackPicker
-        disabled={pending || loading || error !== null}
+        disabled={pending || loading}
+        loadError={
+          error === null
+            ? null
+            : { message: error, retry: () => setReload((value) => value + 1) }
+        }
         loadRalphPackUsage={loadUsage}
         contextPacks={packs}
         workspaceRoot={session.workspace ?? null}
@@ -209,13 +228,20 @@ export function RemoteContextPackPicker({
           }
         }}
       />
-      {error ? (
-        <span role="alert" className="m-product-inline-error">
+      {error && !errorDismissed ? (
+        <FloatingNotification
+          tone="error"
+          onDismiss={() => setErrorDismissed(true)}
+        >
           {error}{" "}
-          <button type="button" onClick={() => setReload((value) => value + 1)}>
+          <button
+            type="button"
+            className="font-medium underline underline-offset-2"
+            onClick={() => setReload((value) => value + 1)}
+          >
             Retry
           </button>
-        </span>
+        </FloatingNotification>
       ) : null}
     </>
   );

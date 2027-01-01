@@ -40,6 +40,7 @@ import {
   type JSX,
 } from "react";
 import { Badge } from "@machdoch/media-studio/tauri/ui/components/ui/badge.js";
+import { MessageRow } from "@machdoch/product-ui/message-row";
 import { Button } from "@machdoch/media-studio/tauri/ui/components/ui/button.js";
 import {
   Dialog,
@@ -539,6 +540,14 @@ export const SchedulerPanel = ({
                 ))}
               </div>
 
+              <MessageRow
+                fill
+                lines={2}
+                tone={error && !deletingJob ? "error" : "success"}
+              >
+                {error && !deletingJob ? error : message}
+              </MessageRow>
+
               <div className="flex flex-wrap items-center gap-2">
                 <Button
                   type="button"
@@ -556,24 +565,6 @@ export const SchedulerPanel = ({
                 </Button>
               </div>
             </div>
-
-            {message || (error && !deletingJob) ? (
-              <div className="border-b border-slate-800/70 px-5 py-3">
-                {message ? (
-                  <div className="rounded-lg border border-emerald-500/25 bg-emerald-500/10 px-3 py-2 text-sm text-emerald-100">
-                    {message}
-                  </div>
-                ) : null}
-                {error && !deletingJob ? (
-                  <div
-                    role="alert"
-                    className="rounded-lg border border-rose-500/25 bg-rose-500/10 px-3 py-2 text-sm text-rose-100"
-                  >
-                    {error}
-                  </div>
-                ) : null}
-              </div>
-            ) : null}
 
             {tab === "jobs" ? (
               <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4">
@@ -704,7 +695,7 @@ export const SchedulerPanel = ({
               </div>
             ) : (
               <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4">
-                <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                <div className="mb-3 flex min-h-8 flex-wrap items-center justify-between gap-2">
                   <div className="min-w-0 text-sm font-medium text-white">
                     {selectedJob ? selectedJob.name : "All runs"}
                   </div>
@@ -860,12 +851,7 @@ export const SchedulerPanel = ({
           <DialogDescription>
             Future runs of this job will stop.
           </DialogDescription>
-          {error ? (
-            <p role="alert" className="text-sm text-rose-300">
-              {error}
-            </p>
-          ) : null}
-          <DialogFooter>
+          <DialogFooter message={error}>
             <Button
               variant="outline"
               disabled={Boolean(busyAction)}

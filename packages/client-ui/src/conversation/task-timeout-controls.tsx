@@ -1,5 +1,6 @@
 import { Clock3, RotateCcw } from "lucide-react";
 import { useId, useState, type JSX } from "react";
+import { MessageRow } from "@machdoch/product-ui/message-row";
 import { Button } from "@machdoch/media-studio/tauri/ui/components/ui/button.js";
 import { Input } from "@machdoch/media-studio/tauri/ui/components/ui/input.js";
 import {
@@ -66,7 +67,7 @@ export const TaskTimeoutControls = ({
           className="h-7 gap-1.5 px-2 text-[11px] hover:bg-(--app-hover) focus-visible:ring-sky-500/35"
         >
           <Clock3 className="h-3.5 w-3.5" />
-          Timeout
+          <span className="max-sm:hidden">Timeout</span>
         </Button>
       </PopoverTrigger>
       <PopoverContent align="end" aria-label="Chat timeout" className="w-72">
@@ -120,15 +121,9 @@ export const TaskTimeoutControls = ({
               Reset timer
             </Button>
           </div>
-          {errorMessage ? (
-            <p
-              id={`${inputId}-error`}
-              role="alert"
-              className="text-sm text-rose-400"
-            >
-              {errorMessage}
-            </p>
-          ) : null}
+          <MessageRow id={`${inputId}-error`} lines={2}>
+            {errorMessage}
+          </MessageRow>
         </form>
       </PopoverContent>
     </Popover>

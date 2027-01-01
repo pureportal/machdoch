@@ -1,8 +1,24 @@
-import { type JSX, useMemo, useRef, useState } from 'react';
-import type { TaskFileChangeReader, TaskExecutionFileChange } from '@machdoch/fleet-protocol/task-file-changes';
-import { ControlTooltip } from '@machdoch/media-studio/tauri/ui/components/ui/tooltip.js';
-import { cn } from '@machdoch/media-studio/tauri/ui/lib/utils.js';
-import { getLineDelta, getFileRangeSummary, createFileChangeTitle, normalizeFileChangePageRanges, normalizePageCursor, getFileOperationLabel, getFileOperationClassName, getFileOperationSymbol, getRepositoryRelativeFilePath, getExpandedRangeLabel } from './execution-file-change-model';
+import { type JSX, useMemo, useRef, useState } from "react";
+import type {
+  TaskFileChangeReader,
+  TaskExecutionFileChange,
+} from "@machdoch/fleet-protocol/task-file-changes";
+import { ControlTooltip } from "@machdoch/media-studio/tauri/ui/components/ui/tooltip.js";
+import { cn } from "@machdoch/media-studio/tauri/ui/lib/utils.js";
+import { MessageRow } from "@machdoch/product-ui/message-row";
+import { BusyLabel } from "@machdoch/product-ui/stable-label";
+import {
+  getLineDelta,
+  getFileRangeSummary,
+  createFileChangeTitle,
+  normalizeFileChangePageRanges,
+  normalizePageCursor,
+  getFileOperationLabel,
+  getFileOperationClassName,
+  getFileOperationSymbol,
+  getRepositoryRelativeFilePath,
+  getExpandedRangeLabel,
+} from "./execution-file-change-model";
 
 interface FileChangeRowProps {
   reader: TaskFileChangeReader;
@@ -156,9 +172,6 @@ export const FileChangeRow = ({
               </li>
             ))}
           </ol>
-          {loadError ? (
-            <p className="mt-1 text-amber-300">{loadError}</p>
-          ) : null}
           {nextCursor !== null && ranges.length < hunkCount ? (
             <button
               type="button"
@@ -166,9 +179,12 @@ export const FileChangeRow = ({
               onClick={() => void loadNextHunkPage()}
               className="mt-1 rounded text-sky-400 outline-none hover:text-sky-300 focus-visible:ring-2 focus-visible:ring-sky-500/50 disabled:text-slate-600"
             >
-              {isLoading ? "Loading line ranges…" : "Load more line ranges"}
+              <BusyLabel busy={isLoading} busyLabel="Loading line ranges…">
+                Load more line ranges
+              </BusyLabel>
             </button>
           ) : null}
+          <MessageRow tone="warning">{loadError}</MessageRow>
         </div>
       ) : null}
     </div>

@@ -382,20 +382,6 @@
   padding-inline: 16px;
   border-radius: 9px;
 }
-.app-pack-error,
-.app-pack-hint {
-  flex: 1 1 220px;
-  margin: 0 auto 0 0;
-  font-size: 12px;
-  line-height: 18px;
-  overflow-wrap: anywhere;
-}
-.app-pack-error {
-  color: var(--destructive);
-}
-.app-pack-hint {
-  color: var(--app-text-muted);
-}
 
 .app-pack-scope-option:focus-visible,
 .app-pack-toggle input:focus-visible,

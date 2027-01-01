@@ -11,6 +11,7 @@ import {
 import { useEffect, useLayoutEffect, useRef, useState, type JSX } from "react";
 import { createPortal } from "react-dom";
 import { useCommandOverlay } from "@machdoch/media-studio/tauri/ui/commands/use-command-overlay.js";
+import { FloatingNotification } from "@machdoch/media-studio/tauri/ui/components/ui/notification.js";
 import {
   copyMessageImage,
   copyMessageText,
@@ -87,7 +88,7 @@ export const MessageContextMenu = <Message extends MessageExportSource>({
         Math.min(target.top, window.innerHeight - bounds.height - 8),
       ),
     });
-  }, [target, error]);
+  }, [target]);
 
   useEffect(() => {
     menuRef.current
@@ -270,9 +271,9 @@ export const MessageContextMenu = <Message extends MessageExportSource>({
         </button>
       ))}
       {error ? (
-        <p role="alert" className="px-2 py-1 text-xs text-rose-300">
+        <FloatingNotification tone="error" onDismiss={() => setError(null)}>
           {error}
-        </p>
+        </FloatingNotification>
       ) : null}
     </div>,
     target.bubble.closest<HTMLElement>(".app-shell, .machdoch-product") ??

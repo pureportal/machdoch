@@ -201,12 +201,12 @@ export const MermaidDiagram = memo(function MermaidDiagram({
         </div>
       ) : (
         <>
+          <div className="app-mermaid-diagram-source">{fallback}</div>
           {status === "error" ? (
             <p role="status" className="app-mermaid-diagram-error">
               Diagram could not be rendered. Check its Mermaid syntax.
             </p>
           ) : null}
-          {fallback}
         </>
       )}
     </div>

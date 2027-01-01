@@ -26,7 +26,7 @@ import {
 } from "react";
 import { createTaskTimeoutIndicator } from "./task-timeout-indicator";
 import { AgentLiveDetails } from "./agent-live-details";
-import { AgentLiveAlerts, AgentLiveSummary } from "./agent-live-panel";
+import { AgentLiveSummary } from "./agent-live-panel";
 import { Card, CardContent, CardHeader, CardTitle } from "../common/card";
 import { cn } from "@machdoch/media-studio/tauri/ui/lib/utils.js";
 import type { TaskPanelTone } from "@machdoch/fleet-protocol/task-thinking";
@@ -468,6 +468,7 @@ export const TaskThinkingPanel = ({
       ? `${formatElapsedTime(timeoutIndicator.remainingMs)} until the absolute execution timeout`
       : `${formatElapsedTime(timeoutIndicator.remainingMs)} until timeout if no further activity`
     : undefined;
+  const [startedRunning] = useState(isRunning);
   const [isCollapsed, setIsCollapsed] = useState<boolean>(!isRunning);
   const [expandedDisclosureIds, setExpandedDisclosureIds] = useState<
     ReadonlySet<string>
@@ -608,7 +609,9 @@ export const TaskThinkingPanel = ({
                   {isCollapsed ? (
                     <div className="mt-0.5 flex min-w-0 items-center gap-1.5 text-[10px] text-slate-500">
                       <Clock3 className="h-2.5 w-2.5" />
-                      <span>{formatElapsedTime(elapsedMs)}</span>
+                      <span className="tabular-nums">
+                        {formatElapsedTime(elapsedMs)}
+                      </span>
                     </div>
                   ) : (
                     <div className="flex shrink-0 items-center gap-1 text-xs font-medium tabular-nums text-slate-400">
@@ -626,10 +629,19 @@ export const TaskThinkingPanel = ({
                     live={live}
                     running={isRunning}
                     now={currentTimeMs}
+                    onResendSteer={onResendSteer}
                   />
                 ) : null}
                 <div className="flex shrink-0 items-center gap-1">
-                  {isRunning ? timeoutControls : null}
+                  {isRunning || startedRunning ? (
+                    <div
+                      key={isRunning ? "running" : "finished"}
+                      aria-hidden={!isRunning}
+                      className={cn("flex", !isRunning && "invisible")}
+                    >
+                      {timeoutControls}
+                    </div>
+                  ) : null}
                   <button
                     type="button"
                     aria-expanded={!isCollapsed}
@@ -651,7 +663,9 @@ export const TaskThinkingPanel = ({
                         isCollapsed ? "h-3 w-3" : "h-3.5 w-3.5",
                       )}
                     />
-                    {isCollapsed ? "Details" : "Hide details"}
+                    <span className={cn(isCollapsed && "max-sm:hidden")}>
+                      {isCollapsed ? "Details" : "Hide details"}
+                    </span>
                   </button>
                 </div>
               </div>
@@ -659,14 +673,15 @@ export const TaskThinkingPanel = ({
           </div>
         </CardHeader>
 
-        {isCollapsed && live ? (
-          <AgentLiveAlerts live={live} onResendSteer={onResendSteer} />
-        ) : null}
-
         {!isCollapsed ? (
           <CardContent className="px-0 py-0">
             {live ? (
-              <div className="app-thinking-live max-h-64 overflow-y-auto border-b border-slate-800/90 px-5 py-3">
+              <div
+                className={cn(
+                  "app-thinking-live overflow-y-auto border-b border-slate-800/90 px-5 py-3 [scrollbar-gutter:stable]",
+                  startedRunning ? "h-44" : "max-h-64",
+                )}
+              >
                 <AgentLiveDetails
                   live={live}
                   running={isRunning}
@@ -704,7 +719,7 @@ export const TaskThinkingPanel = ({
                 ))}
 
                 {visibleModelStream ? (
-                  <li className="app-thinking-entry grid grid-cols-[4.25rem_auto_minmax(0,1fr)] gap-3">
+                  <li className="app-thinking-entry grid min-h-12 grid-cols-[4.25rem_auto_minmax(0,1fr)] gap-3">
                     <span className="app-thinking-entry-time pt-0.5 text-right font-mono text-[11px] text-slate-500">
                       +{formatElapsedTime(elapsedMs)}
                     </span>
@@ -732,6 +747,10 @@ export const TaskThinkingPanel = ({
                       ) : null}
                     </div>
                   </li>
+                ) : null}
+
+                {isRunning && !hasLiveRows ? (
+                  <li aria-hidden="true" className="h-12" />
                 ) : null}
 
                 {assistantText ? (

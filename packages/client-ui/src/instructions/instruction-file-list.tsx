@@ -100,33 +100,34 @@ export const InstructionFileList = ({
             New
           </Button>
         </div>
-        {files.length > 0 ? (
-          <div
-            className="flex flex-wrap gap-0.5"
-            role="group"
-            aria-label="File filter"
-          >
-            {visibleFilters.map((value) => (
-              <button
-                key={value}
-                type="button"
-                aria-pressed={filter === value}
-                onClick={() => onFilterChange(value)}
-                className={cn(
-                  "inline-flex h-6 items-center gap-1 rounded-md px-1.5 text-[11px] outline-none focus-visible:ring-2 focus-visible:ring-sky-500/60",
-                  filter === value
-                    ? "bg-sky-500/15 text-sky-200"
-                    : "text-slate-400 hover:bg-slate-900 hover:text-slate-200",
-                )}
-              >
-                {INSTRUCTION_FILE_FILTER_LABELS[value]}
-                <span className="tabular-nums text-slate-500">
-                  {counts[value]}
-                </span>
-              </button>
-            ))}
-          </div>
-        ) : null}
+        <div
+          className={cn(
+            "flex min-h-6 flex-wrap gap-0.5",
+            files.length === 0 && "invisible",
+          )}
+          role="group"
+          aria-label="File filter"
+        >
+          {visibleFilters.map((value) => (
+            <button
+              key={value}
+              type="button"
+              aria-pressed={filter === value}
+              onClick={() => onFilterChange(value)}
+              className={cn(
+                "inline-flex h-6 items-center gap-1 rounded-md px-1.5 text-[11px] outline-none focus-visible:ring-2 focus-visible:ring-sky-500/60",
+                filter === value
+                  ? "bg-sky-500/15 text-sky-200"
+                  : "text-slate-400 hover:bg-slate-900 hover:text-slate-200",
+              )}
+            >
+              {INSTRUCTION_FILE_FILTER_LABELS[value]}
+              <span className="tabular-nums text-slate-500">
+                {counts[value]}
+              </span>
+            </button>
+          ))}
+        </div>
       </div>
 
       <div className="min-h-0 flex-1 overflow-y-auto p-2">

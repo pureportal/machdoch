@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type JSX } from "react";
+import { MessageRow } from "@machdoch/product-ui/message-row";
 import type { McpAppInvoke } from "./host";
 
 export function McpAppsSettings({
@@ -64,11 +65,7 @@ export function McpAppsSettings({
         />
         MCP Apps
       </label>
-      {error && (
-        <p role="alert" className="text-sm text-rose-300">
-          {error}
-        </p>
-      )}
+      <MessageRow>{error}</MessageRow>
     </div>
   );
 }

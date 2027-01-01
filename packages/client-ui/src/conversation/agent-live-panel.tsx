@@ -6,16 +6,20 @@ import type {
 import { cn } from "@machdoch/media-studio/tauri/ui/lib/utils.js";
 import {
   AgentLiveDetailsDialog,
-  AgentSteeringList,
   formatLimitReset,
   formatTokens,
   getContextRatio,
   limitTone,
 } from "./agent-live-details";
-import { ContextGauge, FastTierIcon, PlanStepIcon } from "./agent-live-icons";
+import {
+  ContextGauge,
+  FastTierIcon,
+  PlanStepIcon,
+  SteerIcon,
+} from "./agent-live-icons";
 
 const RunningTasksIndicator = ({ count }: { count: number }): JSX.Element => (
-  <span className="inline-flex shrink-0 items-center gap-1 text-sky-200">
+  <span className="inline-flex shrink-0 items-center gap-1 text-sky-200 tabular-nums">
     <span className="relative flex h-1.5 w-1.5">
       <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-sky-400/60" />
       <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-sky-400" />
@@ -97,72 +101,102 @@ export const AgentRunStatusButton = ({
   );
 };
 
+type AgentLiveSteering = NonNullable<AgentLiveState["steering"]>[number];
+
+const FailedSteeringAlert = ({
+  steering,
+  onResend,
+}: {
+  steering: AgentLiveSteering;
+  onResend?: ((text: string) => void) | undefined;
+}): JSX.Element => (
+  <div className="ml-auto flex min-w-0 items-center gap-1.5 text-rose-300">
+    <SteerIcon className="h-3 w-3 shrink-0" />
+    <span
+      className="min-w-0 truncate"
+      title={[steering.text, steering.error].filter(Boolean).join("\n")}
+    >
+      Steering failed: {steering.text}
+    </span>
+    {onResend ? (
+      <button
+        type="button"
+        onClick={() => onResend(steering.text)}
+        className="shrink-0 rounded-full border border-violet-400/30 px-2 text-[10px] leading-4 font-medium text-violet-200 transition-colors hover:bg-violet-500/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400/60"
+      >
+        Send again
+      </button>
+    ) : null}
+  </div>
+);
+
 /**
- * What the provider CLI reported live for a run, in one line: context, tokens,
- * plan limits and the current plan step.
+ * What the provider CLI reported live for a run, in one line: the current plan
+ * step, the latest problem and the usage. The usage group is right-aligned and
+ * ordered so that values arriving later join at its left end.
  */
 export const AgentLiveSummary = ({
   live,
   running,
   now,
+  onResendSteer,
 }: {
   live: AgentLiveState;
   running: boolean;
   now: number;
-}): JSX.Element | null => {
+  onResendSteer?: ((text: string) => void) | undefined;
+}): JSX.Element => {
   const usage = live.usage;
   const contextRatio = getContextRatio(usage);
   const runningTasks = (live.tasks ?? []).filter((task) => task.status === "running");
   const plan = live.plan ?? [];
   const files = live.fileChanges ?? [];
-  const limits = live.limits ?? [];
-  const hasTokens =
-    usage && (usage.inputTokens !== undefined || usage.outputTokens !== undefined);
-
-  if (
-    contextRatio === undefined &&
-    !hasTokens &&
-    limits.length === 0 &&
-    !live.fastMode &&
-    !(running && runningTasks.length > 0) &&
-    plan.length === 0 &&
-    files.length === 0
-  ) {
-    return null;
-  }
+  const failedSteering = live.steering?.findLast(
+    (entry) => entry.status === "failed",
+  );
+  const problem = live.notices?.findLast(
+    ({ tone }) => tone === "danger" || tone === "warning",
+  );
+  const hasAlert = Boolean(failedSteering ?? problem);
 
   return (
-    <div className="app-agent-live @container flex min-w-0 flex-1 flex-nowrap items-center gap-3 text-xs text-slate-300"
-    >
-      {contextRatio !== undefined ? (
-        <div
-          className="flex shrink-0 items-center gap-1"
-          title={`Context window: ${formatTokens(usage?.contextUsedTokens)} / ${formatTokens(usage?.contextWindowTokens)}`}
-        >
-          <ContextGauge
-            ratio={contextRatio}
-            size={15}
-            label={`Context ${Math.round(contextRatio * 100)}% full`}
-          />
-          <span className="font-medium tabular-nums text-slate-200">
-            {Math.round(contextRatio * 100)}%
-          </span>
+    <div className="app-agent-live @container flex min-w-0 flex-1 flex-nowrap items-center gap-3 text-xs text-slate-300">
+      <div className={cn("min-w-0 flex-1", hasAlert && "@max-[30rem]:hidden")}>
+        {plan.length > 0 ? <AgentPlanSummary plan={plan} /> : null}
+      </div>
+
+      {hasAlert ? (
+        <div className="flex min-w-0 flex-1">
+          {failedSteering ? (
+            <FailedSteeringAlert
+              steering={failedSteering}
+              onResend={onResendSteer}
+            />
+          ) : (
+            <p
+              className={cn(
+                "m-0 ml-auto min-w-0 truncate",
+                problem?.tone === "danger" ? "text-rose-300" : "text-amber-200",
+              )}
+              title={problem?.text}
+            >
+              {problem?.text}
+            </p>
+          )}
         </div>
       ) : null}
 
-      {hasTokens ? (
-        <div
-          className="flex shrink-0 items-baseline gap-1 tabular-nums @max-[30rem]:hidden"
-          title={usage.cachedInputTokens ? `${formatTokens(usage.cachedInputTokens)} cached` : "Tokens used by this run"}
-        >
-          <span className="text-slate-200">{formatTokens(usage.inputTokens)}</span>
-          <span className="text-slate-500">in</span>
-          <span className="text-slate-200">{formatTokens(usage.outputTokens)}</span>
-          <span className="text-slate-500">out</span>
-        </div>
+      {running && runningTasks.length > 0 ? (
+        <RunningTasksIndicator count={runningTasks.length} />
       ) : null}
 
-      {limits.map((limit) => {
+      {files.length > 0 ? (
+        <span className="min-w-[7ch] shrink-0 text-right text-slate-500 tabular-nums @max-[24rem]:hidden">
+          {files.length} {files.length === 1 ? "file" : "files"}
+        </span>
+      ) : null}
+
+      {live.limits?.map((limit) => {
         const reset = formatLimitReset(limit.resetsAt, now);
         return (
           <div
@@ -176,10 +210,49 @@ export const AgentLiveSummary = ({
                 style={{ width: `${Math.min(100, Math.max(2, limit.usedPercent))}%` }}
               />
             </span>
-            <span className="tabular-nums text-slate-400">{Math.round(limit.usedPercent)}%</span>
+            <span className="min-w-[4ch] tabular-nums text-slate-400">
+              {Math.round(limit.usedPercent)}%
+            </span>
           </div>
         );
       })}
+
+      {usage &&
+      (usage.inputTokens !== undefined || usage.outputTokens !== undefined) ? (
+        <div
+          className="flex shrink-0 items-baseline gap-1 tabular-nums @max-[30rem]:hidden"
+          title={
+            usage.cachedInputTokens
+              ? `${formatTokens(usage.cachedInputTokens)} cached`
+              : "Tokens used by this run"
+          }
+        >
+          <span className="min-w-[6ch] text-right text-slate-200">
+            {formatTokens(usage.inputTokens)}
+          </span>
+          <span className="text-slate-500">in</span>
+          <span className="min-w-[6ch] text-right text-slate-200">
+            {formatTokens(usage.outputTokens)}
+          </span>
+          <span className="text-slate-500">out</span>
+        </div>
+      ) : null}
+
+      {contextRatio !== undefined ? (
+        <div
+          className="flex shrink-0 items-center gap-1"
+          title={`Context window: ${formatTokens(usage?.contextUsedTokens)} / ${formatTokens(usage?.contextWindowTokens)}`}
+        >
+          <ContextGauge
+            ratio={contextRatio}
+            size={15}
+            label={`Context ${Math.round(contextRatio * 100)}% full`}
+          />
+          <span className="min-w-[4ch] font-medium tabular-nums text-slate-200">
+            {Math.round(contextRatio * 100)}%
+          </span>
+        </div>
+      ) : null}
 
       {live.fastMode ? (
         <span
@@ -189,55 +262,6 @@ export const AgentLiveSummary = ({
           <FastTierIcon className="h-3 w-3" />
           Fast
         </span>
-      ) : null}
-
-      {running && runningTasks.length > 0 ? (
-        <RunningTasksIndicator count={runningTasks.length} />
-      ) : null}
-
-      <div className="min-w-0 flex-1">
-        {plan.length > 0 ? <AgentPlanSummary plan={plan} /> : null}
-      </div>
-
-      {files.length > 0 ? (
-        <span className="shrink-0 text-slate-500 @max-[24rem]:hidden">
-          {files.length} {files.length === 1 ? "file" : "files"}
-        </span>
-      ) : null}
-    </div>
-  );
-};
-
-/** Live run problems that stay visible while the run's details are closed. */
-export const AgentLiveAlerts = ({
-  live,
-  onResendSteer,
-}: {
-  live: AgentLiveState;
-  onResendSteer?: ((text: string) => void) | undefined;
-}): JSX.Element | null => {
-  const failedSteering = (live.steering ?? []).filter((entry) => entry.status === "failed");
-  const latestAlert = (live.notices ?? [])
-    .filter((notice) => notice.tone === "danger" || notice.tone === "warning")
-    .at(-1);
-
-  if (failedSteering.length === 0 && !latestAlert) return null;
-
-  return (
-    <div className="grid gap-1 px-3 pb-2 text-xs">
-      {failedSteering.length > 0 ? (
-        <AgentSteeringList steering={failedSteering} onResend={onResendSteer} />
-      ) : null}
-      {latestAlert ? (
-        <p
-          className={cn(
-            "m-0 truncate",
-            latestAlert.tone === "danger" ? "text-rose-300" : "text-amber-200",
-          )}
-          title={latestAlert.text}
-        >
-          {latestAlert.text}
-        </p>
       ) : null}
     </div>
   );

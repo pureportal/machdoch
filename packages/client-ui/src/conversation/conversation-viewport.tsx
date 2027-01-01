@@ -34,7 +34,7 @@ export const ConversationViewport = ({
     {showScrollToNewestButton ? (
       <ScrollToNewestButton
         onClick={onScrollToNewest}
-        className="right-4 bottom-4"
+        className="right-4 bottom-12"
       />
     ) : null}
   </div>

@@ -66,31 +66,32 @@ export function RemoteSessionHeader({
         tags: parseTags(nextTags),
       }),
   });
+  const quickChat = session.specialKind === "quick-voice";
   const actions: SessionHeaderAction[] = [
-    ...(session.canPin
+    ...(session.canPin || !quickChat
       ? [
           {
             label: isPinned(session) ? "Unpin session" : "Pin session",
             icon: Pin,
             pressed: isPinned(session),
-            disabled: pending,
+            disabled: pending || !session.canPin,
             onSelect: () =>
               void onCommand({ kind: "pin-session", sessionId: session.id }),
           },
         ]
       : []),
-    ...(session.canBranch
+    ...(session.canBranch || !quickChat
       ? [
           {
             label: "Branch session",
             icon: GitBranch,
-            disabled: pending,
+            disabled: pending || !session.canBranch,
             onSelect: () =>
               void onCommand({ kind: "branch-session", sessionId: session.id }),
           },
         ]
       : []),
-    ...(session.specialKind === "quick-voice"
+    ...(quickChat
       ? [
           {
             label: "Clear Quick Chat history",
@@ -111,13 +112,13 @@ export function RemoteSessionHeader({
           },
         ]
       : []),
-    ...(session.canDelete
+    ...(session.canDelete || !quickChat
       ? [
           {
             label: "Delete session",
             icon: Trash2,
             destructive: true,
-            disabled: pending,
+            disabled: pending || !session.canDelete,
             onSelect: () => setRemoval("session"),
           },
         ]

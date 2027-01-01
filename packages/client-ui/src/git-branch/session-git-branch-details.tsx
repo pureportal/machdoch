@@ -12,6 +12,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import type { JSX } from "react";
+import { MessageRow } from "@machdoch/product-ui/message-row";
 import { Button } from "@machdoch/media-studio/tauri/ui/components/ui/button.js";
 import { cn } from "@machdoch/media-studio/tauri/ui/lib/utils.js";
 import {
@@ -317,12 +318,12 @@ export const SessionGitBranchDetails = ({
           <Unlink />
         </Button>
       </div>
-      {evaluation && evaluation.repositories.length > 0 ? (
+      {evaluation === null || evaluation.repositories.length > 0 ? (
         <ul
           aria-label="Repositories"
-          className="grid max-h-64 grid-cols-[auto_fit-content(45%)_minmax(0,1fr)_auto] gap-x-2 overflow-y-auto py-1"
+          className="grid max-h-64 min-h-10 content-start grid-cols-[auto_fit-content(45%)_minmax(0,1fr)_auto] gap-x-2 overflow-y-auto py-1"
         >
-          {evaluation.repositories.map((entry) => (
+          {evaluation?.repositories.map((entry) => (
             <RepositoryRow
               key={entry.repository.repositoryRoot}
               entry={entry}
@@ -335,48 +336,50 @@ export const SessionGitBranchDetails = ({
           ))}
         </ul>
       ) : null}
-      {notices.map((notice) => (
-        <p
-          key={notice.text}
-          role={notice.tone === "error" ? "alert" : "status"}
-          className={cn(
-            "border-t border-(--app-border) px-3 py-2 text-xs whitespace-pre-line",
-            notice.tone === "error"
-              ? SESSION_GIT_BRANCH_TONE.danger
-              : SESSION_GIT_BRANCH_TONE.muted,
-          )}
+      <div className="flex items-center justify-end gap-2 border-t border-(--app-border) px-3 py-2">
+        <MessageRow
+          fill
+          lines={3}
+          tone={notices.some(({ tone }) => tone === "error") ? "error" : "hint"}
+          className="whitespace-pre-line"
         >
-          {notice.text}
-        </p>
-      ))}
-      {primaryPlan && primaryPlan.targets.length > 0 ? (
-        <div className="flex justify-end gap-2 border-t border-(--app-border) px-3 py-2">
-          {dirty ? (
+          {notices.map(({ text }) => text).join("\n")}
+        </MessageRow>
+        {primaryPlan && primaryPlan.targets.length > 0 ? (
+          <>
+            {dirty ? (
+              <Button
+                type="button"
+                size="xs"
+                variant="ghost"
+                disabled={!runnable || actionsDisabled}
+                onClick={() => onRun(primaryPlan, false)}
+              >
+                Switch with changes
+              </Button>
+            ) : null}
             <Button
               type="button"
               size="xs"
-              variant="ghost"
               disabled={!runnable || actionsDisabled}
-              onClick={() => onRun(primaryPlan, false)}
+              onClick={() => onRun(primaryPlan, true)}
             >
-              Switch with changes
+              {switching ? (
+                <LoaderCircle className="animate-spin" />
+              ) : primaryPlan.kind === "create" ? (
+                <GitBranchPlus />
+              ) : (
+                <ArrowLeftRight />
+              )}
+              {primaryPlan.kind === "create"
+                ? "Create branch"
+                : dirty
+                  ? "Stash & switch"
+                  : "Switch"}
             </Button>
-          ) : null}
-          <Button
-            type="button"
-            size="xs"
-            disabled={!runnable || actionsDisabled}
-            onClick={() => onRun(primaryPlan, true)}
-          >
-            {switching ? <LoaderCircle className="animate-spin" /> : null}
-            {primaryPlan.kind === "create"
-              ? "Create branch"
-              : dirty
-                ? "Stash & switch"
-                : "Switch"}
-          </Button>
-        </div>
-      ) : null}
+          </>
+        ) : null}
+      </div>
     </div>
   );
 };

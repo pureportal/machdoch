@@ -2,6 +2,7 @@ import { getStatusBadgeClassName } from "./scheduler-display";
 import { Loader2, Plus } from "lucide-react";
 import { type JSX } from "react";
 import { Badge } from "@machdoch/media-studio/tauri/ui/components/ui/badge.js";
+import { MessageRow } from "@machdoch/product-ui/message-row";
 import { Button } from "@machdoch/media-studio/tauri/ui/components/ui/button.js";
 import { Input } from "@machdoch/media-studio/tauri/ui/components/ui/input.js";
 import {
@@ -275,16 +276,14 @@ export function SchedulerJobForm({
                         : "not ready"}
                   </Badge>
                 </div>
-                {ralphReadiness.errors.length > 0 ? (
-                  <div className="rounded-md border border-rose-500/25 bg-rose-500/10 px-2.5 py-2 text-[11px] leading-4 text-rose-100">
-                    {ralphReadiness.errors.join(" ")}
-                  </div>
-                ) : null}
-                {ralphReadiness.warnings.length > 0 ? (
-                  <div className="rounded-md border border-amber-500/25 bg-amber-500/10 px-2.5 py-2 text-[11px] leading-4 text-amber-100">
-                    {ralphReadiness.warnings.join(" ")}
-                  </div>
-                ) : null}
+                <MessageRow
+                  lines={3}
+                  tone={ralphReadiness.errors.length > 0 ? "error" : "warning"}
+                >
+                  {[...ralphReadiness.errors, ...ralphReadiness.warnings].join(
+                    " ",
+                  )}
+                </MessageRow>
               </div>
               {ralphVariables.length > 0 ? (
                 <div className="grid gap-3 rounded-md border border-slate-800 bg-slate-950/45 p-2.5">

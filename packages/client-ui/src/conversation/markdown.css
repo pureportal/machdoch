@@ -183,6 +183,15 @@
   border-radius: 0.5rem;
 }
 
+.app-markdown-image-frame,
+.app-markdown p > img:only-child:not([height]) {
+  display: inline-block;
+  max-width: 100%;
+  height: min(45dvh, 18rem);
+  object-fit: scale-down;
+  object-position: left center;
+}
+
 .app-markdown-image-fallback {
   color: var(--app-text-muted);
   overflow-wrap: anywhere;
@@ -271,14 +280,24 @@
 }
 
 .app-mermaid-diagram {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr);
   min-width: 0;
   max-width: 100%;
+  block-size: min(60dvh, 24rem);
+}
+
+.app-mermaid-diagram-source {
+  min-height: 0;
+  overflow-y: auto;
 }
 
 .app-mermaid-diagram-scroll {
+  display: grid;
+  align-content: safe center;
   width: 100%;
   max-width: 100%;
-  max-height: min(72vh, 48rem);
   padding: 1rem;
   overflow: auto;
   overscroll-behavior: contain;
@@ -301,7 +320,7 @@
 }
 
 .app-mermaid-diagram-error {
-  margin: 0 0 0.5rem;
+  margin: 0.5rem 0 0;
   color: var(--app-text-muted);
   font-size: 0.75rem;
   line-height: 1.25rem;

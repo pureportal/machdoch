@@ -10,7 +10,10 @@ import {
 } from "lucide-react";
 import type { ComponentProps, JSX } from "react";
 import { MAX_INSTRUCTION_SOURCE_BYTES } from "@machdoch/fleet-protocol/instruction-limits";
+import { MessageRow } from "@machdoch/product-ui/message-row";
+import { StableLabel } from "@machdoch/product-ui/stable-label";
 import { Button } from "@machdoch/media-studio/tauri/ui/components/ui/button.js";
+import { FloatingNotification } from "@machdoch/media-studio/tauri/ui/components/ui/notification.js";
 import { Input } from "@machdoch/media-studio/tauri/ui/components/ui/input.js";
 import {
   SUBMIT_SHORTCUT_ACTION_PROPS,
@@ -77,6 +80,7 @@ export interface InstructionEditorProps {
   onAiRequestChange: (request: string) => void;
   onAiRun: () => void;
   onAiCancel: () => void;
+  onAiErrorDismiss: () => void;
 }
 
 export function InstructionEditor({
@@ -113,6 +117,7 @@ export function InstructionEditor({
   onAiRequestChange,
   onAiRun,
   onAiCancel,
+  onAiErrorDismiss,
 }: InstructionEditorProps): JSX.Element {
   const Icon = ACTIVATION_ICONS[activation];
   const global = activation === "global";
@@ -160,6 +165,9 @@ export function InstructionEditor({
               {title}
             </h2>
           </div>
+          <MessageRow id={validationErrorId} fill lines={2}>
+            {dirty ? validationError : null}
+          </MessageRow>
           <div className="flex items-center gap-1.5 text-sm text-slate-400">
             Enabled
             <InstructionSwitch
@@ -171,17 +179,16 @@ export function InstructionEditor({
             />
           </div>
           <div className="flex items-center gap-1.5">
-            {creating || dirty ? (
-              <Button
-                type="button"
-                size="sm"
-                variant="ghost"
-                disabled={formDisabled}
-                onClick={onDiscard}
-              >
-                {creating ? "Cancel" : "Discard"}
-              </Button>
-            ) : null}
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              disabled={formDisabled}
+              onClick={onDiscard}
+              className={cn(!creating && !dirty && "invisible")}
+            >
+              {creating ? "Cancel" : "Discard"}
+            </Button>
             <Button
               type="button"
               size="sm"
@@ -229,16 +236,6 @@ export function InstructionEditor({
             ) : null}
           </div>
         </header>
-
-        {dirty && validationError ? (
-          <p
-            id={validationErrorId}
-            role="alert"
-            className="shrink-0 border-b border-red-950 bg-red-950/20 px-5 py-2 text-sm text-red-300"
-          >
-            {validationError}
-          </p>
-        ) : null}
 
         <div className="grid min-h-0 flex-1 overflow-y-auto xl:grid-cols-[minmax(0,1fr)_20rem] xl:overflow-hidden">
           <section
@@ -290,48 +287,49 @@ export function InstructionEditor({
                     ) : (
                       <Sparkles className="size-4" />
                     )}
-                    {aiBusy
-                      ? aiCancelling
-                        ? "Canceling"
-                        : "Cancel"
-                      : hasBody
-                        ? "Improve"
-                        : "Write"}
+                    <StableLabel
+                      options={["Canceling", "Cancel", "Improve", "Write"]}
+                    >
+                      {aiBusy
+                        ? aiCancelling
+                          ? "Canceling"
+                          : "Cancel"
+                        : hasBody
+                          ? "Improve"
+                          : "Write"}
+                    </StableLabel>
                   </Button>
                 </div>
               </SubmitShortcut>
             </div>
             {aiError ? (
-              <p
-                role="alert"
-                className="shrink-0 border-b border-red-950 bg-red-950/20 px-4 py-2 text-sm text-red-300"
-              >
+              <FloatingNotification tone="error" onDismiss={onAiErrorDismiss}>
                 {aiError}
-              </p>
+              </FloatingNotification>
             ) : null}
             <div
               className={cn(
-                "grid min-h-0 flex-1",
+                "relative grid min-h-0 flex-1",
                 contentMode === "split" &&
                   "md:grid-cols-2 md:divide-x md:divide-slate-900",
               )}
             >
               {contentMode !== "preview" ? editor : null}
               {contentMode !== "edit" ? preview : null}
+              {showSize ? (
+                <p
+                  className={cn(
+                    "pointer-events-none absolute right-4 bottom-2 rounded-md bg-slate-950/90 px-2 py-0.5 text-xs tabular-nums",
+                    bodyBytes > MAX_INSTRUCTION_SOURCE_BYTES
+                      ? "text-red-300"
+                      : "text-amber-300",
+                  )}
+                >
+                  {formatKilobytes(bodyBytes)} /{" "}
+                  {formatKilobytes(MAX_INSTRUCTION_SOURCE_BYTES)}
+                </p>
+              ) : null}
             </div>
-            {showSize ? (
-              <p
-                className={cn(
-                  "shrink-0 border-t border-slate-900 px-4 py-1.5 text-right text-xs tabular-nums",
-                  bodyBytes > MAX_INSTRUCTION_SOURCE_BYTES
-                    ? "text-red-300"
-                    : "text-amber-300",
-                )}
-              >
-                {formatKilobytes(bodyBytes)} /{" "}
-                {formatKilobytes(MAX_INSTRUCTION_SOURCE_BYTES)}
-              </p>
-            ) : null}
           </section>
           <aside
             aria-label="File settings"

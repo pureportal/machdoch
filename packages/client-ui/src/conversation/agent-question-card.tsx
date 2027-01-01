@@ -1,6 +1,8 @@
 import { useEffect, useId, useState, type FormEvent, type JSX } from "react";
 import type { AgentLiveQuestion } from "@machdoch/fleet-protocol/task-thinking";
 import { cn } from "@machdoch/media-studio/tauri/ui/lib/utils.js";
+import { MessageRow } from "@machdoch/product-ui/message-row";
+import { BusyLabel } from "@machdoch/product-ui/stable-label";
 import { AgentQuestionIcon } from "./agent-live-icons";
 
 export interface AgentQuestionCardProps {
@@ -109,7 +111,7 @@ export const AgentQuestionCard = ({
           <p className="m-0 text-sm font-semibold text-slate-100">
             {question.status === "pending" ? `${providerLabel} needs your input` : QUESTION_STATUS_TEXT[question.status].title}
           </p>
-          <p className="m-0 text-[11px] text-slate-400">
+          <p className="m-0 text-[11px] text-slate-400 tabular-nums">
             {question.status !== "pending"
               ? QUESTION_STATUS_TEXT[question.status].detail
               : secondsLeft === undefined
@@ -189,13 +191,17 @@ export const AgentQuestionCard = ({
 
       {pending && onSubmit ? (
         <div className="mt-3 flex items-center justify-end gap-3">
-          {error ? <span className="mr-auto text-[11px] text-rose-300">{error}</span> : null}
+          <MessageRow fill lines={2}>
+            {error}
+          </MessageRow>
           <button
             type="submit"
             disabled={!complete || sending}
             className="rounded-full border border-amber-300/40 bg-amber-300/15 px-4 py-1.5 text-xs font-semibold text-amber-50 transition-colors hover:bg-amber-300/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300/60 disabled:cursor-not-allowed disabled:opacity-50"
           >
-            {sending ? "Sending…" : "Send answer"}
+            <BusyLabel busy={sending} busyLabel="Sending…">
+              Send answer
+            </BusyLabel>
           </button>
         </div>
       ) : pending && !onSubmit ? (

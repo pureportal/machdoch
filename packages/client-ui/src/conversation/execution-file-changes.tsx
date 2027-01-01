@@ -1,11 +1,34 @@
-import { ChevronDown, FileDiff, GitBranch, LoaderCircle, TriangleAlert } from 'lucide-react';
-import { type JSX, useEffect, useMemo, useRef, useState } from 'react';
-import { cn } from '@machdoch/media-studio/tauri/ui/lib/utils.js';
-import type { TaskExecutionFileChanges, TaskFileChangeReader } from '@machdoch/fleet-protocol/task-file-changes';
-import { Button } from '@machdoch/media-studio/tauri/ui/components/ui/button.js';
-import { Popover, PopoverContent, PopoverTrigger } from '@machdoch/media-studio/tauri/ui/components/ui/popover.js';
-import { FileChangeRow } from './execution-file-change-row';
-import { type StoredFileChange, groupFilesByRepository, getRepositoryLabel, normalizeFileChangePageFiles, normalizePageCursor, validateFilePage, mergeFileChangePages } from './execution-file-change-model';
+import {
+  ChevronDown,
+  FileDiff,
+  GitBranch,
+  LoaderCircle,
+  TriangleAlert,
+} from "lucide-react";
+import { type JSX, useEffect, useMemo, useRef, useState } from "react";
+import { cn } from "@machdoch/media-studio/tauri/ui/lib/utils.js";
+import type {
+  TaskExecutionFileChanges,
+  TaskFileChangeReader,
+} from "@machdoch/fleet-protocol/task-file-changes";
+import { Button } from "@machdoch/media-studio/tauri/ui/components/ui/button.js";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@machdoch/media-studio/tauri/ui/components/ui/popover.js";
+import { MessageRow } from "@machdoch/product-ui/message-row";
+import { BusyLabel } from "@machdoch/product-ui/stable-label";
+import { FileChangeRow } from "./execution-file-change-row";
+import {
+  type StoredFileChange,
+  groupFilesByRepository,
+  getRepositoryLabel,
+  normalizeFileChangePageFiles,
+  normalizePageCursor,
+  validateFilePage,
+  mergeFileChangePages,
+} from "./execution-file-change-model";
 
 const getStatusLabel = (status: TaskExecutionFileChanges["status"]): string => {
   if (status === "complete") {
@@ -68,7 +91,6 @@ export const ExecutionFileChanges = ({
     ...(issueMessages.length > 3
       ? [`${issueMessages.length - 3} additional tracking issues.`]
       : []),
-    ...(loadError ? [loadError] : []),
   ].join(" ");
   const summaryLabel = `${fileChanges.totalFiles} path change${fileChanges.totalFiles === 1 ? "" : "s"}${
     hasMultipleRepositories ? ` across ${repositoryCount} repositories` : ""
@@ -250,7 +272,7 @@ export const ExecutionFileChanges = ({
           </div>
         </div>
 
-        {issueMessages.length > 0 || loadError ? (
+        {issueMessages.length > 0 ? (
           <div className="mx-3 mt-3 flex gap-2 rounded-xl border border-amber-500/20 bg-amber-500/10 px-3 py-2 text-xs leading-5 text-amber-100/90">
             <TriangleAlert className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-300" />
             <span>{issueSummary}</span>
@@ -260,6 +282,9 @@ export const ExecutionFileChanges = ({
         <div
           aria-label="Changed files"
           className="max-h-80 overflow-y-auto overscroll-contain p-2"
+          style={{
+            minHeight: `min(20rem, ${fileChanges.totalFiles * 3.2 + 1.25}rem)`,
+          }}
         >
           {files.length > 0 ? (
             repositoryGroups.map((group) => (
@@ -317,19 +342,27 @@ export const ExecutionFileChanges = ({
               onClick={() => void handleLoadMore()}
               className="mt-1 w-full text-xs text-slate-400"
             >
-              {isLoading ? "Loading…" : "Load more changed paths"}
+              <BusyLabel busy={isLoading} busyLabel="Loading…">
+                Load more changed paths
+              </BusyLabel>
             </Button>
           ) : null}
         </div>
 
         <div className="flex items-center justify-between gap-3 border-t border-slate-800 px-4 py-2.5 text-[11px] text-slate-500">
-          <span>
-            {fileChanges.failedFiles === 0
-              ? "All applicable line counts captured"
-              : `${fileChanges.failedFiles} line analysis failure${fileChanges.failedFiles === 1 ? "" : "s"}`}
-          </span>
+          <MessageRow
+            fill
+            lines={2}
+            tone={loadError ? "error" : "hint"}
+            className="flex flex-wrap content-center"
+          >
+            {loadError ??
+              (fileChanges.failedFiles === 0
+                ? "All applicable line counts captured"
+                : `${fileChanges.failedFiles} line analysis failure${fileChanges.failedFiles === 1 ? "" : "s"}`)}
+          </MessageRow>
           {files.length < fileChanges.totalFiles ? (
-            <span>{`Loaded ${files.length} of ${fileChanges.totalFiles}`}</span>
+            <span className="shrink-0 tabular-nums">{`Loaded ${files.length} of ${fileChanges.totalFiles}`}</span>
           ) : null}
         </div>
       </PopoverContent>

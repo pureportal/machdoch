@@ -42,6 +42,7 @@ import {
   MarkdownContent,
   type MarkdownFileContext,
 } from "../conversation/markdown-content";
+import { StableLabel } from "@machdoch/product-ui/stable-label";
 import { Button } from "@machdoch/media-studio/tauri/ui/components/ui/button.js";
 import {
   Dialog,
@@ -190,19 +191,14 @@ export const FilePreviewStatus = ({
   preview,
 }: {
   preview: FilePreview;
-}): JSX.Element | null => {
-  if (preview.mode !== "text" || preview.loading || preview.error) {
-    return null;
-  }
-
-  const showTargetLine = preview.targetLine !== null && preview.targetLine > 1;
-
-  if (!showTargetLine && !preview.truncated && !preview.lossy) {
-    return null;
-  }
+}): JSX.Element => {
+  const showTargetLine =
+    preview.mode === "text" &&
+    preview.targetLine !== null &&
+    preview.targetLine > 1;
 
   return (
-    <div className="mt-1 flex min-w-0 flex-wrap items-center gap-2 text-xs text-slate-500">
+    <div className="flex min-h-4 min-w-0 flex-wrap items-center gap-2 text-xs text-slate-500">
       {showTargetLine ? (
         <span className="font-medium text-sky-300">
           Opened at line {preview.targetLine}
@@ -962,7 +958,7 @@ export const FilePreviewTextContent = ({
               id={searchStatusId}
               aria-live="polite"
               className={cn(
-                "min-w-16 text-center text-[11px] tabular-nums text-slate-500",
+                "min-w-28 text-center text-[11px] tabular-nums text-slate-500",
                 searchResult.error && "text-rose-300",
               )}
             >
@@ -1079,7 +1075,7 @@ export const FilePreviewTextContent = ({
                     <span
                       aria-hidden="true"
                       className={cn(
-                        "h-1.5 w-1.5 rounded-full bg-slate-700 transition-all group-hover/line:scale-125 group-hover/line:bg-sky-300 group-focus-visible/line:scale-125 group-focus-visible/line:bg-sky-300",
+                        "h-1.5 w-1.5 rounded-full bg-slate-700 transition-[scale,background-color] group-hover/line:scale-125 group-hover/line:bg-sky-300 group-focus-visible/line:scale-125 group-focus-visible/line:bg-sky-300",
                         isTargetLine &&
                           "scale-125 bg-amber-300 ring-2 ring-amber-300/20",
                         isSelected && "scale-125 bg-sky-300",
@@ -1135,11 +1131,13 @@ export const FilePreviewTextContent = ({
               ) : (
                 <Copy className="h-3 w-3" />
               )}
-              {copyState === "copied"
-                ? "Copied"
-                : copyState === "failed"
-                  ? "Copy failed"
-                  : "Copy"}
+              <StableLabel options={["Copy", "Copied", "Copy failed"]}>
+                {copyState === "copied"
+                  ? "Copied"
+                  : copyState === "failed"
+                    ? "Copy failed"
+                    : "Copy"}
+              </StableLabel>
             </Button>
           ) : null}
         </div>
